@@ -314,9 +314,6 @@
       margin: 0;
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      font-family: var(--td-font-mono);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .tt-players,

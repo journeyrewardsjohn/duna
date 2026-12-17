@@ -227,7 +227,6 @@ export const typography = {
   display: "Jost-Medium",
   body: "Geist-Regular",
   data: "Geist-SemiBold",
-  mono: "GeistMono-Regular",
 } as const;
 
 export const numericTiers = {

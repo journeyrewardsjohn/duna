@@ -1,6 +1,6 @@
 /*
  * Duna Rating (`/duna-rating`): what pages.css does not already say, and
- * the page's numbers in Geist (no Geist Mono on the site's pages). After
+ * the page's numbers in Geist (600, tabular). After
  * pages.css in the same layer, so a rule here wins over one there.
  */
 @layer site {

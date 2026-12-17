@@ -2,7 +2,7 @@
  * Money and Duna Pay (H10) on the Duna Design System. Imported by
  * app/(next)/(hq)/money/layout.tsx only. Tokens only, in the `hq` layer
  * (after the library), container queries on the shell's `hqs-main`.
- * Money is set in Geist Mono with its currency; nothing here wears the live
+ * Money is set in Geist 600 tabular with its currency; nothing here wears the live
  * colour. No legacy sheet is imported (docs/plan/legacy-styles.md).
  */
 @layer hq {
@@ -77,7 +77,8 @@
     /* ---------- Amounts ---------- */
 
     .money-amount {
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
 
@@ -136,7 +137,7 @@
       overflow-wrap: anywhere;
       color: var(--td-text);
       font: var(--td-type-heading-24);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
       font-variant-numeric: tabular-nums;
       letter-spacing: 0;
     }
@@ -279,7 +280,8 @@
       }
 
       dd.money-amount {
-        font-family: var(--td-font-mono);
+        font-family: var(--td-font-figure);
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
     }
@@ -833,7 +835,8 @@
 
       .money-figure__value {
         font: var(--td-type-heading-20);
-        font-family: var(--td-font-mono);
+        font-family: var(--td-font-figure);
+        font-variant-numeric: tabular-nums;
       }
 
       .money-row {

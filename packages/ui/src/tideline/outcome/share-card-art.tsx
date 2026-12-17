@@ -565,7 +565,8 @@ function Centre({ card, look, L, u }: Part) {
         <div style={flex({ fontSize: u(L.detail), color: K.dune })}>Member</div>
         <div
           style={flex({
-            fontFamily: "Geist Mono, Geist, monospace",
+            fontFamily: GEIST,
+            fontWeight: 600,
             fontSize: u(L.kicker * 1.7),
           })}
         >
@@ -667,7 +668,8 @@ function Sides({ card, L, u }: { card: ShareCard; L: Layout; u: Unit }) {
               <div
                 style={flex({
                   gap: u(L.gap * 0.7),
-                  fontFamily: "Geist Mono, Geist, monospace",
+                  fontFamily: GEIST,
+                  fontWeight: 600,
                   fontSize: u(name * 1.2),
                 })}
               >

@@ -65,7 +65,6 @@ export function KobStanding({ view }: { readonly view: KobView }) {
           }}
         >
           <NumberRoll
-            family="mono"
             label="Points"
             value={view.mine.points}
             variant="heading-32"
@@ -113,7 +112,7 @@ export function KobStanding({ view }: { readonly view: KobView }) {
             <Text tone="text-2" variant="phone-meta">
               {`${row.wins} wins`}
             </Text>
-            <Text family="mono" tabular variant="phone-body" weight={600}>
+            <Text figure variant="phone-body">
               {String(row.points)}
             </Text>
           </View>

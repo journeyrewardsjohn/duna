@@ -54,9 +54,6 @@
       margin: 0;
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      font-family: var(--td-font-mono);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
     }
 
     .mk-words {
@@ -94,14 +91,16 @@
     .mk-code {
       color: var(--td-text);
       font: var(--td-type-label);
-      font-family: var(--td-font-mono);
-      letter-spacing: 0.04em;
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
 
     .mk-code--large {
       font: var(--td-type-heading-18);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-variant-numeric: tabular-nums;
     }
 
     .mk-count {
@@ -244,9 +243,6 @@
       dt {
         color: var(--td-text-3);
         font: var(--td-type-micro);
-        font-family: var(--td-font-mono);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
       }
 
       dd {

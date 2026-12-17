@@ -4,7 +4,7 @@
  *
  * The summary sits on Night Court in both themes (a money moment, the
  * owner's "grounds beyond Salt"), so every figure has real contrast
- * (`money-model.test.ts` checks the roles). Figures are Geist Mono. The
+ * (`money-model.test.ts` checks the roles). Figures are Geist 600 tabular. The
  * trend is one line on a baseline with its words for VoiceOver. Payout
  * keeps `operator.createManualPayout` behind the strong confirmation;
  * nothing here names the payment processor.
@@ -175,7 +175,7 @@ function ClubMoney() {
                     </Text>
                   </View>
                   <View style={styles.saleEnd}>
-                    <Numerals family="mono" variant="phone-body" weight={600}>
+                    <Numerals variant="phone-body">
                       {formatMoney(
                         Math.max(0, sale.netMinor - sale.refundedMinor),
                         sale.currency,

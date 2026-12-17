@@ -1,7 +1,7 @@
 /**
  * The Tap to Pay stage (M-R4): a Night Court ground, the Crest's arcs
  * turned to face the top of the phone as the contactless field, the amount
- * in Geist Mono and one instruction. Drawn in code; it replaces the old
+ * in Geist 600 tabular and one instruction. Drawn in code; it replaces the old
  * card-and-phone illustration.
  *
  * States: preparing (the field rests while the reader starts), ready

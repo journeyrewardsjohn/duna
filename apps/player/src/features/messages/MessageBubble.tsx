@@ -178,8 +178,8 @@ export function ThreadRow({
         accessibilityRole="header"
         style={[styles.day, { paddingVertical: tokens.space["3"] }]}
       >
-        <Text family="mono" tone="text-3" variant="micro">
-          {item.label.toUpperCase()}
+        <Text tone="text-3" variant="micro">
+          {item.label}
         </Text>
       </View>
     );

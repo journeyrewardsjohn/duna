@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { StateCopy, Tone } from "./money-model";
 
-/** A money amount in Geist Mono with its currency symbol. */
+/** A money amount in Geist 600 tabular with its currency symbol. */
 export function Amount({
   children,
   tone,

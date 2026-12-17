@@ -1,6 +1,7 @@
 /**
  * The Duna Pro lockup (M-R4): the Crest mark, the drawn wordmark exactly as
- * wide as the mark (brand book "Stacked"), and PRO in Geist Mono beneath.
+ * wide as the mark (brand book "Stacked"), and "Pro" in Geist 600 beneath
+ * (sentence case, normal tracking: no tracked capitals, owner 2026-12-08).
  * Colours follow the brand book's ground table: Dune mark and Salt wordmark
  * on Night Court; Night Court on Salt. Replaces the retired PNG mark.
  */
@@ -35,13 +36,12 @@ export function ProLockup({
       <DunaMark color={markColor} decorative size={markHeight} />
       <DunaWordmark color={wordColor} width={width} />
       <Text
-        family="mono"
         maxFontSizeMultiplier={1.3}
-        style={{ color: markColor, letterSpacing: 6, marginLeft: 6 }}
+        style={{ color: markColor }}
         variant="phone-meta"
         weight={600}
       >
-        PRO
+        Pro
       </Text>
     </View>
   );

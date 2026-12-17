@@ -5,14 +5,15 @@ import path from "node:path";
 const directory = path.join(process.cwd(), "app/api/og/site");
 
 let fonts: Promise<
-  { name: string; data: Buffer; weight: 500; style: "normal" }[]
+  { name: string; data: Buffer; weight: 500 | 600; style: "normal" }[]
 > | null = null;
 
 export function momentCardFonts() {
   fonts ??= Promise.all([
     readFile(path.join(directory, "Jost-Medium.ttf")),
     readFile(path.join(directory, "Geist-Medium.ttf")),
-  ]).then(([jost, geist]) => [
+    readFile(path.join(directory, "Geist-SemiBold.ttf")),
+  ]).then(([jost, geist, geistSemiBold]) => [
     {
       name: "Jost",
       data: jost,
@@ -25,10 +26,11 @@ export function momentCardFonts() {
       weight: 500 as const,
       style: "normal" as const,
     },
+    // Figures (scores, member numbers) are Geist 600.
     {
-      name: "Geist Mono",
-      data: geist,
-      weight: 500 as const,
+      name: "Geist",
+      data: geistSemiBold,
+      weight: 600 as const,
       style: "normal" as const,
     },
   ]);

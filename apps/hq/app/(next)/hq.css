@@ -127,7 +127,6 @@
     .hqs-brand__hq {
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      letter-spacing: 0.08em;
       /* Optically on the wordmark's x-height line. */
       transform: translateY(1px);
     }
@@ -1564,9 +1563,9 @@
 
     .today-kpi__value {
       font: var(--td-type-heading-24);
-      font-family: var(--td-font-mono);
-      font-weight: 500;
-      letter-spacing: -0.02em;
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     .today-kpi__change {
@@ -1657,7 +1656,9 @@
       color: var(--td-text-2);
       white-space: nowrap;
       font: var(--td-type-label);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     .today-row__what {
@@ -1705,7 +1706,9 @@
     .today-row__count {
       color: var(--td-text-2);
       font: var(--td-type-micro);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     .today-row__status {
@@ -2005,7 +2008,8 @@
 
       .today-kpi__value {
         font: var(--td-type-heading-20);
-        font-family: var(--td-font-mono);
+        font-family: var(--td-font-figure);
+        font-variant-numeric: tabular-nums;
       }
 
       .today-row {

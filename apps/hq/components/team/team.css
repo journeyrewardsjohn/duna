@@ -548,7 +548,7 @@
       margin: var(--td-space-2) 0 0;
       padding: 0;
       list-style: none;
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-ui);
       font-size: 13px;
     }
 

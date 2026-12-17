@@ -345,12 +345,7 @@ export function Pair({
       <Text style={styles.pairLabel} tone="text-2" variant="phone-body">
         {label}
       </Text>
-      <Text
-        family={figure ? "mono" : "ui"}
-        tabular={figure}
-        variant="phone-body"
-        weight={600}
-      >
+      <Text figure={figure} variant="phone-body" weight={600}>
         {value}
       </Text>
     </View>

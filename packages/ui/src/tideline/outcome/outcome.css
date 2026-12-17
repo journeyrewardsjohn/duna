@@ -533,7 +533,8 @@
 
     .td-membership__number {
       color: var(--td-on-sf);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-size: 1.125rem;
       font-variant-numeric: tabular-nums;
     }

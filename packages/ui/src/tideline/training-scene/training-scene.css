@@ -303,7 +303,6 @@
 
     .td-scene__text--side {
       font-weight: 600;
-      letter-spacing: 0.08em;
     }
 
     .td-scene__role {
@@ -399,9 +398,6 @@
     .td-scene__step-number {
       color: var(--td-text-2);
       font: var(--td-type-micro);
-      font-family: var(--td-font-mono);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .td-scene__legend {
@@ -630,9 +626,6 @@
     .td-scene__now-step {
       color: var(--td-text-2);
       font: var(--td-type-micro);
-      font-family: var(--td-font-mono);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .td-scene__now-caption {

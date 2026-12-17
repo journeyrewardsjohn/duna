@@ -7,24 +7,23 @@ export interface NumeralsProps extends Omit<NativeTextProps, "children"> {
   readonly children: string | number;
   /** A figure style. Default `figure` (32 / 36). */
   readonly variant?: NativeTypeStyle;
-  /** Geist Mono (scores, data; default) or Geist 600 (prices, times in rows). */
-  readonly family?: "mono" | "ui";
+  /** Geist, the only family (the mono face was removed 2026-12-08). */
+  readonly family?: "ui";
   readonly weight?: FontWeight;
   readonly tone?: NativeColorRole;
 }
 
 /**
- * Numbers: tabular figures, never Jost. Geist Mono by default for scores and
- * data; `family="ui"` for Geist 600 figures in rows and prices.
+ * Numbers: Geist 600, tabular figures, normal tracking; never Jost. Scores,
+ * ratings, times, counts, prices, seeds and ranks.
  */
 export function Numerals({
   children,
   variant = "figure",
-  family = "mono",
   ...props
 }: NumeralsProps) {
   return (
-    <Text family={family} tabular variant={variant} {...props}>
+    <Text figure variant={variant} {...props}>
       {children}
     </Text>
   );

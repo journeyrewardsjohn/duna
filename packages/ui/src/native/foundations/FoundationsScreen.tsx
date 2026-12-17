@@ -153,12 +153,7 @@ function Section({
   const { colors, tokens } = useTheme();
   return (
     <View style={{ gap: tokens.space["3"], paddingTop: tokens.space["6"] }}>
-      <Text
-        family="mono"
-        style={{ textTransform: "uppercase" }}
-        tone="text-3"
-        variant="micro"
-      >
+      <Text tone="text-3" variant="micro">
         {title}
       </Text>
       <View
@@ -253,7 +248,7 @@ function Palette() {
               ]}
             />
             <Text variant="micro">{name}</Text>
-            <Text family="mono" tone="text-3" variant="micro">
+            <Text figure tone="text-3" variant="micro">
               {value}
             </Text>
           </View>
@@ -283,7 +278,7 @@ function Palette() {
                   <Text numberOfLines={1} variant="micro">
                     {role}
                   </Text>
-                  <Text family="mono" tone="text-3" variant="micro">
+                  <Text figure tone="text-3" variant="micro">
                     {colors[role]}
                   </Text>
                 </View>
@@ -333,7 +328,7 @@ function TypeRoles() {
       ))}
       <View>
         <Text tone="text-3" variant="micro">
-          Numerals: Geist Mono, tabular
+          Numerals: Geist 600, tabular
         </Text>
         <View style={{ flexDirection: "row", gap: 16, alignItems: "baseline" }}>
           <Numerals variant="figure-xl">21–18</Numerals>
@@ -717,12 +712,7 @@ function Body({
             gap: 8,
           }}
         >
-          <Text
-            family="mono"
-            style={{ textTransform: "uppercase" }}
-            tone="text-3"
-            variant="micro"
-          >
+          <Text tone="text-3" variant="micro">
             {`${appName} · development only`}
           </Text>
           <StateAction kind="quiet" label="Close" onPress={onClose} />

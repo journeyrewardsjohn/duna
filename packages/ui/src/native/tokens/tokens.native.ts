@@ -876,14 +876,15 @@ export const nativeTokens = {
     ui: '"Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
     numeric:
       '"Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
-    mono: '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace',
+    figure:
+      '"Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif',
     brand: '"Jost", "Geist", system-ui, sans-serif',
   },
   fontWeights: {
     ui: [400, 500, 600],
     display: [400, 600, 700],
     numeric: [600],
-    mono: [400],
+    figure: [600],
     brand: [500],
   },
   type: {
@@ -1021,10 +1022,10 @@ export const nativeTokens = {
       letterSpacing: -0.2,
     },
     code: {
-      family: "mono",
+      family: "figure",
       fontSize: 13,
       lineHeight: 18,
-      fontWeight: 400,
+      fontWeight: 600,
       letterSpacing: 0,
     },
     "comfort-display": {

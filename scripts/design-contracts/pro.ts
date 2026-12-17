@@ -83,13 +83,10 @@ export const pro: SurfaceContract = {
         "../../packages/ui/assets/fonts/Geist-Medium.ttf",
         "../../packages/ui/assets/fonts/Geist-SemiBold.ttf",
         "../../packages/ui/assets/fonts/Geist-Bold.ttf",
-        "../../packages/ui/assets/fonts/GeistMono-Regular.ttf",
-        "../../packages/ui/assets/fonts/GeistMono-Medium.ttf",
-        "../../packages/ui/assets/fonts/GeistMono-SemiBold.ttf",
         "../../packages/ui/assets/fonts/Jost-Medium.ttf",
       ],
       message:
-        "apps/pro/app.json must embed the brand fonts (Jost Medium, Geist, Geist Mono) with the expo-font plugin",
+        "apps/pro/app.json must embed the brand fonts (Jost Medium, Geist; no mono face) with the expo-font plugin",
     },
     {
       kind: "includes",

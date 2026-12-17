@@ -100,8 +100,8 @@ export function ProBadge({
     >
       <ProBadgeShield height={height} />
       {showWord ? (
-        <Text style={styles.word} variant="micro">
-          {PRO_BADGE_WORD.toUpperCase()}
+        <Text variant="micro" weight={600}>
+          {PRO_BADGE_WORD}
         </Text>
       ) : null}
     </View>
@@ -110,5 +110,4 @@ export function ProBadge({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 4 },
-  word: { letterSpacing: 0.96 },
 });

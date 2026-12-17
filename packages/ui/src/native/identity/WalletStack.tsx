@@ -232,7 +232,7 @@ export function WalletStack({
         ))}
       </View>
       <View style={styles.footer}>
-        <Text family="mono" style={styles.caption} variant="phone-meta">
+        <Text style={styles.caption} variant="phone-meta" weight={500}>
           {drawn
             ? flipped
               ? "Tap again for the card"

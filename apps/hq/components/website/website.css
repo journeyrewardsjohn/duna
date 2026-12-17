@@ -512,6 +512,7 @@
 
       & code {
         font: var(--td-type-code);
+        font-variant-numeric: tabular-nums;
       }
     }
 

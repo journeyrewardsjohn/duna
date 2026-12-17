@@ -10,18 +10,15 @@
 import type { NativeFontFamily } from "../tokens";
 
 export const TIDELINE_FONT_FACES = {
-  /** Geist: every word except the one title. */
+  /**
+   * Geist: every word except the one title, and every figure and code
+   * (600, tabular). There is no mono face (owner, 2026-12-08).
+   */
   geist: {
     400: "Geist-Regular",
     500: "Geist-Medium",
     600: "Geist-SemiBold",
     700: "Geist-Bold",
-  },
-  /** Geist Mono: codes, small uppercase labels, score and data numerals. */
-  mono: {
-    400: "GeistMono-Regular",
-    500: "GeistMono-Medium",
-    600: "GeistMono-SemiBold",
   },
   /** Jost Medium 500: the one title per screen. */
   brand: { 500: "Jost-Medium" },
@@ -35,10 +32,9 @@ export const TIDELINE_FONT_FILES: readonly string[] = Object.values(
   TIDELINE_FONT_FACES,
 ).flatMap((faces) => Object.values(faces).map((face) => `${face}.ttf`));
 
-/** A token family (`ui`, `display`, `numeric`, `mono`, `brand`) to its stack. */
+/** A token family (`ui`, `display`, `numeric`, `figure`, `brand`) to its stack. */
 export function fontStackFor(family: NativeFontFamily | FontStack): FontStack {
-  if (family === "mono" || family === "brand") return family;
-  return "geist";
+  return family === "brand" ? "brand" : "geist";
 }
 
 /**

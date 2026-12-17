@@ -239,10 +239,8 @@ export function WidgetCard({ widget }: { readonly widget: MessageWidget }) {
       {widget.kind === "score-update" ? (
         <Text
           accessibilityLabel={`${widget.homeLabel} ${widget.homeScore}, ${widget.awayLabel} ${widget.awayScore}`}
-          family="mono"
-          tabular
+          figure
           variant="phone-body"
-          weight={600}
         >
           {`${widget.homeLabel} ${widget.homeScore} – ${widget.awayScore} ${widget.awayLabel}`}
         </Text>
