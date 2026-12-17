@@ -200,9 +200,10 @@ private final class DunaVideoCaptureController: NSObject {
     guard let camera else { return }
     let step = notification.userInfo?["step"] as? Int ?? 0
     let steps: [CGFloat] = [1, 1.5, 2, 3, 5]
-    let multiplier = camera.displayVideoZoomFactorMultiplier > 0
-      ? camera.displayVideoZoomFactorMultiplier
-      : 1
+    var multiplier: CGFloat = 1
+    if #available(iOS 18.0, *), camera.displayVideoZoomFactorMultiplier > 0 {
+      multiplier = camera.displayVideoZoomFactorMultiplier
+    }
     let shown = camera.videoZoomFactor * multiplier
     let target: CGFloat
     if step > 0 {
