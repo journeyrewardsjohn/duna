@@ -62,6 +62,49 @@ interface FormState {
   playoffTeams: string;
   thirdPlace: boolean;
   divisions: string;
+  /** Wall time at the venue, `YYYY-MM-DDTHH:MM`, or empty for none. */
+  registrationClosesAt: string;
+}
+
+function zoneOffsetMinutes(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(at);
+  const get = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const wall = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    get("hour"),
+    get("minute"),
+  );
+  return Math.round((wall - at.getTime()) / 60_000);
+}
+
+/** The venue's wall time (`YYYY-MM-DDTHH:MM`) as an ISO instant. */
+export function venueWallToIso(local: string, timeZone: string): string {
+  const [date, time = "00:00"] = local.split("T");
+  const [year, month, day] = date!.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  const wall = Date.UTC(year!, month! - 1, day!, hour!, minute!);
+  let guess = wall - zoneOffsetMinutes(new Date(wall), timeZone) * 60_000;
+  guess = wall - zoneOffsetMinutes(new Date(guess), timeZone) * 60_000;
+  return new Date(guess).toISOString();
+}
+
+/** An ISO instant as the venue's wall time for a `datetime-local` input. */
+export function isoToVenueWall(iso: string, timeZone: string): string {
+  const at = new Date(iso);
+  return new Date(at.getTime() + zoneOffsetMinutes(at, timeZone) * 60_000)
+    .toISOString()
+    .slice(0, 16);
 }
 
 function nextWeekday(weekday: number): string {
@@ -103,6 +146,9 @@ function initialState(
     thirdPlace: settings?.playoff?.thirdPlace ?? false,
     divisions:
       season?.divisions.map((division) => division.name).join(", ") ?? "Open",
+    registrationClosesAt: settings?.registrationClosesAt
+      ? isoToVenueWall(settings.registrationClosesAt, settings.timezone)
+      : "",
   };
 }
 
@@ -146,6 +192,9 @@ function toSettings(state: FormState, timeZone: string, currency: string) {
       playoffTeams >= 2
         ? { teams: playoffTeams, thirdPlace: state.thirdPlace }
         : null,
+    registrationClosesAt: state.registrationClosesAt
+      ? venueWallToIso(state.registrationClosesAt, timeZone)
+      : null,
   };
 }
 
@@ -193,6 +242,12 @@ export function SeasonForm({
     if (!state.courts.trim()) return "Add at least one court.";
     if (Number(state.rosterMax) < Number(state.teamSize)) {
       return "The roster limit must hold a full team.";
+    }
+    if (
+      state.registrationClosesAt &&
+      state.registrationClosesAt.slice(0, 10) > state.startsOn
+    ) {
+      return "Registration has to close before the first week.";
     }
     return undefined;
   }, [state]);
@@ -424,6 +479,19 @@ export function SeasonForm({
       </PageSection>
 
       <PageSection id="season-teams" title="Teams, price and matches">
+        <Field
+          hint="Shown as a countdown on the season page. After it, new teams and players join the waitlist."
+          label="Registration closes"
+          optional
+        >
+          <Input
+            onChange={(event) =>
+              set("registrationClosesAt", event.currentTarget.value)
+            }
+            type="datetime-local"
+            value={state.registrationClosesAt}
+          />
+        </Field>
         <div className="lg-grid">
           <Field label="Players on court">
             <Input

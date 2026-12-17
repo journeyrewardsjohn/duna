@@ -34,6 +34,7 @@ import type {
   LeagueSeasonSettings,
   LeagueSeasonSummary,
 } from "../../contracts/leagues";
+import { registrationWindow } from "./shared";
 
 type Database = Pick<ReturnType<typeof getDatabase>, "select">;
 
@@ -587,7 +588,7 @@ export function publicView(
   now: Date,
 ): LeaguePublicSeason {
   const { season } = graph;
-  const open = season.status === "registration-open";
+  const { open, waitlistOnly } = registrationWindow(season, now);
   return {
     ...summaryView(graph, now),
     organization: { slug: organization.slug, name: organization.name },
@@ -609,8 +610,17 @@ export function publicView(
     playoffs: playoffsView(graph),
     registration: {
       open,
-      waitlist: season.status === "registration-closed",
+      waitlist: waitlistOnly,
       closesAt: season.registrationClosesAt?.toISOString() ?? null,
+    },
+    play: {
+      matchMinutes: season.matchMinutes,
+      roundsPerWeek: season.roundsPerWeek,
+      matchFormat: season.matchFormat,
+      rosterMin: season.rosterMin,
+      rosterMax: season.rosterMax,
+      subsAllowed: season.subsAllowed,
+      subApprovalRequired: season.subApprovalRequired,
     },
   };
 }

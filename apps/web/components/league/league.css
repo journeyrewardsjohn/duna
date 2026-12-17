@@ -219,5 +219,438 @@
       font-variant-numeric: tabular-nums;
       font-weight: 600;
     }
+
+    /* ---------- The season page (clubs/[slug]/leagues/[seasonSlug]) ---------- */
+
+    .lgw--season {
+      gap: var(--td-space-5);
+      padding-block-start: var(--td-space-4);
+    }
+
+    .lgw-crumb {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-crumb a {
+      color: inherit;
+    }
+
+    .lgw-hero {
+      display: grid;
+      gap: var(--td-space-6);
+      align-items: end;
+      padding: clamp(24px, 5vw, 56px);
+      color: var(--td-on-sf);
+
+      @media (min-width: 900px) {
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+        min-height: 22rem;
+      }
+    }
+
+    .lgw-hero__words {
+      display: grid;
+      gap: var(--td-space-4);
+      justify-items: start;
+      min-width: 0;
+    }
+
+    .lgw-hero__title {
+      margin: 0;
+      color: var(--td-on-sf);
+      text-wrap: balance;
+    }
+
+    .lgw-hero__lead {
+      max-width: 40rem;
+      margin: 0;
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-lead);
+      text-wrap: pretty;
+    }
+
+    .lgw-hero__facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lgw-hero__facts li {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      padding: var(--td-space-2) var(--td-space-3);
+      border: 1px solid color-mix(in srgb, var(--td-on-sf) 32%, transparent);
+      border-radius: var(--td-radius-pill);
+      color: var(--td-on-sf);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lgw-hero__count {
+      min-width: 0;
+    }
+
+    .lgw-count {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .lgw-count p {
+      margin: 0;
+    }
+
+    .lgw-count__label {
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-count__digits {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--td-space-2);
+    }
+
+    .lgw-count__unit {
+      display: grid;
+      justify-items: center;
+      gap: var(--td-space-1);
+      padding-block: var(--td-space-3);
+      border-radius: var(--td-radius-field);
+      background: color-mix(in srgb, var(--td-on-sf) 12%, transparent);
+    }
+
+    .lgw-count__num {
+      color: var(--td-on-sf);
+      font: var(--td-type-figure);
+      font-family: var(--td-font-numeric);
+      font-weight: 600;
+    }
+
+    .lgw-count__word,
+    .lgw-count__at {
+      color: var(--td-on-sf-muted);
+      font: var(--td-type-micro);
+    }
+
+    .lgw-count__word {
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .lgw-count__done {
+      color: var(--td-on-sf);
+      font: var(--td-type-body);
+    }
+
+    .lgw--season .lgw-columns {
+      @media (min-width: 1024px) {
+        grid-template-columns: minmax(0, 1fr) 24rem;
+      }
+    }
+
+    /* In season, with no join rail: the schedule and table take the width. */
+    .lgw--season .lgw-columns:not(:has(> .lgw-rail)) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lgw--season .lgw-rail {
+      gap: var(--td-space-3);
+      padding: var(--td-space-6);
+      border-radius: var(--td-radius-card);
+      box-shadow: var(--td-shadow-xs);
+
+      @media (min-width: 1024px) {
+        grid-column: 2;
+        grid-row: 1;
+      }
+    }
+
+    .lgw--season .lgw-main {
+      gap: var(--td-space-12);
+
+      @media (min-width: 1024px) {
+        grid-column: 1;
+        grid-row: 1;
+      }
+    }
+
+    .lgw-price {
+      display: grid;
+      gap: var(--td-space-1);
+      padding-block-end: var(--td-space-3);
+      border-block-end: 1px solid var(--td-line);
+    }
+
+    .lgw-price p {
+      margin: 0;
+    }
+
+    .lgw-price__figure {
+      color: var(--td-text);
+      font: var(--td-type-figure-xl);
+      font-family: var(--td-font-numeric);
+      font-weight: 600;
+    }
+
+    .lgw-price__basis {
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+    }
+
+    .lgw-price__night {
+      color: var(--td-text);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-price__night .td-num {
+      font-weight: 600;
+    }
+
+    .lgw-rail__spots,
+    .lgw-rail__deadline {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-glance {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--td-space-3);
+
+      @media (min-width: 760px) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .lgw-tile {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-1);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-card);
+      color: var(--td-text);
+    }
+
+    .lgw-tile p {
+      margin: 0;
+    }
+
+    .lgw-tile > .td-icon,
+    .lgw-tile > svg {
+      margin-block-end: var(--td-space-2);
+      color: var(--td-text-2);
+    }
+
+    .lgw-tile__big {
+      font: var(--td-type-heading-18);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lgw-tile__small {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-divisions {
+      display: grid;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lgw-division {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .lgw-division__head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+      font: var(--td-type-body);
+    }
+
+    .lgw-division__name {
+      font-weight: 600;
+    }
+
+    .lgw-division__line {
+      color: var(--td-text-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lgw-meter {
+      display: grid;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      gap: var(--td-space-1);
+    }
+
+    .lgw-meter__slot {
+      height: 10px;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-sunken);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+
+      &[data-taken] {
+        background: var(--td-text);
+        box-shadow: none;
+      }
+    }
+
+    .lgw-entered {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lgw-entered li {
+      padding: var(--td-space-1) var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-pill);
+      color: var(--td-text);
+      font: var(--td-type-meta);
+    }
+
+    .lgw-timeline {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .lgw-step {
+      position: relative;
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr);
+      gap: var(--td-space-4);
+      padding-block-end: var(--td-space-5);
+
+      &:not(:last-child)::before {
+        position: absolute;
+        inset-block: 28px 4px;
+        inset-inline-start: 11px;
+        width: 2px;
+        border-radius: 1px;
+        background: var(--td-line);
+        content: "";
+      }
+
+      &[data-state="done"]::before {
+        background: var(--td-text);
+      }
+    }
+
+    .lgw-step__dot {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--td-line-strong);
+      border-radius: 50%;
+      background: var(--td-surface);
+      color: var(--td-text-inverse);
+    }
+
+    .lgw-step[data-state="done"] .lgw-step__dot {
+      border-color: var(--td-text);
+      background: var(--td-text);
+    }
+
+    .lgw-step[data-state="now"] .lgw-step__dot {
+      border-color: var(--td-text);
+      box-shadow:
+        inset 0 0 0 4px var(--td-surface),
+        inset 0 0 0 12px var(--td-text);
+    }
+
+    .lgw-step__words p {
+      margin: 0;
+    }
+
+    .lgw-step__title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2);
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+    }
+
+    .lgw-step[data-state="next"] .lgw-step__title {
+      color: var(--td-text-2);
+    }
+
+    .lgw-step__now {
+      padding: 2px var(--td-space-2);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-positive-wash);
+      color: var(--td-positive);
+      font: var(--td-type-micro);
+    }
+
+    .lgw-step__detail {
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+    }
+
+    .lgw-faq {
+      display: grid;
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .lgw-faq__item {
+      border-block-end: 1px solid var(--td-line);
+    }
+
+    .lgw-faq__item summary {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--td-space-4);
+      min-height: 48px;
+      align-items: center;
+      padding-block: var(--td-space-3);
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+      cursor: pointer;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      &::after {
+        color: var(--td-text-2);
+        content: "+";
+        font: var(--td-type-heading-20);
+      }
+    }
+
+    .lgw-faq__item[open] summary::after {
+      content: "–";
+    }
+
+    .lgw-faq__item p {
+      max-width: 44rem;
+      margin: 0 0 var(--td-space-4);
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+    }
   }
 }
