@@ -194,6 +194,8 @@ describe("Tideline stylesheet rules", () => {
         // the pool row's warm (once).
         "td-updating-line",
         "td-warm",
+        // Find: the panel's content Rises once each time it moves to a field.
+        "td-find-pane",
         // The outcome moment (once each; the ring fills forwards only).
         "td-outcome-line",
         "td-outcome-crest",

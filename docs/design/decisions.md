@@ -272,6 +272,23 @@ everyday UI. Celebrations are the exception the owner asked for:
   it only from the HQ origin and its parent frame, and re-reads the page.
   Pages may be framed by HQ only while viewing as someone.
 
+## Search (17 December)
+
+- **The homepage search must be world class.** On the prototype's Where / When /
+  What the owner said it "doesn't do anything special", asked what Where looks
+  like as you type and where existing clubs and locations are, called the "use
+  my location" placement terrible and the When control "the worst calendar
+  component". Direction: "Take more inspiration from Journey Waypoint design
+  system to borrow concepts, but make them more the colors and styles of
+  Tideline then update the tideline design system with them."
+- Built as the Tideline `find` family, specified in
+  [`tideline-find.md`](tideline-find.md): one bar with one gliding panel, a
+  grouped typeahead with clubs, courts and places and their supply, Near me as
+  the first row (asked only when chosen), quick picks plus a two-month range
+  calendar with a preview band and busyness marks, and What as tiles.
+- **Default (unconfirmed):** the search button is Night Court, not Solar, because
+  Solar is for live states only; Solar marks "Playing now" in the list.
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup

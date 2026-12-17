@@ -1,0 +1,706 @@
+/* Tideline Find: FindBar, SuggestList, RangeCalendar, ChoiceTiles. Spec: docs/design/tideline-find.md. */
+@layer tideline {
+  .td {
+    /* ---------- FindBar ---------- */
+
+    .td-find {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+      align-items: center;
+      width: 100%;
+      max-width: 920px;
+      padding: var(--td-space-1) calc(var(--td-space-1) + 2px);
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface);
+      color: var(--td-text);
+      box-shadow: var(--td-shadow-floating);
+      transition: background var(--td-duration-base) var(--td-ease-ui);
+
+      &[data-open] {
+        background: var(--td-surface-sunken);
+      }
+    }
+
+    .td-find__marker {
+      position: absolute;
+      top: calc(var(--td-space-1) + 2px);
+      bottom: calc(var(--td-space-1) + 2px);
+      left: 0;
+      width: 0;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface);
+      box-shadow: var(--td-shadow-raised);
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        left var(--td-duration-cross) var(--td-ease-cross),
+        width var(--td-duration-cross) var(--td-ease-cross),
+        opacity var(--td-duration-base) var(--td-ease-ui);
+    }
+
+    .td-find[data-open] .td-find__marker {
+      opacity: 1;
+    }
+
+    .td-find__field {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      align-content: center;
+      gap: 2px;
+      min-width: 0;
+      height: var(--td-space-16);
+      margin: 0;
+      padding: 0 var(--td-space-6);
+      border: 0;
+      border-radius: var(--td-radius-pill);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background var(--td-duration-hover) var(--td-ease-ui);
+
+      & + &::before {
+        position: absolute;
+        top: 26%;
+        bottom: 26%;
+        left: 0;
+        width: 1px;
+        background: var(--td-line);
+        content: "";
+        transition: opacity var(--td-duration-base) var(--td-ease-ui);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus-color);
+        outline-offset: -2px;
+      }
+    }
+
+    .td-find:not([data-open]) .td-find__field:hover {
+      background: var(--td-surface-subtle);
+    }
+
+    .td-find[data-open] .td-find__field::before,
+    .td-find__field:hover::before,
+    .td-find__field:hover + .td-find__field::before {
+      opacity: 0;
+    }
+
+    .td-find__label {
+      color: var(--td-text-2);
+      font: 600 11px/1 var(--td-font-mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .td-find__value,
+    .td-find__input {
+      overflow: hidden;
+      font: 600 17px/1.3 var(--td-font-ui);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .td-find__value[data-empty] {
+      color: var(--td-text-3);
+      font-weight: 500;
+    }
+
+    .td-find__input {
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--td-text);
+      cursor: text;
+
+      &::placeholder {
+        color: var(--td-text-3);
+        font-weight: 500;
+        opacity: 1;
+      }
+
+      &:focus-visible {
+        outline: none;
+      }
+    }
+
+    .td-find__field:has(.td-find__input:focus-visible) {
+      outline: 2px solid var(--td-focus-color);
+      outline-offset: -2px;
+    }
+
+    .td-find__go {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      justify-content: center;
+      min-width: var(--td-space-16);
+      height: calc(var(--td-space-12) + var(--td-space-3));
+      padding: 0 var(--td-space-5);
+      border: 0;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-action);
+      color: var(--td-on-action);
+      font: 600 16px/1 var(--td-font-ui);
+      cursor: pointer;
+      transition: background var(--td-duration-hover) var(--td-ease-ui);
+
+      &:hover {
+        background: var(--td-action-hover);
+      }
+    }
+
+    .td-find__count {
+      color: var(--td-on-action);
+      opacity: 0.72;
+      font: 500 13px/1 var(--td-font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .td-find__panel {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      padding: 0;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      border: 0;
+      border-radius: var(--td-radius-panel);
+      background: var(--td-surface-raised);
+      color: var(--td-text);
+      box-shadow: var(--td-shadow-floating);
+      interpolate-size: allow-keywords;
+      transition:
+        left var(--td-duration-cross) var(--td-ease-cross),
+        width var(--td-duration-cross) var(--td-ease-cross),
+        height var(--td-duration-cross) var(--td-ease-cross),
+        opacity var(--td-duration-base) linear,
+        translate var(--td-duration-cross) var(--td-ease-cross);
+
+      @starting-style {
+        opacity: 0;
+        translate: 0 -8px;
+      }
+
+      &[data-side="up"] {
+        @starting-style {
+          translate: 0 8px;
+        }
+      }
+    }
+
+    .td-find__pane {
+      animation: td-find-pane var(--td-duration-base) var(--td-ease-rise);
+    }
+
+    @keyframes td-find-pane {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+    }
+
+    /* Phones: one pill, one sheet of stacked cards */
+    .td-find--phone {
+      display: block;
+      max-width: none;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    .td-find__pill {
+      display: flex;
+      gap: var(--td-space-3);
+      align-items: center;
+      width: 100%;
+      min-height: calc(var(--td-space-16) + var(--td-space-1));
+      padding: var(--td-space-2) var(--td-space-2) var(--td-space-2)
+        var(--td-space-5);
+      border: 0;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface);
+      color: var(--td-text);
+      text-align: left;
+      box-shadow: var(--td-shadow-floating);
+      cursor: pointer;
+    }
+
+    .td-find__pilltext {
+      display: grid;
+      flex: 1;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .td-find__pilltitle {
+      font: 600 16px/1.25 var(--td-font-ui);
+    }
+
+    .td-find__pillsum {
+      overflow: hidden;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .td-find__go--round {
+      width: var(--td-space-12);
+      min-width: 0;
+      height: var(--td-space-12);
+      padding: 0;
+    }
+
+    .td-find__sheet {
+      max-height: 100dvh;
+      background: var(--td-ground);
+    }
+
+    .td-find__cards {
+      display: grid;
+      gap: var(--td-space-2);
+      overflow: auto;
+    }
+
+    .td-find__card {
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: var(--td-shadow-sm);
+
+      &[data-open] {
+        padding-bottom: var(--td-space-2);
+      }
+    }
+
+    .td-find__cardrow {
+      display: flex;
+      gap: var(--td-space-3);
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: var(--td-space-16);
+      padding: 0 var(--td-space-5);
+      border: 0;
+      background: none;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
+
+      & .td-find__value {
+        max-width: 62%;
+        font-size: 16px;
+      }
+    }
+
+    .td-find__cardtitle {
+      margin: 0;
+      padding: var(--td-space-5) var(--td-space-5) var(--td-space-1);
+      font: var(--td-type-heading-24);
+    }
+
+    .td-find__sheetinput {
+      display: flex;
+      gap: var(--td-space-3);
+      align-items: center;
+      height: calc(var(--td-space-12) + var(--td-space-1));
+      margin: var(--td-space-3) var(--td-space-4) var(--td-space-1);
+      padding: 0 var(--td-space-4);
+      border-radius: var(--td-radius-field);
+      box-shadow: inset 0 0 0 1.5px var(--td-text);
+
+      & input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        background: none;
+        color: var(--td-text);
+        font: 550 16px/1 var(--td-font-ui);
+
+        &:focus-visible {
+          outline: none;
+        }
+      }
+    }
+
+    .td-find__sheetfoot {
+      padding-top: var(--td-space-2);
+    }
+
+    /* ---------- SuggestList ---------- */
+
+    .td-suggest {
+      padding: var(--td-space-2);
+    }
+
+    .td-suggest__label {
+      margin: 0;
+      padding: var(--td-space-3) var(--td-space-3) var(--td-space-2);
+      color: var(--td-text-2);
+      font: 600 11px/1 var(--td-font-mono);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .td-suggest__option {
+      display: grid;
+      grid-template-columns: var(--td-size-target) minmax(0, 1fr) auto;
+      gap: var(--td-space-3);
+      align-items: center;
+      min-height: calc(var(--td-space-12) + var(--td-space-3));
+      padding: var(--td-space-2) var(--td-space-3);
+      border-radius: var(--td-radius-xl);
+      cursor: pointer;
+
+      &:hover,
+      &[data-active] {
+        background: var(--td-surface-subtle);
+      }
+
+      &[data-active] {
+        box-shadow: inset 0 0 0 1.5px var(--td-text);
+      }
+    }
+
+    .td-suggest__mark {
+      display: grid;
+      place-items: center;
+      width: var(--td-space-12);
+      height: var(--td-space-12);
+      border-radius: var(--td-radius-lg);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      color: var(--td-text);
+    }
+
+    .td-suggest__mark--club {
+      background: var(--td-energy);
+      box-shadow: none;
+      color: var(--td-on-energy);
+      font: 500 15px/1 var(--td-font-brand);
+      letter-spacing: -0.015em;
+    }
+
+    .td-suggest__text {
+      display: grid;
+      min-width: 0;
+    }
+
+    .td-suggest__title,
+    .td-suggest__detail {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .td-suggest__title {
+      font: 600 16px/1.3 var(--td-font-ui);
+
+      & mark {
+        background: none;
+        color: inherit;
+        font-weight: 800;
+        text-decoration: underline 2px var(--td-sun-ink);
+        text-underline-offset: 3px;
+      }
+    }
+
+    .td-suggest__detail {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-suggest__meta {
+      display: grid;
+      justify-items: end;
+      gap: 2px;
+      color: var(--td-text-2);
+      font: 500 12px/1.3 var(--td-font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .td-suggest__live {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      color: var(--td-text);
+      font-weight: 600;
+
+      &::before {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--td-live);
+        content: "";
+      }
+    }
+
+    .td-suggest__empty {
+      margin: var(--td-space-2);
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-2xl);
+      background: var(--td-surface-subtle);
+    }
+
+    /* ---------- RangeCalendar ---------- */
+
+    .td-rangecal {
+      position: relative;
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .td-rangecal__nav {
+      position: absolute;
+      inset: 0 0 auto;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+
+      & > * {
+        pointer-events: auto;
+      }
+    }
+
+    .td-rangecal__months {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: var(--td-space-8);
+    }
+
+    .td-rangecal__title {
+      margin: 0 0 var(--td-space-3);
+      font: 650 15.5px/var(--td-control) var(--td-font-ui);
+      text-align: center;
+    }
+
+    .td-rangecal__weekdays,
+    .td-rangecal__grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    .td-rangecal__weekdays span {
+      padding: var(--td-space-1) 0 var(--td-space-2);
+      color: var(--td-text-3);
+      font: 600 11px/1 var(--td-font-mono);
+      text-align: center;
+    }
+
+    .td-rangecal__day {
+      position: relative;
+      display: grid;
+      place-items: center;
+      height: var(--td-size-target);
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--td-text);
+      cursor: pointer;
+
+      &::before {
+        position: absolute;
+        inset: 2px 0;
+        content: "";
+      }
+
+      &[data-place="middle"]::before {
+        background: color-mix(in srgb, var(--td-energy) 45%, transparent);
+      }
+
+      &[data-place="start"]::before {
+        left: 50%;
+        background: color-mix(in srgb, var(--td-energy) 45%, transparent);
+      }
+
+      &[data-place="end"]::before {
+        right: 50%;
+        background: color-mix(in srgb, var(--td-energy) 45%, transparent);
+      }
+
+      &[data-preview][data-place]::before {
+        opacity: 0.6;
+      }
+
+      &:disabled {
+        color: var(--td-text-disabled);
+        cursor: default;
+      }
+
+      &:focus-visible {
+        outline: none;
+      }
+
+      &:focus-visible .td-rangecal__num {
+        outline: 2px solid var(--td-focus-color);
+        outline-offset: 1px;
+      }
+    }
+
+    .td-rangecal__num {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      align-content: center;
+      gap: 2px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      font: 550 15px/1 var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+      transition:
+        background var(--td-duration-hover) var(--td-ease-ui),
+        color var(--td-duration-hover) var(--td-ease-ui);
+    }
+
+    .td-rangecal__day:hover:not(:disabled) .td-rangecal__num {
+      box-shadow: inset 0 0 0 1.5px var(--td-text);
+    }
+
+    .td-rangecal__day[data-today] .td-rangecal__num {
+      font-weight: 800;
+      text-decoration: underline 2px;
+      text-underline-offset: 3px;
+    }
+
+    .td-rangecal__day:is(
+        [data-place="start"],
+        [data-place="end"],
+        [data-place="single"]
+      )
+      .td-rangecal__num {
+      background: var(--td-action);
+      color: var(--td-on-action);
+    }
+
+    .td-rangecal__marks {
+      display: inline-flex;
+      gap: 2px;
+      height: 3px;
+
+      & i {
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: var(--td-brand-hardwood);
+      }
+    }
+
+    .td-rangecal__day:is(
+        [data-place="start"],
+        [data-place="end"],
+        [data-place="single"]
+      )
+      .td-rangecal__marks
+      i {
+      background: var(--td-sun);
+    }
+
+    .td-rangecal__key {
+      display: flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      margin: 0;
+      color: var(--td-text-2);
+      font: 500 11.5px/1 var(--td-font-mono);
+    }
+
+    /* ---------- ChoiceTiles ---------- */
+
+    .td-tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: var(--td-space-2);
+    }
+
+    .td-tiles__tile {
+      position: relative;
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-2);
+      min-height: 112px;
+      padding: var(--td-space-4);
+      border: 0;
+      border-radius: var(--td-radius-2xl);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      color: var(--td-text);
+      text-align: left;
+      cursor: pointer;
+      transition:
+        box-shadow var(--td-duration-hover) var(--td-ease-ui),
+        background var(--td-duration-hover) var(--td-ease-ui);
+
+      &:hover {
+        box-shadow: inset 0 0 0 1px var(--td-text);
+      }
+
+      &[aria-pressed="true"] {
+        background: var(--td-surface-subtle);
+        box-shadow: inset 0 0 0 2px var(--td-text);
+      }
+    }
+
+    .td-tiles__label {
+      font: 650 15.5px/1.2 var(--td-font-ui);
+    }
+
+    .td-tiles__meta {
+      color: var(--td-text-2);
+      font: 500 12px/1.2 var(--td-font-mono);
+    }
+
+    .td-tiles__check {
+      position: absolute;
+      top: var(--td-space-3);
+      right: var(--td-space-3);
+      display: none;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--td-action);
+      color: var(--td-on-action);
+    }
+
+    .td-tiles__tile[aria-pressed="true"] .td-tiles__check {
+      display: grid;
+    }
+
+    @media (max-width: 760px) {
+      .td-rangecal__months {
+        grid-auto-flow: row;
+        gap: var(--td-space-5);
+      }
+
+      .td-rangecal__nav {
+        display: none;
+      }
+
+      .td-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .td-find__marker,
+      .td-find__panel {
+        transition: opacity var(--td-duration-fade-reduced) linear;
+      }
+
+      .td-find__pane {
+        animation: none;
+      }
+    }
+  }
+}

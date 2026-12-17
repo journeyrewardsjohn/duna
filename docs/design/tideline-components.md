@@ -81,7 +81,8 @@ Families today, in cascade order: `base` (the `Tideline` scope, fonts,
 `calendar` (with `date-utils.ts`), `time` (DayStrip, TimeSlotGrid),
 `avatar`, `add-players`, `search`, `surfaces`, `progress` (with Stepper),
 `loaders` (with TopProgress and LoadingBoundary), `command-palette`,
-`booking`. `interactions` holds the hooks and has no stylesheet.
+`booking`, `find` (FindBar, SuggestList, RangeCalendar, ChoiceTiles: see
+[`tideline-find.md`](tideline-find.md)). `interactions` holds the hooks and has no stylesheet.
 The interaction kit adds `motion`, `confirm`, `states` and `form` (and extends `interactions`, `loaders`, `toast`): see [`interaction-kit.md`](interaction-kit.md).
 `score` (NetScore, RatingRing) and `identity` (ClubMark, ClubLockup,
 MembershipCard and its pass, the Wallet: see [`wallet.md`](wallet.md)) render

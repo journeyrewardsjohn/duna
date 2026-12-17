@@ -182,7 +182,8 @@ always visible), its live count ("14 games and sessions match"), and Search. Und
 photograph with the Duna Rating concept card floating at bottom right. On phones the photo moves under the
 search so the first screen is title, promise and search; the thumb bar appears after 420 px of scroll.
 
-WherePicker behaviour (desktop popover, phone full-screen sheet):
+How the search looks and moves (one bar, one gliding panel, the range calendar, What tiles) is
+[`tideline-find.md`](tideline-find.md). WherePicker behaviour (desktop popover, phone full-screen sheet):
 
 1. Empty input shows: Near me (asks for location once; on refusal, says so and keeps the field), Anywhere,
    up to three Recent places, three Popular on Duna places.
