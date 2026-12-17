@@ -288,6 +288,12 @@ everyday UI. Celebrations are the exception the owner asked for:
   calendar with a preview band and busyness marks, and What as tiles.
 - **Default (unconfirmed):** the search button is Night Court, not Solar, because
   Solar is for live states only; Solar marks "Playing now" in the list.
+- Same day: "The icons are taking up too much space here too." What tiles are
+  one compact row (20px icon inline, label, supply), two per row. "The search
+  bar should likely move to the hero as you scroll down": on the homepage the
+  bar docks into the site header once the next section reaches it, and the
+  header keeps the live audience switch ("I like our current top"), with I
+  coach added beside I play and I run a club in the prototype (unconfirmed).
 
 ## HQ
 

@@ -91,7 +91,9 @@ busyness, Solar only for "Playing now", Geist and Geist Mono, Jost for monograms
 ## What
 
 Six tiles (Open games, Clinics and training, Leagues, Tournaments, Court time,
-Coaches) with a 24px icon, the label and live supply. A chosen tile takes a 2px
+Coaches), two to a row on desktop and one per row on phones. Each tile is one
+compact row, 56px tall: a 20px icon inline, the label and live supply (owner,
+17 December: the icons must not take up the tile). A chosen tile takes a 2px
 ink ring, a Salt wash and a check. Then Surface (Any, Sand, Indoor, Grass) and
 Level by Duna Rating range as chips. None chosen means everything.
 

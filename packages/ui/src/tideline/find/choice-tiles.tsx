@@ -23,8 +23,9 @@ export interface ChoiceTilesProps {
 
 /**
  * Several kinds at once (What: open games, clinics, leagues…): toggle tiles
- * with an icon, a label and live supply. Each tile is a toggle button; a
- * chosen tile takes a 2px ink ring and a check. None chosen means all.
+ * in one compact row each: a 20px icon, the label and live supply. Each tile
+ * is a toggle button; a chosen tile takes a 2px ink ring and a check. None
+ * chosen means all.
  */
 export function ChoiceTiles({
   label,
@@ -49,7 +50,7 @@ export function ChoiceTiles({
             }
             type="button"
           >
-            <Icon name={tile.icon} size="nav" />
+            <Icon name={tile.icon} size="control" />
             <span className="td-tiles__label">{tile.label}</span>
             {tile.meta ? (
               <span className="td-tiles__meta">{tile.meta}</span>
