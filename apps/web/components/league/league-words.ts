@@ -37,11 +37,29 @@ const weekdays = [
   "Saturdays",
 ];
 
+/** "6:30–9:30 PM" from a night's 24-hour wall times. */
+export function nightTimes(night: {
+  readonly startsAt: string;
+  readonly endsAt: string;
+}): string {
+  const label = (time: string) => {
+    const [hour, minute] = time.split(":").map(Number);
+    const twelve = ((hour! + 11) % 12) + 1;
+    return {
+      text: minute ? `${twelve}:${time.slice(3)}` : `${twelve}`,
+      half: hour! >= 12 ? "PM" : "AM",
+    };
+  };
+  const from = label(night.startsAt);
+  const to = label(night.endsAt);
+  return from.half === to.half
+    ? `${from.text}–${to.text} ${to.half}`
+    : `${from.text} ${from.half}–${to.text} ${to.half}`;
+}
+
 export function nightsLine(nights: LeagueSeasonSummary["nights"]) {
   return nights
-    .map(
-      (night) => `${weekdays[night.weekday]} ${night.startsAt}–${night.endsAt}`,
-    )
+    .map((night) => `${weekdays[night.weekday]} ${nightTimes(night)}`)
     .join(", ");
 }
 

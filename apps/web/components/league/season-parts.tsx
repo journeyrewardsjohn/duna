@@ -20,7 +20,7 @@ export function SeasonFacts({ season }: { readonly season: Season }) {
   return (
     <dl className="lgw-facts">
       <dt>When</dt>
-      <dd>{`${nightsLine(season.nights)}, ${season.weeks} weeks from ${dateLine(season.startsOn)}`}</dd>
+      <dd>{`${nightsLine(season.nights)}, ${season.weeks} ${season.weeks === 1 ? "week" : "weeks"} from ${dateLine(season.startsOn)}`}</dd>
       {season.courts.length > 0 ? (
         <>
           <dt>Courts</dt>

@@ -30,6 +30,7 @@ import {
   newJoinCode,
   notFound,
   preconditionFailed,
+  registrationWindow,
 } from "./shared";
 import { loadSeasonGraph, type SeasonRow } from "./store";
 import { activePersonIds, divisionIsFull } from "./teams";
@@ -87,8 +88,7 @@ export async function joinSeason(input: JoinInput): Promise<JoinResult> {
   if (activePersonIds(graph).has(input.actor.personId)) {
     conflict("You are already in this season.");
   }
-  const open = season.status === "registration-open";
-  const waitlistOnly = season.status === "registration-closed";
+  const { open, waitlistOnly } = registrationWindow(season, input.now);
   if (input.mode === "sub") {
     if (!season.subsAllowed)
       preconditionFailed("This season does not take subs.");

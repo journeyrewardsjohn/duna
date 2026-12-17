@@ -150,3 +150,29 @@ export function localDateOf(at: Date, timeZone: string): string {
     day: "2-digit",
   }).format(at);
 }
+
+/**
+ * Whether a season takes entries as places or on the waitlist right now.
+ * A passed registration deadline behaves exactly like the club closing
+ * registration by hand: the season's status does not change, new entries go
+ * on the waitlist, and the club still publishes the schedule when it is
+ * ready. No new state, so the join paths need no new branch.
+ */
+export function registrationWindow(
+  season: {
+    readonly status: string;
+    readonly registrationClosesAt: Date | null;
+  },
+  now: Date,
+): { readonly open: boolean; readonly waitlistOnly: boolean } {
+  const passed =
+    season.registrationClosesAt !== null &&
+    now.getTime() >= season.registrationClosesAt.getTime();
+  const open = season.status === "registration-open" && !passed;
+  return {
+    open,
+    waitlistOnly:
+      season.status === "registration-closed" ||
+      (season.status === "registration-open" && passed),
+  };
+}
