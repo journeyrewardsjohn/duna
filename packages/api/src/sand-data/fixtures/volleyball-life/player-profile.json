@@ -1,0 +1,44 @@
+{
+  "id": 5520,
+  "name": "Target Player",
+  "firstName": "Target",
+  "lastName": "Player",
+  "city": "Charlotte",
+  "state": "NC",
+  "male": true,
+  "tournaments": [
+    {
+      "sanctioningBodyId": "AVPA",
+      "date": "2019-05-03T07:00:00Z",
+      "id": 291,
+      "tdId": 1531,
+      "tournament": "Sample Open",
+      "division": "Mens Open",
+      "finish": 9,
+      "teamId": 9148,
+      "partners": [{ "id": 5521, "name": "Partner Player" }]
+    },
+    {
+      "sanctioningBodyId": null,
+      "date": "2026-12-05T00:00:00Z",
+      "id": 9100,
+      "tdId": 9001,
+      "tournament": "Sample Winter Classic",
+      "division": "Mens Open",
+      "finish": 1,
+      "teamId": 1001,
+      "partners": [{ "id": 5521, "name": "Partner Player" }]
+    },
+    {
+      "sanctioningBodyId": null,
+      "date": "2024-10-05T00:00:00Z",
+      "id": 21463,
+      "tdId": 9002,
+      "tournament": "Sample Championships",
+      "division": "Mens Open",
+      "finish": 5,
+      "teamId": 7777,
+      "partners": [{ "id": 5521, "name": "Partner Player" }]
+    }
+  ]
+}

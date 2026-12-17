@@ -204,6 +204,7 @@ async function scrapeJsonThroughFirecrawl<T>(
   options: {
     readonly timeoutMs?: number;
     readonly maxAgeMs?: number;
+    readonly headers?: Readonly<Record<string, string>>;
   },
 ): Promise<T> {
   const document = await withRetry(source, control, () =>
@@ -232,6 +233,8 @@ export interface HtmlScrapeOptions {
   readonly proxy?: ScrapeOptions["proxy"];
   readonly maxAgeMs?: number;
   readonly includeRawHtml?: boolean;
+  /** Headers Firecrawl should send to the origin, for example a browser User-Agent. */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export function firecrawlScrapeOptions(
@@ -253,6 +256,9 @@ export function firecrawlScrapeOptions(
     blockAds: true,
     removeBase64Images: true,
     location: { country: "US", languages: ["en-US"] },
+    ...(options.headers && Object.keys(options.headers).length > 0
+      ? { headers: { ...options.headers } }
+      : {}),
     ...(options.waitForSelector
       ? {
           actions: [
@@ -416,23 +422,7 @@ export async function scrapeJson<T>(
   const control = await assertScraperEnabled(source);
   const supportsFirecrawl =
     options.body === undefined && options.method !== "POST";
-  if (
-    supportsFirecrawl &&
-    !options.preferNative &&
-    resolvedScrapeEngine(source, control) === "firecrawl"
-  ) {
-    try {
-      return await scrapeJsonThroughFirecrawl<T>(source, url, control, options);
-    } catch (error) {
-      throw new SandDataUpstreamError(
-        source,
-        "unavailable",
-        errorMessage(source, error),
-      );
-    }
-  }
-
-  try {
+  const nativeJson = async (): Promise<T> => {
     const value = await withRetry(source, control, async () => {
       const controller = new AbortController();
       const timer = setTimeout(
@@ -462,10 +452,35 @@ export async function scrapeJson<T>(
     });
     await recordNativeTransportSuccess({ control }).catch(() => undefined);
     return value;
+  };
+
+  if (
+    supportsFirecrawl &&
+    !options.preferNative &&
+    resolvedScrapeEngine(source, control) === "firecrawl"
+  ) {
+    try {
+      return await scrapeJsonThroughFirecrawl<T>(source, url, control, options);
+    } catch (firecrawlError) {
+      // Firecrawl is the learned default after native failures, but it can be
+      // blocked too. A direct request with the caller's headers is the
+      // recovery probe, and its success also clears the failure streak.
+      try {
+        return await nativeJson();
+      } catch (nativeError) {
+        throw new SandDataUpstreamError(
+          source,
+          "unavailable",
+          `${errorMessage(source, nativeError)} Firecrawl: ${errorMessage(source, firecrawlError)}`,
+        );
+      }
+    }
+  }
+
+  try {
+    return await nativeJson();
   } catch (error) {
-    const supportsFirecrawlFallback =
-      supportsFirecrawl && Boolean(firecrawlKey());
-    if (supportsFirecrawlFallback) {
+    if (supportsFirecrawl && firecrawlKey()) {
       try {
         const value = await scrapeJsonThroughFirecrawl<T>(
           source,

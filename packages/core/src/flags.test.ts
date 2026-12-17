@@ -22,6 +22,8 @@ describe("feature flag registry", () => {
         "live.notices",
         "pay.embeddedOnboarding",
         "pay.nativeCheckout",
+        "sandData.autoApprove",
+        "sandData.autoLink",
         "team.contractorPayouts",
         "training.describeDrill",
         "training.scene3d",

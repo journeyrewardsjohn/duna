@@ -199,6 +199,66 @@ describe("sand data scrape engine routing", () => {
     expect(firecrawlScrapeMock).toHaveBeenCalledOnce();
   });
 
+  it("sends the caller's browser headers to Firecrawl on a JSON fallback", async () => {
+    vi.useFakeTimers();
+    process.env.FIRECRAWL_API_KEY = "configured-in-production";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 404 }),
+    );
+    firecrawlScrapeMock.mockResolvedValue({
+      rawHtml: '{"id":5520}',
+      metadata: { statusCode: 200 },
+    });
+
+    const request = scrapeJson(
+      "volleyball-life",
+      "https://example.com/p/5520",
+      {
+        headers: { "User-Agent": "Mozilla/5.0 Chrome/131" },
+      },
+    );
+    await vi.runAllTimersAsync();
+
+    await expect(request).resolves.toEqual({ id: 5520 });
+    expect(firecrawlScrapeMock).toHaveBeenCalledWith(
+      "https://example.com/p/5520",
+      expect.objectContaining({
+        headers: { "User-Agent": "Mozilla/5.0 Chrome/131" },
+      }),
+    );
+  });
+
+  it("recovers natively when the Firecrawl-first path fails", async () => {
+    vi.useFakeTimers();
+    process.env.FIRECRAWL_API_KEY = "configured-in-production";
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ id: 1 }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    firecrawlScrapeMock.mockResolvedValue({
+      rawHtml: "",
+      metadata: { statusCode: 404 },
+    });
+
+    // avp-league renders through Firecrawl first by default.
+    const request = scrapeJson("avp-league", "https://example.com/feed.json", {
+      headers: { "User-Agent": "Mozilla/5.0 Chrome/131" },
+    });
+    await vi.runAllTimersAsync();
+
+    await expect(request).resolves.toEqual({ id: 1 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://example.com/feed.json",
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          "User-Agent": "Mozilla/5.0 Chrome/131",
+        }),
+      }),
+    );
+  });
+
   it("builds a rendered Firecrawl request with valid change tracking", () => {
     const control: ScraperControl = {
       source: "avp-league",

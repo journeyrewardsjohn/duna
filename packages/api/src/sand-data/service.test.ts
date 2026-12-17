@@ -625,6 +625,7 @@ describe("source identity inference", () => {
         isProfessional: true,
       }),
     ).toBe(true);
+    // A ranking row never attaches itself to a real user's claimed account.
     expect(
       shouldAutoLinkProfessionalSource({
         source: "volleyball-world",
@@ -635,7 +636,75 @@ describe("source identity inference", () => {
         tied: false,
         isProfessional: true,
       }),
+    ).toBe(false);
+    expect(
+      shouldAutoLinkProfessionalSource({
+        source: "volleyball-world",
+        externalName: "Crabb, Taylor",
+        candidateName: "Taylor Crabb",
+        candidateClaimStatus: "claim-pending",
+        scoreBps: 9_500,
+        tied: false,
+        isProfessional: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldAutoLinkProfessionalSource({
+        source: "volleyball-world",
+        externalName: "Crabb, Taylor",
+        candidateName: "Taylor Crabb",
+        candidateClaimStatus: "unclaimed",
+        scoreBps: 9_500,
+        tied: false,
+        isProfessional: true,
+      }),
     ).toBe(true);
+    // The exact-name check applies to Volleyball World too.
+    expect(
+      shouldAutoLinkProfessionalSource({
+        source: "volleyball-world",
+        externalName: "Taylor Crabb Jr",
+        candidateName: "Taylor Crabb",
+        candidateClaimStatus: "unclaimed",
+        scoreBps: 9_500,
+        tied: false,
+        isProfessional: true,
+      }),
+    ).toBe(false);
+    // Spelling across scripts still counts as the same name.
+    expect(
+      shouldAutoLinkProfessionalSource({
+        source: "fivb-12ndr",
+        externalName: "Christian Sørum",
+        candidateName: "Christian Sorum",
+        candidateClaimStatus: "unclaimed",
+        scoreBps: 9_500,
+        tied: false,
+        isProfessional: true,
+      }),
+    ).toBe(true);
+    // A different birth date, gender or a minor stops it.
+    expect(
+      shouldAutoLinkProfessionalSource({
+        source: "fivb-12ndr",
+        externalName: "Taylor Crabb",
+        candidateName: "Taylor Crabb",
+        candidateClaimStatus: "unclaimed",
+        scoreBps: 9_500,
+        tied: false,
+        isProfessional: true,
+        conflict: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("does not infer a historical person from an empty name", () => {
+    expect(
+      inferHistoricalPersonId({
+        displayName: "—",
+        previous: [{ normalizedName: "", personId: "p-1" }],
+      }),
+    ).toBeUndefined();
   });
 });
 
