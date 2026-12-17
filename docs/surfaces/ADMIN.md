@@ -24,6 +24,11 @@ The shared context resolver combines the WorkOS identity with persisted Duna
 roles and active organization membership. Platform roles are `admin` and
 `super-admin`; procedures declare the required role/scope.
 
+Super Admin bootstraps from `bootstrapPlatformRole` in
+`packages/api/src/context.ts`: the owner's address, and (owner decision
+2026-12-10, temporary) any verified `@duna.coach` address. Grants persist in
+`admin_roles`; removing the rule does not revoke them.
+
 `DUNA_ADMIN_EMAILS` and `DUNA_SUPER_ADMIN_EMAILS` are server-only bootstrap
 allowlists for explicitly approved environments. WorkOS user metadata can also
 bootstrap the platform role, and the resulting role is persisted in

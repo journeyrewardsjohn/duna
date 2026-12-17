@@ -2,9 +2,14 @@
 import {
   Button,
   Checkbox,
+  ChoiceCardGroup,
   Chip,
   Field,
   Input,
+  Notice,
+  PriceChoiceCard,
+  RadioGroup,
+  RadioOption,
   Select,
   Textarea,
 } from "@duna/ui/tideline";
@@ -65,184 +70,161 @@ export function OrganizationPlanControls({
   );
   const stripeEligible =
     policy.hasStripeSubscription && selectedPlan !== "coach";
+  const discountLabel = policy.discount
+    ? `${policy.discount.percentBps / 100}% · ${
+        policy.discount.duration === "repeating"
+          ? `${policy.discount.months} months`
+          : policy.discount.duration
+      }`
+    : "None recorded";
   return (
-    <section className="adm-card">
+    <section className="adm-card" aria-labelledby="organization-plan-title">
       <header className="adm-card__head">
         <div>
           <span className="td-meta">Plan + subscription</span>
-          <h2>Organization plan</h2>
-          <p>
-            Assign Duna access immediately, then optionally synchronize the paid
-            plan and discount to its existing Stripe subscription.
+          <h2 id="organization-plan-title">Organization plan</h2>
+          <p className="adm-quiet">
+            Assign Duna access now. You can also update the club&apos;s billing
+            plan and discount to match.
           </p>
         </div>
         <Chip
+          kind="status"
           tone={policy.source === "admin-assigned" ? "warning" : "positive"}
         >
-          {planName(policy.effectivePlan)} ·{" "}
-          {policy.source.replaceAll("-", " ")}
+          {policy.source === "admin-assigned"
+            ? "Assigned by Super Admin"
+            : "Follows billing"}
         </Chip>
       </header>
 
-      <div>
+      <dl aria-label="Current plan" className="adm-facts">
         <div>
-          <small>Effective access</small>
-          <strong>{planName(policy.effectivePlan)}</strong>
+          <dt className="td-meta">Access today</dt>
+          <dd>{planName(policy.effectivePlan)}</dd>
         </div>
         <div>
-          <small>Billing plan</small>
-          <strong>{planName(policy.configuredPlan)}</strong>
+          <dt className="td-meta">Billing plan</dt>
+          <dd>{planName(policy.configuredPlan)}</dd>
         </div>
         <div>
-          <small>Subscription</small>
-          <strong>{policy.subscriptionStatus.replaceAll("_", " ")}</strong>
+          <dt className="td-meta">Subscription</dt>
+          <dd>{policy.subscriptionStatus.replaceAll("_", " ")}</dd>
         </div>
         <div>
-          <small>Last Duna discount</small>
-          <strong>
-            {policy.discount
-              ? `${policy.discount.percentBps / 100}% · ${
-                  policy.discount.duration === "repeating"
-                    ? `${policy.discount.months} months`
-                    : policy.discount.duration
-                }`
-              : "No Duna discount recorded"}
-          </strong>
+          <dt className="td-meta">Discount</dt>
+          <dd>{discountLabel}</dd>
         </div>
-      </div>
+      </dl>
 
       {!canManage ? (
-        <p>
-          Super Admin access is required to change plan access or Stripe
-          billing.
+        <p className="adm-quiet">
+          Super Admin access is required to change plan access or billing.
         </p>
       ) : (
-        <form action={action}>
+        <form action={action} className="adm-form">
           <input
             name="organizationId"
             type="hidden"
             value={policy.organizationId}
           />
+          <input name="accessMode" type="hidden" value={accessMode} />
+          <input name="plan" type="hidden" value={selectedPlan} />
 
-          <fieldset>
-            <legend>Who controls access?</legend>
-            <label>
-              <input
-                checked={accessMode === "admin-assigned"}
-                name="accessMode"
-                onChange={() => setAccessMode("admin-assigned")}
-                type="radio"
+          <div className="adm-stack">
+            <h3 className="td-meta" id="organization-plan-access">
+              Who controls access?
+            </h3>
+            <RadioGroup
+              aria-labelledby="organization-plan-access"
+              onValueChange={(value) =>
+                setAccessMode(
+                  value === "admin-assigned"
+                    ? "admin-assigned"
+                    : "billing-managed",
+                )
+              }
+              value={accessMode}
+            >
+              <RadioOption
+                description="Keeps this plan on even if the club's card payments lapse."
+                label="Super Admin assigns it"
                 value="admin-assigned"
               />
-              <span>
-                <strong>Super Admin assignment</strong>
-                <small>
-                  Keeps this plan active even if Stripe billing later becomes
-                  past due or inactive.
-                </small>
-              </span>
-            </label>
-            <label>
-              <input
-                checked={accessMode === "billing-managed"}
-                name="accessMode"
-                onChange={() => setAccessMode("billing-managed")}
-                type="radio"
+              <RadioOption
+                description="Removes any Super Admin override. Paid access needs an active or trial subscription."
+                label="Follow card billing"
                 value="billing-managed"
               />
-              <span>
-                <strong>Follow card billing</strong>
-                <small>
-                  Clears the Super Admin override; paid access requires an
-                  active or trialing subscription.
-                </small>
-              </span>
-            </label>
-          </fieldset>
+            </RadioGroup>
+          </div>
 
-          <fieldset className="adm-grid">
-            <legend>Choose plan</legend>
-            {ORGANIZATION_PLAN_IDS.map((planId) => {
-              const plan = ORGANIZATION_PLANS[planId];
-              const selected = selectedPlan === planId;
-              return (
-                <label data-selected={selected ? "" : undefined} key={plan.id}>
-                  <input
-                    checked={selected}
-                    name="plan"
-                    onChange={() => {
-                      setSelectedPlan(plan.id);
-                      if (plan.id === "coach") {
-                        setSynchronizeStripe(false);
-                        setDiscountMode("preserve");
-                      }
-                    }}
-                    type="radio"
+          <div className="adm-stack">
+            <h3 className="td-meta" id="organization-plan-choice">
+              Plan
+            </h3>
+            <ChoiceCardGroup
+              aria-labelledby="organization-plan-choice"
+              columns={ORGANIZATION_PLAN_IDS.length}
+              onValueChange={(value) => {
+                const next = ORGANIZATION_PLAN_IDS.find((id) => id === value);
+                if (!next) return;
+                setSelectedPlan(next);
+                if (next === "coach") {
+                  setSynchronizeStripe(false);
+                  setDiscountMode("preserve");
+                }
+              }}
+              value={selectedPlan}
+            >
+              {ORGANIZATION_PLAN_IDS.map((planId) => {
+                const plan = ORGANIZATION_PLANS[planId];
+                return (
+                  <PriceChoiceCard
+                    key={plan.id}
+                    meta={`${plan.defaultCommissionBps / 100}% fee · ${
+                      plan.monthlyUploadSeconds / 3600
+                    } upload h · ${plan.monthlyLiveSeconds / 3600} live h`}
+                    price={money(plan.monthlyPriceMinor)}
+                    title={plan.productName}
+                    unit={
+                      plan.id === "coach"
+                        ? "no subscription"
+                        : `/ month · ${money(plan.annualPriceMinor)} a year`
+                    }
                     value={plan.id}
                   />
-                  <span>{selected && null}</span>
-                  <small>{plan.name}</small>
-                  <strong>{plan.productName}</strong>
-                  <span>
-                    {money(plan.monthlyPriceMinor)}
-                    <small>/ month</small>
-                  </span>
-                  <span>
-                    {plan.id === "coach"
-                      ? "No software subscription"
-                      : `${money(plan.annualPriceMinor)} with annual prepay`}
-                  </span>
-                  <p>{plan.tagline}</p>
-                  <ul>
-                    <li>{plan.defaultCommissionBps / 100}% organization fee</li>
-                    <li>{plan.monthlyUploadSeconds / 3600} upload hours</li>
-                    <li>{plan.monthlyLiveSeconds / 3600} live hours</li>
-                  </ul>
-                </label>
-              );
-            })}
-          </fieldset>
+                );
+              })}
+            </ChoiceCardGroup>
+          </div>
 
-          <section>
-            <header>
-              <div>
-                <span>
-                  <strong>Billing subscription</strong>
-                  <small>
-                    {policy.hasStripeSubscription
-                      ? `${policy.interval ?? "Current"} billing · ${policy.stripeSyncStatus.replaceAll("-", " ")}`
-                      : "No billing subscription is connected"}
-                  </small>
-                </span>
-              </div>
-              <Checkbox
-                checked={synchronizeStripe}
-                disabled={!stripeEligible}
-                name="synchronizeStripe"
-                onCheckedChange={(next) => {
-                  const checked = next === true;
-                  setSynchronizeStripe(checked);
-                  if (!checked) setDiscountMode("preserve");
-                }}
-                value="true"
-                label="Update billing"
-                description="Plan change takes effect without a mid-cycle proration."
-              />
-            </header>
-            {selectedPlan === "coach" && (
-              <p>
-                Free is an access assignment, not a Stripe price. To fully comp
-                a paid subscription, select Club or Scale and apply 100% off.
+          <div className="adm-stack">
+            <Checkbox
+              checked={synchronizeStripe}
+              description={
+                policy.hasStripeSubscription
+                  ? `${policy.interval === "year" ? "Annual" : "Monthly"} billing · ${policy.stripeSyncStatus.replaceAll("-", " ")}. The change applies without a mid-cycle charge.`
+                  : "This club has no billing subscription yet. It must check out before billing can change."
+              }
+              disabled={!stripeEligible}
+              label="Also update the club's billing"
+              name="synchronizeStripe"
+              onCheckedChange={(next) => {
+                const checked = next === true;
+                setSynchronizeStripe(checked);
+                if (!checked) setDiscountMode("preserve");
+              }}
+              value="true"
+            />
+            {selectedPlan === "coach" ? (
+              <p className="adm-quiet">
+                Free is access only, not a billing price. To give a paid plan
+                free, choose Club or Scale and apply 100% off.
               </p>
-            )}
-            {!policy.hasStripeSubscription && (
-              <p>
-                Assign access now; the organization must complete checkout
-                before Stripe can be synchronized.
-              </p>
-            )}
-            {synchronizeStripe && (
-              <div>
+            ) : null}
+            {synchronizeStripe ? (
+              <div className="adm-fields">
                 <Field label="Discount action">
                   <Select
                     name="discountMode"
@@ -312,28 +294,29 @@ export function OrganizationPlanControls({
                       </Field>
                     )}
                     {policy.interval === "year" && (
-                      <p>
-                        First-X-month discounts are disabled for annual prepay
-                        so a month-based coupon cannot accidentally discount a
-                        full yearly invoice. Use Next invoice or Forever.
+                      <p className="adm-quiet adm-wide">
+                        Annual plans can't take a month-based discount, so it
+                        can't discount a whole year by mistake. Use Next invoice
+                        or Forever.
                       </p>
                     )}
                   </>
                 )}
               </div>
-            )}
-            {!synchronizeStripe && (
+            ) : (
               <input name="discountMode" type="hidden" value="preserve" />
             )}
-            {policy.stripeSyncError && <p>{policy.stripeSyncError}</p>}
-          </section>
+            {policy.stripeSyncError ? (
+              <Notice tone="danger">{policy.stripeSyncError}</Notice>
+            ) : null}
+          </div>
 
-          <Field label="Audit reason">
+          <Field label="Reason for the audit log">
             <Textarea
               maxLength={500}
               minLength={10}
               name="reason"
-              placeholder="Why this organization needs this access or billing change"
+              placeholder="Why this club needs this access or billing change"
               required
               rows={3}
             />
@@ -342,26 +325,20 @@ export function OrganizationPlanControls({
             name="confirmed"
             required
             value="true"
-            label={
-              <>
-                I reviewed the access source, plan, and any Stripe discount. I
-                understand a Stripe sync changes the customer&apos;s real
-                subscription.
-              </>
-            }
+            label="I've checked the access, plan and any discount. Updating billing changes the club's real subscription."
           />
-          <footer>
+          <div className="adm-actions">
             <FormNotice state={state} />
             <Button disabled={pending} type="submit" variant="primary">
               {pending
                 ? "Applying…"
                 : synchronizeStripe
-                  ? "Apply access + billing change"
+                  ? "Apply access and billing"
                   : accessMode === "admin-assigned"
-                    ? "Assign plan access"
+                    ? "Assign plan"
                     : "Follow card billing"}
             </Button>
-          </footer>
+          </div>
         </form>
       )}
     </section>

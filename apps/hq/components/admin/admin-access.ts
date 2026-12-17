@@ -53,7 +53,7 @@ export async function adminRead<T>(
   } catch (error) {
     if (isPermissionDenied(error)) return { state: "denied" };
     const { requestId } = await getServerContext();
-    log.warn("hq.admin.read_failed", {
+    log.warn("hq.adminRead.failed", {
       block,
       code:
         typeof (error as { code?: unknown })?.code === "string"

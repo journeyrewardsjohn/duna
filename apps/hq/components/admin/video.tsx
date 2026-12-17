@@ -358,7 +358,7 @@ function CalibrationSampleRow({
       </div>
       <div>
         <div>
-          <span>
+          <span className="adm-row-main">
             <strong>{sample.videoTitle}</strong>
             <small>{sample.owner.displayName}</small>
           </span>
@@ -618,7 +618,7 @@ function UsageTables({ overview }: { readonly overview: AdminVideoOverview }) {
         </header>
         {overview.activeStreams.map((stream) => (
           <article key={stream.id}>
-            <div>
+            <div className="adm-row-main">
               <strong>{stream.title}</strong>
               <small>
                 {stream.owner.displayName} ·{" "}
@@ -645,7 +645,7 @@ function UsageTables({ overview }: { readonly overview: AdminVideoOverview }) {
         </header>
         {overview.topUsage.map(({ person, usage, videoCount }) => (
           <article key={person.id}>
-            <div>
+            <div className="adm-row-main">
               <strong>{person.displayName}</strong>
               <small>
                 {videoCount} videos · {formatHours(usage.live.usedSeconds)} live
@@ -738,7 +738,7 @@ export function VideoAdminControls({
 
       <section className="adm-grid">
         <article className="adm-card">
-          <div>
+          <div className="adm-row-main">
             <strong>Duna Hosting live + simulcast</strong>
             <small>
               SRT/RTMPS ingest, secure playback, replay, and YouTube
@@ -749,7 +749,7 @@ export function VideoAdminControls({
           </Chip>
         </article>
         <article className="adm-card">
-          <div>
+          <div className="adm-row-main">
             <strong>Duna Hosting uploads</strong>
             <small>Private multipart originals with signed playback</small>
           </div>

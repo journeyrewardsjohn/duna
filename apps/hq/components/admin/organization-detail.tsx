@@ -1,5 +1,5 @@
 import type { AdminOrganizationDetail } from "@duna/api";
-import { Chip } from "@duna/ui/tideline";
+import { Avatar, Chip } from "@duna/ui/tideline";
 import { OrganizationAccessControls } from "./organization-access";
 import { OrganizationCommissionControls } from "./organization-commission";
 import { OrganizationPlanControls } from "./organization-plan";
@@ -36,83 +36,97 @@ export function AdminOrganizationDetailView({
     currency: detail.commerce.currency,
     maximumFractionDigits: 0,
   });
+  const dateTime = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const dayMonth = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  });
   return (
     <div className="adm-stack">
-      <section className="adm-grid">
-        {detail.metrics.map((metric) => {
-          return (
-            <article key={metric.label}>
-              <small>{metric.label}</small>
-              <span className="td-num">{metric.value}</span>
-              <p>{metric.change ?? "Connected value"}</p>
-            </article>
-          );
-        })}
-      </section>
+      <dl className="adm-metrics">
+        {detail.metrics.map((metric) => (
+          <div className="adm-metric" key={metric.label}>
+            <dt className="td-meta">{metric.label}</dt>
+            <dd className="adm-metric__value td-num">{metric.value}</dd>
+            {metric.change ? (
+              <dd className="td-meta">{metric.change}</dd>
+            ) : null}
+          </div>
+        ))}
+      </dl>
 
-      <section className="adm-grid">
-        <section className="adm-card">
+      <div className="adm-grid">
+        <section className="adm-card" aria-labelledby="org-readiness">
           <header className="adm-card__head">
             <div>
               <span className="td-meta">Operational readiness</span>
-              <h2>Account controls</h2>
+              <h2 id="org-readiness">Account controls</h2>
             </div>
           </header>
-          <div>
-            <article>
-              <span>
-                <strong>Money movement</strong>
-              </span>
-              <Chip tone={toneForStatus(organization.stripeStatus)}>
+          <ul className="adm-list">
+            <li>
+              <span>Money movement</span>
+              <Chip
+                kind="status"
+                tone={toneForStatus(organization.stripeStatus)}
+              >
                 {organization.stripeStatus}
               </Chip>
-            </article>
-            <article>
-              <span>
-                <strong>Staff coverage</strong>
-              </span>
-              <Chip tone={staff.length > 0 ? "positive" : "warning"}>
-                {staff.length} team members
+            </li>
+            <li>
+              <span>Staff coverage</span>
+              <Chip
+                kind="status"
+                tone={staff.length > 0 ? "positive" : "warning"}
+              >
+                {staff.length} {staff.length === 1 ? "person" : "people"}
               </Chip>
-            </article>
-            <article>
-              <span>
-                <strong>Bookable footprint</strong>
-              </span>
-              <Chip tone={detail.venues.length > 0 ? "positive" : "warning"}>
-                {detail.venues.length} venues
+            </li>
+            <li>
+              <span>Bookable footprint</span>
+              <Chip
+                kind="status"
+                tone={detail.venues.length > 0 ? "positive" : "warning"}
+              >
+                {detail.venues.length}{" "}
+                {detail.venues.length === 1 ? "venue" : "venues"}
               </Chip>
-            </article>
-          </div>
+            </li>
+          </ul>
         </section>
 
-        <section className="adm-card">
+        <section className="adm-card" aria-labelledby="org-orders">
           <header className="adm-card__head">
             <div>
               <span className="td-meta">Connected commerce</span>
-              <h2>Order health</h2>
+              <h2 id="org-orders">Order health</h2>
             </div>
           </header>
-          <strong>
-            {formatMoney.format(detail.commerce.grossVolumeMinor / 100)}
-          </strong>
-          <span>Gross paid volume</span>
-          <dl>
+          <dl className="adm-facts">
             <div>
-              <dt>Paid</dt>
-              <dd>{detail.commerce.paidOrders}</dd>
+              <dt className="td-meta">Gross paid volume</dt>
+              <dd className="adm-figure">
+                {formatMoney.format(detail.commerce.grossVolumeMinor / 100)}
+              </dd>
             </div>
             <div>
-              <dt>Pending</dt>
-              <dd>{detail.commerce.pendingOrders}</dd>
+              <dt className="td-meta">Paid</dt>
+              <dd className="adm-figure">{detail.commerce.paidOrders}</dd>
             </div>
             <div>
-              <dt>Refunded</dt>
-              <dd>{detail.commerce.refundedOrders}</dd>
+              <dt className="td-meta">Pending</dt>
+              <dd className="adm-figure">{detail.commerce.pendingOrders}</dd>
+            </div>
+            <div>
+              <dt className="td-meta">Refunded</dt>
+              <dd className="adm-figure">{detail.commerce.refundedOrders}</dd>
             </div>
           </dl>
         </section>
-      </section>
+      </div>
 
       <OrganizationPlanControls
         billing={detail.billing}
@@ -131,145 +145,156 @@ export function AdminOrganizationDetailView({
         organizationId={organization.id}
       />
 
-      <section className="adm-grid">
-        <section className="adm-card">
+      <div className="adm-grid">
+        <section className="adm-card" aria-labelledby="org-people">
           <header className="adm-card__head">
             <div>
               <span className="td-meta">People</span>
-              <h2>Members + operators</h2>
+              <h2 id="org-people">Members + operators</h2>
             </div>
-            <Chip>{detail.people.length}</Chip>
+            <Chip kind="metric" value={detail.people.length}>
+              people
+            </Chip>
           </header>
-          <div>
-            {detail.people.slice(0, 12).map((person) => (
-              <article key={person.id}>
-                <span>
-                  {person.avatarUrl ? (
-                    <img alt="" src={person.avatarUrl} />
-                  ) : (
-                    person.initials
-                  )}
-                </span>
-                <div>
-                  <strong>{person.displayName}</strong>
-                  <small>
-                    @{person.handle} · {person.roles.join(", ")}
-                  </small>
-                </div>
-                <span>{person.rating.display.toFixed(2)}</span>
-              </article>
-            ))}
-            {detail.people.length === 0 && (
-              <p className="adm-quiet adm-empty">
-                No active organization members.
-              </p>
-            )}
-          </div>
+          {detail.people.length === 0 ? (
+            <p className="adm-quiet adm-empty">
+              No active organization members.
+            </p>
+          ) : (
+            <ul className="adm-list">
+              {detail.people.slice(0, 12).map((person) => (
+                <li key={person.id}>
+                  <span className="adm-person">
+                    <Avatar
+                      decorative
+                      name={person.displayName}
+                      size="sm"
+                      src={person.avatarUrl ?? undefined}
+                    />
+                    <span className="adm-row-main">
+                      <span>{person.displayName}</span>
+                      <span className="td-meta">
+                        @{person.handle} · {person.roles.join(", ")}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="adm-figure" title="Duna Rating">
+                    {person.rating.display.toFixed(2)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
-        <section className="adm-card">
+        <section className="adm-card" aria-labelledby="org-venues">
           <header className="adm-card__head">
             <div>
               <span className="td-meta">Facilities</span>
-              <h2>Venues + courts</h2>
+              <h2 id="org-venues">Venues + courts</h2>
             </div>
-            <Chip>{detail.venues.length}</Chip>
+            <Chip kind="metric" value={detail.venues.length}>
+              venues
+            </Chip>
           </header>
-          <div>
-            {detail.venues.map((venue) => (
-              <article key={venue.id}>
-                <span></span>
-                <div>
-                  <strong>{venue.name}</strong>
-                  <small>
-                    {venue.city}, {venue.region} · {venue.timezone}
-                  </small>
-                </div>
-                <Chip tone={venue.openNow ? "positive" : "neutral"}>
-                  {venue.courtCount} courts
-                </Chip>
-              </article>
-            ))}
-            {detail.venues.length === 0 && (
-              <p className="adm-quiet adm-empty">No connected venues.</p>
-            )}
-          </div>
+          {detail.venues.length === 0 ? (
+            <p className="adm-quiet adm-empty">No connected venues.</p>
+          ) : (
+            <ul className="adm-list">
+              {detail.venues.map((venue) => (
+                <li key={venue.id}>
+                  <span className="adm-row-main">
+                    <span>{venue.name}</span>
+                    <span className="td-meta">
+                      {venue.city}, {venue.region} · {venue.timezone}
+                    </span>
+                  </span>
+                  <Chip
+                    kind="status"
+                    tone={venue.openNow ? "positive" : "neutral"}
+                  >
+                    {venue.courtCount} courts
+                  </Chip>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
-      </section>
+      </div>
 
-      <section className="adm-card">
+      <section className="adm-card" aria-labelledby="org-events">
         <header className="adm-card__head">
           <div>
             <span className="td-meta">Upcoming activity</span>
-            <h2>Events + sessions</h2>
+            <h2 id="org-events">Events + sessions</h2>
           </div>
-          <Chip>{upcomingEvents.length}</Chip>
+          <Chip kind="metric" value={upcomingEvents.length}>
+            upcoming
+          </Chip>
         </header>
-        <div>
-          {upcomingEvents.map((event) => (
-            <a
-              href={`${consumerOrigin}/events/${event.slug}`}
-              key={event.id}
-              rel="noreferrer"
-              target="_blank"
-            >
-              <time dateTime={event.startsAt}>
-                {new Intl.DateTimeFormat("en-US", {
-                  month: "short",
-                  day: "numeric",
-                }).format(new Date(event.startsAt))}
-              </time>
-              <div>
-                <strong>{event.title}</strong>
-                <small>
-                  {event.venueName} · {event.spotsRemaining} spots remaining
-                </small>
-              </div>
-              <Chip tone={event.live ? "positive" : "neutral"}>
-                {event.live ? "live" : event.kind}
-              </Chip>
-            </a>
-          ))}
-          {upcomingEvents.length === 0 && (
-            <p className="adm-quiet adm-empty">
-              No upcoming connected activity.
-            </p>
-          )}
-        </div>
+        {upcomingEvents.length === 0 ? (
+          <p className="adm-quiet adm-empty">No upcoming connected activity.</p>
+        ) : (
+          <ul className="adm-list">
+            {upcomingEvents.map((event) => (
+              <li key={event.id}>
+                <a
+                  className="adm-person"
+                  href={`${consumerOrigin}/events/${event.slug}`}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  <time className="adm-figure" dateTime={event.startsAt}>
+                    {dayMonth.format(new Date(event.startsAt))}
+                  </time>
+                  <span className="adm-row-main">
+                    <span>{event.title}</span>
+                    <span className="td-meta">
+                      {event.venueName} · {event.spotsRemaining} spots left
+                    </span>
+                  </span>
+                </a>
+                <Chip kind="status" tone={event.live ? "live" : "neutral"}>
+                  {event.live ? "Live" : event.kind}
+                </Chip>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
-      <section className="adm-card">
+      <section className="adm-card" aria-labelledby="org-audit">
         <header className="adm-card__head">
           <div>
             <span className="td-meta">Organization audit</span>
-            <h2>Recent control-plane activity</h2>
+            <h2 id="org-audit">Recent activity</h2>
           </div>
-          <Chip>{detail.audit.length}</Chip>
+          <Chip kind="metric" value={detail.audit.length}>
+            events
+          </Chip>
         </header>
-        <div>
-          {detail.audit.slice(0, 12).map((event) => (
-            <article key={event.id}>
-              <div>
-                <strong>{event.action}</strong>
-                <small>
-                  {event.actorName} · {event.entity}
-                </small>
-              </div>
-              <p>{event.reason}</p>
-              <time dateTime={event.occurredAt}>
-                {new Intl.DateTimeFormat("en-US", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }).format(new Date(event.occurredAt))}
-              </time>
-            </article>
-          ))}
-          {detail.audit.length === 0 && (
-            <p className="adm-quiet adm-empty">
-              No organization-scoped audit events.
-            </p>
-          )}
-        </div>
+        {detail.audit.length === 0 ? (
+          <p className="adm-quiet adm-empty">
+            No organization-scoped audit events.
+          </p>
+        ) : (
+          <ul className="adm-list">
+            {detail.audit.slice(0, 12).map((event) => (
+              <li key={event.id}>
+                <span className="adm-row-main">
+                  <span className="adm-mono">{event.action}</span>
+                  <span className="td-meta">
+                    {event.actorName} · {event.entity}
+                  </span>
+                  {event.reason ? <span>{event.reason}</span> : null}
+                </span>
+                <time className="td-meta" dateTime={event.occurredAt}>
+                  {dateTime.format(new Date(event.occurredAt))}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
