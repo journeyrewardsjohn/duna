@@ -92,3 +92,6 @@ VideoUploadQueue	upload-queue-asbuilt-honest	violates:HonestBanner	F33 (fixed)	A
 VideoUploadQueue	upload-queue-asbuilt-blocked	violates:AcceptedUploads	F33 (fixed)	As built: a refused video holds every saved video behind it
 VideoUploadQueue	upload-queue-server-only	violates:AcceptedUploads	F33 (fixed)	Server fix alone: a video for a deleted match still holds the queue
 VideoUploadQueue	upload-queue-fixed	pass	-	Fixed: all safety and liveness
+VideoFilmTags	film-tags-before-guests	violates:ShownOnlyWithStanding	F34 (fixed)	Before the fix on this branch: film naming only guests counted as an unlinked video, so anyone could make it public
+VideoFilmTags	film-tags-fixed	pass	-	Fixed: shown only with standing (tagged, guardian, Premium or an adult yes); juniors and the uploader never messaged; every other adult asked; a junior uploader stays private
+VideoFilmTags	film-tags-witness-consent	violates:NeverShownByScoutAfterYes	-	Witness: a scout without Premium can show film once an adult tagged player says yes (the consent path is not vacuous)

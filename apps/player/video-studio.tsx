@@ -135,6 +135,13 @@ import { isUploadRefusal } from "./video-upload-refusal";
 import { PlayerPickerModal, type MobileSocialPalette } from "./player-social";
 import { startDunaLiveActivity } from "./live-activities";
 import { DunaIcon } from "./duna-icon";
+import { FilmTagsPicker } from "./video-film-tags-picker";
+import {
+  filmTagsHasSomeone,
+  filmTagsInput,
+  suggestedFilmTitle,
+  type FilmTagsDraft,
+} from "./video-film-tags-draft";
 import { DunaTextInput } from "./src/features/score/duna-text";
 import {
   EmptyState,
@@ -218,6 +225,8 @@ interface CaptureForm {
   readonly title: string;
   readonly category: VideoCategory;
   readonly association?: VideoAssociation;
+  /** Who is playing, for a match that is not on Duna. */
+  readonly filmTags?: FilmTagsDraft;
   readonly venue?: VenueSelection;
   readonly hasAudio: boolean;
   readonly liveVisibility: LiveVisibility;
@@ -983,7 +992,11 @@ function CaptureSetupForm({
     form.category === "event" || form.category === "match";
   const valid =
     form.title.trim().length >= 2 &&
-    (!associationRequired || Boolean(form.association));
+    (!associationRequired ||
+      Boolean(form.association) ||
+      (mode === "record" &&
+        form.category === "match" &&
+        filmTagsHasSomeone(form.filmTags)));
   const courtValue =
     courtSizeForLength(form.courtLengthMeters) === "full"
       ? "Full · 18×9m"
@@ -1366,6 +1379,29 @@ function CaptureSetupForm({
             onChange={applyAssociation}
             value={form.association}
           />
+
+          {mode === "record" &&
+            form.category === "match" &&
+            !form.association && (
+              <FilmTagsPicker
+                onChange={(filmTags) => {
+                  const before = form.filmTags
+                    ? suggestedFilmTitle(form.filmTags)
+                    : undefined;
+                  const untouched =
+                    !form.title.trim() || form.title.trim() === before;
+                  onChange({
+                    ...form,
+                    filmTags,
+                    title: untouched
+                      ? (suggestedFilmTitle(filmTags) ?? "")
+                      : form.title,
+                  });
+                }}
+                pickerPalette={importedPlayerPalette}
+                value={form.filmTags}
+              />
+            )}
 
           <View style={setupStyles.section}>
             <TideText accessibilityRole="header" variant="phone-heading">
@@ -3007,7 +3043,9 @@ function VideoDetailsForm({
     form.category === "event" || form.category === "match";
   const valid =
     form.title.trim().length >= 2 &&
-    (!associationRequired || Boolean(form.association));
+    (!associationRequired ||
+      Boolean(form.association) ||
+      (form.category === "match" && filmTagsHasSomeone(form.filmTags)));
   const applyAssociation = (association: VideoAssociation | undefined) => {
     if (!association) {
       onChange({ ...form, association: undefined });
@@ -3151,6 +3189,27 @@ function VideoDetailsForm({
             onChange={applyAssociation}
             value={form.association}
           />
+
+          {form.category === "match" && !form.association && (
+            <FilmTagsPicker
+              onChange={(filmTags) => {
+                const before = form.filmTags
+                  ? suggestedFilmTitle(form.filmTags)
+                  : undefined;
+                const untouched =
+                  !form.title.trim() || form.title.trim() === before;
+                onChange({
+                  ...form,
+                  filmTags,
+                  title: untouched
+                    ? (suggestedFilmTitle(filmTags) ?? "")
+                    : form.title,
+                });
+              }}
+              pickerPalette={importedPlayerPalette}
+              value={form.filmTags}
+            />
+          )}
 
           <MobilePlacePicker
             baseUrl={dunaWebUrl}
@@ -8626,6 +8685,9 @@ export function VideoStudioScreen({
             title: payload.form.title,
             category: payload.form.category,
             ...associationInput(payload.form.association),
+            ...(payload.form.category === "match" && !payload.form.association
+              ? { tags: filmTagsInput(payload.form.filmTags) }
+              : {}),
             venue: payload.form.venue,
             recordingVisibility: payload.form.recordingVisibility,
             publishedToProfile: payload.form.publishedToProfile,
