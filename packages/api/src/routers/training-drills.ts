@@ -32,9 +32,8 @@ import type { ApiActor, ApiContext } from "../context";
 import {
   trainingDrillsArchiveInputSchema,
   trainingDrillsDescribeAvailabilitySchema,
-  trainingDrillsDescribeInputSchema,
-  trainingDrillsInterpretationSchema,
-  trainingDrillsInterpretInputSchema,
+  trainingDrillsBuildInputSchema,
+  trainingDrillsBuildResultSchema,
   trainingDrillsDrillInputSchema,
   trainingDrillsLibraryInputSchema,
   trainingDrillsLibrarySchema,
@@ -42,7 +41,6 @@ import {
   trainingDrillsPurchaseInputSchema,
   trainingDrillsPurchaseSchema,
   trainingDrillsPurchasesSchema,
-  trainingDrillsProposalSchema,
   trainingDrillsSaveListingInputSchema,
   trainingDrillsSaveVersionInputSchema,
   trainingDrillsSetScopeInputSchema,
@@ -59,10 +57,6 @@ import {
   followedPeople,
   type TrainingContext,
 } from "../services/training-programs";
-import {
-  draftTrainingDrillWithModel,
-  trainingModelConfigured,
-} from "../training-service";
 import { domainSeamStatus, domainSeamStatusSchema } from "./seam-status";
 
 const DOMAIN = "training-drills";
@@ -212,86 +206,51 @@ export const trainingDrillsOperatorRouter = router({
       return service.setArchived(trainingContext(ctx), input);
     }),
 
-  /** Whether "Describe a drill" can run here: kill switch, Duna's AI, demo. */
+  /** Whether the drill builder can run here: kill switch, Duna's AI, demo. */
   describeAvailability: write
     .output(trainingDrillsDescribeAvailabilitySchema)
     .query(async ({ ctx }) => ({
       enabled: await describeEnabled(ctx),
-      configured: usesDemoData() || trainingModelConfigured(),
+      configured: usesDemoData() || service.drillModelConfigured(),
       demo: usesDemoData(),
     })),
 
   /**
-   * "Describe a drill" (H-DRILL): the coach's words in, Duna's proposed
-   * scene out, validated by the scene model. Saves nothing; the coach saves
-   * with saveVersion. Off: PRECONDITION_FAILED; no model: not configured.
+   * The drill builder (H-DRILL): the coach's words in; Duna's questions, or
+   * the whole drill checked on the court model, out. Saves nothing; the
+   * coach saves with saveVersion. Off: PRECONDITION_FAILED; no model: not
+   * configured.
    */
-  describe: write
+  build: write
     .use(
       rateLimitMiddleware({
-        id: "training-drill-describe",
-        capacity: 12,
+        id: "training-drill-build",
+        capacity: 16,
         refillPerMinute: 4,
         scope: "organization",
       }),
     )
-    .input(trainingDrillsDescribeInputSchema)
-    .output(trainingDrillsProposalSchema)
+    .input(trainingDrillsBuildInputSchema)
+    .output(trainingDrillsBuildResultSchema)
     .mutation(async ({ input, ctx }) => {
       if (!(await describeEnabled(ctx))) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "Describing a drill is switched off here.",
+          message: "Duna's drill builder is switched off here.",
         });
       }
       if (usesDemoData()) {
-        return service.demoProposal(service.readDescription(input.description));
+        return { kind: "drill" as const, drill: service.demoBuiltDrill() };
       }
-      if (!trainingModelConfigured()) {
+      if (!service.drillModelConfigured()) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message: PROVIDER_NOT_CONFIGURED_MESSAGE,
         });
       }
-      return service.describeDrill(
-        { description: input.description, organizationId: ctx.organizationId },
-        (modelInput) => draftTrainingDrillWithModel(modelInput, ctx.now),
-      );
-    }),
-
-  /**
-   * "Write the coaching notes" (H-DRILL; the classic "Interpret with Sol"):
-   * the drawing in words in, coaching words out. Saves nothing. Same kill
-   * switch and AI as describe.
-   */
-  interpret: write
-    .use(
-      rateLimitMiddleware({
-        id: "training-drill-interpret",
-        capacity: 12,
-        refillPerMinute: 4,
-        scope: "organization",
-      }),
-    )
-    .input(trainingDrillsInterpretInputSchema)
-    .output(trainingDrillsInterpretationSchema)
-    .mutation(async ({ input, ctx }) => {
-      if (!(await describeEnabled(ctx))) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Duna's drill writing is switched off here.",
-        });
-      }
-      if (usesDemoData()) return service.demoInterpretation(input);
-      if (!trainingModelConfigured()) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: PROVIDER_NOT_CONFIGURED_MESSAGE,
-        });
-      }
-      return service.interpretDrill(
+      return service.buildDrill(
         { ...input, organizationId: ctx.organizationId },
-        (modelInput) => draftTrainingDrillWithModel(modelInput, ctx.now),
+        service.createGatewayDrillModel(),
       );
     }),
 

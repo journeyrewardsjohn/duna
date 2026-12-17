@@ -3,7 +3,7 @@
 import { notSetUpMessage } from "@/lib/setup-message";
 import type {
   trainingDrillsFiltersSchema,
-  trainingDrillsInterpretInputSchema,
+  trainingDrillsBuildInputSchema,
   trainingDrillsPurchaseInputSchema,
   trainingDrillsSaveListingInputSchema,
   trainingDrillsSaveVersionInputSchema,
@@ -58,14 +58,9 @@ const notConfiguredWords: Record<string, string> = {
 /** Said by role: only the owner or an admin reads what is missing. */
 const notSetUpByAction: Record<string, Parameters<typeof notSetUpMessage>[0]> =
   {
-    interpretDrill: {
-      feature: "Duna writing the coaching notes",
+    buildDrill: {
+      feature: "Duna's drill builder",
       needs: "Duna's AI service",
-    },
-    describeDrill: {
-      feature: "Describing a drill",
-      needs: "Duna's AI service",
-      nothing: "Nothing was changed; you can draw the drill yourself.",
     },
   };
 
@@ -372,32 +367,17 @@ export async function archiveDrillAction(input: {
 }
 
 /**
- * "Describe a drill": Duna's proposed scene for the coach's words. Saves
- * nothing; the coach reviews it, then edits, saves or discards it.
+ * The drill builder: the coach's words in; Duna's questions, or the whole
+ * drill, out. Saves nothing.
  */
-export async function describeDrillAction(description: string) {
-  return run(
-    "describeDrill",
-    async () => {
-      const caller = await getServerCaller();
-      return caller.operator.trainingDrills.describe({ description });
-    },
-    { revalidate: false },
-  );
-}
-
-/**
- * "Write the coaching notes": Duna's coaching words for the coach's drawing
- * (the classic editor's "Interpret with Sol"). Saves nothing.
- */
-export async function interpretDrillAction(
-  input: z.input<typeof trainingDrillsInterpretInputSchema>,
+export async function buildDrillAction(
+  input: z.input<typeof trainingDrillsBuildInputSchema>,
 ) {
   return run(
-    "interpretDrill",
+    "buildDrill",
     async () => {
       const caller = await getServerCaller();
-      return caller.operator.trainingDrills.interpret(input);
+      return caller.operator.trainingDrills.build(input);
     },
     { revalidate: false },
   );

@@ -70,12 +70,8 @@ export const hqRoutes = {
   trainingPracticePlanPrint: "/training/practice-plans/[planId]/print",
   trainingDrills: "/training/drills",
   trainingDrillCreate: "/training/drills/create",
-  /** Old advanced editor address: opens New drill (the drill editor). */
+  /** Old drill editor addresses: all open New drill (the drill builder). */
   trainingDrillCreateAdvanced: "/training/drills/create/advanced",
-  /**
-   * Old addresses of the classic Drill Studio and its court editor, which
-   * the drill editor (H-DRILL) replaced: both open New drill.
-   */
   trainingDrillClassic: "/training/drills/classic",
   trainingDrillClassicAdvanced: "/training/drills/classic/advanced",
   trainingDrill: "/training/drills/[drillId]",

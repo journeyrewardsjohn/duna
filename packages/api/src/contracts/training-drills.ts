@@ -257,20 +257,54 @@ export const trainingDrillsArchiveInputSchema = z.object({
 });
 
 /**
- * "Describe a drill" (H-DRILL): a coach's words in, Duna's proposed scene
- * out. Nothing is saved: the coach reviews the proposal, then edits or
- * saves it with `saveVersion` like any drill.
+ * The drill builder (H-DRILL): a coach's words in; Duna's questions, or the
+ * whole built drill, out. Nothing is saved: the coach reviews the drill,
+ * tells Duna what to change, then saves it with `saveVersion`.
  */
-export const trainingDrillsDescribeInputSchema = z.object({
-  description: z.string().trim().min(20).max(2000),
+export const trainingDrillsBuildInputSchema = z
+  .object({
+    description: z.string().trim().min(12).max(2000),
+    /** The coach's answers to Duna's questions, in the coach's words. */
+    answers: z
+      .array(
+        z.object({
+          question: z.string().trim().min(1).max(300),
+          answer: z.string().trim().min(1).max(500),
+        }),
+      )
+      .max(6)
+      .optional(),
+    /** Build now with Duna's best assumptions instead of asking. */
+    skipQuestions: z.boolean().optional(),
+    /**
+     * Change a drill Duna built (or a saved drill): what to change, and the
+     * drill as it stands. `current` is data for the model, never executed.
+     */
+    revise: z
+      .object({
+        instruction: z.string().trim().min(4).max(1000),
+        current: z
+          .record(z.string(), z.unknown())
+          .refine((value) => JSON.stringify(value).length <= 80_000, {
+            message: "That drill is too large to change in one go.",
+          }),
+      })
+      .optional(),
+  })
+  .strict();
+
+const builtLine = (max: number) => z.string().min(1).max(max);
+const builtVariation = z.object({
+  players: z.number().int().positive(),
+  change: builtLine(400),
 });
 
-export const trainingDrillsProposalSchema = z.object({
-  /** Where the proposal came from: Duna's model, or the demo club's example. */
+export const trainingDrillsBuiltDrillSchema = z.object({
+  /** Where it came from: Duna's model, or the demo club's example. */
   source: z.enum(["model", "demo"]),
-  /** The proposed `duna.drill/2` document. Data only; validated on the server. */
+  /** The `duna.drill/2` document. Data only; validated on the server. */
   scene: z.record(z.string(), z.unknown()),
-  /** The scene validator's verdict on the proposal (errors first). */
+  /** The scene validator's verdict (errors first). */
   validation: z.object({
     ok: z.boolean(),
     issues: z.array(
@@ -280,53 +314,90 @@ export const trainingDrillsProposalSchema = z.object({
       }),
     ),
   }),
+  /** How Duna read the coach's words, said back in plain sentences. */
+  understanding: z.array(builtLine(240)).max(6),
+  /** What the words left open and Duna decided. */
+  assumptions: z.array(builtLine(240)).max(8),
+  /**
+   * Counted from the validated rep and its length: estimates for planning,
+   * never measurements.
+   */
+  load: z.object({
+    touchesPerRep: z.number().nonnegative(),
+    jumpsPerRep: z.number().nonnegative(),
+    reps: z.number().int().positive(),
+    repSeconds: z.number().positive(),
+    touches: z.number().int().nonnegative(),
+    jumps: z.number().int().nonnegative(),
+    touchesPerPlayer: z.number().int().nonnegative(),
+    touchesPerPlayerPerMinute: z.number().nonnegative(),
+  }),
+  /** The drill written out for the library page (saved as the description). */
+  descriptionMarkdown: z.string().max(20_000),
   details: z.object({
-    title: z.string().min(1).max(160),
-    focus: z.string().min(1).max(80),
+    title: builtLine(160),
+    focus: builtLine(80),
     summary: z.string().max(500),
     purpose: z.string().max(2000),
-    level: z.string().min(1).max(80),
+    level: builtLine(80),
+    court: z.enum(["beach", "indoor"]),
     durationMinutes: z.number().int().min(1).max(480),
     players: trainingDrillsPlayersSchema,
     intensity: z.number().int().min(1).max(10),
     equipment: z.array(z.string().max(80)).max(20),
+    setup: z.string().max(600),
+    howToRun: z.array(builtLine(400)).max(10),
     coachingCues: z.array(z.string().max(300)).max(20),
+    commonErrors: z.array(builtLine(240)).max(6),
+    successCriteria: z.array(builtLine(240)).max(4),
+    scoring: z.string().max(500),
+    safety: z.array(builtLine(240)).max(4),
+    rotationRule: z.string().max(500),
+    engagement: z.object({
+      summary: z.string().max(400),
+      longestWaitSeconds: z.number().int().nonnegative(),
+      jobs: z.array(z.object({ role: builtLine(80), job: builtLine(120) })),
+    }),
+    variations: z.object({
+      fewerPlayers: z.array(builtVariation).max(3),
+      morePlayers: z.array(builtVariation).max(3),
+      easier: z.string().max(400),
+      harder: z.string().max(400),
+    }),
   }),
-  /** What Duna had to assume because the words did not say, in plain sentences. */
-  assumptions: z.array(z.string().min(1).max(300)).max(12),
+  /** Duna's design, handed back as `revise.current` to change the drill. */
+  design: z.record(z.string(), z.unknown()),
 });
 
-/**
- * "Write the coaching notes" (H-DRILL; the classic editor's "Interpret with
- * Sol"): the coach's drawing, said in words, in; Duna's coaching words
- * out. Nothing is saved: the coach takes them into the details or not.
- */
-export const trainingDrillsInterpretInputSchema = z.object({
-  title: z.string().trim().max(160),
-  /** The drawing in words: who starts where and every step. */
-  drawing: z.string().trim().min(20).max(4000),
-  notes: z.string().trim().max(2000).optional(),
-  focus: z.string().trim().max(80).optional(),
-  level: z.string().trim().max(80).optional(),
-  durationMinutes: z.number().int().min(1).max(480),
-  players: trainingDrillsPlayersSchema,
-  intensity: z.number().int().min(1).max(10),
-});
-
-export const trainingDrillsInterpretationSchema = z.object({
-  source: z.enum(["model", "demo"]),
-  summary: z.string().max(500),
-  purpose: z.string().max(2000),
-  coachingCues: z.array(z.string().max(300)).max(20),
-  successCriteria: z.string().max(500),
-  /** How to run it, and how to make it easier, harder and what comes next. */
-  variations: z.string().max(20_000),
-});
-export type TrainingDrillsInterpretation = z.infer<
-  typeof trainingDrillsInterpretationSchema
+export const trainingDrillsBuildResultSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("questions"),
+    understanding: z.array(builtLine(240)).max(6),
+    questions: z
+      .array(
+        z.object({
+          id: builtLine(24),
+          question: builtLine(200),
+          why: builtLine(200),
+          options: z.array(builtLine(80)).min(2).max(4),
+        }),
+      )
+      .min(1)
+      .max(3),
+  }),
+  z.object({ kind: z.literal("drill"), drill: trainingDrillsBuiltDrillSchema }),
+]);
+export type TrainingDrillsBuildInput = z.infer<
+  typeof trainingDrillsBuildInputSchema
+>;
+export type TrainingDrillsBuildResult = z.infer<
+  typeof trainingDrillsBuildResultSchema
+>;
+export type TrainingDrillsBuiltDrill = z.infer<
+  typeof trainingDrillsBuiltDrillSchema
 >;
 
-/** Whether "Describe a drill" can run here: the kill switch and Duna's AI. */
+/** Whether the drill builder can run here: the kill switch and Duna's AI. */
 export const trainingDrillsDescribeAvailabilitySchema = z.object({
   enabled: z.boolean(),
   configured: z.boolean(),
@@ -404,6 +475,3 @@ export type TrainingDrillsPurchase = z.infer<
   typeof trainingDrillsPurchaseSchema
 >;
 export type TrainingDrillsScene = z.infer<typeof trainingDrillsSceneSchema>;
-export type TrainingDrillsProposal = z.infer<
-  typeof trainingDrillsProposalSchema
->;

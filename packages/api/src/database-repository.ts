@@ -1,3 +1,4 @@
+import { resolveAiGatewayCredential } from "@duna/core/ai-gateway";
 import { ageRating } from "@duna/rating";
 import {
   activityAttendance,
@@ -2316,9 +2317,7 @@ async function loadPlayerSettings(personId: string): Promise<PlayerSettings> {
         process.env.LIVEKIT_API_KEY &&
         process.env.LIVEKIT_API_SECRET,
       ),
-      aiConfigured: Boolean(
-        process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN,
-      ),
+      aiConfigured: Boolean(resolveAiGatewayCredential()),
     },
     household,
     dunaPlus,

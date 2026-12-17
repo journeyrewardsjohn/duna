@@ -282,6 +282,18 @@ everyday UI. Celebrations are the exception the owner asked for:
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 
+## Drill builder (9 December)
+
+- Drills are built by Duna's AI only: "They describe the drill and our system
+  builds it into the detailed steps, players, intensity, touches." No hand
+  court editor, no form. Changing a drill is another sentence to Duna.
+- Duna thinks first and asks before it builds: it restates what it understood
+  and asks a few clarifying questions when the answer would change the drill.
+- Title, description, focus area, players, intensity and touches come from the
+  build; touches are counted from the checked scene, never guessed.
+- Every drill says how it keeps waiting players busy and how to run it with
+  fewer and with more players.
+
 ## How to work
 
 - **Rewrite, don't preserve.** "Get rid of the legacy rules all together and

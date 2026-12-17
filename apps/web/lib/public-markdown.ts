@@ -223,7 +223,7 @@ export const staticPublicPages = [
       "Your coaching day in your pocket: today's sessions with the wind for each court, practice plans drawn on a court, a scorer, and getting paid.",
     sections: [
       "Today: your sessions with the conditions for each court.",
-      "The plan: describe a drill in plain words and Duna drafts it for you to edit; build a session from timed blocks on one court or several; set a season's dates and Duna drafts its phases. Animated drill scenes are in build.",
+      "The plan: describe a drill in plain words and Duna asks what it needs, then builds it; build a session from timed blocks on one court or several; set a season's dates and Duna drafts its phases. Animated drill scenes are in build.",
       "The scorer: keep score with one hand on your phone or your watch.",
       "Getting paid: once a payment has settled and the session has taken place, Duna pays you out within 3 business days on the daily schedule.",
       "Start free with no monthly fee; a fee applies only to what you sell. See /pricing.",

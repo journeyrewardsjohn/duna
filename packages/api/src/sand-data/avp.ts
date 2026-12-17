@@ -1,3 +1,8 @@
+import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
 import { z } from "zod";
 import { parseAvpApiMatches, type AvpApiMatch } from "./avp-tournaments";
 import { scrapeHtml, scrapeJson } from "./http";
@@ -468,9 +473,7 @@ export async function normalizeAvpSnapshotWithGateway(
   readonly used: boolean;
   readonly fallbackReason?: string;
 }> {
-  const credential =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
+  const credential = resolveAiGatewayCredential();
   const model =
     process.env.AI_GATEWAY_AVP_MODEL?.trim() || defaultAvpGatewayModel;
   if (!credential) {
@@ -482,15 +485,14 @@ export async function normalizeAvpSnapshotWithGateway(
     };
   }
   try {
-    const response = await fetchImpl(
-      "https://ai-gateway.vercel.sh/v1/responses",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${credential}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+    const response = await fetchImpl(AI_GATEWAY_RESPONSES_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${credential}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(
+        aiGatewayBody("avp-import", {
           model,
           store: false,
           reasoning: { effort: "none" },
@@ -524,8 +526,8 @@ export async function normalizeAvpSnapshotWithGateway(
             },
           },
         }),
-      },
-    );
+      ),
+    });
     if (!response.ok) {
       throw new Error(`AI Gateway returned HTTP ${response.status}.`);
     }

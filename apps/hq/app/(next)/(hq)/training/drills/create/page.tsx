@@ -1,10 +1,9 @@
 import { hqHref } from "@duna/core/hq-routes";
 import type { Metadata } from "next";
-import { DrillEditor } from "@/components/training/drill-editor";
+import { DrillBuilder } from "@/components/training/drill-builder";
 import {
   loadDescribeState,
   loadDrill,
-  trainingCapabilities,
   trainingContext,
 } from "@/components/training/training-data";
 import {
@@ -14,8 +13,11 @@ import {
 
 export const metadata: Metadata = { title: "New drill" };
 
+/** Duna reads, designs and checks a drill in one request. */
+export const maxDuration = 300;
+
 /**
- * A new drill (H-DRILL): describe it to Duna, or draw it on the court.
+ * A new drill (H-DRILL): describe it and Duna builds it.
  * `?copy=<drillId>` starts from a copy of another drill (Duplicate).
  */
 export default async function NewDrillPage({
@@ -36,13 +38,13 @@ export default async function NewDrillPage({
   return (
     <TrainingScreen
       askLabel="New drill"
-      askStarters={["Describe a serve-receive drill for 4 players"]}
+      askStarters={[]}
       back={{ href: hqHref("trainingDrills"), label: "Drill library" }}
       crumb={copyOf ? "Copy" : "New drill"}
       description={
         copyOf
           ? `A copy of ${copyOf.title}, private to you until you share it. The original doesn't change.`
-          : "Describe it to Duna or draw it on the court. Private to you until you share it with your club or list it in the store."
+          : "Describe it and Duna builds it: the steps, players, intensity, touches and how it scales. Private to you until you share it with your club or list it in the store."
       }
       needsWrite
       parentHref={hqHref("trainingDrills")}
@@ -57,12 +59,10 @@ export default async function NewDrillPage({
         />
       ) : null}
       {context.canWrite ? (
-        <DrillEditor
-          {...(copyOf ? { copyOf } : {})}
-          {...(describe && !copyOf ? { describe } : {})}
-          {...(describe && trainingCapabilities().interpretDrill
-            ? { interpret: describe }
-            : {})}
+        <DrillBuilder
+          demo={describe?.demo ?? false}
+          {...(copyOf ? { existing: copyOf, mode: "copy" as const } : {})}
+          state={describe?.state ?? "missing"}
         />
       ) : null}
     </TrainingScreen>

@@ -192,7 +192,7 @@ test.describe("CH-7 Plan practice", () => {
     await page.goto(hq("/training/drills/create"));
     await expectPageReady(page, "New drill");
     await expect(
-      page.getByRole("textbox", { name: /In one line/ }),
+      page.getByRole("textbox", { name: /What happens in the drill/ }),
     ).toBeVisible();
   });
   test("CH-7.3 Build a plan with totals, diagrams and coach mode, then print it [H7, B6b]", async ({
@@ -234,27 +234,21 @@ test.describe("CH-7 Plan practice", () => {
     await page.goto(hq("/training/drills/create"));
     await expectPageReady(page, "New drill");
     await page
-      .getByRole("textbox", { name: "What should the drill do?" })
+      .getByRole("textbox", { name: "What happens in the drill?" })
       .fill(
         "3 player serve receive, passer rotates after each ball, 15 minutes, intermediate",
       );
-    await page.getByRole("button", { name: "Draft it with Duna" }).click();
-    const proposal = page.getByRole("region", {
-      name: "Duna's proposed drill",
-    });
+    await page.getByRole("button", { name: "Build with Duna" }).click();
+    const drill = page.getByRole("region", { name: /the drill Duna built$/ });
     await expect(
-      proposal.getByRole("list", { name: "What Duna assumed" }),
+      drill.getByRole("heading", { name: "With fewer players" }),
     ).toBeVisible();
-    await proposal.getByRole("button", { name: "Use this drill" }).click();
-    await expect(page.getByRole("list", { name: "Steps" })).toContainText(
-      "serves to",
-    );
-    await page.getByRole("button", { name: "Save the drill" }).click();
+    await page.getByRole("button", { name: "Save drill" }).click();
     await page.waitForURL(/\/training\/drills\/[0-9a-f-]{36}$/);
     await expectToast(page, / saved/);
     await page.getByRole("link", { name: "Edit", exact: true }).click();
-    await expect(page.getByRole("list", { name: "Steps" })).toBeVisible();
-    await page.getByRole("button", { name: /^Save as version \d+/ }).click();
+    await page.getByRole("button", { name: "Make it harder" }).click();
+    await page.getByRole("button", { name: "Save drill" }).click();
     await expectToast(page, /Saved as version \d+/);
   });
 });

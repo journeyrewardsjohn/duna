@@ -1,3 +1,8 @@
+import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
 import { createHash, randomUUID } from "node:crypto";
 import {
   getDatabase,
@@ -340,11 +345,7 @@ async function audit(input: {
 }
 
 function reviewGatewayCredential(): string | undefined {
-  return (
-    process.env.VERCEL_AI_GATEWAY_API_KEY?.trim() ||
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim()
-  );
+  return resolveAiGatewayCredential();
 }
 
 export function isVideoPerformanceReviewGatewayConfigured(): boolean {
@@ -801,15 +802,14 @@ export async function processQueuedVisionImprovementProposals(input: {
       continue;
     }
     try {
-      const response = await fetch(
-        "https://ai-gateway.vercel.sh/v1/responses",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${credential}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
+      const response = await fetch(AI_GATEWAY_RESPONSES_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${credential}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          aiGatewayBody("video-analysis", {
             model: claimed.model,
             store: false,
             reasoning: { effort: "xhigh" },
@@ -843,9 +843,9 @@ export async function processQueuedVisionImprovementProposals(input: {
               },
             },
           }),
-          signal: AbortSignal.timeout(30_000),
-        },
-      );
+        ),
+        signal: AbortSignal.timeout(30_000),
+      });
       if (!response.ok) {
         throw new Error(`Vercel AI Gateway returned HTTP ${response.status}.`);
       }
@@ -1182,41 +1182,43 @@ export async function requestOwnerVideoPerformanceReview(input: {
   }
 
   try {
-    const response = await fetch("https://ai-gateway.vercel.sh/v1/responses", {
+    const response = await fetch(AI_GATEWAY_RESPONSES_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${credential}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model,
-        store: false,
-        reasoning: { effort: "xhigh" },
-        safety_identifier: privacySafetyIdentifier,
-        input: [
-          {
-            role: "system",
-            content: [
-              {
-                type: "input_text",
-                text: "You produce an adult owner's evidence-only beach-volleyball performance review. Use only the supplied derived evidence. Do not infer unseen actions, player identity, medical claims, biomechanics, 3D ball height, or facts from raw video. Treat unavailable evidence as unavailable. Recommendations are drafts for owner review only. Never propose or perform data training, model calibration, model promotion, or automatic publication.",
-              },
-            ],
+      body: JSON.stringify(
+        aiGatewayBody("video-analysis", {
+          model,
+          store: false,
+          reasoning: { effort: "xhigh" },
+          safety_identifier: privacySafetyIdentifier,
+          input: [
+            {
+              role: "system",
+              content: [
+                {
+                  type: "input_text",
+                  text: "You produce an adult owner's evidence-only beach-volleyball performance review. Use only the supplied derived evidence. Do not infer unseen actions, player identity, medical claims, biomechanics, 3D ball height, or facts from raw video. Treat unavailable evidence as unavailable. Recommendations are drafts for owner review only. Never propose or perform data training, model calibration, model promotion, or automatic publication.",
+                },
+              ],
+            },
+            {
+              role: "user",
+              content: [{ type: "input_text", text: JSON.stringify(evidence) }],
+            },
+          ],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "duna_video_performance_review",
+              strict: true,
+              schema: videoPerformanceReviewJsonSchema,
+            },
           },
-          {
-            role: "user",
-            content: [{ type: "input_text", text: JSON.stringify(evidence) }],
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "duna_video_performance_review",
-            strict: true,
-            schema: videoPerformanceReviewJsonSchema,
-          },
-        },
-      }),
+        }),
+      ),
       signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok)

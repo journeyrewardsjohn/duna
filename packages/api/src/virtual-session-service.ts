@@ -1,4 +1,9 @@
 import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
+import {
   auditLog,
   catalogFulfillments,
   catalogItems,
@@ -25,7 +30,6 @@ import {
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CALENDAR_API = "https://www.googleapis.com/calendar/v3";
 const MEET_API = "https://meet.googleapis.com/v2";
-const AI_GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/responses";
 const DEFAULT_SUMMARY_MODEL = "openai/gpt-5.6-luna";
 
 const GOOGLE_SCOPES = [
@@ -264,56 +268,56 @@ async function summarizeTranscript(input: {
 }): Promise<
   (z.infer<typeof summarySchema> & { readonly model: string }) | undefined
 > {
-  const credential =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
+  const credential = resolveAiGatewayCredential();
   if (!credential) return undefined;
   const model =
     process.env.AI_GATEWAY_VIRTUAL_COACHING_MODEL?.trim() ||
     DEFAULT_SUMMARY_MODEL;
-  const response = await fetch(AI_GATEWAY_URL, {
+  const response = await fetch(AI_GATEWAY_RESPONSES_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${credential}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model,
-      store: false,
-      reasoning: { effort: "low" },
-      max_output_tokens: 2_500,
-      input: [
-        {
-          role: "system",
-          content: [
-            {
-              type: "input_text",
-              text: "You summarize consented beach-volleyball coaching sessions for the coach and player. Use only the supplied role-labeled transcript. Produce a concise, factual recap and clear action items. Attribute an action to coach, player, or shared only when the transcript supports it. Do not evaluate employment performance, diagnose health conditions, infer sensitive traits, or invent advice that was not discussed.",
-            },
-          ],
+    body: JSON.stringify(
+      aiGatewayBody("virtual-coaching", {
+        model,
+        store: false,
+        reasoning: { effort: "low" },
+        max_output_tokens: 2_500,
+        input: [
+          {
+            role: "system",
+            content: [
+              {
+                type: "input_text",
+                text: "You summarize consented beach-volleyball coaching sessions for the coach and player. Use only the supplied role-labeled transcript. Produce a concise, factual recap and clear action items. Attribute an action to coach, player, or shared only when the transcript supports it. Do not evaluate employment performance, diagnose health conditions, infer sensitive traits, or invent advice that was not discussed.",
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "input_text",
+                text: JSON.stringify({
+                  title: input.title,
+                  transcript: input.transcript,
+                }),
+              },
+            ],
+          },
+        ],
+        text: {
+          format: {
+            type: "json_schema",
+            name: "coaching_session_recap",
+            strict: true,
+            schema: summaryJsonSchema,
+          },
         },
-        {
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text: JSON.stringify({
-                title: input.title,
-                transcript: input.transcript,
-              }),
-            },
-          ],
-        },
-      ],
-      text: {
-        format: {
-          type: "json_schema",
-          name: "coaching_session_recap",
-          strict: true,
-          schema: summaryJsonSchema,
-        },
-      },
-    }),
+      }),
+    ),
   });
   if (!response.ok) {
     throw new Error(`Duna AI summary failed (HTTP ${response.status}).`);
