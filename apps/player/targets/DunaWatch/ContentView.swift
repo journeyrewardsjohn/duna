@@ -1,643 +1,831 @@
 import SwiftUI
+import WatchKit
 
-private let dunaGreen = Color(red: 0.24, green: 0.86, blue: 0.48)
-private let dunaOrange = Color(red: 1.0, green: 0.63, blue: 0.12)
+/// Duna colours on the Watch. Swift has no token pipeline, so these mirror
+/// `docs/design/tideline-4.1.1/tokens.json` by role; keep the names in step.
+enum DunaWatchPalette {
+  /// Team A identity (Dune).
+  static let teamA = Color(red: 0.851, green: 0.765, blue: 0.627)
+  /// Team B identity (Tide).
+  static let teamB = Color(red: 0.561, green: 0.706, blue: 0.918)
+  /// Night Court: ink on the light team discs.
+  static let ink = Color(red: 0.055, green: 0.102, blue: 0.133)
+  /// Solar: live states only (the recording dot).
+  static let live = Color(red: 0.949, green: 0.329, blue: 0.176)
+  /// Attention: side switch, camera needs a look.
+  static let attention = Color(red: 0.949, green: 0.769, blue: 0.420)
+  /// Urgent: the camera phone is about to die.
+  static let urgent = Color(red: 0.722, green: 0.227, blue: 0.090)
+  static let secondary = Color.white.opacity(0.62)
+  static let quiet = Color.white.opacity(0.4)
+
+  static func team(_ side: String) -> Color { side == "A" ? teamA : teamB }
+}
+
+enum DunaWatchType {
+  /// Numbers are Geist 600 with tabular figures (falls back to SF Rounded
+  /// if the bundled face is missing).
+  static func number(_ size: CGFloat) -> Font {
+    Font.custom("Geist-SemiBold", size: size, relativeTo: .title).monospacedDigit()
+  }
+
+  /// Small uppercase labels are Geist Mono.
+  static func label(_ size: CGFloat = 10) -> Font {
+    Font.custom("GeistMono-Medium", size: size, relativeTo: .caption2)
+  }
+}
 
 struct ContentView: View {
   @EnvironmentObject private var scoring: WatchScoringStore
-  @State private var showCamera = false
-  @State private var showReview = false
-  @State private var showControls = false
-  @State private var actionLabel: String?
+  @State private var showingCamera = false
+  @State private var showingMatch = false
+
+  var body: some View {
+    NavigationStack {
+      ZStack {
+        if scoring.matchComplete {
+          MatchCompleteView()
+        } else if scoring.betweenSets {
+          ServerPickerView(mode: .nextSet)
+        } else if scoring.awaitingServer && scoring.current.a + scoring.current.b == 0 {
+          ServerPickerView(mode: scoring.currentSetIndex == 0 ? .matchStart : .nextSet)
+        } else {
+          ScoreFace()
+        }
+      }
+      .toolbar {
+        ToolbarItem(placement: .topBarLeading) {
+          Button {
+            showingCamera = true
+          } label: {
+            Image(systemName: scoring.isFilming ? "video.fill" : "video")
+              .font(.system(size: 14, weight: .semibold))
+          }
+          .accessibilityLabel("Camera")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          Button {
+            showingMatch = true
+          } label: {
+            Image(systemName: "gearshape")
+              .font(.system(size: 14, weight: .semibold))
+          }
+          .accessibilityLabel("Match")
+        }
+      }
+      .sheet(isPresented: $showingCamera) {
+        CameraView()
+      }
+      .sheet(isPresented: $showingMatch) {
+        NavigationStack { MatchSheet() }
+      }
+    }
+  }
+}
+
+// MARK: - The face
+
+struct ScoreFace: View {
+  @EnvironmentObject private var scoring: WatchScoringStore
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     GeometryReader { proxy in
-      let compact = proxy.size.height < 205
-      VStack(spacing: compact ? 1 : 3) {
-        topBar(compact: compact)
-        teamMarker(
-          name: scoring.teamA,
-          side: "A",
-          color: dunaGreen,
-          inverted: false,
-          compact: compact
-        )
-        scoreBoard(compact: compact)
-        teamMarker(
-          name: scoring.teamB,
-          side: "B",
-          color: dunaOrange,
-          inverted: true,
-          compact: compact
-        )
-        bottomBar(compact: compact)
+      let height = proxy.size.height
+      let points = min(40, height * 0.25)
+      let setsSize = min(26, height * 0.16)
+      ZStack {
+        VStack(spacing: max(2, height * 0.02)) {
+          if let alert = alertText {
+            AlertBanner(text: alert.text, color: alert.color)
+          }
+          TeamRow(side: "A")
+          ScoreRow(side: "A", points: points, setsSize: setsSize)
+          ScoreRow(side: "B", points: points, setsSize: setsSize)
+          TeamRow(side: "B")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        SideHints()
+        if let toast = scoring.toast {
+          ToastView(toast: toast)
+            .frame(maxHeight: .infinity, alignment: toastAlignment(toast))
+            .transition(toastTransition(toast))
+            .id(toast.id)
+        }
       }
-      .padding(.horizontal, compact ? 3 : 5)
-      .frame(width: proxy.size.width, height: proxy.size.height)
-      .background(Color.black)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: scoring.toast)
       .contentShape(Rectangle())
-      .gesture(swipeGesture)
-      .overlay(alignment: .center) {
-        if let actionLabel {
-          Text(actionLabel)
-            .font(.system(size: compact ? 11 : 12, weight: .black, design: .rounded))
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.ultraThinMaterial, in: Capsule())
-            .transition(.scale.combined(with: .opacity))
-        }
-      }
-      .overlay(alignment: .top) {
-        if scoring.captureDeviceBatteryCritical {
-          Label(
-            "IPHONE \(scoring.captureDeviceBatteryPercent)% · CONNECT POWER",
-            systemImage: "battery.0percent"
-          )
-          .font(.system(size: compact ? 9 : 10, weight: .black, design: .rounded))
-          .foregroundStyle(.white)
-          .padding(.horizontal, 9)
-          .padding(.vertical, 5)
-          .background(Color.red.opacity(0.95), in: Capsule())
-          .padding(.top, 3)
-        } else if scoring.captureHealthState == "interrupted" ||
-          scoring.captureHealthState == "recovering" ||
-          scoring.captureHealthState == "failed"
-        {
-          Text(scoring.captureAlertMessage ?? "CHECK IPHONE CAMERA")
-            .font(.system(size: compact ? 9 : 10, weight: .black, design: .rounded))
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(dunaOrange.opacity(0.95), in: Capsule())
-            .padding(.top, 3)
-        }
-      }
+      .gesture(swipe)
     }
-    .ignoresSafeArea()
-    .sheet(isPresented: $showCamera) {
-      CameraPreviewView()
-        .environmentObject(scoring)
-    }
-    .sheet(isPresented: $showReview) {
-      LastRallyReviewView()
-        .environmentObject(scoring)
-    }
-    .sheet(isPresented: $showControls) {
-      MatchControlsView()
-        .environmentObject(scoring)
-    }
-  }
-
-  private func topBar(compact: Bool) -> some View {
-    HStack(spacing: 3) {
-      roundButton(
-        symbol: "video.fill",
-        label: "Check Duna Vision camera",
-        compact: compact
-      ) {
-        showCamera = true
-      }
-
-      roundButton(
-        symbol: "film.stack.fill",
-        label: "Review the last rally cue",
-        compact: compact
-      ) {
-        showReview = true
-      }
-
-      Spacer(minLength: 2)
-
-      TimelineView(.periodic(from: .now, by: 1)) { context in
-        HStack(spacing: 4) {
-          Image(
-            systemName: scoring.isVisionActive
-              ? (scoring.captureMode == "live"
-                ? "dot.radiowaves.left.and.right" : "video.fill")
-              : "stopwatch.fill"
-          )
-            .font(.system(size: compact ? 10 : 11, weight: .bold))
-            .foregroundStyle(scoring.isVisionActive ? dunaGreen : .secondary)
-          Text(elapsedLabel(scoring.elapsedSeconds(at: context.date)))
-            .font(.system(size: compact ? 14 : 16, weight: .bold, design: .rounded))
-            .monospacedDigit()
-        }
-      }
-      .fixedSize(horizontal: true, vertical: false)
-      .layoutPriority(1)
-
-      Spacer(minLength: 2)
-
-      roundButton(
-        symbol: "gearshape.fill",
-        label: "Match and set controls",
-        compact: compact
-      ) {
-        showControls = true
-      }
-    }
-    .padding(.trailing, compact ? 38 : 48)
-    .frame(height: compact ? 27 : 31)
-  }
-
-  private func roundButton(
-    symbol: String,
-    label: String,
-    compact: Bool,
-    action: @escaping () -> Void
-  ) -> some View {
-    Button(action: action) {
-      Image(systemName: symbol)
-        .font(.system(size: compact ? 11 : 13, weight: .bold))
-        .frame(width: compact ? 27 : 31, height: compact ? 27 : 31)
-    }
-    .buttonStyle(.plain)
-    .background(Color.white.opacity(0.11), in: Circle())
-    .accessibilityLabel(label)
-  }
-
-  private func teamMarker(
-    name: String,
-    side: String,
-    color: Color,
-    inverted: Bool,
-    compact: Bool
-  ) -> some View {
-    VStack(spacing: compact ? -1 : 0) {
-      if inverted {
-        TeamChevron(inverted: true)
-          .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-          .frame(width: compact ? 62 : 72, height: 8)
-      }
-      HStack(spacing: 4) {
-        ZStack {
-          Circle()
-            .fill(Color(white: 0.16))
-            .overlay(Circle().stroke(color, lineWidth: 2))
-          Text(initials(name))
-            .font(.system(size: compact ? 8 : 9, weight: .black, design: .rounded))
-        }
-        .frame(width: compact ? 20 : 23, height: compact ? 20 : 23)
-
-        Text(name)
-          .font(.system(size: compact ? 9 : 10, weight: .bold, design: .rounded))
-          .lineLimit(1)
-          .minimumScaleFactor(0.72)
-          .frame(maxWidth: compact ? 94 : 112)
-
-        Circle()
-          .fill(scoring.serving == side ? color : Color.white.opacity(0.12))
-          .frame(width: 6, height: 6)
-          .accessibilityLabel(scoring.serving == side ? "Serving" : "Not serving")
-      }
-      if !inverted {
-        TeamChevron(inverted: false)
-          .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-          .frame(width: compact ? 62 : 72, height: 8)
-      }
-    }
-    .frame(height: compact ? 25 : 30)
-  }
-
-  private func scoreBoard(compact: Bool) -> some View {
-    HStack(spacing: compact ? 1 : 3) {
-      Text("A  ↑")
-        .font(.system(size: compact ? 7 : 8, weight: .black, design: .rounded))
-        .tracking(0.6)
-        .foregroundStyle(dunaGreen)
-        .rotationEffect(.degrees(-90))
-        .frame(width: compact ? 19 : 22)
-
-      VStack(spacing: compact ? -5 : -3) {
-        scoreRow(
-          sets: scoring.setsWonA,
-          points: scoring.current.a,
-          color: dunaGreen,
-          compact: compact
-        )
-        scoreRow(
-          sets: scoring.setsWonB,
-          points: scoring.current.b,
-          color: dunaOrange,
-          compact: compact
-        )
-      }
-      .frame(maxWidth: .infinity)
-
-      Text("↓  B")
-        .font(.system(size: compact ? 7 : 8, weight: .black, design: .rounded))
-        .tracking(0.6)
-        .foregroundStyle(dunaOrange)
-        .rotationEffect(.degrees(90))
-        .frame(width: compact ? 19 : 22)
-    }
-    .frame(maxHeight: .infinity)
-    .accessibilityElement(children: .combine)
-    .accessibilityLabel(
-      "Set \(scoring.currentSetIndex + 1). \(scoring.teamA), \(scoring.current.a). \(scoring.teamB), \(scoring.current.b)."
-    )
-  }
-
-  private func scoreRow(
-    sets: Int,
-    points: Int,
-    color: Color,
-    compact: Bool
-  ) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: compact ? 12 : 15) {
-      Text("\(sets)")
-        .font(.system(size: compact ? 22 : 25, weight: .medium, design: .rounded))
-        .foregroundStyle(color)
-        .frame(width: compact ? 24 : 28, alignment: .trailing)
-      Text("\(points)")
-        .font(.system(size: compact ? 43 : 50, weight: .medium, design: .rounded))
-        .foregroundStyle(.white)
-        .monospacedDigit()
-        .contentTransition(.numericText())
-        .frame(width: compact ? 65 : 76, alignment: .trailing)
-    }
-    .minimumScaleFactor(0.75)
-  }
-
-  private func bottomBar(compact: Bool) -> some View {
-    HStack {
-      Button {
-        scoring.favoriteMoment()
-        showAction("★ MOMENT SAVED")
-      } label: {
-        Image(systemName: "star.fill")
-          .font(.system(size: compact ? 14 : 16, weight: .bold))
-          .foregroundStyle(.white)
-          .frame(width: compact ? 31 : 36, height: compact ? 31 : 36)
-      }
-      .buttonStyle(.plain)
-      .background(Color.white.opacity(0.12), in: Circle())
-      .disabled(!scoring.isVisionActive)
-      .accessibilityLabel("Favorite this moment")
-
-      // Only while the phone is filming: there is nothing to replay in a
-      // quick score, and the bar is tight on the smaller watches.
-      if scoring.isVisionActive {
+    .toolbar {
+      ToolbarItemGroup(placement: .bottomBar) {
         Button {
-          scoring.requestReplay()
-          showAction(scoring.captureMode == "live" ? "↺ REPLAY SENT" : "↺ MARKED FOR REPLAY")
+          scoring.markHighlight()
         } label: {
-          Image(systemName: "gobackward.10")
-            .font(.system(size: compact ? 14 : 16, weight: .bold))
-            .foregroundStyle(.white)
-            .frame(width: compact ? 31 : 36, height: compact ? 31 : 36)
+          Image(systemName: "star.fill")
         }
-        .buttonStyle(.plain)
-        .background(Color.white.opacity(0.12), in: Circle())
-        .accessibilityLabel("Replay the last ten seconds")
-      }
-
-      Spacer()
-
-      if scoring.sideChangeDue {
+        .accessibilityLabel("Mark a highlight")
+        BottomStatus()
         Button {
-          scoring.confirmSideChange()
-          showAction("SIDES CHANGED")
+          scoring.undoLastPoint()
         } label: {
-          Label("SWITCH", systemImage: "arrow.left.arrow.right")
-            .font(.system(size: compact ? 8 : 9, weight: .black, design: .rounded))
-            .padding(.horizontal, 8)
-            .frame(height: compact ? 27 : 31)
+          Image(systemName: "arrow.uturn.backward")
         }
-        .buttonStyle(.plain)
-        .background(Color.yellow.opacity(0.24), in: Capsule())
-        .tint(.yellow)
-      } else {
-        VStack(spacing: 0) {
-          Text("SET \(scoring.currentSetIndex + 1)")
-            .font(.system(size: compact ? 9 : 10, weight: .black, design: .rounded))
-          Text(
-            scoring.isVisionActive
-              ? (scoring.captureMode == "live" ? "LIVE STREAM" : "DUNA RECORDING")
-              : "QUICK SCORE"
-          )
-            .font(.system(size: compact ? 6 : 7, weight: .bold, design: .rounded))
-            .tracking(0.7)
-            .foregroundStyle(scoring.isVisionActive ? dunaGreen : .secondary)
-        }
+        .disabled(!scoring.canUndo)
+        .accessibilityLabel("Undo last point")
       }
-
-      Spacer()
-
-      Button {
-        scoring.undoLastPoint()
-        showAction("← POINT UNDONE")
-      } label: {
-        Image(systemName: "arrow.uturn.backward")
-          .font(.system(size: compact ? 14 : 16, weight: .bold))
-          .foregroundStyle(.white)
-          .frame(width: compact ? 31 : 36, height: compact ? 31 : 36)
-      }
-      .buttonStyle(.plain)
-      .background(Color.white.opacity(0.12), in: Circle())
-      .accessibilityLabel("Undo the last point")
     }
-    .frame(height: compact ? 32 : 38)
+    .accessibilityElement(children: .contain)
+    .accessibilityAction(named: "Point to \(scoring.teamA)") { scoring.addPoint(to: "A") }
+    .accessibilityAction(named: "Point to \(scoring.teamB)") { scoring.addPoint(to: "B") }
+    .accessibilityAction(named: "Undo last point") { scoring.undoLastPoint() }
+    .accessibilityAction(named: "Mark a highlight") { scoring.markHighlight() }
   }
 
-  private var swipeGesture: some Gesture {
+  /// The four swipes. They never change: up = A, down = B, left = undo,
+  /// right = highlight.
+  private var swipe: some Gesture {
     DragGesture(minimumDistance: 22)
       .onEnded { value in
-        let horizontal = value.translation.width
-        let vertical = value.translation.height
-        if abs(vertical) > abs(horizontal) {
-          let side = vertical < 0 ? "A" : "B"
-          scoring.addPoint(to: side)
-          showAction(
-            side == "A"
-              ? "↑ \(scoring.teamA.uppercased())"
-              : "↓ \(scoring.teamB.uppercased())"
-          )
-        } else if horizontal > 0 {
-          scoring.favoriteMoment()
-          showAction("★ MOMENT SAVED")
+        let x = value.translation.width
+        let y = value.translation.height
+        if abs(y) > abs(x) {
+          scoring.addPoint(to: y < 0 ? "A" : "B")
+        } else if x > 0 {
+          scoring.markHighlight()
         } else {
           scoring.undoLastPoint()
-          showAction("← POINT UNDONE")
         }
       }
   }
 
-  private func showAction(_ label: String) {
-    withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
-      actionLabel = label
+  private var alertText: (text: String, color: Color)? {
+    if scoring.captureDeviceBatteryCritical {
+      return ("iPhone at \(scoring.captureDeviceBatteryPercent)% · plug it in", DunaWatchPalette.urgent)
     }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
-      withAnimation(.easeOut(duration: 0.2)) {
-        actionLabel = nil
+    if scoring.captureInterrupted {
+      return (scoring.captureAlertMessage ?? "Check iPhone camera", DunaWatchPalette.attention)
+    }
+    return nil
+  }
+
+  private func toastAlignment(_ toast: WatchToast) -> Alignment {
+    if case .point(let side) = toast.kind { return side == "A" ? .top : .bottom }
+    return .center
+  }
+
+  private func toastTransition(_ toast: WatchToast) -> AnyTransition {
+    guard !reduceMotion else { return .opacity }
+    if case .point(let side) = toast.kind {
+      // The +1 slides the way the finger went.
+      return .move(edge: side == "A" ? .bottom : .top).combined(with: .opacity)
+    }
+    return .opacity
+  }
+}
+
+struct TeamRow: View {
+  @EnvironmentObject private var scoring: WatchScoringStore
+  let side: String
+
+  var body: some View {
+    let serving = scoring.server?.side == side
+    let players = scoring.players(of: side)
+    let serverIndex = serving ? scoring.server?.player ?? 0 : nil
+    HStack(spacing: 6) {
+      if side == "A" { chevron(serving: serving) }
+      HStack(spacing: -7) {
+        ForEach(0..<2, id: \.self) { index in
+          let isServer = serverIndex == index
+          PlayerDisc(
+            name: players[index],
+            initials: scoring.initials(players[index]),
+            color: DunaWatchPalette.team(side),
+            size: isServer ? 32 : (serving ? 24 : 26),
+            isServer: isServer,
+            badgeOnLeading: index == 0
+          )
+          .opacity(serving && !isServer ? 0.7 : 1)
+          .zIndex(isServer ? 1 : 0)
+        }
+      }
+      if side == "B" { chevron(serving: serving) }
+    }
+    .frame(height: 34)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(accessibilityText(serving: serving, players: players, serverIndex: serverIndex))
+  }
+
+  private func chevron(serving: Bool) -> some View {
+    Image(systemName: side == "A" ? "chevron.up" : "chevron.down")
+      .font(.system(size: 13, weight: .heavy))
+      .foregroundStyle(DunaWatchPalette.team(side))
+      .opacity(serving ? 1 : 0.35)
+  }
+
+  private func accessibilityText(serving: Bool, players: [String], serverIndex: Int?) -> String {
+    let team = side == "A" ? scoring.teamA : scoring.teamB
+    guard serving, let serverIndex else { return team }
+    return "\(team), \(players[serverIndex]) serving"
+  }
+}
+
+/// A player: their initials on the team colour. The server is bigger, in
+/// front, with a ring and a ball badge on the outside corner.
+struct PlayerDisc: View {
+  let name: String
+  let initials: String
+  let color: Color
+  let size: CGFloat
+  let isServer: Bool
+  let badgeOnLeading: Bool
+
+  var body: some View {
+    ZStack(alignment: badgeOnLeading ? .topLeading : .topTrailing) {
+      Circle()
+        .fill(color)
+        .overlay(
+          Text(initials)
+            .font(.system(size: size * 0.4, weight: .semibold))
+            .foregroundStyle(DunaWatchPalette.ink)
+        )
+        .overlay(Circle().stroke(isServer ? Color.white : Color.black, lineWidth: isServer ? 2.5 : 1.5))
+        .frame(width: size, height: size)
+        .padding(isServer ? 5 : 0)
+      if isServer {
+        ServeBall()
+          .frame(width: 16, height: 16)
       }
     }
   }
+}
 
-  private func elapsedLabel(_ seconds: Int) -> String {
-    String(format: "%02d:%02d", seconds / 60, seconds % 60)
-  }
-
-  private func initials(_ name: String) -> String {
-    let parts = name.split(separator: " ")
-    if parts.count > 1 {
-      return parts.prefix(2).compactMap(\.first).map(String.init).joined()
-    }
-    return String(name.prefix(2)).uppercased()
+struct ServeBall: View {
+  var body: some View {
+    Circle()
+      .fill(Color.white)
+      .overlay(
+        Image(systemName: "volleyball.fill")
+          .font(.system(size: 10, weight: .bold))
+          .foregroundStyle(DunaWatchPalette.ink)
+      )
+      .overlay(Circle().stroke(Color.black, lineWidth: 1.5))
+      .accessibilityHidden(true)
   }
 }
 
-private struct TeamChevron: Shape {
-  let inverted: Bool
+struct ScoreRow: View {
+  @EnvironmentObject private var scoring: WatchScoringStore
+  let side: String
+  let points: CGFloat
+  let setsSize: CGFloat
 
-  func path(in rect: CGRect) -> Path {
-    var path = Path()
-    if inverted {
-      path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-      path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-      path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-    } else {
-      path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-      path.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
-      path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+  var body: some View {
+    let sets = side == "A" ? scoring.setsWonA : scoring.setsWonB
+    let current = side == "A" ? scoring.current.a : scoring.current.b
+    HStack(alignment: .firstTextBaseline, spacing: 14) {
+      Text("\(sets)")
+        .font(DunaWatchType.number(setsSize))
+        .foregroundStyle(DunaWatchPalette.team(side))
+        .frame(minWidth: setsSize * 0.8, alignment: .trailing)
+      Text("\(current)")
+        .font(DunaWatchType.number(points))
+        .foregroundStyle(.white)
+        .frame(minWidth: points * 1.3, alignment: .leading)
+        .contentTransition(.numericText())
     }
-    return path
+    .frame(maxWidth: .infinity)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("\(side == "A" ? scoring.teamA : scoring.teamB): \(current) points, \(sets) sets")
   }
 }
 
-private struct CameraPreviewView: View {
-  @Environment(\.dismiss) private var dismiss
+struct SideHints: View {
+  var body: some View {
+    HStack {
+      hint(symbol: "chevron.left", label: "UNDO")
+      Spacer()
+      hint(symbol: "chevron.right", label: "HIGHLIGHT")
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+
+  private func hint(symbol: String, label: String) -> some View {
+    VStack(spacing: 3) {
+      Image(systemName: symbol)
+        .font(.system(size: 9, weight: .semibold))
+      Text(label)
+        .font(DunaWatchType.label(7))
+        .fixedSize()
+        .rotationEffect(.degrees(-90))
+        .frame(width: 9, height: label.count > 4 ? 52 : 28)
+    }
+    .foregroundStyle(DunaWatchPalette.quiet)
+  }
+}
+
+struct BottomStatus: View {
   @EnvironmentObject private var scoring: WatchScoringStore
 
   var body: some View {
-    VStack(spacing: 7) {
-      HStack {
-        Button("Done") { dismiss() }
-          .font(.caption2.weight(.bold))
-          .buttonStyle(.plain)
-          .foregroundStyle(Color.accentColor)
-        Spacer()
-        Text(scoring.captureMode == "live" ? "LIVE CAMERA" : "RECORD CAMERA")
-          .font(.system(size: 8, weight: .black, design: .rounded))
-          .tracking(0.8)
+    if scoring.sideChangeDue {
+      Button {
+        scoring.confirmSideChange()
+      } label: {
+        Text("Switch")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(DunaWatchPalette.ink)
+          .padding(.horizontal, 10)
+          .padding(.vertical, 4)
+          .background(Capsule().fill(DunaWatchPalette.attention))
+          .fixedSize()
       }
-
-      ZStack {
-        RoundedRectangle(cornerRadius: 13, style: .continuous)
-          .fill(Color.white.opacity(0.06))
-        if let image = scoring.previewImage {
-          Image(uiImage: image)
-            .resizable()
-            .scaledToFill()
-            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+      .buttonStyle(.plain)
+      .accessibilityLabel("Switch sides")
+    } else {
+      HStack(spacing: 4) {
+        if scoring.isFilming {
+          Circle().fill(DunaWatchPalette.live).frame(width: 6, height: 6)
+          TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text(elapsed(scoring.elapsedSeconds(at: context.date)))
+              .font(DunaWatchType.number(12))
+          }
         } else {
-          VStack(spacing: 5) {
-            Image(systemName: "video.slash")
-              .font(.title3)
-            Text("Open Duna capture on iPhone")
-              .font(.caption2.weight(.semibold))
-              .multilineTextAlignment(.center)
-          }
-          .foregroundStyle(.secondary)
+          Text("SET \(scoring.currentSetIndex + 1)")
+            .font(DunaWatchType.label(10))
+            .foregroundStyle(DunaWatchPalette.secondary)
         }
-        RoundedRectangle(cornerRadius: 13, style: .continuous)
-          .stroke(
-            scoring.previewAcceptable ? Color.green : Color.yellow,
-            lineWidth: 2
-          )
-        VStack {
-          Spacer()
-          HStack {
-            Text("\(scoring.previewScore)/100")
-              .font(.system(size: 10, weight: .black, design: .rounded))
-            Spacer()
-            Image(
-              systemName: scoring.previewAcceptable
-                ? "checkmark.circle.fill"
-                : "exclamationmark.triangle.fill"
-            )
-          }
-          .padding(6)
-          .background(.ultraThinMaterial)
-        }
+        SyncGlyph()
       }
-      .frame(maxHeight: .infinity)
-
-      Text(scoring.previewQuality)
-        .font(.system(size: 9, weight: .semibold))
-        .foregroundStyle(
-          scoring.previewAcceptable
-            ? .green : (scoring.previewPartial ? .orange : .yellow)
-        )
-        .lineLimit(2)
-        .multilineTextAlignment(.center)
+      .fixedSize()
     }
-    .padding(.horizontal, 4)
+  }
+
+  private func elapsed(_ seconds: Int) -> String {
+    String(format: "%d:%02d", seconds / 60, seconds % 60)
   }
 }
 
-private struct LastRallyReviewView: View {
+/// The iPhone link: green when in step, amber with the number of changes
+/// waiting while the phone is out of range.
+struct SyncGlyph: View {
+  @EnvironmentObject private var scoring: WatchScoringStore
+
+  var body: some View {
+    let waiting = scoring.pendingCount > 0
+    HStack(spacing: 2) {
+      Image(systemName: "iphone")
+        .font(.system(size: 10, weight: .semibold))
+      if waiting {
+        Text("\(scoring.pendingCount)")
+          .font(DunaWatchType.number(9))
+      }
+    }
+    .foregroundStyle(waiting ? DunaWatchPalette.attention : Color.green)
+    .accessibilityLabel(waiting ? "\(scoring.pendingCount) changes waiting for iPhone" : "In step with iPhone")
+  }
+}
+
+struct AlertBanner: View {
+  let text: String
+  let color: Color
+
+  var body: some View {
+    HStack(spacing: 4) {
+      Image(systemName: "exclamationmark.triangle.fill")
+        .font(.system(size: 10, weight: .bold))
+      Text(text)
+        .font(.system(size: 11, weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+    .foregroundStyle(color == DunaWatchPalette.attention ? DunaWatchPalette.ink : .white)
+    .padding(.horizontal, 8)
+    .padding(.vertical, 3)
+    .background(Capsule().fill(color))
+  }
+}
+
+struct ToastView: View {
+  let toast: WatchToast
+
+  var body: some View {
+    VStack(spacing: 1) {
+      HStack(spacing: 4) {
+        if let symbol { Image(systemName: symbol).font(.system(size: 11, weight: .bold)) }
+        Text(toast.title)
+          .font(.system(size: 13, weight: .semibold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
+      }
+      if let detail = toast.detail {
+        Text(detail)
+          .font(.system(size: 11))
+          .foregroundStyle(DunaWatchPalette.secondary)
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
+      }
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 5)
+    .background(Capsule().fill(Color(white: 0.16)))
+    .overlay(Capsule().stroke(accent.opacity(0.7), lineWidth: 1))
+    .accessibilityAddTraits(.updatesFrequently)
+  }
+
+  private var symbol: String? {
+    switch toast.kind {
+    case .point: return nil
+    case .undo: return "arrow.uturn.backward"
+    case .highlight: return "star.fill"
+    case .synced: return "checkmark"
+    case .info: return nil
+    case .failure: return "exclamationmark.circle"
+    }
+  }
+
+  private var accent: Color {
+    switch toast.kind {
+    case .point(let side): return DunaWatchPalette.team(side)
+    case .highlight: return DunaWatchPalette.teamA
+    case .synced: return .green
+    case .failure: return DunaWatchPalette.attention
+    default: return DunaWatchPalette.quiet
+    }
+  }
+}
+
+// MARK: - Who serves
+
+struct ServerPickerView: View {
+  enum Mode { case matchStart, nextSet, correction }
+
+  @EnvironmentObject private var scoring: WatchScoringStore
   @Environment(\.dismiss) private var dismiss
+  let mode: Mode
+  @State private var showOtherTeam = false
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        if mode == .nextSet && scoring.betweenSets {
+          setResult
+        }
+        Text(title)
+          .font(.system(size: 15, weight: .semibold))
+          .multilineTextAlignment(.center)
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+          ForEach(choices, id: \.self) { choice in
+            Button {
+              scoring.chooseServer(choice)
+              if mode == .correction { dismiss() }
+            } label: {
+              VStack(spacing: 3) {
+                PlayerDisc(
+                  name: scoring.name(of: choice),
+                  initials: scoring.initials(scoring.name(of: choice)),
+                  color: DunaWatchPalette.team(choice.side),
+                  size: 36,
+                  isServer: scoring.server == choice && mode == .correction,
+                  badgeOnLeading: false
+                )
+                Text(scoring.name(of: choice))
+                  .font(.system(size: 12, weight: .medium))
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.7)
+              }
+              .frame(maxWidth: .infinity, minHeight: 64)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(scoring.name(of: choice)) serves")
+          }
+        }
+        if mode == .nextSet {
+          Button(showOtherTeam ? "Show \(openingTeamName)" : "Other team serves") {
+            showOtherTeam.toggle()
+          }
+          .font(.system(size: 12))
+          if scoring.canUndo {
+            Button("Undo last point") { scoring.undoLastPoint() }
+              .font(.system(size: 12))
+          }
+        }
+      }
+      .padding(.horizontal, 4)
+    }
+  }
+
+  private var setResult: some View {
+    let finished = scoring.current
+    let winner = finished.a > finished.b ? scoring.teamA : scoring.teamB
+    return VStack(spacing: 2) {
+      Text("SET \(scoring.currentSetIndex + 1) WON")
+        .font(DunaWatchType.label(10))
+        .foregroundStyle(DunaWatchPalette.secondary)
+      Text(winner)
+        .font(.system(size: 14, weight: .semibold))
+        .lineLimit(1)
+      Text("\(finished.a)–\(finished.b)")
+        .font(DunaWatchType.number(24))
+    }
+  }
+
+  private var title: String {
+    switch mode {
+    case .matchStart: return "Who serves first?"
+    case .nextSet:
+      let next = scoring.betweenSets ? scoring.currentSetIndex + 2 : scoring.currentSetIndex + 1
+      return "Who serves set \(next)?"
+    case .correction: return "Who serves now?"
+    }
+  }
+
+  private var openingSide: String {
+    scoring.betweenSets ? scoring.nextSetOpeningSide : scoring.nextSetOpeningSideForCurrent
+  }
+
+  private var openingTeamName: String {
+    openingSide == "A" ? scoring.teamA : scoring.teamB
+  }
+
+  private var choices: [WatchServer] {
+    switch mode {
+    case .matchStart, .correction:
+      return [
+        WatchServer(side: "A", player: 0), WatchServer(side: "A", player: 1),
+        WatchServer(side: "B", player: 0), WatchServer(side: "B", player: 1),
+      ]
+    case .nextSet:
+      let side = showOtherTeam ? (openingSide == "A" ? "B" : "A") : openingSide
+      return [WatchServer(side: side, player: 0), WatchServer(side: side, player: 1)]
+    }
+  }
+}
+
+// MARK: - Match complete
+
+struct MatchCompleteView: View {
+  @EnvironmentObject private var scoring: WatchScoringStore
+  @State private var confirmingNewMatch = false
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        Text("MATCH WON")
+          .font(DunaWatchType.label(10))
+          .foregroundStyle(DunaWatchPalette.secondary)
+        teamLine("A")
+        teamLine("B")
+        HStack(spacing: 4) {
+          SyncGlyph()
+          Text(scoring.pendingCount == 0 ? "On your iPhone" : "Syncs when iPhone is back in range")
+            .font(.system(size: 11))
+            .foregroundStyle(DunaWatchPalette.secondary)
+            .multilineTextAlignment(.center)
+        }
+        Button("New match") { confirmingNewMatch = true }
+        if scoring.canUndo {
+          Button("Undo last point") { scoring.undoLastPoint() }
+            .font(.system(size: 13))
+        }
+      }
+    }
+    .confirmationDialog("Start a new match?", isPresented: $confirmingNewMatch) {
+      Button("New match", role: .destructive) { scoring.reset() }
+    }
+  }
+
+  private func teamLine(_ side: String) -> some View {
+    let won = (side == "A" ? scoring.setsWonA : scoring.setsWonB) > (side == "A" ? scoring.setsWonB : scoring.setsWonA)
+    let players = scoring.players(of: side)
+    let sets = scoring.sets.filter { $0.a + $0.b > 0 }
+    return HStack(spacing: 6) {
+      HStack(spacing: -6) {
+        ForEach(0..<2, id: \.self) { index in
+          PlayerDisc(
+            name: players[index],
+            initials: scoring.initials(players[index]),
+            color: DunaWatchPalette.team(side),
+            size: 22,
+            isServer: false,
+            badgeOnLeading: false
+          )
+        }
+      }
+      if won {
+        Image(systemName: "checkmark.circle.fill")
+          .font(.system(size: 13))
+          .foregroundStyle(.green)
+          .accessibilityLabel("Winner")
+      }
+      Spacer(minLength: 2)
+      ForEach(Array(sets.enumerated()), id: \.offset) { _, set in
+        Text("\(side == "A" ? set.a : set.b)")
+          .font(DunaWatchType.number(16))
+          .foregroundStyle(won ? .white : DunaWatchPalette.secondary)
+      }
+    }
+  }
+}
+
+// MARK: - Camera
+
+struct CameraView: View {
   @EnvironmentObject private var scoring: WatchScoringStore
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 9) {
-        HStack {
-          Text("Last rally")
-            .font(.headline)
-          Spacer()
-          Button("Done") { dismiss() }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.accentColor)
-        }
-
-        ZStack {
-          RoundedRectangle(cornerRadius: 13, style: .continuous)
-            .fill(Color.white.opacity(0.06))
-          if let image = scoring.previewImage {
+      VStack(spacing: 8) {
+        if scoring.isVisionActive, let image = scoring.previewImage {
+          ZStack(alignment: .topLeading) {
             Image(uiImage: image)
               .resizable()
-              .scaledToFill()
-              .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-          } else {
-            VStack(spacing: 5) {
-              Image(systemName: "film")
-                .font(.title3)
-              Text("Open Duna Vision on iPhone")
-                .font(.caption2.weight(.semibold))
-                .multilineTextAlignment(.center)
+              .aspectRatio(16 / 9, contentMode: .fill)
+              .frame(maxWidth: .infinity)
+              .clipped()
+              .overlay(alignmentBox)
+            HStack(spacing: 3) {
+              if scoring.liveFrames {
+                Circle().fill(DunaWatchPalette.live).frame(width: 5, height: 5)
+                Text("LIVE").font(DunaWatchType.label(8))
+              }
             }
-            .foregroundStyle(.secondary)
+            .padding(4)
+            if scoring.scoreOverlay {
+              Text("\(scoring.current.a) – \(scoring.current.b)")
+                .font(DunaWatchType.number(10))
+                .padding(.horizontal, 4)
+                .background(Color.black.opacity(0.6))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                .padding(4)
+            }
+          }
+          .aspectRatio(16 / 9, contentMode: .fit)
+          .clipShape(RoundedRectangle(cornerRadius: 8))
+          .accessibilityLabel("Live view from your iPhone camera")
+          HStack {
+            zoomButton("minus", step: -1, label: "Zoom out")
+            Button("1x") { scoring.zoom(0) }
+              .font(DunaWatchType.number(13))
+              .accessibilityLabel("Back to 1x")
+            zoomButton("plus", step: 1, label: "Zoom in")
+          }
+          Text("Line up the far baseline inside the box.")
+            .font(.system(size: 12))
+            .multilineTextAlignment(.center)
+          Text("\(scoring.previewQuality) · \(scoring.previewScore)/100")
+            .font(.system(size: 11))
+            .foregroundStyle(scoring.previewAcceptable ? Color.green : DunaWatchPalette.attention)
+        } else {
+          Image(systemName: "video.slash")
+            .font(.system(size: 26))
+            .foregroundStyle(DunaWatchPalette.secondary)
+          Text("Start Duna Vision on iPhone")
+            .font(.system(size: 14, weight: .semibold))
+            .multilineTextAlignment(.center)
+          Text("The camera view appears here while the phone films.")
+            .font(.system(size: 12))
+            .foregroundStyle(DunaWatchPalette.secondary)
+            .multilineTextAlignment(.center)
+        }
+      }
+    }
+    .task {
+      // Keep the phone's fast frames coming while this view is open.
+      while !Task.isCancelled {
+        scoring.setLiveCamera(true)
+        try? await Task.sleep(for: .seconds(4))
+      }
+    }
+    .onDisappear { scoring.setLiveCamera(false) }
+  }
+
+  private var alignmentBox: some View {
+    GeometryReader { proxy in
+      RoundedRectangle(cornerRadius: 2)
+        .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        .frame(width: proxy.size.width * 0.7, height: proxy.size.height * 0.22)
+        .position(x: proxy.size.width / 2, y: proxy.size.height * 0.36)
+    }
+    .accessibilityHidden(true)
+  }
+
+  private func zoomButton(_ symbol: String, step: Int, label: String) -> some View {
+    Button {
+      scoring.zoom(step)
+    } label: {
+      Image(systemName: symbol)
+    }
+    .accessibilityLabel(label)
+  }
+}
+
+// MARK: - Match screen
+
+struct MatchSheet: View {
+  @EnvironmentObject private var scoring: WatchScoringStore
+  @Environment(\.dismiss) private var dismiss
+  @State private var confirmingNewMatch = false
+
+  var body: some View {
+    List {
+      if !scoring.serveOrder.isEmpty {
+        Section("Serve order") {
+          ForEach(Array(scoring.serveOrder.enumerated()), id: \.offset) { index, server in
+            HStack(spacing: 6) {
+              PlayerDisc(
+                name: scoring.name(of: server),
+                initials: scoring.initials(scoring.name(of: server)),
+                color: DunaWatchPalette.team(server.side),
+                size: 20,
+                isServer: false,
+                badgeOnLeading: false
+              )
+              Text(scoring.name(of: server))
+                .lineLimit(1)
+              Spacer(minLength: 2)
+              if index == 0 {
+                Text("SERVING")
+                  .font(DunaWatchType.label(8))
+                  .foregroundStyle(DunaWatchPalette.ink)
+                  .padding(.horizontal, 5)
+                  .padding(.vertical, 2)
+                  .background(Capsule().fill(DunaWatchPalette.team(server.side)))
+              }
+            }
+          }
+          NavigationLink("Change server") {
+            ServerPickerView(mode: .correction)
           }
         }
-        .frame(height: 96)
-
-        Text(scoring.lastRallyLabel)
-          .font(.subheadline.weight(.bold))
-        Text(
-          scoring.lastRallyElapsedSeconds.map {
-            "Marked at \($0 / 60)m \($0 % 60)s"
-          } ?? "Score the next rally to create a review cue."
-        )
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-
-        Button {
-          scoring.flagLastRallyForReview()
-          dismiss()
-        } label: {
-          Label("Flag for coaching review", systemImage: "flag.fill")
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(dunaOrange)
-        .disabled(!scoring.isVisionActive || scoring.lastRallyElapsedSeconds == nil)
-
-        Button {
-          scoring.requestReplay()
-          dismiss()
-        } label: {
-          Label(
-            scoring.captureMode == "live" ? "Replay the last 10 seconds" : "Mark for replay",
-            systemImage: "gobackward.10"
-          )
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.bordered)
-        .disabled(!scoring.isVisionActive)
-
-        Button {
-          scoring.favoriteMoment()
-          dismiss()
-        } label: {
-          Label("Save as highlight", systemImage: "star.fill")
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.bordered)
-        .disabled(!scoring.isVisionActive || scoring.lastRallyElapsedSeconds == nil)
-
-        Text("This is a courtside cue. Open the paired iPhone for source-linked playback and the full Duna Vision report.")
-          .font(.caption2)
-          .foregroundStyle(.secondary)
       }
-      .padding(.horizontal, 5)
-      .padding(.bottom, 8)
+      if scoring.isVisionActive {
+        Section {
+          Toggle("Score on video", isOn: Binding(
+            get: { scoring.scoreOverlay },
+            set: { scoring.setScoreOverlay($0) }
+          ))
+          .disabled(scoring.officialScoring)
+          NavigationLink("Last rally") { LastRallyView() }
+        } footer: {
+          Text(scoring.officialScoring
+            ? "Off: official live scoring is on."
+            : "Draws the score on recordings and live streams.")
+        }
+      }
+      Section {
+        if !scoring.currentSetComplete && scoring.current.a != scoring.current.b {
+          Button("End set \(scoring.currentSetIndex + 1)") {
+            if scoring.endCurrentSet() { dismiss() }
+          }
+        }
+        Button("New match", role: .destructive) { confirmingNewMatch = true }
+      }
+      Section("Swipes") {
+        Label("Up: point \(scoring.teamA)", systemImage: "arrow.up")
+        Label("Down: point \(scoring.teamB)", systemImage: "arrow.down")
+        Label("Left: undo", systemImage: "arrow.left")
+        Label("Right: highlight", systemImage: "arrow.right")
+      }
+      .font(.system(size: 13))
+    }
+    .navigationTitle("Match")
+    .confirmationDialog("Start a new match?", isPresented: $confirmingNewMatch) {
+      Button("New match", role: .destructive) {
+        scoring.reset()
+        dismiss()
+      }
     }
   }
 }
 
-private struct MatchControlsView: View {
-  @Environment(\.dismiss) private var dismiss
+struct LastRallyView: View {
   @EnvironmentObject private var scoring: WatchScoringStore
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 10) {
-        HStack {
-          Text("Match controls")
-            .font(.headline)
-          Spacer()
-          Button("Done") { dismiss() }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color.accentColor)
-        }
-
-        Button {
-          if scoring.endCurrentSet() { dismiss() }
-        } label: {
-          Label(
-            scoring.canAddSet
-              ? "End set \(scoring.currentSetIndex + 1)"
-              : "Set \(scoring.currentSetIndex + 1) is still live",
-            systemImage: "flag.checkered"
-          )
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(dunaGreen)
-        .disabled(!scoring.canAddSet)
-
-        Text(
-          scoring.canAddSet
-            ? "The completed score is saved and the next set opens at 0–0."
-            : "The set can end when its configured target and win-by rule are met."
-        )
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-
-        if scoring.matchComplete {
-          Button {
-            scoring.sendForReview()
-            dismiss()
-          } label: {
-            Label("End match and send", systemImage: "checkmark.seal.fill")
-              .frame(maxWidth: .infinity, alignment: .leading)
+    List {
+      Section {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(scoring.lastRallyLabel)
+            .font(.system(size: 14, weight: .semibold))
+          if let server = scoring.lastRallyServer {
+            Text("\(server) served")
+              .font(.system(size: 12))
+              .foregroundStyle(DunaWatchPalette.secondary)
           }
-          .buttonStyle(.borderedProminent)
-          .tint(dunaOrange)
+          if let seconds = scoring.lastRallyElapsedSeconds {
+            Text(String(format: "%d:%02d into the film", seconds / 60, seconds % 60))
+              .font(DunaWatchType.number(12))
+              .foregroundStyle(DunaWatchPalette.secondary)
+          }
         }
-
-        Divider()
-        guide("arrow.up", "Point for \(scoring.teamA)")
-        guide("arrow.down", "Point for \(scoring.teamB)")
-        guide("arrow.right", "Save a favorite moment")
-        guide("arrow.left", "Undo the last point")
-
-        Divider()
-        Button("New quick score", role: .destructive) {
-          scoring.reset()
-          dismiss()
-        }
-        .font(.caption)
+      }
+      Button("Flag for coach review") { scoring.flagLastRallyForReview() }
+      Button(scoring.captureMode == "live" ? "Replay last 10 s" : "Mark for replay") {
+        scoring.requestReplay()
       }
     }
-  }
-
-  private func guide(_ symbol: String, _ label: String) -> some View {
-    Label(label, systemImage: symbol)
-      .font(.caption.weight(.semibold))
+    .navigationTitle("Last rally")
   }
 }

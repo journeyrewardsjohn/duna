@@ -70,6 +70,8 @@ describe("Watch hand-off", () => {
       matchId: "m1",
       teamA: "Noa",
       teamB: "Theo",
+      playersA: ["Noa"],
+      playersB: ["Theo"],
       status: "recording",
       score: { setIndex: 0, sets: [{ a: 1, b: 0 }], serving: "A" },
       format: {

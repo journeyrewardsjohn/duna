@@ -12,12 +12,29 @@ export type WatchScoreDraft = {
   readonly teamB: string;
   readonly sets: readonly WatchSetScore[];
   readonly capturedAt: string;
+  /**
+   * The Watch keeps this draft in step with every point ("live") and marks
+   * it "complete" when the match is won. Older Watch builds omit it and
+   * only send a finished score.
+   */
+  readonly status?: "live" | "complete";
+  readonly playersA?: readonly string[];
+  readonly playersB?: readonly string[];
 };
 
 export type WatchMatchContext = {
   readonly matchId?: string;
   readonly teamA: string;
   readonly teamB: string;
+  /** First names, in serve order, for the Watch's serve tracker. */
+  readonly playersA?: readonly string[];
+  readonly playersB?: readonly string[];
+};
+
+/** A setting changed on the Watch. */
+export type WatchPreference = {
+  /** The score drawn over the film or stream. */
+  readonly scoreOverlay?: boolean;
 };
 
 export type WatchScoreSnapshot = {
@@ -73,9 +90,18 @@ export type WatchVisionContext = {
    * phone snapshot after a newer local tap. */
   readonly scoreUpdatedAt?: string;
   readonly format?: WatchMatchFormat;
+  /** First names, in serve order, for the Watch's serve tracker. */
+  readonly playersA?: readonly string[];
+  readonly playersB?: readonly string[];
+  /** Whether the score is drawn over the film or stream. */
+  readonly scoreOverlay?: boolean;
+  /** Someone else is keeping the official live score, so the Watch leaves
+   * the overlay off and says why. */
+  readonly officialScoring?: boolean;
 };
 
 export type DunaWatchScoringModuleEvents = {
   onScoreDraft: (payload: { readonly json: string }) => void;
   onVisionEvent: (payload: { readonly json: string }) => void;
+  onWatchPreference: (payload: { readonly json: string }) => void;
 };
