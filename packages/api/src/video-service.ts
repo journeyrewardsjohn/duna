@@ -1331,14 +1331,17 @@ async function validateAssociation(input: {
         "Choose a match for a match video.",
       );
     }
+    // A match started from the phone or the Watch (quick match, self-report)
+    // has no division and so no event. It is still a match a video can
+    // belong to: an inner join here refused every one of those uploads.
     const match = await database
       .select({
         id: matches.id,
         eventId: sessions.id,
       })
       .from(matches)
-      .innerJoin(divisions, eq(matches.divisionId, divisions.id))
-      .innerJoin(sessions, eq(divisions.sessionId, sessions.id))
+      .leftJoin(divisions, eq(matches.divisionId, divisions.id))
+      .leftJoin(sessions, eq(divisions.sessionId, sessions.id))
       .where(eq(matches.id, input.matchId))
       .limit(1)
       .then((rows) => rows[0]);
@@ -1354,7 +1357,7 @@ async function validateAssociation(input: {
         "The selected match does not belong to that event.",
       );
     }
-    return { eventId: match.eventId, matchId: match.id };
+    return { eventId: match.eventId ?? undefined, matchId: match.id };
   }
   if (input.eventId || input.matchId) {
     throw new VideoServiceError(

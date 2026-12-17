@@ -86,3 +86,9 @@ PartnerBoard	partner-juniors-before-safe	pass	-	Before this change, juniors-only
 PartnerBoard	partner-juniors-fixed	pass	-	Fixed, juniors-only division: all safety and liveness
 PartnerBoard	partner-mixed-witness-approved	violates:NoApprovedAdultOnJuniorTeam	-	Witness: an adult reaches a junior's team after the guardian approves (the approval path is not vacuous)
 PartnerBoard	partner-mixed-witness-mixed-team	violates:NoCompleteMixedTeam	-	Witness: a complete adult-and-junior team is reachable
+VideoUploadQueue	upload-queue-asbuilt-safe	pass	-	As built: the original never leaves the phone before the server holds the upload
+VideoUploadQueue	upload-queue-asbuilt-quick	violates:QuickMatchUploads	F32 (fixed)	As built: a video filmed on a quick match never uploads
+VideoUploadQueue	upload-queue-asbuilt-honest	violates:HonestBanner	F33 (fixed)	As built: a refusal is shown as "paused, Duna will retry automatically"
+VideoUploadQueue	upload-queue-asbuilt-blocked	violates:AcceptedUploads	F33 (fixed)	As built: a refused video holds every saved video behind it
+VideoUploadQueue	upload-queue-server-only	violates:AcceptedUploads	F33 (fixed)	Server fix alone: a video for a deleted match still holds the queue
+VideoUploadQueue	upload-queue-fixed	pass	-	Fixed: all safety and liveness

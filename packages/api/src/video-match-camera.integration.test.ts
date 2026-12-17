@@ -476,3 +476,38 @@ describe("a camera says it is still filming", () => {
     ).toEqual({ touched: false, status: "removed" });
   });
 });
+
+describe("filming a quick match", () => {
+  // A match started from the phone or the Watch has no division and so no
+  // event. Every upload of one used to be refused as "match not found".
+  it("uploads into the match with no event behind it", async () => {
+    const teamA = key();
+    const teamB = key();
+    const matchId = key();
+    await db.insert(schema.teams).values([
+      { id: teamA, name: "Side A", status: "active" },
+      { id: teamB, name: "Side B", status: "active" },
+    ]);
+    await db.insert(schema.matches).values({
+      id: matchId,
+      teamAId: teamA,
+      teamBId: teamB,
+      createdByPersonId: FRIEND,
+      status: "live",
+      startedAt: now,
+      format: {},
+      ratingEligible: false,
+    });
+
+    const session = await upload(friend, matchId, undefined);
+    const video = await videoRow(session.videoId);
+    expect(video).toMatchObject({ matchId, status: "uploading" });
+    expect(video?.eventId).toBeNull();
+  });
+
+  it("still refuses a match that does not exist", async () => {
+    await expect(upload(friend, key(), undefined)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+});
