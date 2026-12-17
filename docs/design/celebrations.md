@@ -51,11 +51,23 @@ calm rules: nothing bounces, springs or scales on hover; entrances play once.
 | League won                     | `OutcomeMoment` rally with `powder`, then `Podium` for the final table   | Golden hour                                      | Leads (`league-won` card)                  | `confirmed(2)`               |
 | Team made                      | `OutcomeMoment` won with `powder` on the team colour (`crossTo`)         | Tide or Golden hour                              | Leads (`team-made` card)                   | `confirmed(2)`               |
 | Membership                     | `MembershipMoment` (card rises, name letter by letter, number counts up) | Club colours or Golden                           | Leads (`membership` card)                  | `onLanded`                   |
-| Rating up                      | `OutcomeMoment` rally with `powder="tide"`                               | Tide                                             | Leads (`rating-up`, rating off by default) | `confirmed(1)`               |
+| Rating up (a new level)        | `RatingRing` `levelUp`: fill, Rally, count up, Cross (in the ring)       | Golden hour, inside its card                     | Leads (`rating-up`, rating off by default) | `confirmed(2)` at the Rally  |
 | Booking / purchase confirmed   | `OutcomeMoment` cross; no powder                                         | None                                             | None (money stays off cards)               | `confirmed(2)`               |
 
 A booking invite to friends may still use a `booking` card with no price on
 it; a purchase never gets one.
+
+**A new level plays in the ring** (owner, 2026-12-08). Where the rating shows
+(Home, a confirmed result, Results, Profile; web and the Player app) the
+`RatingRing` itself celebrates a whole level the person has not seen: the old
+level's arc completes, the ring Rallies with a Golden hour powder burst that
+stays inside its card (`td-ring-stage` on the web), the number counts up, the
+chip reads "Level N reached" ("You're a Pro" at 6, the badge Rising in above
+the label), then the ring Crosses into the new level with the arc from 0. It
+waits while a full-screen moment is up, and the full-screen layer never shows
+a level-up itself, so it plays once. Reduced motion: the end state with the
+powder still. A personal best (`rating-milestone:best:*`) stays a full-screen
+moment.
 
 ## Components
 

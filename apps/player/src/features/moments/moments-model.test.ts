@@ -22,6 +22,7 @@ import {
   momentPlan,
   nextMoment,
   parseKeys,
+  ringLevelUp,
   ratingNumber,
   shareActions,
   shareEntry,
@@ -196,6 +197,24 @@ describe("once only", () => {
     expect(nextMoment(demo, new Set(demo.map((moment) => moment.key)))).toBe(
       undefined,
     );
+  });
+
+  it("a level-up is the ring's, once per level: the host never lays it over the app", () => {
+    const level = demo.find(
+      (moment) => moment.key === "rating-milestone:whole:4",
+    )!;
+    const higher = { ...level, key: "rating-milestone:whole:5" };
+    expect(nextMoment([level], new Set())).toBe(undefined);
+    // The highest unseen level, and every key that one celebration settles.
+    const up = ringLevelUp([level, higher], new Set());
+    expect(up?.level).toBe(5);
+    expect(up?.keys).toEqual([
+      "rating-milestone:whole:5",
+      "rating-milestone:whole:4",
+    ]);
+    // Seen here (or on the server, so not pending): never again.
+    expect(ringLevelUp([level, higher], new Set(up!.keys))).toBeNull();
+    expect(ringLevelUp([], new Set())).toBeNull();
   });
 
   it("leaves everyday puffs to the screens that confirm them", () => {

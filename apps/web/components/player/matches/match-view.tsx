@@ -8,6 +8,9 @@
  * and sends themselves, change or remove before it is confirmed, what this
  * result would do, and after confirmation the Duna Rating ring with the move.
  */
+import { ratingLevelCrossed } from "@duna/tideline-core";
+import type { RingLevelUp } from "@/components/player/moments/moments-model";
+import { LevelUpRing } from "@/components/player/rating/level-up-ring";
 import type { MatchSummary, PersonSummary } from "@duna/core";
 import { report } from "@duna/observability";
 import { formatSetList } from "@duna/tideline-core";
@@ -22,7 +25,6 @@ import {
   NetScore,
   Notice,
   ProBadge,
-  RatingRing,
   Rise,
   Segmented,
   Textarea,
@@ -75,6 +77,8 @@ export interface MatchViewProps {
   /** The address the other side opens to confirm. */
   readonly origin: string;
   readonly timeZone: string;
+  /** A level the person has not seen yet: celebrated here when this match crossed it. */
+  readonly levelUp?: RingLevelUp | null;
 }
 
 export function MatchView({
@@ -84,6 +88,7 @@ export function MatchView({
   viewerId,
   origin,
   timeZone,
+  levelUp = null,
 }: MatchViewProps) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -381,10 +386,20 @@ export function MatchView({
 
           {model.rating ? (
             <Rise>
-              <Card className="pp-rating">
-                <RatingRing
-                  animate
+              <Card className="pp-rating td-ring-stage">
+                <LevelUpRing
                   label="Duna Rating"
+                  levelUp={
+                    // Only the match that crossed it celebrates it here.
+                    levelUp &&
+                    ratingLevelCrossed(
+                      model.rating.before,
+                      model.rating.after,
+                    ) === levelUp.level
+                      ? levelUp
+                      : null
+                  }
+                  rise="change"
                   reliability={ring.reliability}
                   size="card"
                   value={ring.value}

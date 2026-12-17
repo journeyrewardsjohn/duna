@@ -426,16 +426,24 @@
       gap: var(--td-space-2);
     }
 
-    /* ---------- RatingRing ---------- */
+    /* ---------- RatingRing ----------
+       Outer arc: progress through the current whole level to the next.
+       Inner band: accuracy, three segments. Motion: Rise, Rally, Cross. */
 
     .td-ring {
       --td-ring-arc: var(--td-action);
-      /* The reliability band is Dune: a graphic that never carries meaning alone (the label says it). */
+      /* The accuracy band is Dune: a graphic that never carries meaning alone (the label says it). */
       --td-ring-band-filled: var(--td-sun);
       display: inline-flex;
       gap: var(--td-space-2);
       align-items: center;
       vertical-align: middle;
+    }
+
+    .td-ring__stack {
+      display: inline-grid;
+      gap: var(--td-space-2);
+      justify-items: center;
     }
 
     .td-ring__dial {
@@ -449,10 +457,23 @@
 
     .td-ring__svg {
       position: absolute;
+      z-index: 1;
       inset: 0;
       width: 100%;
       height: 100%;
       overflow: visible;
+    }
+
+    /* Behind the words: inside a .td-ring-stage card it stays in the card. */
+    .td-ring__powder {
+      z-index: -1;
+    }
+
+    /* A card that holds a celebrating ring: the powder stays inside it, behind its words. */
+    .td-ring-stage {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
     }
 
     .td-ring__track {
@@ -473,6 +494,14 @@
       stroke-linecap: butt;
     }
 
+    .td-ring__halo {
+      fill: none;
+      opacity: 0;
+      stroke: var(--td-ring-band-filled);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
     .td-ring__band {
       fill: none;
       stroke: var(--td-surface-sunken);
@@ -480,6 +509,7 @@
 
     .td-ring__band--filled {
       stroke: var(--td-ring-band-filled);
+      stroke-dasharray: 1;
     }
 
     .td-ring__tick {
@@ -488,10 +518,17 @@
 
     .td-ring__inside {
       position: relative;
+      z-index: 2;
       display: grid;
       gap: calc(var(--td-ring-size) * 0.02);
       justify-items: center;
       text-align: center;
+    }
+
+    .td-ring__badge {
+      display: flex;
+      justify-content: center;
+      line-height: 0;
     }
 
     .td-ring__label {
@@ -504,6 +541,7 @@
       color: var(--td-text-2);
     }
 
+    /* Ratings are Geist 600 with tabular figures. */
     .td-ring__number,
     .td-ring__beside-number {
       font-family: var(--td-font-numeric);
@@ -530,74 +568,128 @@
       padding: 2px var(--td-space-2);
       border-radius: var(--td-radius-pill);
       font-family: var(--td-font-numeric);
-      font-size: max(12px, calc(var(--td-ring-size) * 0.055));
+      font-size: max(12px, calc(var(--td-ring-size) * 0.052));
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
       line-height: 1.3;
       white-space: nowrap;
       background: var(--td-surface-sunken);
       color: var(--td-text-2);
     }
 
+    .td-ring__below .td-ring__chip,
     .td-ring__beside .td-ring__chip {
       font-size: 12px;
     }
 
-    .td-ring__chip--up {
-      background: var(--td-positive-wash);
-      color: var(--td-positive);
-    }
-
-    .td-ring__chip--down {
-      background: var(--td-danger-wash);
-      color: var(--td-danger);
-    }
-
+    .td-ring__chip--level-up,
+    .td-ring__chip--top,
     .td-ring__chip--reached {
       background: var(--td-sun-wash);
       color: var(--td-sun-ink);
     }
 
-    /* Rise: the arc grows from where it was, 900 ms; the band Rallies; the chip lands 120 ms after. */
+    .td-ring__caption {
+      max-width: calc(var(--td-ring-size) + 7rem);
+      font-size: 13px;
+      line-height: 1.4;
+      text-align: center;
+      color: var(--td-text-2);
+    }
+
+    /* First view: the arc Rises from the start of the level (or the old
+       value), the accuracy segments fill one after another, the chip lands.
+       A level-up: the old level fills, the halo Rallies with the powder, the
+       chip and the badge Rise in, the completed arc Crosses out as the new
+       level's arc Rises from 0. */
     .td-ring--animate {
-      .td-ring__arc {
-        animation: td-ring-arc 900ms var(--td-ease-rise) backwards;
+      .td-ring__arc--rise {
+        animation: td-ring-arc var(--td-ring-rise) var(--td-ease-rise) backwards;
       }
 
-      .td-ring__band {
-        animation: td-ring-fade var(--td-duration-rally) var(--td-ease-rally)
+      .td-ring__arc--leaving {
+        animation: td-ring-leave var(--td-duration-cross) var(--td-ease-exit)
+          both;
+      }
+
+      .td-ring__band--fill {
+        animation: td-ring-draw 360ms var(--td-ease-rise) backwards;
+        animation-delay: calc(240ms + 260ms * var(--td-ring-i, 0));
+      }
+
+      .td-ring__chip--enter {
+        animation: td-ring-chip var(--td-duration-rise) var(--td-ease-rise)
           backwards;
-        animation-delay: calc(var(--td-stagger-rally) * var(--td-rally-i, 0));
+        animation-delay: var(--td-ring-chip-delay, 0ms);
       }
 
-      .td-ring__chip {
-        animation: td-ring-fade var(--td-duration-rally) var(--td-ease-rise)
+      .td-ring__badge--enter {
+        animation: td-ring-chip var(--td-duration-rise) var(--td-ease-rise)
           backwards;
-        animation-delay: 1020ms;
+        animation-delay: var(--td-stagger-rally);
+      }
+
+      .td-ring__halo {
+        animation: td-ring-halo calc(var(--td-duration-rally) * 1.6)
+          var(--td-ease-rally) both;
       }
     }
 
-    @keyframes td-ring-arc {
-      from {
-        stroke-dashoffset: var(--td-ring-from);
-      }
-    }
-
-    @keyframes td-ring-fade {
-      from {
-        opacity: 0;
-      }
-    }
-
+    /* Reduced motion: straight to the end state. */
     @media (prefers-reduced-motion: reduce) {
       .td-ring--animate {
-        .td-ring__arc,
-        .td-ring__band,
-        .td-ring__chip {
-          animation: td-ring-fade var(--td-duration-fade-reduced) linear
-            backwards;
-          animation-delay: 0ms;
+        .td-ring__arc--rise,
+        .td-ring__arc--leaving,
+        .td-ring__band--fill,
+        .td-ring__chip--enter,
+        .td-ring__badge--enter,
+        .td-ring__halo {
+          animation: none;
         }
       }
+    }
+  }
+
+  /* Keyframes live at layer level: inside the .td rule a browser drops them. */
+  @keyframes td-ring-arc {
+    from {
+      stroke-dashoffset: var(--td-ring-from);
+    }
+  }
+
+  @keyframes td-ring-leave {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes td-ring-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  @keyframes td-ring-chip {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+
+  /* Rally: in to 0.55 over the first fifth, out as it grows. Never back. */
+  @keyframes td-ring-halo {
+    0% {
+      opacity: 0;
+      transform: scale(1);
+    }
+
+    20% {
+      opacity: 0.55;
+    }
+
+    100% {
+      opacity: 0;
+      transform: scale(1.22);
     }
   }
 }

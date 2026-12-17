@@ -51,27 +51,8 @@ import {
   nextMoment,
   presentMoment,
 } from "./moments-model";
-
-const SHOWN_KEY = "duna.moments.shown";
-
-function readShown(): Set<string> {
-  try {
-    return new Set(
-      JSON.parse(window.localStorage.getItem(SHOWN_KEY) ?? "[]") as string[],
-    );
-  } catch {
-    return new Set();
-  }
-}
-
-function rememberShown(key: string) {
-  try {
-    const shown = [...readShown(), key].slice(-60);
-    window.localStorage.setItem(SHOWN_KEY, JSON.stringify(shown));
-  } catch {
-    // Private mode: the server's record is enough.
-  }
-}
+import { readShown, rememberShown } from "./shown";
+import { setMomentOpen } from "./stage";
 
 export function MomentsLayer({
   moments,
@@ -100,6 +81,28 @@ export function MomentsLayer({
     rememberShown(next.key);
     void markMomentsSeenAction([next.key]);
   }, [moments, showing]);
+
+  // While this layer has the screen a ring's level-up waits; put away (or
+  // gone with the page), it may play. Only the layer that claimed it frees it.
+  const claimed = useRef(false);
+  useEffect(() => {
+    const open = Boolean(
+      moment && showing && presentMoment(moment).layer === "screen",
+    );
+    if (open) {
+      claimed.current = true;
+      setMomentOpen(true);
+    } else if (claimed.current) {
+      claimed.current = false;
+      setMomentOpen(false);
+    }
+  }, [moment, showing]);
+  useEffect(
+    () => () => {
+      if (claimed.current) setMomentOpen(false);
+    },
+    [],
+  );
 
   if (!moment || !showing) return null;
   const look = presentMoment(moment);
@@ -424,7 +427,7 @@ function MomentNote({ moment, look, sharing, onDismiss, onShare }: ShownProps) {
 
 type ShareStatus = "idle" | "working" | "copied" | "stopped" | "failed";
 
-function MomentShare({
+export function MomentShare({
   moment,
   open,
   onOpenChange,

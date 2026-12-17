@@ -1,3 +1,5 @@
+import type { RingLevelUp } from "@/components/player/moments/moments-model";
+import { LevelUpRing } from "@/components/player/rating/level-up-ring";
 import type { MomentsShelfOutput, RatingOnboardingSubject } from "@duna/api";
 import {
   competitionLevelLabel,
@@ -12,7 +14,6 @@ import {
   Chip,
   EmptyState,
   MembershipCard,
-  RatingRing,
   assignWalletArt,
   clubSummaryCard,
   ProBadge,
@@ -51,6 +52,7 @@ export function ProfileView({
   timeZone,
   shelf,
   ratingAnswers,
+  levelUp,
 }: {
   readonly session: AppSession;
   readonly me: PersonSummary;
@@ -62,6 +64,8 @@ export function ProfileView({
   readonly shelf?: MomentsShelfOutput | null;
   /** My Duna Rating onboarding answers (no Instagram for a junior). */
   readonly ratingAnswers?: RatingOnboardingSubject | null;
+  /** A level the person has not seen yet: the ring celebrates it once. */
+  readonly levelUp?: RingLevelUp | null;
 }) {
   const background = ratingAnswers?.level
     ? [
@@ -150,9 +154,13 @@ export function ProfileView({
       </header>
 
       <section aria-labelledby="pp-rating" className="pp-split">
-        <Card className="pp-rating">
-          <RatingRing
+        <Card className="pp-rating td-ring-stage">
+          <LevelUpRing
+            {...(me.rating.ratedMatches !== undefined
+              ? { confirmedResults: me.rating.ratedMatches }
+              : {})}
             label="Duna Rating"
+            levelUp={levelUp ?? null}
             reliability={ring.reliability}
             size="card"
             value={ring.value}

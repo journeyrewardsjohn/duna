@@ -12,6 +12,7 @@
  * Duo propped half-open, next up on the top pane with the actions on the
  * bottom pane.
  */
+import { LevelUpRing } from "../rating/LevelUpRing";
 import {
   Pressable,
   RefreshControl,
@@ -41,7 +42,6 @@ import {
 } from "@duna/ui/native";
 import { ConditionsLine } from "@duna/ui/native/conditions";
 import { usePane } from "@duna/ui/native/layout";
-import { RatingRing } from "@duna/ui/native/score";
 import { report } from "@duna/observability";
 import {
   useCallback,
@@ -459,7 +459,7 @@ export function HomeGame({ model }: { readonly model: HomeModel }) {
         onPress={() => shell.open("performance")}
         style={styles.gameCard}
       >
-        <RatingRing
+        <LevelUpRing
           delta={rating.delta}
           reliability={rating.reliability}
           size={96}
@@ -772,7 +772,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   pressed: { transform: [{ scale: 0.98 }], opacity: 0.86 },
-  gameCard: { flexDirection: "row", alignItems: "center", gap: 16 },
+  // The level-up powder stays inside the card.
+  gameCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    overflow: "hidden",
+  },
   gameText: { flex: 1, gap: 8 },
   form: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
 });

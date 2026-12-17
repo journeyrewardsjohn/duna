@@ -1,3 +1,5 @@
+import type { RingLevelUp } from "@/components/player/moments/moments-model";
+import { pendingLevelUp } from "@/components/player/moments/pending";
 import "server-only";
 
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
@@ -138,6 +140,8 @@ export interface HomeData {
   /** Duna Rating onboarding has never been opened: Home sends them there. */
   readonly onboardingDue: boolean;
   readonly firstDayDemo: boolean;
+  /** A level the person has not seen yet: the ring celebrates it once. */
+  readonly levelUp: RingLevelUp | null;
 }
 
 /**
@@ -150,21 +154,26 @@ export async function loadHome(): Promise<HomeData> {
   const session = await getAppSession();
   const caller = await getServerCaller();
   const firstDay = await demoFirstDayRequested();
-  const [dashboard, settings, catalog, schedules, wallets] = await Promise.all([
-    loadDashboard(),
-    load(() => loadSettings(), "settings"),
-    load(
-      () =>
-        caller.player.catalogSessionBookings({
-          scope: "upcoming",
-          includeDependents: true,
-          limit: 50,
-        }),
-      "catalog-bookings",
-    ),
-    load(() => caller.player.paymentSchedules(), "payment-schedules"),
-    load(() => caller.player.organizationWallets(), "club-wallets"),
-  ]);
+  const [dashboard, settings, catalog, schedules, wallets, levelUp] =
+    await Promise.all([
+      loadDashboard(),
+      load(() => loadSettings(), "settings"),
+      load(
+        () =>
+          caller.player.catalogSessionBookings({
+            scope: "upcoming",
+            includeDependents: true,
+            limit: 50,
+          }),
+        "catalog-bookings",
+      ),
+      load(() => caller.player.paymentSchedules(), "payment-schedules"),
+      load(() => caller.player.organizationWallets(), "club-wallets"),
+      // Their own level-ups only: never while acting for a junior.
+      firstDay || session.actingFor
+        ? Promise.resolve(null)
+        : pendingLevelUp(session.person?.id),
+    ]);
   const incoming = await headers();
   const timeZone =
     incoming.get("x-vercel-ip-timezone") ?? "America/Los_Angeles";
@@ -200,6 +209,7 @@ export async function loadHome(): Promise<HomeData> {
       );
   return {
     session,
+    levelUp: firstDay ? null : levelUp,
     model,
     eventDays,
     catalog: empty ? { state: "ok", data: [] } : catalog,

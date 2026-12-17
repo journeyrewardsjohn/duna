@@ -8,6 +8,7 @@
  * part yet, and a chart is drawn only once there is data. The list is the
  * accessible form either way.
  */
+import { LevelUpRing } from "./LevelUpRing";
 import { ScrollView, StyleSheet, View } from "react-native";
 import {
   EmptyState,
@@ -19,7 +20,6 @@ import {
   useTheme,
 } from "@duna/ui/native";
 import { usePane } from "@duna/ui/native/layout";
-import { RatingRing } from "@duna/ui/native/score";
 import * as WebBrowser from "expo-web-browser";
 import { useMemo } from "react";
 import { dunaWebUrl } from "../../../mobile-api";
@@ -91,9 +91,12 @@ export function RatingHomeScreen() {
         testID="rating-hero"
       >
         <Rise mode="grow">
-          <RatingRing
+          <LevelUpRing
             size={ringSize}
             {...ratingRingProps({ rating: player?.rating })}
+            {...(player?.rating?.ratedMatches !== undefined
+              ? { confirmedResults: player.rating.ratedMatches }
+              : {})}
           />
         </Rise>
         <Text
@@ -240,7 +243,8 @@ export function RatingHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: "center" },
+  // The level-up powder stays inside the band.
+  hero: { alignItems: "center", overflow: "hidden" },
   lastPlayed: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,3 +1,5 @@
+import type { RingLevelUp } from "@/components/player/moments/moments-model";
+import { LevelUpRing } from "@/components/player/rating/level-up-ring";
 import { Icon } from "@duna/ui/icons";
 import {
   Avatar,
@@ -10,7 +12,6 @@ import {
   MembershipCard,
   NotConfigured,
   Notice,
-  RatingRing,
   Rise,
   StatusChip,
   Surface,
@@ -252,7 +253,13 @@ function Actions() {
   );
 }
 
-function YourGame({ model }: { readonly model: HomeModel }) {
+function YourGame({
+  model,
+  levelUp,
+}: {
+  readonly model: HomeModel;
+  readonly levelUp: RingLevelUp | null;
+}) {
   const rating = model.rating;
   if (!rating) {
     return (
@@ -276,9 +283,10 @@ function YourGame({ model }: { readonly model: HomeModel }) {
       id="aph-game"
       title="Your game"
     >
-      <Card className="aph-game">
-        <RatingRing
+      <Card className="aph-game td-ring-stage">
+        <LevelUpRing
           delta={rating.delta}
+          levelUp={levelUp}
           label="Duna Rating"
           matchesLeft={
             rating.value === null ? Math.max(1, 5 - rating.matchesPlayed) : 0
@@ -639,7 +647,7 @@ export function HomeView({ data }: { readonly data: HomeData }) {
           </div>
         )}
         <div className="aph-top__game">
-          <YourGame model={model} />
+          <YourGame levelUp={data.levelUp} model={model} />
         </div>
       </div>
 
