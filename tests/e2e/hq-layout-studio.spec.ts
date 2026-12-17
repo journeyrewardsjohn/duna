@@ -178,6 +178,9 @@ test.describe("Place layout studio", () => {
     await dialogOf(page).getByRole("button", { name: "Not yet" }).click();
     await expect(review).toContainText("After you publish");
     await review.getByRole("button", { name: "Close" }).first().click();
+    // Until the closed review has faded out, a press on the page behind it
+    // is ignored and the outgoing review would answer the checks below.
+    await expect(review).toBeHidden();
 
     // With unsaved changes the review asks for the save, not the publish.
     await element(page, "Community Court").focus();
