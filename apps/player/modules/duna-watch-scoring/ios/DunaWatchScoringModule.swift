@@ -11,14 +11,28 @@ private let cameraPreviewNotification = Notification.Name(
 private let captureStatusNotification = Notification.Name(
   "co.duna.watch.capture-status"
 )
+/// Posted for the camera when the Watch asks to zoom (`userInfo["step"]`:
+/// -1 out, 0 back to 1x, 1 in). Both capture pipelines observe it.
+private let cameraZoomNotification = Notification.Name(
+  "co.duna.watch.camera-zoom"
+)
+/// While this time (seconds since 1970) is in the future the Watch has its
+/// camera view open, so the capture pipelines send preview frames several
+/// times a second instead of every two seconds. Read by both pipelines.
+private let livePreviewUntilDefaultsKey = "duna.watch.livePreviewUntil"
+private let scoreOverlayDefaultsKey = "duna.watch.scoreOverlay"
+private let newestDraftDefaultsKey = "duna.watch.newestDraft"
 
 private final class DunaWatchConnectivityCenter: NSObject, WCSessionDelegate {
   static let shared = DunaWatchConnectivityCenter()
 
   var onScoreDraft: ((String) -> Void)?
   var onVisionEvent: ((String) -> Void)?
+  var onWatchPreference: ((String) -> Void)?
 
   private var currentContext: [String: Any] = [:]
+  private var lastContextPreviewAt = Date.distantPast
+  private var liveFrameInFlight = false
   private let visionStorageQueue = DispatchQueue(
     label: "co.duna.watch.vision-event-storage"
   )
@@ -69,6 +83,27 @@ private final class DunaWatchConnectivityCenter: NSObject, WCSessionDelegate {
     return publishContext()
   }
 
+  /// The newest revision seen of the latest draft, kept after the draft is
+  /// reviewed or discarded so a late copy never brings it back.
+  private func isOlderRevision(_ payload: [String: Any]) -> Bool {
+    guard
+      let draftID = payload["draftId"] as? String,
+      let revision = payload["revision"] as? Int
+    else { return false }
+    let seen = UserDefaults.standard.dictionary(forKey: newestDraftDefaultsKey)
+    if seen?["draftId"] as? String == draftID,
+      let newest = seen?["revision"] as? Int,
+      revision <= newest
+    {
+      return true
+    }
+    UserDefaults.standard.set(
+      ["draftId": draftID, "revision": revision],
+      forKey: newestDraftDefaultsKey
+    )
+    return false
+  }
+
   func pendingDraft() -> String? {
     UserDefaults.standard.string(forKey: scoreDraftDefaultsKey)
   }
@@ -117,13 +152,82 @@ private final class DunaWatchConnectivityCenter: NSObject, WCSessionDelegate {
     else {
       return
     }
+    let guidance = notification.userInfo?["guidance"] as? [String: Any]
+    if isLivePreviewRequested {
+      streamLiveFrame(jpeg, guidance: guidance)
+    }
+    // The application context is the Watch's fallback copy; it keeps the
+    // two-second cadence so a live view never floods it.
+    guard Date().timeIntervalSince(lastContextPreviewAt) >= 2 else { return }
+    lastContextPreviewAt = Date()
     currentContext["previewJPEG"] = jpeg
     currentContext["previewCapturedAt"] =
       notification.userInfo?["capturedAt"] as? String
-    if let guidance = notification.userInfo?["guidance"] as? [String: Any] {
+    if let guidance {
       currentContext["guidance"] = guidance
     }
     _ = publishContext()
+  }
+
+  private var isLivePreviewRequested: Bool {
+    UserDefaults.standard.double(forKey: livePreviewUntilDefaultsKey)
+      > Date().timeIntervalSince1970
+  }
+
+  /// One frame of the live camera view, straight to the Watch while it is in
+  /// range. A frame still in flight means the link is busy: this one is
+  /// dropped rather than queued, so the view stays current.
+  private func streamLiveFrame(_ jpeg: Data, guidance: [String: Any]?) {
+    guard
+      WCSession.isSupported(),
+      WCSession.default.activationState == .activated,
+      WCSession.default.isReachable,
+      !liveFrameInFlight
+    else { return }
+    liveFrameInFlight = true
+    WCSession.default.sendMessageData(jpeg) { [weak self] _ in
+      DispatchQueue.main.async { self?.liveFrameInFlight = false }
+    } errorHandler: { [weak self] _ in
+      DispatchQueue.main.async { self?.liveFrameInFlight = false }
+    }
+    if let guidance, let score = guidance["qualityScore"] as? Int {
+      // Keep the quality score beside the live frames current too.
+      if (currentContext["guidance"] as? [String: Any])?["qualityScore"] as? Int != score {
+        currentContext["guidance"] = guidance
+        _ = publishContext()
+      }
+    }
+  }
+
+  private func receiveCameraCommand(_ payload: [String: Any]) {
+    if let live = payload["livePreview"] as? Bool {
+      // The Watch renews this every few seconds while its camera view is
+      // open, so a Watch that walks out of range stops the fast frames.
+      let until = live ? Date().timeIntervalSince1970 + 8 : 0
+      UserDefaults.standard.set(until, forKey: livePreviewUntilDefaultsKey)
+    }
+    if let step = payload["zoomStep"] as? Int {
+      NotificationCenter.default.post(
+        name: cameraZoomNotification,
+        object: nil,
+        userInfo: ["step": max(-1, min(1, step))]
+      )
+    }
+  }
+
+  private func receivePreference(_ payload: [String: Any]) -> Bool {
+    guard
+      let scoreOverlay = payload["scoreOverlay"] as? Bool,
+      let data = try? JSONSerialization.data(
+        withJSONObject: ["scoreOverlay": scoreOverlay]
+      ),
+      let json = String(data: data, encoding: .utf8)
+    else { return false }
+    UserDefaults.standard.set(scoreOverlay, forKey: scoreOverlayDefaultsKey)
+    DispatchQueue.main.async { [weak self] in
+      self?.onWatchPreference?(json)
+    }
+    return true
   }
 
   @objc
@@ -172,6 +276,13 @@ private final class DunaWatchConnectivityCenter: NSObject, WCSessionDelegate {
         message: "iPhone received an invalid action"
       )
     }
+    if payload["type"] as? String == "duna.cameraCommand" {
+      receiveCameraCommand(payload)
+      return receipt(for: payload, accepted: true)
+    }
+    if payload["type"] as? String == "duna.watchPreference" {
+      return receipt(for: payload, accepted: receivePreference(payload))
+    }
     if payload["type"] as? String == "duna.scoreDraft" {
       guard
         let data = try? JSONSerialization.data(withJSONObject: payload),
@@ -182,6 +293,13 @@ private final class DunaWatchConnectivityCenter: NSObject, WCSessionDelegate {
           accepted: false,
           message: "iPhone could not save the score"
         )
+      }
+      // The Watch sends each revision of a draft two ways (its application
+      // context and an immediate message) and the two are not ordered, so
+      // an older revision can land after a newer one. Keep the newest
+      // (F35 in docs/state-machines/FINDINGS.md).
+      if isOlderRevision(payload) {
+        return receipt(for: payload, accepted: true, message: "iPhone has a newer score")
       }
       UserDefaults.standard.set(json, forKey: scoreDraftDefaultsKey)
       DispatchQueue.main.async { [weak self] in
@@ -323,13 +441,25 @@ private final class DunaWatchConnectivityCenter: NSObject, WCSessionDelegate {
   ) {
     sendReceipt(receive(userInfo), through: session)
   }
+
+  /// The Watch keeps its latest score in its application context, so a
+  /// score kept out of range arrives on its own once the phone is back.
+  func session(
+    _ session: WCSession,
+    didReceiveApplicationContext applicationContext: [String: Any]
+  ) {
+    guard applicationContext["type"] as? String == "duna.scoreDraft" else {
+      return
+    }
+    sendReceipt(receive(applicationContext), through: session)
+  }
 }
 
 public final class DunaWatchScoringModule: Module {
   public func definition() -> ModuleDefinition {
     Name("DunaWatchScoring")
 
-    Events("onScoreDraft", "onVisionEvent")
+    Events("onScoreDraft", "onVisionEvent", "onWatchPreference")
 
     OnCreate {
       _ = DunaWatchConnectivityCenter.shared
@@ -339,11 +469,15 @@ public final class DunaWatchScoringModule: Module {
       DunaWatchConnectivityCenter.shared.onVisionEvent = { [weak self] json in
         self?.sendEvent("onVisionEvent", ["json": json])
       }
+      DunaWatchConnectivityCenter.shared.onWatchPreference = { [weak self] json in
+        self?.sendEvent("onWatchPreference", ["json": json])
+      }
     }
 
     OnDestroy {
       DunaWatchConnectivityCenter.shared.onScoreDraft = nil
       DunaWatchConnectivityCenter.shared.onVisionEvent = nil
+      DunaWatchConnectivityCenter.shared.onWatchPreference = nil
     }
 
     Function("isSupported") {

@@ -225,6 +225,13 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
         self.sessionQueue.async { self.lensObstructionChanged(obscured) }
       }
     )
+    center.addObserver(
+      self,
+      selector: #selector(watchAskedToZoom(_:)),
+      name: Notification.Name("co.duna.watch.camera-zoom"),
+      object: nil
+    )
+
     tapHub.add(
       PreviewSnapshotTap { [weak self] jpeg, date in
         DispatchQueue.main.async {
@@ -237,6 +244,16 @@ final class CaptureEngine: NSObject, @unchecked Sendable {
 
   deinit {
     NotificationCenter.default.removeObserver(self)
+  }
+
+  @objc private func watchAskedToZoom(_ notification: Notification) {
+    let step = notification.userInfo?["step"] as? Int ?? 0
+    #if os(iOS)
+    sessionQueue.async { [weak self] in
+      guard let device = self?.videoDevice else { return }
+      CameraZoomLadder.apply(step: step, to: device)
+    }
+    #endif
   }
 
   // MARK: - Public API (callable from any queue)

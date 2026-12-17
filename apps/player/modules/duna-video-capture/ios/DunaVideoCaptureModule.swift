@@ -184,8 +184,46 @@ private final class DunaVideoCaptureController: NSObject {
       name: UIDevice.batteryStateDidChangeNotification,
       object: nil
     )
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(handleWatchZoom(_:)),
+      name: Notification.Name("co.duna.watch.camera-zoom"),
+      object: nil
+    )
     UIDevice.current.isBatteryMonitoringEnabled = true
     UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+  }
+
+  /// The Watch's zoom buttons: -1 out, 0 back to 1x, 1 in, on the same
+  /// lens steps the Camera app shows.
+  @objc private func handleWatchZoom(_ notification: Notification) {
+    guard let camera else { return }
+    let step = notification.userInfo?["step"] as? Int ?? 0
+    let steps: [CGFloat] = [1, 1.5, 2, 3, 5]
+    var multiplier: CGFloat = 1
+    if #available(iOS 18.0, *), camera.displayVideoZoomFactorMultiplier > 0 {
+      multiplier = camera.displayVideoZoomFactorMultiplier
+    }
+    let shown = camera.videoZoomFactor * multiplier
+    let target: CGFloat
+    if step > 0 {
+      target = steps.first { $0 > shown + 0.01 } ?? steps[steps.count - 1]
+    } else if step < 0 {
+      target = steps.last { $0 < shown - 0.01 } ?? steps[0]
+    } else {
+      target = 1
+    }
+    let next = min(
+      max(target / multiplier, camera.minAvailableVideoZoomFactor),
+      camera.maxAvailableVideoZoomFactor
+    )
+    do {
+      try camera.lockForConfiguration()
+      camera.ramp(toVideoZoomFactor: next, withRate: 6)
+      camera.unlockForConfiguration()
+    } catch {
+      // The camera is busy reconfiguring; the next tap tries again.
+    }
   }
 
   deinit {
@@ -2052,7 +2090,11 @@ private final class DunaVideoCaptureController: NSObject {
         landmarks: landmarkRequest.results ?? [],
         pose: pose
       )
-      if now - lastPreviewAt >= 2 {
+      // A few frames a second while the Watch camera view is open.
+      let watchLive = UserDefaults.standard.double(
+        forKey: "duna.watch.livePreviewUntil"
+      ) > Date().timeIntervalSince1970
+      if now - lastPreviewAt >= (watchLive ? 0.3 : 2) {
         lastPreviewAt = now
         publishPreview(pixelBuffer)
       }
