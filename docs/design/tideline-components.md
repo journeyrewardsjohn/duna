@@ -11,7 +11,10 @@ library is built and extended. Where the two differ, the contract wins.
 
 **Tideline 5** (the site and live visual language: the four feature
 surfaces, glass, the floating layer and the live parts, families `site` and
-`event-day`) is described in [`tideline-5.md`](tideline-5.md).
+`event-day`) is described in [`tideline-5.md`](tideline-5.md). The SaaS
+layer for HQ (rows, stat tiles, meters, task rows, the data table and the
+day by court, family `data`) is described in
+[`tideline-data.md`](tideline-data.md).
 
 This first version is additive. No existing screen, export or global stylesheet
 uses it yet; later refactors adopt it screen by screen.

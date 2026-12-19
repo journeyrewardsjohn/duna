@@ -43,5 +43,6 @@ export const galleryGroups = {
   dates: { id: "dates", title: "Dates", order: 400 },
   people: { id: "people", title: "People", order: 500 },
   loading: { id: "loading", title: "Loading", order: 600 },
+  data: { id: "data", title: "Data and lists", order: 650 },
   feedback: { id: "feedback", title: "Feedback and layout", order: 700 },
 } satisfies Record<string, GalleryGroup>;

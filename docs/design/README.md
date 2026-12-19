@@ -18,6 +18,7 @@ builds it is in [`../plan/README.md`](../plan/README.md).
 | [`tideline-4.1.1/assets/`](tideline-4.1.1/assets/)             | Final brand SVGs                                                          |
 | [`tideline-components.md`](tideline-components.md)             | The code library `@duna/ui/tideline`: folders, adding a family, gallery   |
 | [`tideline-5.md`](tideline-5.md)                               | Tideline 5: white pages, four mesh surfaces, glass, floating layer, live  |
+| [`tideline-data.md`](tideline-data.md)                         | Tideline data: rows, stat tiles, meters, tasks, tables, day by court      |
 | [`decisions.md`](decisions.md)                                 | The owner's design decisions since 4.1.1, dated, with the boards          |
 | [`celebrations.md`](celebrations.md)                           | Celebration moments: powder burst, podium, membership, share cards        |
 

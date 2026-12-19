@@ -279,6 +279,13 @@ everyday UI. Celebrations are the exception the owner asked for:
   Ask Duna staging values and a person saving.
 - Keep the Mapbox satellite layout studio for outdoor facilities ("our layout
   screens were even cooler"): simplify the chrome around the map, never the map.
+- 19 December: HQ is SaaS first. "We don't need excessive imagery inside HQ
+  … the larger images could be better as more typical SaaS like rows, etc.
+  for space and ease of understanding and actions." Lists are rows with a
+  40px thumbnail or an avatar; no photo cards or photo sheet headers. Avatars
+  and the Tideline 5 gradients stay (the live summary, "starts next",
+  schedule blocks). The parts are the Tideline `data` family:
+  [`tideline-data.md`](tideline-data.md).
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 
