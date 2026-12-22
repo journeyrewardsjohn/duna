@@ -5,6 +5,7 @@ import {
   Field,
   Input,
   Notice,
+  PhoneInput,
   RadioGroup,
   RadioOption,
   useConfirm,
@@ -89,13 +90,13 @@ export function AddPersonForm({
     name: name.trim().length < 2 ? "Enter their full name." : undefined,
     contact:
       !junior && !normaliseEmail(email) && !normalisePhone(phone)
-        ? "Enter an email or a mobile number with its country code."
+        ? "Enter an email or a mobile number."
         : !junior &&
             email.trim() &&
             !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
           ? "That email address isn't complete."
           : !junior && phone.trim() && !normalisePhone(phone)
-            ? "Enter the mobile number with its country code, like +1 310 555 0121."
+            ? "Check the mobile number and its country."
             : undefined,
     guardianName:
       junior && guardianName.trim().length < 2
@@ -259,10 +260,9 @@ export function AddPersonForm({
             />
           </Field>
           <Field label="Guardian mobile" optional>
-            <Input
+            <PhoneInput
               autoComplete="off"
-              inputMode="tel"
-              onChange={(event) => setGuardianPhone(event.currentTarget.value)}
+              onValueChange={setGuardianPhone}
               value={guardianPhone}
             />
           </Field>
@@ -282,15 +282,10 @@ export function AddPersonForm({
               value={email}
             />
           </Field>
-          <Field
-            hint="With the country code, like +1 310 555 0121."
-            label="Mobile"
-            optional
-          >
-            <Input
+          <Field label="Mobile" optional>
+            <PhoneInput
               autoComplete="off"
-              inputMode="tel"
-              onChange={(event) => setPhone(event.currentTarget.value)}
+              onValueChange={setPhone}
               value={phone}
             />
           </Field>

@@ -8,6 +8,7 @@
  * server starts the payment and decides the result. A person presses the
  * button for every payment.
  */
+import { isWholeContact } from "@duna/core/phone";
 import { FinishFlow } from "@/components/player/flow/finish-flow-links";
 import type { TeammateSearchResult, WaiverRequirement } from "@duna/api";
 import type {
@@ -23,6 +24,7 @@ import {
   Button,
   Checkbox,
   Chip,
+  ContactInput,
   Field,
   IconButton,
   Input,
@@ -1286,16 +1288,13 @@ export function CheckoutPanel({
                 </ul>
                 <div className="ck-inline">
                   <Field label="Invite with email or mobile number">
-                    <Input
-                      icon={<Icon name="mail" />}
-                      onValueChange={(value) =>
-                        setInviteTarget(String(value ?? ""))
-                      }
+                    <ContactInput
+                      onValueChange={setInviteTarget}
                       value={inviteTarget}
                     />
                   </Field>
                   <Button
-                    disabled={inviteTarget.trim().length < 3}
+                    disabled={!isWholeContact(inviteTarget)}
                     onClick={addTeamInvite}
                     variant="secondary"
                   >

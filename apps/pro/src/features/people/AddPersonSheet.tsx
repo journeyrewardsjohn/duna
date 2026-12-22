@@ -5,6 +5,11 @@
  * invitation goes to their guardian. Nothing is sent until the person
  * presses "Send invitation"; one idempotency key is kept across retries.
  */
+import {
+  deviceCountry,
+  phoneProblemMessage,
+  readPhone,
+} from "@duna/core/phone";
 import * as Crypto from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -72,19 +77,23 @@ export function AddPersonSheet({
     key.current = null;
   }, [visible]);
 
-  const digits = phone.replace(/\D/g, "");
+  const number = readPhone(phone, deviceCountry());
+  const phoneProblem =
+    number.ok || number.problem === "empty"
+      ? undefined
+      : phoneProblemMessage(number.problem, deviceCountry());
   const ready =
     name.trim().length >= 2 &&
     (junior
       ? guardianName.trim().length >= 2 &&
         /.+@.+\..+/.test(guardianEmail.trim())
-      : /.+@.+\..+/.test(email.trim()) || digits.length >= 8);
+      : (/.+@.+\..+/.test(email.trim()) || number.ok) && !phoneProblem);
   const hint =
     name.trim().length < 2
       ? "Add their name."
       : junior
         ? "Add the guardian's name and email."
-        : "Add an email or a phone number.";
+        : (phoneProblem ?? "Add an email or a phone number.");
 
   const send = async () => {
     if (busy || !ready) return;
@@ -99,9 +108,7 @@ export function AddPersonSheet({
       const result = await client.operator.createPlayerInvitation.mutate({
         invitedName: name.trim(),
         ...(!junior && email.trim() ? { invitedEmail: email.trim() } : {}),
-        ...(!junior && digits.length >= 8
-          ? { invitedPhoneE164: `+${digits}` }
-          : {}),
+        ...(!junior && number.ok ? { invitedPhoneE164: number.e164 } : {}),
         relationship: "player",
         isMinor: junior,
         ...(junior

@@ -7,6 +7,7 @@
  * all (redaction happens on the server, before anything reaches a browser).
  */
 
+import { toE164 } from "@duna/core/phone";
 import type { OperatorMemberProfile } from "@duna/api";
 
 // ---------------------------------------------------------------- privacy
@@ -801,15 +802,7 @@ export function normaliseEmail(email: string | undefined): string | undefined {
 
 /** A number in E.164, or undefined: "+1 (310) 555-0121" and "3105550121" agree. */
 export function normalisePhone(phone: string | undefined): string | undefined {
-  if (!phone) return undefined;
-  const trimmed = phone.trim();
-  const digits = digitsOf(trimmed);
-  if (trimmed.startsWith("+")) {
-    return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : undefined;
-  }
-  if (digits.length === 10) return `+1${digits}`;
-  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
-  return undefined;
+  return phone ? toE164(phone) : undefined;
 }
 
 function editDistance(a: string, b: string): number {

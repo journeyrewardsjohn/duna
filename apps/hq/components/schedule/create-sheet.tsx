@@ -12,6 +12,7 @@ import {
   Input,
   MoneyInput,
   Notice,
+  PhoneInput,
   RadioGroup,
   RadioOption,
   ReferenceLine,
@@ -573,17 +574,10 @@ function CreateForm({
                   value={walkIn}
                 />
               </Field>
-              <Field
-                error={mobile.trim() ? mobileError : undefined}
-                hint="Kept on this booking only"
-                label="Mobile"
-                optional
-              >
-                <Input
+              <Field hint="Kept on this booking only" label="Mobile" optional>
+                <PhoneInput
                   autoComplete="off"
-                  inputMode="tel"
-                  onChange={(event) => setMobile(event.currentTarget.value)}
-                  placeholder="+13105550100"
+                  onValueChange={setMobile}
                   value={mobile}
                 />
               </Field>

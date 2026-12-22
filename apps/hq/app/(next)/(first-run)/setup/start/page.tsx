@@ -1,7 +1,7 @@
 import { HQ_PLAN_OPTIONS, HQ_TERMS_VERSION, type HqPlan } from "@duna/api";
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { formatMoney, ORGANIZATION_PLANS } from "@duna/core";
-import { Button, NotConfigured } from "@duna/ui/tideline";
+import { Button, NotConfigured, PhoneCountryProvider } from "@duna/ui/tideline";
 import { getWorkOS, withAuth } from "@workos-inc/authkit-nextjs";
 import type { Metadata } from "next";
 import { CreateClubForm } from "@/components/setup/create-club-form";
@@ -219,26 +219,28 @@ export default async function FirstRunPage({
           in.
         </p>
       </header>
-      <FirstRunFlow
-        autoStartUrl={autoStart}
-        clubName={clubName}
-        defaultWebsite={data?.websiteUrl ?? query.website ?? ""}
-        describe={describe}
-        handInitial={{
-          name: data?.name ?? clubName,
-          sports: [...(data?.sports ?? [])],
-          tagline: data?.tagline ?? "",
-          about: data?.about ?? "",
-          phone: data?.phoneE164 ?? "",
-          email: data?.email ?? "",
-          weekly: [...(data?.hours.weekly ?? [])],
-          instagram: data?.socials.instagram ?? "",
-          facebook: data?.socials.facebook ?? "",
-        }}
-        initialPath={requested && paths.has(requested) ? requested : "ask"}
-        initialRun={latest.state === "ok" ? latest.data : null}
-        reader={reader}
-      />
+      <PhoneCountryProvider country={session.organization?.countryCode}>
+        <FirstRunFlow
+          autoStartUrl={autoStart}
+          clubName={clubName}
+          defaultWebsite={data?.websiteUrl ?? query.website ?? ""}
+          describe={describe}
+          handInitial={{
+            name: data?.name ?? clubName,
+            sports: [...(data?.sports ?? [])],
+            tagline: data?.tagline ?? "",
+            about: data?.about ?? "",
+            phone: data?.phoneE164 ?? "",
+            email: data?.email ?? "",
+            weekly: [...(data?.hours.weekly ?? [])],
+            instagram: data?.socials.instagram ?? "",
+            facebook: data?.socials.facebook ?? "",
+          }}
+          initialPath={requested && paths.has(requested) ? requested : "ask"}
+          initialRun={latest.state === "ok" ? latest.data : null}
+          reader={reader}
+        />
+      </PhoneCountryProvider>
     </div>
   );
 }

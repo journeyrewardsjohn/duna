@@ -109,7 +109,8 @@ describe("the front desk's words", () => {
     expect(mobileProblem("")).toBeUndefined();
     expect(mobileProblem("+1 (310) 555-0100")).toBeUndefined();
     expect(normalisedMobile("+1 (310) 555-0100")).toBe("+13105550100");
-    expect(mobileProblem("310 555 0100")).toMatch(/international format/);
+    expect(normalisedMobile("310 555 0100")).toBe("+13105550100");
+    expect(mobileProblem("310 555")).toMatch(/Check the mobile number/);
   });
 });
 

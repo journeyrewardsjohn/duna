@@ -10,6 +10,7 @@ import {
   FilterChip,
   Input,
   Notice,
+  PhoneInput,
   riseClassName,
   Textarea,
   useAction,
@@ -552,18 +553,8 @@ export function InviteGuardian({
           value={email}
         />
       </Field>
-      <Field
-        hint="With the country code, like +1 310 555 0121."
-        label="Guardian mobile"
-        optional
-      >
-        <Input
-          autoComplete="off"
-          inputMode="tel"
-          onChange={(event) => setPhone(event.currentTarget.value)}
-          type="tel"
-          value={phone}
-        />
+      <Field label="Guardian mobile" optional>
+        <PhoneInput autoComplete="off" onValueChange={setPhone} value={phone} />
       </Field>
       <div className="people-actions">
         <Button disabled={!ready} type="submit" variant="secondary">
