@@ -344,8 +344,8 @@ describe("first run after deploy: legacy fund schedules", () => {
     const txn =
       sale.balanceTransaction === false ? "NULL" : `'txn_legacy_${n}'`;
     await pg.exec(`
-      INSERT INTO sessions (id, title, slug, starts_at, ends_at, timezone, status, capacity)
-        VALUES ('${id("a1")}', 'Legacy ${n}', 'legacy-${n}', '${startsAt}', '${sale.endsAt}', 'UTC', '${sale.sessionStatus ?? "published"}', 8);
+      INSERT INTO sessions (id, title, slug, starts_at, ends_at, timezone, status, capacity, updated_at)
+        VALUES ('${id("a1")}', 'Legacy ${n}', 'legacy-${n}', '${startsAt}', '${sale.endsAt}', 'UTC', '${sale.sessionStatus ?? "published"}', 8, '${paidAt}');
       INSERT INTO orders (id, organization_id, buyer_person_id, status, currency, subtotal_minor, total_minor, idempotency_key, created_at)
         VALUES ('${id("a2")}', '${ids.org}', '${ids.buyer}', 'paid', 'USD', 4000, 4000, 'legacy-${n}', '${paidAt}');
       INSERT INTO order_items (id, order_id, kind, reference_id, description, quantity, unit_amount_minor, total_amount_minor)
