@@ -100,3 +100,9 @@ RunDay	runday-asbuilt-closed	violates:NothingOnClosedCourt	courts gap 5	As built
 RunDay	runday-nohold-suspend	violates:NothingPlaysInHold	event gap 3	Control: a weather hold that does not suspend play lets matches continue
 RunDay	runday-nowithdraw-forfeit	violates:WithdrawnDoNotPlay	-	Control: withdrawing a team without forfeiting its matches leaves it in play
 RunDay	runday-list-only-replay	pass	-	Listing a replay that has no court is enough for the day to end; keeping the replaced match's court saves the desk a step
+PoolCut	poolcut-fixed-adv1	pass	-	Pool cut design, one advancing: nobody goes through or out on points; a tie at the line is played off; the right number advance
+PoolCut	poolcut-fixed-adv2	pass	-	Pool cut design, two advancing: same
+PoolCut	poolcut-asbuilt-adv1	violates:NeverOutOnPoints	-	As built: a tie at the line is always broken by points, then a hashed coin flip
+PoolCut	poolcut-asbuilt-adv2	violates:NeverOutOnPoints	-	As built, two advancing: same
+PoolCut	poolcut-nostale-adv1	pass	-	Without voiding a stale play-off: no trace in this bound (with wins and head to head, one correction cannot move a pool of four from one tie to another); the guard stays in the design
+PoolCut	poolcut-nostale-adv2	pass	-	Same, two advancing
