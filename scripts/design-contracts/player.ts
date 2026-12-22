@@ -33,6 +33,13 @@ export const player: SurfaceContract = {
     adaptiveScreenCheck("player", migrated),
     { kind: "expoAppConfig", app: "player" },
     {
+      kind: "treeExcludes",
+      root: "apps/player/src/features/onboarding",
+      values: ["<Svg", "<Path", 'from "react-native-svg"'],
+      message:
+        "The onboarding draws with the shared parts (icon set, SurfaceSwitch, CrestSteps, RatingRing, InstagramGlyph); a one-off glyph belongs in packages/ui",
+    },
+    {
       kind: "fontLoader",
       app: "player",
       loader: "apps/player/satoshi-text.tsx",

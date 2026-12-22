@@ -78,3 +78,4 @@ export {
   proBadgeLabel,
   type ProBadgeSize,
 } from "./pro-badge-art";
+export { InstagramGlyph, type InstagramGlyphProps } from "./instagram-glyph";

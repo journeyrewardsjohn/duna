@@ -3,6 +3,17 @@
   .td {
     /* ---------- ClubMark: brand owns the fill, Duna owns the frame ---------- */
 
+    /* Instagram's glyph: never recoloured; its padding is its clear space. */
+    .td-instagram {
+      display: inline-flex;
+      flex: none;
+      line-height: 0;
+
+      svg {
+        display: block;
+      }
+    }
+
     .td-clubmark {
       position: relative;
       display: inline-grid;

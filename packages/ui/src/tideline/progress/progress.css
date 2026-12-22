@@ -138,6 +138,67 @@
 
     /* ---------- Reduced motion: every loop has a resting state ---------- */
 
+    /* ---------- CrestSteps (Brand Book 2.0, section 8) ---------- */
+
+    .td-creststeps {
+      --td-creststeps-ink: var(--td-text);
+      --td-creststeps-ghost: var(--td-line-strong);
+      /* The warm signal, deep enough to hold 3:1 on Salt. */
+      --td-creststeps-warm: var(--td-dune-600);
+      display: inline-flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      min-inline-size: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .td-creststeps--surface {
+      --td-creststeps-ink: var(--td-on-sf);
+      --td-creststeps-ghost: color-mix(
+        in srgb,
+        var(--td-on-sf) 26%,
+        transparent
+      );
+      --td-creststeps-warm: var(--td-dune-400);
+      color: var(--td-on-sf);
+    }
+
+    .td-creststeps__mark {
+      flex: none;
+      overflow: visible;
+    }
+
+    .td-creststeps__net {
+      fill: var(--td-creststeps-ink);
+    }
+
+    /* Each crest grows out of the net (its flat edge, x 33) when it fills. */
+    .td-creststeps__crest {
+      fill: var(--td-creststeps-ghost);
+      transform-box: view-box;
+      transform-origin: 33px 50px;
+
+      &[data-state="done"] {
+        fill: var(--td-creststeps-ink);
+        animation: td-crest-rise var(--td-duration-rise) var(--td-ease-rise)
+          backwards;
+      }
+
+      &[data-state="current"] {
+        fill: var(--td-creststeps-warm);
+        /* Another name than done's, so a crest that changes state grows again. */
+        animation: td-crest-grow var(--td-duration-rise) var(--td-ease-rise)
+          backwards;
+      }
+    }
+
+    .td-creststeps__name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .td-progress__fill[data-indeterminate] {
         animation: none;
@@ -146,6 +207,10 @@
       .td-progress__fill[data-indeterminate] {
         width: 100%;
         opacity: 0.5;
+      }
+
+      .td-creststeps__crest[data-state] {
+        animation: none;
       }
     }
   }

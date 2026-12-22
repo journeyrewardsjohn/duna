@@ -26,7 +26,8 @@
  * Five more are drawn here for film (30 November 2026), on the same grid and
  * stroke, because the published set has none and the film screens were using
  * stand-ins: `record` (a ring with its centre), `microphone`, `upload`,
- * `delete` (a bin) and `eye` (visible, watching).
+ * `delete` (a bin) and `eye` (visible, watching). `college` (a pediment on
+ * four columns) followed on 7 December 2026 for the onboarding's level step.
  */
 
 /** A closed circle as an arc path. */
@@ -264,6 +265,11 @@ export const glyphGroups = {
   /** Places and booking. */
   places: {
     venue: line("M4 21V9.5L12 4l8 5.5V21M9.5 21v-6h5v6M2.5 21h19"),
+    // College volleyball (onboarding's level step): a pediment on four
+    // columns and a step, drawn 7 December 2026 on the family grid.
+    college: line(
+      "M3 9 12 3.5 21 9zM6 12v6.5M10 12v6.5M14 12v6.5M18 12v6.5M4 21h16",
+    ),
     "lit-court": line(
       "M4 11h16v9.5H4zM12 11v9.5M12 3v3.5M6.5 4.5l1.5 2.5M17.5 4.5L16 7",
     ),

@@ -69,3 +69,4 @@ export {
   type TeamColourKey,
 } from "./team-colour";
 export { ProBadge, ProBadgeShield, type ProBadgeProps } from "./ProBadge";
+export { InstagramGlyph, type InstagramGlyphProps } from "./InstagramGlyph";

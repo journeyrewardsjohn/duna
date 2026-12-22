@@ -4,21 +4,22 @@
  * "Is this your playing history?": unclaimed profiles Duna built from
  * imported results that may be the player's.
  *
- *   reveal   "We found your playing history" (or "your pro profile"): a
- *            powder burst in Duna's colours, the best finish and the big
- *            numbers counting up. A moment, not a form.
- *   cards    compact white cards in a row that peeks sideways: name, region
- *            and years on one line; events, matches and best finish; the
+ *   reveal   "We found your playing history" (or "your pro profile"): the
+ *            mark Rallies with a Golden hour powder burst on the Night Court
+ *            Surface, the best finish and the big numbers counting up
+ *            (`celebrations.md`). A moment, not a form.
+ *   cards    white cards in a row that peeks sideways, Rallying in once:
+ *            name, region and years; events, matches and best finish; the
  *            two most recent events; a partner stack; "That's me" full
- *            width, "Not me" as a link.
+ *            width, "Not me" quiet.
  *   confirm  what we already hold, read-only (legal name, date of birth),
  *            with "Edit" for the name; only what is missing is asked.
- *   sent     the second beat: a powder burst and "That's you". A pro claim
- *            goes straight on to "Verify it's you".
- *   verify   pro claims only: "Verify my ID" opens Stripe's hosted check
- *            in a new tab (`useProIdentityCheck`); the claim waits for it.
- *            "Not now" sends it to review marked unverified, which a Super
- *            Admin may still approve.
+ *   sent     the second beat: the mark and the powder again, "That's you".
+ *            A pro claim goes straight on to "Verify it's you".
+ *   verify   pro claims only: "Verify my ID" opens the hosted ID check in a
+ *            new tab (`useProIdentityCheck`); its status is a StatusChip
+ *            with the Rally loader while it runs. "Not now" sends it to
+ *            review marked unverified, which a Super Admin may still approve.
  *
  * Nothing names where the results came from, and nothing is linked until
  * Duna has reviewed it. Used by the onboarding and Settings → Find my
@@ -32,8 +33,14 @@ import {
   Field,
   Icon,
   Input,
-  PowderBurst,
+  OUTCOME_TIMING,
+  OutcomeMoment,
+  RallyLoader,
+  StatusChip,
+  rallyStyle,
+  riseClassName,
   useAction,
+  useCountUp,
 } from "@duna/ui/tideline";
 import { useState } from "react";
 import { claimPlayingHistoryAction } from "@/app/(next)/(app)/app/onboarding/actions";
@@ -43,14 +50,13 @@ import {
   EMPTY_BIRTH_DATE,
   formatBirthDate,
   parseBirthDate,
-  useCountUp,
   type BirthDateParts,
 } from "./identity-fields";
 import {
   PRO_IDENTITY_WHY,
   useProIdentityCheck,
 } from "../identity/use-pro-identity-check";
-import "./onboarding.css";
+import { MeshHero, Pane } from "./stage";
 
 export const HISTORY_SENT_COPY =
   "Your results count once we’ve confirmed it’s you.";
@@ -162,44 +168,45 @@ export function PlayingHistoryStep({
 
   if (phase === "sent") {
     return (
-      <div className="ro-pane">
-        <div className="ro-head">
-          <h1 className="ro-question" id="ro-question">
-            That’s you
-          </h1>
-          <p className="ro-lead">
-            {claim?.professional
-              ? "One more step: verify your ID."
-              : HISTORY_SENT_COPY}
-          </p>
-        </div>
-        <div className="ro-controls ro-sent">
-          <PowderBurst className="ro-sent__powder" size={340} tone="golden" />
-          <span className="ro-sent__mark" aria-hidden="true">
-            <Icon name="verified" size="nav" />
-          </span>
-          <p className="ro-sent__line">
-            {claim?.professional
-              ? "It goes to review once you’ve verified your ID."
-              : "Sent for review. We’ll let you know when it’s done."}
-          </p>
-        </div>
-        <div className="ro-actions">
-          {claim?.professional ? (
+      <Pane
+        actions={
+          claim?.professional ? (
             <Button
+              block
               onClick={() => setPhase("verify")}
               size="lg"
-              variant="light"
+              variant="primary"
             >
               Verify it’s you
             </Button>
           ) : (
-            <Button onClick={onFinish} size="lg" variant="light">
+            <Button block onClick={onFinish} size="lg" variant="primary">
               {finishLabel}
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+        hero={
+          <MeshHero
+            chip={claim?.professional ? "ID check next" : "In review"}
+            eyebrow="Playing history"
+            figure={<OutcomeMoment kind="rally" powder="golden" size="md" />}
+            line={
+              claim?.professional
+                ? "One more step: verify your ID."
+                : HISTORY_SENT_COPY
+            }
+            panel={
+              <p className="ro-mesh__note">
+                <Icon name="verified" size="control" />
+                {claim?.professional
+                  ? "It goes to review once you’ve verified your ID."
+                  : "Sent for review. We’ll let you know when it’s done."}
+              </p>
+            }
+            title="That’s you"
+          />
+        }
+      />
     );
   }
 
@@ -214,72 +221,70 @@ export function PlayingHistoryStep({
   }
 
   return (
-    <div className="ro-pane">
-      <div className="ro-head">
-        <h1 className="ro-question" id="ro-question">
-          Is this your playing history?
-        </h1>
-        <p className="ro-lead">
-          {shown.length > 1
-            ? "Swipe through. Pick every one that’s you."
-            : "Claim it and your results count toward your Duna Rating."}
-        </p>
-      </div>
-      <div className="ro-controls ro-controls--rail">
-        {shown.length === 0 ? (
-          <p className="ro-note" aria-live="polite">
-            <Icon name="info" size="inline" /> No problem. Your Duna Rating
-            starts from your answers.
-          </p>
-        ) : (
-          <ul
-            aria-label="Playing histories that may be yours"
-            className="ro-history__rail"
-            data-single={shown.length === 1 ? "" : undefined}
+    <Pane
+      actions={
+        picked.length > 0 ? (
+          <Button
+            block
+            onClick={() => setPhase("confirm")}
+            size="lg"
+            variant="primary"
           >
-            {shown.map((candidate, index) => (
-              <li
-                className="ro-history__item"
-                key={candidate.personId}
-                style={{ "--ro-rise-delay": `${index * 60}ms` } as never}
-              >
-                <HistoryCard
-                  candidate={candidate}
-                  onNotMe={() => {
-                    setPicked((current) =>
-                      current.filter((each) => each !== candidate.handle),
-                    );
-                    setDismissed((current) => [...current, candidate.handle]);
-                  }}
-                  onPick={() => pick(candidate.handle)}
-                  picked={picked.includes(candidate.handle)}
-                  waiting={
-                    candidate.requested || sent.includes(candidate.handle)
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="ro-actions">
-        {picked.length > 0 ? (
-          <Button onClick={() => setPhase("confirm")} size="lg" variant="light">
             {picked.length > 1
               ? `Confirm ${picked.length} profiles`
               : "Confirm it’s me"}
           </Button>
         ) : (
-          <Button onClick={onFinish} size="lg" variant="ghost">
+          <Button block onClick={onFinish} size="lg" variant="ghost">
             {shown.length === 0 ? finishLabel : "None of these are me"}
           </Button>
-        )}
-      </div>
-    </div>
+        )
+      }
+      lead={
+        shown.length > 1
+          ? "Swipe through. Pick every one that’s you."
+          : "Claim it and your results count toward your Duna Rating."
+      }
+      question="Is this your playing history?"
+    >
+      {shown.length === 0 ? (
+        <p aria-live="polite" className="ro-card ro-note">
+          <Icon name="info" size="control" />
+          <span>No problem. Your Duna Rating starts from your answers.</span>
+        </p>
+      ) : (
+        <ul
+          aria-label="Playing histories that may be yours"
+          className="ro-history__rail"
+          data-single={shown.length === 1 ? "" : undefined}
+        >
+          {shown.map((candidate, index) => (
+            <li
+              className={riseClassName({}, "ro-history__item")}
+              key={candidate.personId}
+              style={rallyStyle(index)}
+            >
+              <HistoryCard
+                candidate={candidate}
+                onNotMe={() => {
+                  setPicked((current) =>
+                    current.filter((each) => each !== candidate.handle),
+                  );
+                  setDismissed((current) => [...current, candidate.handle]);
+                }}
+                onPick={() => pick(candidate.handle)}
+                picked={picked.includes(candidate.handle)}
+                waiting={candidate.requested || sent.includes(candidate.handle)}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Pane>
   );
 }
 
-/** The reveal: a powder burst and the numbers counting up. */
+/** The reveal: the mark Rallies, the powder blooms and the numbers count up. */
 function HistoryReveal({
   candidate,
   pro,
@@ -290,63 +295,67 @@ function HistoryReveal({
   readonly onNext: () => void;
 }) {
   const { snapshot } = candidate;
-  const events = useCountUp(snapshot.events);
-  const matches = useCountUp(snapshot.matches, 1100);
+  const count = { delayMs: OUTCOME_TIMING.rally, from: 0 };
+  const events = useCountUp(snapshot.events, { ...count, duration: 900 });
+  const matches = useCountUp(snapshot.matches, { ...count, duration: 1100 });
   const span = yearSpan(snapshot);
+  const recent = snapshot.recentEvents[0];
   return (
-    <div className="ro-pane">
-      <div className="ro-head">
-        <h1 className="ro-question" id="ro-question">
-          {pro ? "We found your pro profile" : "We found your playing history"}
-        </h1>
-        <p className="ro-lead">
-          {[candidate.displayName, candidate.region, span]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-      <div className="ro-controls ro-reveal">
-        <PowderBurst className="ro-reveal__powder" size={380} tone="golden" />
-        {snapshot.bestFinish ? (
-          <div className="ro-reveal__best">
-            <span className="ro-reveal__medal" aria-hidden="true">
-              <Icon name="medal" size="nav" />
-            </span>
-            <span className="ro-reveal__place">
-              {snapshot.bestFinish.label}
-            </span>
-            <span className="ro-reveal__event">
-              Best finish · {snapshot.bestFinish.event}
-              {snapshot.bestFinish.year ? `, ${snapshot.bestFinish.year}` : ""}
-            </span>
-          </div>
-        ) : null}
-        <dl className="ro-reveal__stats">
-          <div>
-            <dd aria-hidden="true">{events}</dd>
-            <dt>events</dt>
-            <dd className="ro-sr">{snapshot.events}</dd>
-          </div>
-          <div>
-            <dd aria-hidden="true">{matches}</dd>
-            <dt>matches</dt>
-            <dd className="ro-sr">{snapshot.matches}</dd>
-          </div>
-        </dl>
-      </div>
-      <div className="ro-actions">
-        <Button onClick={onNext} size="lg" variant="light">
+    <Pane
+      actions={
+        <Button block onClick={onNext} size="lg" variant="primary">
           Take a look
         </Button>
-      </div>
-    </div>
+      }
+      hero={
+        <MeshHero
+          chip={[span, candidate.region].filter(Boolean).join(" · ") || null}
+          eyebrow={candidate.displayName}
+          figure={snapshot.bestFinish?.label ?? null}
+          line={
+            snapshot.bestFinish
+              ? `Best finish · ${snapshot.bestFinish.event}${snapshot.bestFinish.year ? `, ${snapshot.bestFinish.year}` : ""}`
+              : null
+          }
+          moment={<OutcomeMoment kind="rally" powder="golden" size="sm" />}
+          panel={
+            <div className="ro-reveal">
+              <dl className="ro-reveal__stats">
+                <div>
+                  <dd aria-hidden="true">{events}</dd>
+                  <dt>events</dt>
+                  <dd className="ro-sr">{snapshot.events}</dd>
+                </div>
+                <div>
+                  <dd aria-hidden="true">{matches}</dd>
+                  <dt>matches</dt>
+                  <dd className="ro-sr">{snapshot.matches}</dd>
+                </div>
+              </dl>
+              {recent ? (
+                <p className="ro-reveal__recent">
+                  <span>
+                    <span className="ro-reveal__recent-label">Most recent</span>
+                    {recent.name}
+                  </span>
+                  {recent.finish ? <strong>{recent.finish}</strong> : null}
+                </p>
+              ) : null}
+            </div>
+          }
+          title={
+            pro ? "We found your pro profile" : "We found your playing history"
+          }
+        />
+      }
+    />
   );
 }
 
 /**
- * Pro claims: "Verify it's you". Stripe's hosted check opens in a new tab;
- * this pane reads the result when the player comes back. "Not now" sends
- * the claim to review marked unverified.
+ * Pro claims: "Verify it's you". The hosted check opens in a new tab; this
+ * pane reads the result when the player comes back. "Not now" sends the
+ * claim to review marked unverified.
  */
 function VerifyIdentity({
   claimJobId,
@@ -361,7 +370,7 @@ function VerifyIdentity({
   const { view, status } = check;
   const unavailable = view?.configured === false;
   const verified = status === "verified";
-  const settled =
+  const settledCheck =
     verified || view?.claimStatus === "review-required" || unavailable;
   const notNow = async () => {
     if (view?.claimStatus === "identity-required") {
@@ -378,28 +387,74 @@ function VerifyIdentity({
         : view?.claimStatus === "review-required" && !verified
           ? "Duna reviews your claim without an ID check."
           : undefined;
+  const chip = verified ? (
+    <StatusChip tone="ok">Verified</StatusChip>
+  ) : unavailable ? (
+    <StatusChip>Not switched on yet</StatusChip>
+  ) : status === "in-progress" ? (
+    <StatusChip>Checking your ID</StatusChip>
+  ) : status === "needs-another-try" ? (
+    <StatusChip tone="warn">Needs another try</StatusChip>
+  ) : null;
   return (
-    <div className="ro-pane">
-      <div className="ro-head">
-        <h1 className="ro-question" id="ro-question">
-          Verify it’s you
-        </h1>
-        <p className="ro-lead">{PRO_IDENTITY_WHY}</p>
-      </div>
-      <div className="ro-controls ro-verify">
-        <span className="ro-verify__mark" aria-hidden="true">
-          <Icon name="verified" size="nav" />
-        </span>
+    <Pane
+      actions={
+        settledCheck ? (
+          <Button
+            block
+            loading={check.busy}
+            onClick={() => void notNow()}
+            size="lg"
+            variant="primary"
+          >
+            {finishLabel}
+          </Button>
+        ) : (
+          <>
+            <Button
+              block
+              loading={check.busy}
+              onClick={() => void check.start()}
+              size="lg"
+              variant="primary"
+            >
+              {status === "needs-another-try"
+                ? "Try again"
+                : status === "in-progress"
+                  ? "Continue the check"
+                  : "Verify my ID"}
+            </Button>
+            <Button
+              block
+              disabled={check.busy}
+              onClick={() => void notNow()}
+              variant="ghost"
+            >
+              Not now
+            </Button>
+          </>
+        )
+      }
+      lead={PRO_IDENTITY_WHY}
+      question="Verify it’s you"
+    >
+      <div aria-live="polite" className="ro-card ro-verify">
+        {chip || status === "in-progress" ? (
+          <p className="ro-verify__status">
+            {status === "in-progress" ? (
+              <RallyLoader label="Checking your ID" size="sm" />
+            ) : null}
+            {chip}
+          </p>
+        ) : null}
         {verified ? (
-          <p className="ro-sent__line" aria-live="polite">
+          <p className="ro-verify__line">
             Verified. Duna reviews your claim next.
           </p>
         ) : message ? (
-          <p className="ro-note" aria-live="polite">
-            <Icon name="info" size="inline" /> {message}
-          </p>
+          <p className="ro-verify__line">{message}</p>
         ) : (
-          <ul className="ro-asked">
+          <ul className="ro-list ro-list--plain">
             <li>
               <Icon name="member-card" size="control" /> A passport or driver’s
               licence
@@ -409,47 +464,13 @@ function VerifyIdentity({
             </li>
           </ul>
         )}
-        {check.error ? (
-          <p className="ro-note" role="alert">
-            <Icon name="alert" size="inline" /> {check.error}
-          </p>
-        ) : null}
       </div>
-      <div className="ro-actions">
-        {settled ? (
-          <Button
-            loading={check.busy}
-            onClick={() => void notNow()}
-            size="lg"
-            variant="light"
-          >
-            {finishLabel}
-          </Button>
-        ) : (
-          <>
-            <Button
-              loading={check.busy}
-              onClick={() => void check.start()}
-              size="lg"
-              variant="light"
-            >
-              {status === "needs-another-try"
-                ? "Try again"
-                : status === "in-progress"
-                  ? "Continue the check"
-                  : "Verify my ID"}
-            </Button>
-            <Button
-              disabled={check.busy}
-              onClick={() => void notNow()}
-              variant="ghost"
-            >
-              Not now
-            </Button>
-          </>
-        )}
-      </div>
-    </div>
+      {check.error ? (
+        <p className="ro-error" role="alert">
+          <Icon name="alert" size="inline" /> {check.error}
+        </p>
+      ) : null}
+    </Pane>
   );
 }
 
@@ -473,7 +494,7 @@ function HistoryCard({
   return (
     <article
       aria-labelledby={`ro-history-${candidate.personId}`}
-      className="ro-history__card"
+      className="ro-card ro-history__card"
       data-picked={picked ? "" : undefined}
     >
       <header className="ro-history__who">
@@ -566,25 +587,22 @@ function HistoryCard({
 
       {waiting ? (
         <p className="ro-history__waiting">
-          <Icon name="check" size="inline" /> Sent for review
+          <StatusChip tone="ok">Sent for review</StatusChip>
         </p>
       ) : (
         <div className="ro-history__actions">
           <Button
             aria-pressed={picked}
+            block
             icon={picked ? <Icon name="check" size="control" /> : undefined}
             onClick={onPick}
-            variant="primary"
+            variant={picked ? "primary" : "secondary"}
           >
             {picked ? "Picked" : "That’s me"}
           </Button>
-          <button
-            className="ro-text-link ro-text-link--ink"
-            onClick={onNotMe}
-            type="button"
-          >
+          <Button onClick={onNotMe} size="sm" variant="ghost">
             Not me
-          </button>
+          </Button>
         </div>
       )}
     </article>
@@ -641,113 +659,115 @@ function HistoryConfirm({
   );
   return (
     <form
-      className="ro-pane"
+      className="ro-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) void claim.run();
       }}
     >
-      <div className="ro-head">
-        <h1 className="ro-question" id="ro-question">
-          Confirm it’s you
-        </h1>
-        <p className="ro-lead">We check this before anything’s added.</p>
-      </div>
-      <div className="ro-controls">
-        {candidates.map((candidate) => (
-          <p className="ro-confirm__picked" key={candidate.personId}>
-            <Avatar
-              decorative
-              name={candidate.displayName}
-              size="sm"
-              {...(candidate.avatarUrl ? { src: candidate.avatarUrl } : {})}
-            />
-            <span className="ro-confirm__picked-text">
-              <strong>{candidate.displayName}</strong>
-              <span>
-                {[
-                  `${candidate.snapshot.events} events`,
-                  `${candidate.snapshot.matches} matches`,
-                  yearSpan(candidate.snapshot),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+      <Pane
+        actions={
+          <>
+            <Button
+              block
+              disabled={!ready}
+              loading={claim.showPending}
+              size="lg"
+              type="submit"
+              variant="primary"
+            >
+              {candidates.length > 1
+                ? `Send ${candidates.length} for review`
+                : "Send for review"}
+            </Button>
+            <Button block onClick={onBack} variant="ghost">
+              Back
+            </Button>
+          </>
+        }
+        lead="We check this before anything’s added."
+        question="Confirm it’s you"
+      >
+        <div className="ro-card ro-fields">
+          {candidates.map((candidate) => (
+            <p className="ro-picked" key={candidate.personId}>
+              <Avatar
+                decorative
+                name={candidate.displayName}
+                size="sm"
+                {...(candidate.avatarUrl ? { src: candidate.avatarUrl } : {})}
+              />
+              <span className="ro-picked__text">
+                <strong>{candidate.displayName}</strong>
+                <span>
+                  {[
+                    `${candidate.snapshot.events} events`,
+                    `${candidate.snapshot.matches} matches`,
+                    yearSpan(candidate.snapshot),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
               </span>
-            </span>
-          </p>
-        ))}
-        <dl className="ro-known">
-          {editing ? null : (
-            <div>
-              <dt>Legal name</dt>
-              <dd>
-                {given} {family}
-                <button
-                  className="ro-text-link"
-                  onClick={() => setEditing(true)}
-                  type="button"
-                >
-                  Edit
-                </button>
-              </dd>
-            </div>
-          )}
-          {identity.birthDate ? (
-            <div>
-              <dt>Date of birth</dt>
-              <dd>{formatBirthDate(identity.birthDate)}</dd>
+            </p>
+          ))}
+          <dl className="ro-known">
+            {editing ? null : (
+              <div>
+                <dt>Legal name</dt>
+                <dd>
+                  {given} {family}
+                  <Button
+                    onClick={() => setEditing(true)}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    Edit
+                  </Button>
+                </dd>
+              </div>
+            )}
+            {identity.birthDate ? (
+              <div>
+                <dt>Date of birth</dt>
+                <dd>{formatBirthDate(identity.birthDate)}</dd>
+              </div>
+            ) : null}
+          </dl>
+          {editing ? (
+            <div className="ro-fields__pair">
+              <Field label="Legal first name">
+                <Input
+                  autoComplete="given-name"
+                  onValueChange={(v) => setGiven(String(v ?? ""))}
+                  required
+                  value={given}
+                />
+              </Field>
+              <Field label="Legal last name">
+                <Input
+                  autoComplete="family-name"
+                  onValueChange={(v) => setFamily(String(v ?? ""))}
+                  required
+                  value={family}
+                />
+              </Field>
             </div>
           ) : null}
-        </dl>
-        {editing ? (
-          <div className="ro-confirm">
-            <Field label="Legal first name">
-              <Input
-                autoComplete="given-name"
-                onValueChange={(v) => setGiven(String(v ?? ""))}
-                required
-                value={given}
+          {identity.birthDate ? null : (
+            <div className="ro-fields__dob">
+              <p className="ro-field-label" id="ro-claim-dob">
+                Date of birth
+              </p>
+              <BirthDateInput
+                labelId="ro-claim-dob"
+                onChange={setBirth}
+                value={birth}
               />
-            </Field>
-            <Field label="Legal last name">
-              <Input
-                autoComplete="family-name"
-                onValueChange={(v) => setFamily(String(v ?? ""))}
-                required
-                value={family}
-              />
-            </Field>
-          </div>
-        ) : null}
-        {identity.birthDate ? null : (
-          <div className="ro-confirm__dob">
-            <p className="ro-field-label" id="ro-claim-dob">
-              Date of birth
-            </p>
-            <BirthDateInput
-              labelId="ro-claim-dob"
-              onChange={setBirth}
-              value={birth}
-            />
-          </div>
-        )}
-      </div>
-      <div className="ro-actions">
-        <Button
-          disabled={!ready}
-          loading={claim.showPending}
-          size="lg"
-          type="submit"
-          variant="light"
-        >
-          {candidates.length > 1
-            ? `Send ${candidates.length} for review`
-            : "Send for review"}
-        </Button>
-        <Button onClick={onBack} variant="ghost">
-          Back
-        </Button>
-      </div>
+            </div>
+          )}
+        </div>
+      </Pane>
     </form>
   );
 }

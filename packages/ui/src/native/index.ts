@@ -16,3 +16,5 @@ export * from "./site";
 export * from "./navigation";
 export * from "./event-day";
 export * from "./outcome";
+export * from "./segmented";
+export * from "./progress";
