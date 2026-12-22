@@ -324,6 +324,10 @@ everyday UI. Celebrations are the exception the owner asked for:
   raised, shadowed panel; sites build theirs on UI SDK in their own look (site
   kit README, Dropdowns).
 
+- **Phones:** "intelligently handle phone numbers, with our country code being
+  a selector dropdown" (22 December). `PhoneInput` and `ContactInput`
+  everywhere; see [`interaction-kit.md`](interaction-kit.md).
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup
@@ -338,6 +342,10 @@ everyday UI. Celebrations are the exception the owner asked for:
   and the Tideline 5 gradients stay (the live summary, "starts next",
   schedule blocks). The parts are the Tideline `data` family:
   [`tideline-data.md`](tideline-data.md).
+- Products have options (22 December: "age groups is a thing (aka options) to
+  allow for flexibility"). Any product can have them, such as age
+  group, level or size, with one price or a price for each, on a new or an
+  existing product. Adding one shows what players will see beside the form.
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 

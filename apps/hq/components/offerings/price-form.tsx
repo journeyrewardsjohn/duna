@@ -46,6 +46,7 @@ export function PriceForm({
   currency,
   canWrite,
   hasLadder,
+  pricedByOption,
 }: {
   readonly itemId: string;
   readonly title: string;
@@ -55,6 +56,8 @@ export function PriceForm({
   readonly canWrite: boolean;
   /** Group size has a credit ladder: the credit price follows its top rung. */
   readonly hasLadder: boolean;
+  /** Each option has its own price, set under Options. */
+  readonly pricedByOption: boolean;
 }) {
   const c = values.configuration;
   const membership = record(c.membership);
@@ -108,6 +111,10 @@ export function PriceForm({
     problems.push("Set the price for card or desk payments.");
   if (credits && (!creditCost || creditCost < 1))
     problems.push("Set how many credits it costs.");
+  if (pricedByOption && !card && !cash)
+    problems.push(
+      "Options have their own prices, so keep card or desk payments on.",
+    );
   if (isPack && (!granted || granted < 1))
     problems.push("Set how many credits the pack gives.");
 
@@ -180,7 +187,10 @@ export function PriceForm({
           allowCard: card,
           allowCash: cash,
           allowCredits: credits && creditsAllowed,
-          priceMinor: card || cash ? price : null,
+          // Prices by option are saved under Options, never from here.
+          ...(pricedByOption && (card || cash)
+            ? {}
+            : { priceMinor: card || cash ? price : null }),
           annualPriceMinor: annualMinor,
           creditCost: credits ? creditCost : null,
           taxable,
@@ -216,7 +226,12 @@ export function PriceForm({
           />
         ) : null}
       </fieldset>
-      {card || cash ? (
+      {(card || cash) && pricedByOption ? (
+        <p className="pt-quiet">
+          Each option has its own price. Change them under Options below.
+        </p>
+      ) : null}
+      {(card || cash) && !pricedByOption ? (
         <Field
           hint={
             isMembership
@@ -279,8 +294,12 @@ export function PriceForm({
             <>
               <Switch
                 checked={annual}
-                description="Members can pay for a year up front."
-                disabled={disabled}
+                description={
+                  pricedByOption
+                    ? "Needs one price for every option."
+                    : "Members can pay for a year up front."
+                }
+                disabled={disabled || pricedByOption}
                 label="Offer a yearly price"
                 onCheckedChange={setAnnual}
               />

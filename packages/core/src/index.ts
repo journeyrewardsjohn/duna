@@ -5,6 +5,8 @@ export * from "./event-media";
 export * from "./event-lifecycle";
 export * from "./event-division-presentation";
 export * from "./product-media";
+export * from "./catalog-options";
+export * from "./variant-choice";
 export * from "./forms";
 export * from "./identity";
 export * from "./import-resolution";

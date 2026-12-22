@@ -13,8 +13,11 @@ import {
   readParticipationRuleV2,
   resolveParticipationRules,
   type ResolvedParticipationRule,
+  type VariantPriceInput,
 } from "@duna/core";
 import { hqHref } from "@duna/core/hq-routes";
+
+import { priceRange } from "./option-model";
 
 export type OfferingItem = OperatorWorkspace["catalog"][number];
 export type OfferingType = "service" | "plan" | "good";
@@ -501,7 +504,14 @@ export function priceSummary(item: OfferingItem, currency: string): string {
   const credits = creditPrice(item);
   const parts: string[] = [];
   if (money?.amountMinor !== undefined) {
-    const amount = formatMoney(money.amountMinor, money.currency ?? currency);
+    const amount =
+      priceRange(
+        [
+          money.amountMinor,
+          ...variantPrices(item).map((entry) => entry.priceMinor),
+        ],
+        (minor) => formatMoney(minor, money.currency ?? currency),
+      ) ?? "";
     const per =
       money.recurringInterval === "month"
         ? " a month"
@@ -849,6 +859,8 @@ export interface OfferingSaveInput {
     readonly name: string;
     readonly values: readonly string[];
   }[];
+  /** Combinations that don't cost `priceMinor`. */
+  readonly variantPrices?: readonly VariantPriceInput[];
   readonly media: readonly {
     readonly kind: "image" | "video";
     readonly url: string;
@@ -865,8 +877,21 @@ function optionName(code: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** The options, in the order the variants were built (first option outermost). */
+/** The price an option has when it isn't the offering's own (`moneyPrice`). */
+export function variantPrices(item: OfferingItem): VariantPriceInput[] {
+  const base = moneyPrice(item)?.amountMinor;
+  return item.variants.flatMap((variant) => {
+    if (variant.status !== "active") return [];
+    const amount = moneyPrice({ ...item, variants: [variant] })?.amountMinor;
+    return amount === undefined || amount === base
+      ? []
+      : [{ optionCoordinates: variant.optionCoordinates, priceMinor: amount }];
+  });
+}
+
+/** The options as the club named them, or read back from the variants. */
 export function optionsFromVariants(item: OfferingItem) {
+  if (item.options) return [...item.options];
   const variants = item.variants.filter(
     (variant) => variant.status === "active",
   );
@@ -978,6 +1003,9 @@ export function saveInputFromItem(item: OfferingItem): OfferingSaveInput {
       name,
       values,
     })),
+    ...(variantPrices(item).length > 0
+      ? { variantPrices: variantPrices(item) }
+      : {}),
     media: mediaInput(item),
     configuration: { ...item.configuration },
   };

@@ -94,7 +94,6 @@ export function ResourceTimeline({
       (node.scrollWidth * nowAt) / 100 - node.clientWidth * 0.4,
     );
     // Once, when the timeline first lays out.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

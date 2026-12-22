@@ -329,6 +329,20 @@ They already exist here; using them is required, not optional:
 | Celebrations on success  | Everyday: `SubmitBar` and `successToast` say it with a check that Rises once. Big moments: `OutcomeMoment` and the list in `celebrations.md`              |
 | Beautiful error messages | `ErrorState` and `errorToast`: what happened, what to do, Try again, and a reference to copy. Field errors sit under their field with an icon             |
 
+## Phone numbers and choices
+
+- **`PhoneInput`** wherever Duna asks for a phone. The country's code is a
+  searchable list (name, "+44" or "44"); the number is written the way that
+  country writes it, and pasting "+44 …" moves the country by itself. The
+  form's value is E.164. It starts in the club's country:
+  `PhoneCountryProvider` in the HQ shell, or `defaultCountry`.
+- **`ContactInput`** where an email or a phone will do. The country slides in
+  once a number is started. Never ask people to write "+1".
+- Read and store numbers with `@duna/core/phone` (`toE164`, `readPhone`,
+  `formatPhone`), in the apps too. No regular expressions for phones.
+- **`TokenInput`** for a short list the person makes up (ages, sizes, levels),
+  with suggestions one press away.
+
 ## Checklist for every screen
 
 1. Every load goes through `AsyncBoundary` (or `LoadingBoundary` + a

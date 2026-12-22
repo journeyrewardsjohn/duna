@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Field as UiField,
   FieldDescription as UiFieldDescription,
@@ -96,7 +98,11 @@ export function Field({
           // `validity.valid`, not `checkValidity()`: that fires `invalid`,
           // which UI SDK takes as a submit and shows the error early.
           Array.from(
-            root.querySelectorAll<HTMLInputElement>("input, textarea, select"),
+            // A helper control beside the answer, like a phone's country,
+            // is marked aside and never counts as the answer.
+            root.querySelectorAll<HTMLInputElement>(
+              ":is(input, textarea, select):not([data-field-aside] *)",
+            ),
             (control) => ({
               type: control.type,
               value: control.value,

@@ -66,6 +66,8 @@ export interface OrganizationSummary {
   readonly staffCount: number;
   readonly venueCount: number;
   readonly timezone: string;
+  /** Where the club is; the country phone fields start from. */
+  readonly countryCode?: string;
   readonly stripeStatus: "connected" | "pending" | "restricted";
   readonly effectivePlan?: "coach" | "small-club" | "club";
   readonly operatorCommissionBps?: number;

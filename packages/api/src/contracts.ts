@@ -76,6 +76,8 @@ export const organizationSummarySchema = z.object({
   staffCount: z.number().int().nonnegative(),
   venueCount: z.number().int().nonnegative(),
   timezone: z.string(),
+  /** Where the club is; the country phone fields start from. */
+  countryCode: z.string().optional(),
   stripeStatus: z.enum(["connected", "pending", "restricted"]),
   effectivePlan: z.enum(["coach", "small-club", "club"]).optional(),
   operatorCommissionBps: z.number().int().min(0).max(2_500).optional(),
@@ -4437,6 +4439,19 @@ export const operatorCatalogPriceSchema = z.object({
   active: z.boolean(),
 });
 
+/** One option combination's own price, when it isn't the offering's price. */
+export const variantPriceInputSchema = z.object({
+  optionCoordinates: z.record(z.string().max(48), z.string().max(96)),
+  priceMinor: z.number().int().min(0).max(100_000_000),
+});
+
+/** An option as the club named it, with its values in the club's order. */
+export const catalogOptionSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  values: z.array(z.string()).readonly(),
+});
+
 export const operatorCatalogVariantSchema = z.object({
   id: z.string().uuid(),
   title: z.string(),
@@ -4464,6 +4479,7 @@ export const operatorCatalogItemSchema = z.object({
   membershipRequired: z.boolean(),
   defaultFulfillment: z.string(),
   configuration: z.record(z.string(), z.unknown()),
+  options: z.array(catalogOptionSchema).readonly().optional(),
   variants: z.array(operatorCatalogVariantSchema).readonly(),
   media: z
     .array(
@@ -4878,6 +4894,7 @@ export const publicCatalogItemSchema = operatorCatalogItemSchema
     membershipRequired: true,
     defaultFulfillment: true,
     configuration: true,
+    options: true,
     media: true,
   })
   .extend({

@@ -95,12 +95,22 @@ export function preferredPrice<
 
 /** The price a catalogue card shows: card first, then credits, then cash. */
 export function catalogPrice(item: Pick<CatalogItem, "variants">): string {
-  const variant = item.variants[0];
-  return priceLabel(
-    preferredPrice(variant, "card", false) ??
+  const shown = item.variants.flatMap((variant) => {
+    const price =
+      preferredPrice(variant, "card", false) ??
       preferredPrice(variant, "credit", false) ??
-      preferredPrice(variant, "cash", false),
-  );
+      preferredPrice(variant, "cash", false);
+    return price ? [price] : [];
+  });
+  // Options can cost different amounts: the card shows the lowest, "From".
+  const cards = shown.filter((price) => price.paymentKind === "card");
+  const lowest = [...cards].sort(
+    (left, right) => (left.amountMinor ?? 0) - (right.amountMinor ?? 0),
+  )[0];
+  const label = priceLabel(lowest ?? shown[0]);
+  return new Set(cards.map((price) => price.amountMinor)).size > 1
+    ? `From ${label}`
+    : label;
 }
 
 function record(value: unknown): Readonly<Record<string, unknown>> | undefined {

@@ -3,12 +3,11 @@ import type { Metadata } from "next";
 import {
   IncludesForm,
   MembershipForm,
-  OptionsForm,
+  StockSettingsForm,
   StockReceiver,
   VersionList,
   VisibilityForm,
 } from "@/components/offerings/settings-forms";
-import { optionsFromVariants } from "@/components/offerings/offering-model";
 import {
   loadCatalog,
   loadVersions,
@@ -143,16 +142,12 @@ export default async function OfferingSettingsPage({
       ) : null}
       {item.type === "good" ? (
         <>
-          <PageSection id="options" title="Options and stock settings">
-            <OptionsForm
+          <PageSection id="stock-settings" title="Stock settings">
+            <StockSettingsForm
               canWrite={context.access.write}
               configuration={item.configuration}
               itemId={item.id}
               live={live}
-              options={optionsFromVariants(item).map(({ name, values }) => ({
-                name,
-                values,
-              }))}
               title={item.title}
             />
           </PageSection>

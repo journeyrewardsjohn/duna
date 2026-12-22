@@ -268,6 +268,7 @@ import {
   featureFlagCollectionSchema,
   featureFlagSummarySchema,
   catalogItemVersionSummarySchema,
+  variantPriceInputSchema,
   formSubmissionResultSchema,
   guardianReviewItemSchema,
   guardianReviewResultSchema,
@@ -11777,6 +11778,7 @@ const operatorRouter = router({
           )
           .max(12)
           .default([]),
+        variantPrices: z.array(variantPriceInputSchema).max(500).optional(),
         media: z
           .array(
             z.object({
@@ -11885,6 +11887,7 @@ const operatorRouter = router({
           )
           .max(12)
           .default([]),
+        variantPrices: z.array(variantPriceInputSchema).max(500).optional(),
         media: z
           .array(
             z.object({
