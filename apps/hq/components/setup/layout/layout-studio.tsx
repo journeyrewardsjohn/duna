@@ -1045,7 +1045,9 @@ function Studio({
                     key={event.id}
                     layout={layout}
                     onApplied={() => router.refresh()}
-                    readOnly={!draft}
+                    // Court settings belong to the event, not the drawing:
+                    // they stay editable once the layout is published.
+                    readOnly={visitorView}
                     venue={venue}
                   />
                 </TabPanel>

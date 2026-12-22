@@ -501,9 +501,31 @@ export function EventCourts({
       onSuccess: () => setSavedEnabled(enabled),
     },
   );
+  // Asking for a plan is asking Duna to suggest courts: the settings on
+  // screen are saved (with suggestions on) first, so the plan always uses
+  // what the person sees and Apply is never a dead end.
   const preview = useAction(
-    async () =>
-      unwrap(await previewCourtAssignmentsAction({ sessionId: event.id })),
+    async ({ idempotencyKey }) => {
+      if (!readOnly) {
+        unwrap(
+          await saveLayoutEventSettingsAction(
+            {
+              sessionId: event.id,
+              layoutId: layout.id,
+              aiCourtAssignmentEnabled: true,
+              averageMatchMinutes: minutes,
+              releaseCourtWhenFree: release,
+            },
+            idempotencyKey,
+          ),
+        );
+        setEnabled(true);
+        setSavedEnabled(true);
+      }
+      return unwrap(
+        await previewCourtAssignmentsAction({ sessionId: event.id }),
+      );
+    },
     {
       messages: { error: "The plan couldn't be worked out. Nothing changed." },
       report: failed("hq.layout.assignment_plan_failed"),

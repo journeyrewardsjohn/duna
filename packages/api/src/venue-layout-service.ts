@@ -36,6 +36,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { stableHash } from "./canonical";
+import { bumpRevision } from "./services/live/store";
 import type {
   OperatorMutationResult,
   PublicVenueLayout,
@@ -1535,6 +1536,11 @@ export async function applyVenueLayoutCourtAssignments(
         )
         .returning({ id: matches.id });
       if (updated.length) appliedAssignments.push(assignment);
+    }
+    // The event desk and players' schedules poll this counter: without it
+    // the new courts only show after a reload.
+    if (appliedAssignments.length) {
+      await bumpRevision(transaction, input.sessionId, input.now);
     }
     await transaction.insert(auditLog).values({
       organizationId,
