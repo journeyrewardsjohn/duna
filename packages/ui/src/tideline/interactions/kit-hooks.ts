@@ -95,6 +95,8 @@ export interface UseAction<
    */
   buttonProps: {
     loading: boolean;
+    /** True while the success holds: pass to `Button done`. */
+    done: boolean;
     onClick: () => void;
     onKeyDown: (event: KeyboardEvent) => void;
   };
@@ -194,6 +196,8 @@ export function useAction<Args extends unknown[], Result>(
     clearFieldError: core.clearFieldError,
     buttonProps: {
       loading: pending,
+      // The check holds for SUCCESS_HOLD_MS, then the action returns to idle.
+      done: current.status === "success",
       onClick: () => {
         void run(...([] as unknown as Args));
       },

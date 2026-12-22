@@ -212,9 +212,8 @@
       font-variant-numeric: tabular-nums;
 
       &:has(:focus-visible) {
-        outline: 2px solid var(--td-focus-color);
-        outline-offset: 2px;
-        box-shadow: inset 0 0 0 1px var(--td-focus);
+        outline: 2px solid transparent;
+        box-shadow: var(--td-focus-soft);
       }
 
       [data-slot="time-input-segment"] {

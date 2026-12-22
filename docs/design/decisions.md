@@ -272,6 +272,58 @@ everyday UI. Celebrations are the exception the owner asked for:
   it only from the HQ origin and its parent frame, and re-reads the page.
   Pages may be framed by HQ only while viewing as someone.
 
+## Forms and feedback (22 December)
+
+> "All form fields should get green check marks once complete AND if required
+> fields, they should say as much. Duna should add that including info help
+> into our design systems by default that we use WHENEVER generating Duna sites
+> and across Duna. We should also always build using UI-SDK.dev for agent use,
+> etc."
+
+> "We need better animations an debounce to also be a requirement in all
+> design systems we implement. Celebrations on success, beautiful error
+> messages, debounce on loading or things working, skeleton loaders that are
+> detailed, etc."
+
+- **In Tideline:** `Field` shows "Required" for a required control, a green
+  check once a field holds a valid answer and the person has moved on, and an
+  `info` button that opens help in a popover. All three are on by default
+  ([`interaction-kit.md`](interaction-kit.md), Forms). The feedback defaults
+  (delayed loaders, debounce, detailed skeletons, success moments, error
+  states) are listed there under Feedback defaults and are required on every
+  screen.
+- **UI SDK.** Tideline is already built on UI SDK (`@ui-sdk/react`, Vercel
+  Labs, ui-sdk.dev), which gives every control its keyboard, focus and ARIA
+  behaviour and lets an agent read and fill a form with a person approving.
+  New controls wrap a UI SDK part; they never re-implement one. Duna Sites
+  follow the same rule.
+- **Duna Sites** ship the same three field defaults and feedback rules in each
+  site's own look; the site kit carries the behaviour.
+
+> "Our button styles should also have some rules around how we design buttons
+> in general. Hover effects, use of color, icons or not, debounce elements, and
+> more. Buttons are a way to bring the site alive and shouldn't ever be just
+> generic form buttons either. Just like form focus should generally be soft
+> and not have hard borders inside, etc."
+
+- **Buttons and focus** are in [`buttons.md`](buttons.md): pills, one dark
+  button, icons only when they add meaning, a 1 px lift and wider shadow on
+  hover with a Dune light crossing the primary once, a check when done, and
+  soft focus (halo and lift, no ring) on buttons and fields. This settles the
+  open "hover lift" question: a 1 px lift is allowed; scale on hover still is
+  not.
+- **Default (unconfirmed):** on a Duna Site, the club's own colour may fill the
+  primary button when its label passes 4.5:1.
+
+> "The dropdowns in general should be custom … more beautiful instead of stock
+> browser dropdowns. Like this should add some depth." "Our dropdowns should
+> all be custom too where possible and on brand."
+
+- **Dropdowns** are never the browser's stock popup, in Duna or on a Duna
+  Site: Tideline's `Select`, `Combobox` and `Menu` (UI SDK underneath) with a
+  raised, shadowed panel; sites build theirs on UI SDK in their own look (site
+  kit README, Dropdowns).
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup
