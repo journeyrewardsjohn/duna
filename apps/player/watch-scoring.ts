@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import DunaWatchScoring from "./modules/duna-watch-scoring";
 import type {
   WatchMatchContext,
+  WatchPreference,
   WatchScoreDraft,
   WatchScoreSnapshot,
   WatchVisionContext,
@@ -122,8 +123,38 @@ export function subscribeToWatchVisionEvents(
   return () => subscription.remove();
 }
 
+/** A setting changed on the Watch, such as the score overlay switch. */
+export function subscribeToWatchPreference(
+  listener: (preference: WatchPreference) => void,
+): () => void {
+  if (!DunaWatchScoring) return () => undefined;
+  const subscription = DunaWatchScoring.addListener(
+    "onWatchPreference",
+    ({ json }) => {
+      try {
+        const parsed = JSON.parse(json) as WatchPreference;
+        if (typeof parsed.scoreOverlay === "boolean") {
+          listener({ scoreOverlay: parsed.scoreOverlay });
+        }
+      } catch {
+        // A malformed setting is ignored; the Watch sends it again.
+      }
+    },
+  );
+  return () => subscription.remove();
+}
+
+/**
+ * Whether the phone should ask about this draft now. The Watch keeps the
+ * phone's copy current on every point; only a finished match is offered.
+ */
+export function isWatchDraftReady(draft: WatchScoreDraft): boolean {
+  return draft.status !== "live";
+}
+
 export type {
   WatchMatchContext,
+  WatchPreference,
   WatchScoreDraft,
   WatchScoreSnapshot,
   WatchVisionContext,

@@ -5,11 +5,24 @@ import Foundation
 
 /// A small JPEG of what the camera sees, every couple of seconds. This is the
 /// alignment check shown on the Watch and the second screen; it is not a
-/// second video stream.
+/// second video stream. While the Watch has its camera view open it asks for
+/// a few frames a second, so the view on the wrist is live.
 final class PreviewSnapshotTap: CaptureFrameTap {
   let identifier = "preview-snapshot"
-  let minimumInterval: TimeInterval
   let essential = false
+  private let baseInterval: TimeInterval
+
+  /// Set by the Watch bridge (seconds since 1970) while the Watch camera view
+  /// is open; it lapses on its own if the Watch stops renewing it.
+  static let livePreviewUntilKey = "duna.watch.livePreviewUntil"
+  static let liveInterval: TimeInterval = 0.3
+
+  var minimumInterval: TimeInterval {
+    let until = UserDefaults.standard.double(forKey: Self.livePreviewUntilKey)
+    return until > Date().timeIntervalSince1970
+      ? min(baseInterval, Self.liveInterval)
+      : baseInterval
+  }
 
   private let maximumWidth: CGFloat
   private let quality: CGFloat
@@ -22,7 +35,7 @@ final class PreviewSnapshotTap: CaptureFrameTap {
     quality: CGFloat = 0.3,
     handler: @escaping (Data, Date) -> Void
   ) {
-    minimumInterval = interval
+    baseInterval = interval
     self.maximumWidth = maximumWidth
     self.quality = quality
     self.handler = handler

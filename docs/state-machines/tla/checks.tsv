@@ -92,3 +92,5 @@ VideoUploadQueue	upload-queue-asbuilt-honest	violates:HonestBanner	F33 (fixed)	A
 VideoUploadQueue	upload-queue-asbuilt-blocked	violates:AcceptedUploads	F33 (fixed)	As built: a refused video holds every saved video behind it
 VideoUploadQueue	upload-queue-server-only	violates:AcceptedUploads	F33 (fixed)	Server fix alone: a video for a deleted match still holds the queue
 VideoUploadQueue	upload-queue-fixed	pass	-	Fixed: all safety and liveness
+WatchScorer	watch-scorer-asbuilt-older-draft	violates:PhoneCaughtUp	F35 (fixed)	As built: an older immediate message lands after the newer context and the phone keeps a stale score (a finished match is never offered)
+WatchScorer	watch-scorer-fixed	pass	-	Fixed: serve order alternates, undo restores the server, the phone always ends on the newest score
