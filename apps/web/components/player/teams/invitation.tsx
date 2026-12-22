@@ -102,104 +102,111 @@ export function InvitationAnswer({
       });
 
   return (
-    <div className={`tm-answer ${className ?? ""}`} style={style}>
-      {invitation.answer === "accepted" ? (
-        <>
-          <p className="tm-answer__line" role="status">
-            <Icon name="check" size="inline" />
-            {guardian
-              ? `You accepted ${name}’s place.`
-              : "You accepted your place."}
-          </p>
-          <div className="tm-stage__actions">
-            {invitation.offering ? (
-              <Button href={invitation.offering.href} size="lg" variant="light">
-                {price ? "See dues and pay" : "See how to join"}
-              </Button>
-            ) : null}
-            <Button
-              href={toTeam}
-              size="lg"
-              variant={invitation.offering ? "ghost" : "light"}
-            >
-              Meet your team
-            </Button>
-          </div>
-          {invitation.offering ? (
-            <p className="tm-stage__line td-num">
-              {[invitation.offering.title, price].filter(Boolean).join(" · ")}
-            </p>
-          ) : null}
-        </>
-      ) : invitation.answer === "declined" ? (
-        invitation.steppedTo ? (
+    <>
+      <div className={`tm-answer ${className ?? ""}`} style={style}>
+        {invitation.answer === "accepted" ? (
           <>
             <p className="tm-answer__line" role="status">
               <Icon name="check" size="inline" />
-              {`${guardian ? `${name} is` : "You’re"} on ${invitation.steppedTo.name} instead.`}
+              {guardian
+                ? `You accepted ${name}’s place.`
+                : "You accepted your place."}
             </p>
             <div className="tm-stage__actions">
+              {invitation.offering ? (
+                <Button
+                  href={invitation.offering.href}
+                  size="lg"
+                  variant="light"
+                >
+                  {price ? "See dues and pay" : "See how to join"}
+                </Button>
+              ) : null}
               <Button
-                href={
-                  invitation.steppedTo.resultId
-                    ? resultPath(invitation.steppedTo.resultId)
-                    : teamPath(
-                        invitation.steppedTo.teamId,
-                        reveal.person.personId,
-                      )
-                }
+                href={toTeam}
                 size="lg"
-                variant="light"
+                variant={invitation.offering ? "ghost" : "light"}
               >
-                {`Meet ${invitation.steppedTo.name}`}
+                Meet your team
               </Button>
             </div>
+            {invitation.offering ? (
+              <p className="tm-stage__line td-num">
+                {[invitation.offering.title, price].filter(Boolean).join(" · ")}
+              </p>
+            ) : null}
           </>
-        ) : (
-          <p className="tm-answer__line" role="status">
-            The club knows. If things change, message them about a place.
-          </p>
-        )
-      ) : (
-        <>
-          {invitation.closed ? (
-            <p className="tm-answer__line">
-              {`The time to answer has passed. Ask ${team.organizationName} about ${place}.`}
-            </p>
-          ) : viewerIsJunior ? (
-            <p className="tm-answer__line">
-              Your parent or guardian answers this for you.
-              {invitation.answerBy
-                ? ` ${answerByWords(invitation.answerBy, zone)}`
-                : ""}
-            </p>
-          ) : (
+        ) : invitation.answer === "declined" ? (
+          invitation.steppedTo ? (
             <>
-              {invitation.answerBy ? (
-                <p className="tm-answer__line td-num">
-                  <Icon name="clock" size="inline" />
-                  {answerByWords(invitation.answerBy, zone)}
-                </p>
-              ) : null}
+              <p className="tm-answer__line" role="status">
+                <Icon name="check" size="inline" />
+                {`${guardian ? `${name} is` : "You’re"} on ${invitation.steppedTo.name} instead.`}
+              </p>
               <div className="tm-stage__actions">
-                <Button onClick={accept} size="lg" variant="light">
-                  {`Accept ${place}`}
-                </Button>
                 <Button
-                  onClick={() => setDeclining(true)}
+                  href={
+                    invitation.steppedTo.resultId
+                      ? resultPath(invitation.steppedTo.resultId)
+                      : teamPath(
+                          invitation.steppedTo.teamId,
+                          reveal.person.personId,
+                        )
+                  }
                   size="lg"
-                  variant="ghost"
+                  variant="light"
                 >
-                  {guardian ? `${name} can’t join` : "I can’t join"}
+                  {`Meet ${invitation.steppedTo.name}`}
                 </Button>
               </div>
             </>
-          )}
-          <AppLink className="tm-answer__link" href={toTeam}>
-            Meet your team
-          </AppLink>
-        </>
-      )}
+          ) : (
+            <p className="tm-answer__line" role="status">
+              The club knows. If things change, message them about a place.
+            </p>
+          )
+        ) : (
+          <>
+            {invitation.closed ? (
+              <p className="tm-answer__line">
+                {`The time to answer has passed. Ask ${team.organizationName} about ${place}.`}
+              </p>
+            ) : viewerIsJunior ? (
+              <p className="tm-answer__line">
+                Your parent or guardian answers this for you.
+                {invitation.answerBy
+                  ? ` ${answerByWords(invitation.answerBy, zone)}`
+                  : ""}
+              </p>
+            ) : (
+              <>
+                {invitation.answerBy ? (
+                  <p className="tm-answer__line td-num">
+                    <Icon name="clock" size="inline" />
+                    {answerByWords(invitation.answerBy, zone)}
+                  </p>
+                ) : null}
+                <div className="tm-stage__actions">
+                  <Button onClick={accept} size="lg" variant="light">
+                    {`Accept ${place}`}
+                  </Button>
+                  <Button
+                    onClick={() => setDeclining(true)}
+                    size="lg"
+                    variant="ghost"
+                  >
+                    {guardian ? `${name} can’t join` : "I can’t join"}
+                  </Button>
+                </div>
+              </>
+            )}
+            <AppLink className="tm-answer__link" href={toTeam}>
+              Meet your team
+            </AppLink>
+          </>
+        )}
+      </div>
+      {/* Outside the answer: a box still rising would carry a fixed dialog along. */}
       <DeclineDialog
         guardian={guardian}
         name={name}
@@ -212,7 +219,7 @@ export function InvitationAnswer({
         reveal={reveal}
       />
       {confirm.dialog}
-    </div>
+    </>
   );
 }
 

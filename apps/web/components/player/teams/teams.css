@@ -227,7 +227,8 @@
     .tm-stage {
       position: relative;
       display: grid;
-      overflow: hidden;
+      /* Not `hidden`: focus could scroll the sand's room into view. */
+      overflow: clip;
       min-height: min(44rem, calc(100dvh - 12rem));
       padding: var(--td-space-8) var(--td-space-5);
       isolation: isolate;
@@ -478,7 +479,7 @@
       }
 
       /* The quiet second action on the dark stage. */
-      & .td-btn--ghost {
+      & > .tm-stage__actions .td-btn--ghost {
         color: var(--td-on-sf);
 
         &:hover {
@@ -512,6 +513,12 @@
         outline: none;
         box-shadow: var(--td-focus-ring);
       }
+    }
+
+    /* A dialog opened from the stage reads like any other. */
+    .tm-stage [role="dialog"],
+    .tm-stage [role="alertdialog"] {
+      text-align: start;
     }
 
     .tm-decline {
@@ -669,6 +676,7 @@
 
     .tm-reg__done {
       display: grid;
+      overflow: clip;
       justify-items: center;
       padding: var(--td-space-8) var(--td-space-5);
       gap: var(--td-space-3);

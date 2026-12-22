@@ -48,6 +48,7 @@ import { Button } from "../messages/parts";
 import { useMoments } from "../moments/MomentsHost";
 import { canOfferShare, teamMadeKey } from "../moments/moments-model";
 import { useReadableInset } from "../score/parts";
+import { InvitationAnswer } from "./InvitationAnswer";
 import { MessageCoachSheet } from "./MessageCoachSheet";
 import {
   CoachLine,
@@ -224,8 +225,15 @@ function Revealed({
   reveal,
   animate,
   actingFor,
+  timezone,
+  junior,
+  onAnswered,
 }: {
   readonly reveal: Made;
+  readonly timezone?: string;
+  /** The player themself is a junior: a guardian answers for them. */
+  readonly junior: boolean;
+  readonly onAnswered: (reveal: Reveal) => void;
   readonly animate: boolean;
   /** The junior a guardian opened this for. */
   readonly actingFor?: string;
@@ -238,7 +246,9 @@ function Revealed({
   const pane = usePane();
   const { colors, tokens } = useTheme();
   const { edges, side } = useSides();
-  const team = reveal.team;
+  const { team, invitation } = reveal;
+  // Turned down: the team is no longer theirs to look around in.
+  const declined = invitation?.answer === "declined";
   // This screen is the team-made moment: the host never repeats it.
   useEffect(() => {
     moments.seen([teamMadeKey(team.teamId)]);
@@ -305,7 +315,11 @@ function Revealed({
             <TeamTitle
               name={team.name}
               testID="team-made-title"
-              text={madeTitle(team.name)}
+              text={
+                declined
+                  ? `You turned down ${team.name}.`
+                  : madeTitle(team.name)
+              }
             />
             <Text
               style={[styles.centred, { color: colors["on-sf-muted"] }]}
@@ -315,7 +329,7 @@ function Revealed({
             </Text>
           </View>
         </Rise>
-        {coaches.length ? (
+        {coaches.length && !declined ? (
           <Rise appear={animate} delay={plan.coaches}>
             <Glass
               style={{ gap: tokens.space["3"], padding: tokens.space["4"] }}
@@ -331,7 +345,7 @@ function Revealed({
             </Glass>
           </Rise>
         ) : null}
-        {mates.length ? (
+        {mates.length && !declined ? (
           <Glass
             style={{ gap: tokens.space["3"], padding: tokens.space["4"] }}
             testID="team-mates"
@@ -392,7 +406,7 @@ function Revealed({
             </View>
           </Glass>
         ) : null}
-        {practice ? (
+        {practice && !declined ? (
           <Rise appear={animate} delay={plan.practice}>
             <Glass
               style={[styles.row, { padding: tokens.space["4"] }]}
@@ -417,45 +431,59 @@ function Revealed({
             </Glass>
           </Rise>
         ) : null}
-        <Rise appear={animate} delay={plan.action}>
-          <View style={styles.actions}>
-            <View style={styles.actionFill}>
-              <Button
-                label="Meet your team"
-                onPress={meet}
-                testID="team-meet"
-              />
+        {invitation ? (
+          <Rise appear={animate} delay={plan.action}>
+            <InvitationAnswer
+              {...(actingFor ? { actingFor } : {})}
+              invitation={invitation}
+              junior={junior}
+              onAnswered={onAnswered}
+              reveal={reveal}
+              {...(timezone ? { timezone } : {})}
+            />
+          </Rise>
+        ) : null}
+        {declined ? null : (
+          <Rise appear={animate} delay={plan.action}>
+            <View style={styles.actions}>
+              <View style={styles.actionFill}>
+                <Button
+                  label="Meet your team"
+                  onPress={meet}
+                  testID="team-meet"
+                />
+              </View>
+              {canOfferShare("team-made", runtime.mode) ? (
+                <Pressable
+                  accessibilityLabel="Share"
+                  accessibilityRole="button"
+                  hitSlop={4}
+                  // The team card: made and cleaned on the server (a junior's
+                  // only by their guardian). Quiet: an icon beside what is next.
+                  onPress={() =>
+                    moments.share({
+                      keys: [teamMadeKey(team.teamId)],
+                      kind: "team-made",
+                      title: madeTitle(team.name),
+                      share: "quiet",
+                      animation: true,
+                    })
+                  }
+                  style={[
+                    styles.shareIcon,
+                    {
+                      borderColor: colors["glass-edge"],
+                      backgroundColor: colors["glass-fill"],
+                    },
+                  ]}
+                  testID="team-share"
+                >
+                  <Icon color={colors["on-sf"]} name="upload" size="control" />
+                </Pressable>
+              ) : null}
             </View>
-            {canOfferShare("team-made", runtime.mode) ? (
-              <Pressable
-                accessibilityLabel="Share"
-                accessibilityRole="button"
-                hitSlop={4}
-                // The team card: made and cleaned on the server (a junior's
-                // only by their guardian). Quiet: an icon beside what is next.
-                onPress={() =>
-                  moments.share({
-                    keys: [teamMadeKey(team.teamId)],
-                    kind: "team-made",
-                    title: madeTitle(team.name),
-                    share: "quiet",
-                    animation: true,
-                  })
-                }
-                style={[
-                  styles.shareIcon,
-                  {
-                    borderColor: colors["glass-edge"],
-                    backgroundColor: colors["glass-fill"],
-                  },
-                ]}
-                testID="team-share"
-              >
-                <Icon color={colors["on-sf"]} name="upload" size="control" />
-              </Pressable>
-            ) : null}
-          </View>
-        </Rise>
+          </Rise>
+        )}
       </View>
     </OutcomeMoment>
   );
@@ -591,7 +619,10 @@ export function TeamResultScreen() {
   const entry = useContext(RouteEntryContext);
   const haptics = useHaptics();
   const { colors, tokens } = useTheme();
-  const { isOffline } = usePlayerRuntime();
+  const { isOffline, settings } = usePlayerRuntime();
+  const junior = Boolean(
+    settings?.profile.ageBand && settings.profile.ageBand !== "adult",
+  );
   const teams = useTeams();
   const { edges, side } = useSides();
   const resultId = entry?.targetId ?? "";
@@ -632,7 +663,13 @@ export function TeamResultScreen() {
       <Revealed
         actingFor={card?.actingAsGuardian ? card.person.personId : undefined}
         animate={animate}
+        junior={junior}
+        onAnswered={(next) => {
+          setAnimate(false);
+          setReveal(next);
+        }}
         reveal={reveal}
+        {...(card?.timezone ? { timezone: card.timezone } : {})}
       />
     );
   else if (reveal?.outcome === "not-placed")

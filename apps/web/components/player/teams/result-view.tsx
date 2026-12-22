@@ -242,87 +242,92 @@ function Made({
         <p className="tm-stage__sub tm-in" style={at(BEAT.sub)}>
           {team.programTitle} · {team.organizationName}
         </p>
-        <div className="tm-stage__body">
-          {team.headCoach || team.assistants.length ? (
-            <Glass className="tm-coaches tm-in" style={at(BEAT.coaches)}>
-              <h2 className="td-sr">Coaches</h2>
-              <ul className="tm-coach-list">
-                {team.headCoach ? (
-                  <CoachRow person={team.headCoach} role="Head coach" />
-                ) : null}
-                {team.assistants.map((coach) => (
-                  <CoachRow
-                    key={coach.personId}
-                    person={coach}
-                    role="Assistant coach"
-                    small
-                  />
-                ))}
-              </ul>
-            </Glass>
-          ) : null}
-          {mates.length > 0 ? (
-            <Glass className="tm-mates">
-              <h2 className="tm-mates__label tm-in" style={at(BEAT.matesLabel)}>
-                Your teammates ·{" "}
-                <span className="td-num">
-                  {rosterCount(team.players.length)}
-                </span>
-              </h2>
-              <ul className="tm-mates__grid">
-                {shown.map((mate, index) => (
-                  <li
-                    className="tm-mate tm-in"
-                    key={mate.personId}
-                    style={at(BEAT.mates + index * BEAT.mateStagger)}
-                  >
-                    <Avatar
-                      decorative
-                      name={mate.displayName}
-                      size="sm"
-                      {...(mate.avatarUrl ? { src: mate.avatarUrl } : {})}
+        {declined ? null : (
+          <div className="tm-stage__body">
+            {team.headCoach || team.assistants.length ? (
+              <Glass className="tm-coaches tm-in" style={at(BEAT.coaches)}>
+                <h2 className="td-sr">Coaches</h2>
+                <ul className="tm-coach-list">
+                  {team.headCoach ? (
+                    <CoachRow person={team.headCoach} role="Head coach" />
+                  ) : null}
+                  {team.assistants.map((coach) => (
+                    <CoachRow
+                      key={coach.personId}
+                      person={coach}
+                      role="Assistant coach"
+                      small
                     />
-                    <span>{mate.displayName}</span>
-                  </li>
-                ))}
-                {more > 0 ? (
-                  <li
-                    className="tm-mate tm-mate--more tm-in"
-                    style={at(BEAT.mates + shown.length * BEAT.mateStagger)}
-                  >
-                    <span aria-hidden="true" className="tm-mate__more td-num">
-                      +{more}
-                    </span>
-                    <span>
-                      <span className="td-sr">and {more} </span>more
-                    </span>
-                  </li>
-                ) : null}
-              </ul>
-            </Glass>
-          ) : null}
-          {practice && !declined ? (
-            <Glass className="tm-next tm-in" style={at(BEAT.practice)}>
-              <Icon name="schedule" size="control" />
-              <div className="tm-next__text">
-                <strong>
-                  First practice{" "}
+                  ))}
+                </ul>
+              </Glass>
+            ) : null}
+            {mates.length > 0 ? (
+              <Glass className="tm-mates">
+                <h2
+                  className="tm-mates__label tm-in"
+                  style={at(BEAT.matesLabel)}
+                >
+                  Your teammates ·{" "}
                   <span className="td-num">
-                    {dayLabel(practice.startsAt, practice.timezone)}
+                    {rosterCount(team.players.length)}
                   </span>
-                </strong>
-                <span className="td-num">
-                  {timeRange(
-                    practice.startsAt,
-                    practice.endsAt,
-                    practice.timezone,
-                  )}
-                  {practice.venueName ? ` · ${practice.venueName}` : ""}
-                </span>
-              </div>
-            </Glass>
-          ) : null}
-        </div>
+                </h2>
+                <ul className="tm-mates__grid">
+                  {shown.map((mate, index) => (
+                    <li
+                      className="tm-mate tm-in"
+                      key={mate.personId}
+                      style={at(BEAT.mates + index * BEAT.mateStagger)}
+                    >
+                      <Avatar
+                        decorative
+                        name={mate.displayName}
+                        size="sm"
+                        {...(mate.avatarUrl ? { src: mate.avatarUrl } : {})}
+                      />
+                      <span>{mate.displayName}</span>
+                    </li>
+                  ))}
+                  {more > 0 ? (
+                    <li
+                      className="tm-mate tm-mate--more tm-in"
+                      style={at(BEAT.mates + shown.length * BEAT.mateStagger)}
+                    >
+                      <span aria-hidden="true" className="tm-mate__more td-num">
+                        +{more}
+                      </span>
+                      <span>
+                        <span className="td-sr">and {more} </span>more
+                      </span>
+                    </li>
+                  ) : null}
+                </ul>
+              </Glass>
+            ) : null}
+            {practice ? (
+              <Glass className="tm-next tm-in" style={at(BEAT.practice)}>
+                <Icon name="schedule" size="control" />
+                <div className="tm-next__text">
+                  <strong>
+                    First practice{" "}
+                    <span className="td-num">
+                      {dayLabel(practice.startsAt, practice.timezone)}
+                    </span>
+                  </strong>
+                  <span className="td-num">
+                    {timeRange(
+                      practice.startsAt,
+                      practice.endsAt,
+                      practice.timezone,
+                    )}
+                    {practice.venueName ? ` · ${practice.venueName}` : ""}
+                  </span>
+                </div>
+              </Glass>
+            ) : null}
+          </div>
+        )}
         {invitation ? (
           <InvitationAnswer
             card={card}

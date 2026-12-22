@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  answerByWords,
+  bornLine,
+  mayStepDown,
+  offeringPrice,
+  registerPath,
+  registrationStep,
+  registrationStepWords,
+  termsLine,
   messageClubHref,
   nameHasDigits,
   type Notice,
@@ -210,5 +218,113 @@ describe("team identity", () => {
       expect(token).not.toMatch(/solar|live/);
     }
     expect(teamColour("tide").label).toBe("Tide");
+  });
+});
+
+describe("registering for a tryout", () => {
+  const person = (over: Partial<OpenTryout["people"][number]> = {}) => ({
+    personId: me,
+    displayName: "Mara Lewis",
+    self: true,
+    signedUp: false,
+    fits: "yes" as const,
+    ...over,
+  });
+
+  it("says what stands between a person and their place", () => {
+    const open = tryout({ placesLeft: 3 });
+    expect(registrationStep(open, person())).toBe("ready");
+    expect(registrationStep(open, person({ fits: "unknown" }))).toBe(
+      "birth-date",
+    );
+    expect(registrationStep(open, person({ fits: "too-old" }))).toBe("too-old");
+    expect(registrationStep(open, person({ signedUp: true }))).toBe(
+      "registered",
+    );
+    expect(registrationStep(tryout({ placesLeft: 0 }), person())).toBe("full");
+    expect(registrationStep(tryout({ signupOpen: false }), person())).toBe(
+      "closed",
+    );
+  });
+
+  it("lets a held place finish paying when the tryout is full or closed", () => {
+    const paying = person({ registration: { status: "pending-payment" } });
+    expect(
+      registrationStep(tryout({ placesLeft: 0, signupOpen: false }), paying),
+    ).toBe("paying");
+    expect(registrationStepWords("paying", paying)).toBe("Place held");
+  });
+
+  it("names the fee, the places and the birth dates only when the club set them", () => {
+    expect(termsLine(tryout())).toBeUndefined();
+    expect(
+      termsLine(
+        tryout({
+          feeMinor: 4500,
+          placesLeft: 1,
+          bornFrom: "2010-09-01",
+          bornTo: "2012-08-31",
+        }),
+      ),
+    ).toBe(
+      "$45.00 to register · 1 place left · Born Sep 1, 2010 – Aug 31, 2012",
+    );
+    expect(bornLine({ bornFrom: "2010-09-01" })).toBe(
+      "Born Sep 1, 2010 or later",
+    );
+  });
+
+  it("links to the registration with the program and the player", () => {
+    expect(registerPath(tryout(), remy)).toBe(
+      `/app/teams/tryouts/${tryout().id}?program=${tryout().programId}&for=${remy}`,
+    );
+  });
+});
+
+describe("answering an invitation", () => {
+  it("says whether a place still waits for an answer", () => {
+    const opened = {
+      state: "opened",
+      timezone: "America/Los_Angeles",
+      teamId: "00000000-0000-4000-8000-0000000000e1",
+    } as const;
+    expect(
+      resultCardLine(
+        card({
+          ...opened,
+          answer: "pending",
+          answerBy: "2027-01-09T04:00:00.000Z",
+        }),
+      ),
+    ).toContain("Answer by Fri, Jan 8");
+    expect(resultCardLine(card({ ...opened, answer: "accepted" }))).toBe(
+      "You accepted your place.",
+    );
+    expect(resultCardLine(card({ ...opened, answer: "declined" }))).toBe(
+      "You turned this place down.",
+    );
+    expect(
+      answerByWords("2027-01-09T04:00:00.000Z", "America/Los_Angeles"),
+    ).toBe("Answer by Fri, Jan 8, 8:00 PM PST.");
+  });
+
+  it("looks for a lower team only for cost and travel", () => {
+    expect(mayStepDown("cost")).toBe(true);
+    expect(mayStepDown("travel")).toBe(true);
+    expect(mayStepDown("schedule")).toBe(false);
+    expect(mayStepDown(undefined)).toBe(false);
+  });
+
+  it("prices what joining costs, and says nothing when no price is set", () => {
+    const offering = { title: "Dues", href: "/clubs/a/products/b" };
+    expect(offeringPrice(offering)).toBeUndefined();
+    expect(
+      offeringPrice({
+        ...offering,
+        fromMinor: 25000,
+        currency: "USD",
+        recurringInterval: "month",
+      }),
+    ).toBe("From $250.00 a month");
   });
 });
