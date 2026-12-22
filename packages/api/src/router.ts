@@ -90,6 +90,10 @@ import {
   superAdminProcedure,
 } from "./auth";
 import type { ApiContext } from "./context";
+import {
+  trainingTeamsDemoIds,
+  trainingTeamsDemoWaiver,
+} from "@duna/core/demo/training-teams";
 import { usesDemoData } from "./services/data-source";
 import {
   demoCourtAvailability,
@@ -5936,8 +5940,21 @@ const playerRouter = router({
           .readonly(),
       }),
     )
-    .mutation(({ input, ctx }) =>
-      runIdempotentMutation({
+    .mutation(({ input, ctx }) => {
+      if (
+        usesDemoData() &&
+        input.waiverDocumentId === trainingTeamsDemoIds.seasonWaiver
+      ) {
+        return {
+          executionId: input.idempotencyKey,
+          expiresAt: new Date(
+            ctx.now.getTime() + 365 * 86_400_000,
+          ).toISOString(),
+          signerRole: "adult-player" as const,
+          remainingSignerRoles: [],
+        };
+      }
+      return runIdempotentMutation({
         key: input.idempotencyKey,
         procedure: "player.executeWaiver",
         request: input,
@@ -5956,8 +5973,8 @@ const playerRouter = router({
             return throwDomainError(error);
           }
         },
-      }),
-    ),
+      });
+    }),
   waiverRequirements: protectedProcedure
     .input(
       z.object({
@@ -5968,9 +5985,24 @@ const playerRouter = router({
       }),
     )
     .output(z.array(waiverRequirementSchema).readonly())
-    .query(({ input, ctx }) =>
-      loadWaiverRequirements({ actor: ctx.actor!, ...input, now: ctx.now }),
-    ),
+    .query(({ input, ctx }) => {
+      if (
+        usesDemoData() &&
+        input.waiverDocumentIds?.includes(trainingTeamsDemoIds.seasonWaiver)
+      ) {
+        return [
+          {
+            ...trainingTeamsDemoWaiver,
+            subjectPersonId: input.subjectPersonId ?? ctx.actor!.personId,
+          },
+        ];
+      }
+      return loadWaiverRequirements({
+        actor: ctx.actor!,
+        ...input,
+        now: ctx.now,
+      });
+    }),
   familyWallets: protectedProcedure
     .output(
       z

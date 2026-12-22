@@ -51,6 +51,9 @@ export const trainingTeamsDemoIds = {
   tryout: id(2),
   secondLookTryout: id(3),
   set: id(4),
+  /** Next season's tryout: a fee, a waiver and a choice of program. */
+  seasonTryout: id(5),
+  seasonWaiver: id(6),
   tide: id(10),
   swell: id(11),
   maya: id(20),
@@ -322,9 +325,87 @@ const openTryout = {
   ],
 };
 
+/** Next season's tryout: families register, sign, choose a program and pay. */
+const seasonTryout = {
+  ...openTryout,
+  id: trainingTeamsDemoIds.seasonTryout,
+  title: "Spring season tryout",
+  startsAt: "2027-01-16T17:00:00.000Z",
+  endsAt: "2027-01-16T20:00:00.000Z",
+  note: "Arrive 20 minutes early to check in.",
+  feeMinor: 45_00,
+  placesLeft: 14,
+  waiverDocumentId: trainingTeamsDemoIds.seasonWaiver,
+  programs: [
+    { programId: trainingTeamsDemoIds.program, title: programTitle },
+    {
+      programId: trainingTeamsDemoIds.nextProgram,
+      title: programTitleOf(trainingTeamsDemoIds.nextProgram),
+    },
+  ],
+  needsRegistration: true,
+};
+
+const signedUp = <T extends { readonly people: readonly object[] }>(
+  item: T,
+) => ({
+  ...item,
+  people: item.people.map((person) => ({
+    ...person,
+    signedUp: true,
+    registration: { status: "confirmed" as const },
+  })),
+});
+
+/** The demo tryout with this id, for the player's writes. */
+export function trainingTeamsDemoTryout(
+  tryoutId: string,
+  answer: "open" | "signed-up",
+) {
+  const item = tryoutId === seasonTryout.id ? seasonTryout : openTryout;
+  return (answer === "signed-up" ? signedUp(item) : item) as typeof openTryout;
+}
+
+/** The season tryout's waiver, as the signing screens read it. */
+export const trainingTeamsDemoWaiver = {
+  documentId: trainingTeamsDemoIds.seasonWaiver,
+  title: "Tryout participation waiver",
+  markdown: [
+    "## What this covers",
+    "This sample waiver is for the demo club's tryout. Volleyball is a sport with a risk of falls, contact and overuse.",
+    "## Your agreement",
+    "You confirm the player is fit to take part, and that the club may arrange first aid if a guardian cannot be reached.",
+    "## Photos",
+    "The club may take photos of play. Tell the desk if you would rather not be in them.",
+  ].join("\n\n"),
+  versionId: id(62),
+  contentHash: "demo-season-waiver",
+  requiresSignature: true,
+  signatureValidityDays: 365,
+  keySections: [
+    {
+      id: "agreement",
+      title: "Your agreement",
+      markdown:
+        "You confirm the player is fit to take part, and that the club may arrange first aid if a guardian cannot be reached.",
+      acknowledgementRequired: true,
+    },
+  ],
+  requiredSigners: ["adult-player" as const],
+  completedSigners: [] as never[],
+  complete: false,
+};
+
 const summerTitle = programTitleOf(trainingTeamsDemoIds.summerProgram);
 const notPlacedNote =
   "Thank you for trying out. We'd love to see you in Spring juniors in March.";
+
+/** What a list that asks families to accept adds to the reveal. */
+const invitation = {
+  answer: "pending" as const,
+  answerBy: "2027-01-09T04:00:00.000Z",
+  closed: false,
+};
 
 export const trainingTeamsDemo = {
   programId: trainingTeamsDemoIds.program,
@@ -380,25 +461,14 @@ export const trainingTeamsDemo = {
       },
     ],
   },
-  openTryouts: { items: [openTryout] },
+  openTryouts: { items: [openTryout, seasonTryout] },
   registration: {
     registrationId: id(60),
     status: "confirmed" as const,
-    tryout: {
-      ...openTryout,
-      people: openTryout.people.map((person) => ({
-        ...person,
-        signedUp: true,
-        registration: { status: "confirmed" as const },
-      })),
-    },
+    tryout: signedUp(seasonTryout),
+    checkout: { orderId: id(61), demoPaymentSimulated: true },
   },
-  /** What a list that asks families to accept adds to the reveal. */
-  invitation: {
-    answer: "pending" as const,
-    answerBy: "2026-12-12T04:00:00.000Z",
-    closed: false,
-  },
+  invitation,
   steppedTo: {
     teamId: trainingTeamsDemoIds.swell,
     name: "Swell",
@@ -462,6 +532,7 @@ export const trainingTeamsDemo = {
     person: { personId: demoPlayer.id, displayName: demoPlayer.displayName },
     team: tidePage,
     firstPractice,
+    invitation,
   },
   teamPage: { ...tidePage, resultId: trainingTeamsDemoIds.result },
   notices: {

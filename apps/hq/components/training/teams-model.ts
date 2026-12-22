@@ -183,7 +183,19 @@ export type DraftOp =
       readonly teamId: string;
       readonly playerLimit: number | null;
     }
-  | { readonly kind: "delete-team"; readonly teamId: string };
+  | { readonly kind: "delete-team"; readonly teamId: string }
+  | {
+      /** The team offered to a family that declines over cost or travel. */
+      readonly kind: "step-down";
+      readonly teamId: string;
+      readonly stepDownTeamId: string | null;
+    }
+  | {
+      /** Whether families accept their place, and by when. */
+      readonly kind: "invitation";
+      readonly asksToAccept: boolean;
+      readonly answerBy: string | null;
+    };
 
 function withoutPlayer(draft: Draft, personId: string): Draft {
   return {
@@ -298,9 +310,98 @@ export function applyOp(draft: Draft, op: DraftOp): Draft {
         unplaced: sortUnplaced([...draft.unplaced, ...team.players]),
       };
     }
+    case "step-down":
+      return mapTeam(draft, op.teamId, (team) => {
+        const rest = { ...team };
+        delete rest.stepDownTeam;
+        const lower = draft.teamChoices.find(
+          (choice) => choice.teamId === op.stepDownTeamId,
+        );
+        return lower ? { ...rest, stepDownTeam: lower } : rest;
+      });
+    case "invitation": {
+      const rest = { ...draft };
+      delete rest.answerBy;
+      return {
+        ...rest,
+        asksToAccept: op.asksToAccept,
+        ...(op.asksToAccept && op.answerBy ? { answerBy: op.answerBy } : {}),
+      };
+    }
     case "create-team":
       return draft;
   }
+}
+
+/** Changes that reach nobody, so they save without a confirmation. */
+const quietOps: ReadonlySet<DraftOp["kind"]> = new Set([
+  "rename",
+  "recolour",
+  "limit",
+  "step-down",
+  "invitation",
+]);
+export function isQuiet(op: DraftOp): boolean {
+  return quietOps.has(op.kind);
+}
+
+// ------------------------------------------------------------- the answers
+
+export const answerLabels: Record<
+  NonNullable<DraftPlayer["answer"]>,
+  string
+> = {
+  pending: "Waiting for an answer",
+  accepted: "Accepted",
+  declined: "Declined",
+};
+
+export const declineReasonLabels: Record<
+  Draft["declined"][number]["reason"],
+  string
+> = {
+  cost: "Cost",
+  travel: "Travel",
+  schedule: "Schedule",
+  "other-team": "Playing for another team",
+  other: "Another reason",
+};
+
+/** How the families answered so far; only for a published list that asks. */
+export function answerCounts(draft: Draft) {
+  const players = draft.teams.flatMap((team) => team.players);
+  return {
+    accepted: players.filter((player) => player.answer === "accepted").length,
+    waiting: players.filter((player) => player.answer === "pending").length,
+    declined: draft.declined.length,
+  };
+}
+
+/** "Families accept or decline by Fri 11 Dec, 8:00 PM PST." */
+export function invitationWords(draft: Draft): string {
+  if (!draft.asksToAccept) {
+    return "Players are on their team as soon as you publish. You can ask families to accept first.";
+  }
+  if (!draft.answerBy) {
+    return "Families accept or decline their place. No last day to answer.";
+  }
+  return `Families accept or decline their place by ${whenWords(draft.answerBy, draft.timezone)} ${zoneName(draft.timezone, new Date(draft.answerBy))}.`;
+}
+
+/** Why an answer-by time cannot be used, or nothing. */
+export function answerByProblem(
+  draft: Pick<Draft, "publishAt">,
+  instantMs: number | undefined,
+  nowMs: number,
+): string | undefined {
+  if (instantMs === undefined || Number.isNaN(instantMs)) {
+    return "Choose a date and a time.";
+  }
+  if (instantMs <= nowMs) return "Choose a time that is still to come.";
+  if (draft.publishAt && instantMs <= Date.parse(draft.publishAt)) {
+    return "Choose a time after the teams are published.";
+  }
+  return undefined;
 }
 
 /** Why a change cannot be made before asking the server, in words; or nothing. */
@@ -489,6 +590,8 @@ const changeVerbs: Record<Change["kind"], string> = {
   "coach-removed": "removed as coach of",
   renamed: "renamed",
   recoloured: "recoloured",
+  accepted: "accepted their place on",
+  declined: "declined their place on",
 };
 
 /** One line of the Changes list ("Ada Moreno moved from Tide to Swell"). */

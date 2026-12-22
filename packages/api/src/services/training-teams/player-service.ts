@@ -572,7 +572,18 @@ export async function openTryouts(
     .select({ tryoutId: trainingTryoutAttendees.tryoutId })
     .from(trainingTryoutAttendees)
     .where(inArray(trainingTryoutAttendees.personId, people));
-  const mine = signedUpTryouts.map((row) => row.tryoutId);
+  // A family still paying keeps seeing the tryout after sign-up closes.
+  const paying = await getDatabase()
+    .select({ tryoutId: trainingTryoutRegistrations.tryoutId })
+    .from(trainingTryoutRegistrations)
+    .where(
+      and(
+        inArray(trainingTryoutRegistrations.personId, people),
+        eq(trainingTryoutRegistrations.status, "pending-payment"),
+        gt(trainingTryoutRegistrations.heldUntil, now),
+      ),
+    );
+  const mine = [...signedUpTryouts, ...paying].map((row) => row.tryoutId);
   const clubs = input.programId ? [] : await clubsOf(people);
   if (!input.programId && clubs.length === 0 && mine.length === 0) {
     return { items: [] };

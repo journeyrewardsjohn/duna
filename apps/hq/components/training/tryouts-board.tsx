@@ -29,12 +29,7 @@ import {
   useAsyncSearch,
   useConfirm,
 } from "@duna/ui/tideline";
-import {
-  localDateOf,
-  localMinuteOf,
-  minuteOfDayFromTime,
-  wallTimeToInstant,
-} from "@duna/scheduling";
+import { minuteOfDayFromTime, wallTimeToInstant } from "@duna/scheduling";
 import Link from "next/link";
 import { type ReactNode, useMemo, useState } from "react";
 import {
@@ -60,6 +55,17 @@ import {
   tryoutWhen,
   zoneName,
 } from "./teams-model";
+import {
+  attendeeTermsWords,
+  cancelWords,
+  readTerms,
+  type TermsForm,
+  termsForm,
+  termsLine,
+  type TryoutChoices,
+  wallParts,
+} from "./tryout-model";
+import { TryoutTermsFields } from "./tryout-terms";
 
 const report = reportFailure("hq.training_teams.tryout_failed");
 
@@ -83,6 +89,7 @@ export function TryoutsBoard({
   selectedId,
   attendees,
   attendeesState,
+  choices,
 }: {
   readonly programId: string;
   readonly programTitle: string;
@@ -93,6 +100,8 @@ export function TryoutsBoard({
   readonly attendees?: readonly Attendee[];
   /** Instead of the list: the block that says why it is missing. */
   readonly attendeesState?: ReactNode;
+  /** The club's waivers, programs and currency, for a tryout's terms. */
+  readonly choices: TryoutChoices;
 }) {
   const [tryouts, setTryouts] = useState<readonly Tryout[]>(initial);
   const [editing, setEditing] = useState<Tryout | "new" | undefined>();
@@ -171,6 +180,11 @@ export function TryoutsBoard({
                         .filter(Boolean)
                         .join(" · ") || "No place set"}
                     </span>
+                    {termsLine(tryout) ? (
+                      <span className="tr-quiet tt-num-line">
+                        {termsLine(tryout)}
+                      </span>
+                    ) : null}
                     {tryout.status === "cancelled" &&
                     tryout.cancellationReason ? (
                       <span className="tr-quiet">{`Cancelled: ${tryout.cancellationReason}`}</span>
@@ -178,8 +192,18 @@ export function TryoutsBoard({
                   </div>
                   <div className="tt-tryout__side">
                     <span className="tt-counts">
-                      <span className="tr-num">{tryout.counts.signedUp}</span>{" "}
+                      <span className="tr-num">
+                        {tryout.capacity
+                          ? `${tryout.counts.signedUp} of ${tryout.capacity}`
+                          : tryout.counts.signedUp}
+                      </span>{" "}
                       signed up ·{" "}
+                      {tryout.counts.paying > 0 ? (
+                        <>
+                          <span className="tr-num">{tryout.counts.paying}</span>{" "}
+                          paying ·{" "}
+                        </>
+                      ) : null}
                       <span className="tr-num">{tryout.counts.attended}</span>{" "}
                       came
                     </span>
@@ -238,6 +262,7 @@ export function TryoutsBoard({
       ) : null}
 
       <TryoutForm
+        choices={choices}
         onClose={() => setEditing(undefined)}
         onSaved={upsert}
         programId={programId}
@@ -258,6 +283,7 @@ export function TryoutsBoard({
 
 function TryoutForm({
   tryout,
+  choices,
   programId,
   programTitle,
   timezone,
@@ -265,6 +291,7 @@ function TryoutForm({
   onClose,
 }: {
   readonly tryout: Tryout | "new" | undefined;
+  readonly choices: TryoutChoices;
   readonly programId: string;
   readonly programTitle: string;
   readonly timezone: string;
@@ -281,10 +308,12 @@ function TryoutForm({
     >
       {tryout !== undefined ? (
         <DialogContent
+          className="tt-tryout-form"
           description={`Times are in the program's time zone (${zoneName(timezone)}).`}
           title={existing ? `Edit ${existing.title}` : "New tryout"}
         >
           <TryoutFields
+            choices={choices}
             existing={existing}
             key={existing?.id ?? "new"}
             onClose={onClose}
@@ -299,17 +328,9 @@ function TryoutForm({
   );
 }
 
-function wallParts(iso: string, timezone: string) {
-  const ms = Date.parse(iso);
-  const minute = localMinuteOf(ms, timezone);
-  return {
-    date: localDateOf(ms, timezone),
-    time: `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`,
-  };
-}
-
 function TryoutFields({
   existing,
+  choices,
   programId,
   programTitle,
   timezone,
@@ -317,6 +338,7 @@ function TryoutFields({
   onClose,
 }: {
   readonly existing?: Tryout;
+  readonly choices: TryoutChoices;
   readonly programId: string;
   readonly programTitle: string;
   readonly timezone: string;
@@ -332,6 +354,7 @@ function TryoutFields({
   const [placeNote, setPlaceNote] = useState(existing?.placeNote ?? "");
   const [note, setNote] = useState(existing?.note ?? "");
   const [signupOpen, setSignupOpen] = useState(existing?.signupOpen ?? true);
+  const [terms, setTerms] = useState<TermsForm>(() => termsForm(existing));
   const [problem, setProblem] = useState<string | undefined>();
 
   const save = useAction(
@@ -343,7 +366,10 @@ function TryoutFields({
       const endsAt = new Date(
         wallTimeToInstant(date, minuteOfDayFromTime(to), timezone),
       ).toISOString();
+      const read = readTerms(terms);
+      if (!read.ok) throw new Error(read.problem);
       const fields = {
+        ...read.input,
         startsAt,
         endsAt,
         signupOpen,
@@ -389,6 +415,8 @@ function TryoutFields({
         event.preventDefault();
         if (!date) return setProblem("Choose the tryout's date.");
         if (to <= from) return setProblem("A tryout ends after it starts.");
+        const read = readTerms(terms);
+        if (!read.ok) return setProblem(read.problem);
         setProblem(undefined);
         void save.run();
       }}
@@ -445,6 +473,12 @@ function TryoutFields({
           value={note}
         />
       </Field>
+      <TryoutTermsFields
+        choices={choices}
+        onChange={(next) => setTerms((current) => ({ ...current, ...next }))}
+        programId={programId}
+        value={terms}
+      />
       <Switch
         checked={signupOpen}
         description="Players can sign up from the Duna app until you close it."
@@ -502,7 +536,6 @@ function CancelTryout({
       report,
     },
   );
-  const signedUp = tryout?.counts.signedUp ?? 0;
   return (
     <Dialog
       onOpenChange={(open) => {
@@ -525,11 +558,7 @@ function CancelTryout({
               void cancel.run();
             }}
           >
-            <p className="tt-affected">
-              {signedUp > 0
-                ? `Duna does not message the ${signedUp} ${signedUp === 1 ? "person" : "people"} who signed up. Tell them yourself.`
-                : "Nobody has signed up yet."}
-            </p>
+            <p className="tt-affected">{cancelWords(tryout)}</p>
             <Field error={problem} label="Reason">
               <Textarea
                 maxLength={500}
@@ -748,6 +777,11 @@ function AttendeeRow({
               .filter(Boolean)
               .join(" · ")}
           </span>
+          {attendeeTermsWords(attendee).length > 0 ? (
+            <span className="tr-quiet tt-num-line">
+              {attendeeTermsWords(attendee).join(" · ")}
+            </span>
+          ) : null}
           {attendee.note ? (
             <span className="tt-note-line">{attendee.note}</span>
           ) : null}
@@ -792,8 +826,7 @@ function AttendeeRow({
                   tier: "confirm",
                   destructive: true,
                   title: `Take ${name} off the list?`,
-                  description:
-                    "Their attendance, score and note for this tryout are removed. You can add them again by hand.",
+                  description: `Their attendance, score and note for this tryout are removed. You can add them again by hand.${attendee.payment?.state === "paid" ? " Their fee is not sent back: refund it in Money." : ""}`,
                   affected: "Nobody is notified.",
                   verb: "Take off the list",
                   cancelLabel: "Keep",

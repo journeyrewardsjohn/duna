@@ -19,6 +19,7 @@ import {
   trainingTeamsDemo as demo,
   trainingTeamsDemoIds,
   trainingTeamsDemoPreview,
+  trainingTeamsDemoTryout,
 } from "@duna/core/demo/training-teams";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -551,14 +552,7 @@ export const trainingTeamsPlayerRouter = router({
     .output(trainingTeamsOpenTryoutOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
-        const tryout = demo.openTryouts.items[0]!;
-        return {
-          ...tryout,
-          people: tryout.people.map((person) => ({
-            ...person,
-            signedUp: true,
-          })),
-        };
+        return trainingTeamsDemoTryout(input.tryoutId, "signed-up");
       }
       return service.signUp(requireActor(ctx.actor), input, ctx.now);
     }),
@@ -581,7 +575,8 @@ export const trainingTeamsPlayerRouter = router({
     .input(trainingTeamsSignUpInputSchema)
     .output(trainingTeamsOpenTryoutOutput)
     .mutation(async ({ input, ctx }) => {
-      if (usesDemoData()) return demo.openTryouts.items[0]!;
+      if (usesDemoData())
+        return trainingTeamsDemoTryout(input.tryoutId, "open");
       return service.withdraw(requireActor(ctx.actor), input, ctx.now);
     }),
 

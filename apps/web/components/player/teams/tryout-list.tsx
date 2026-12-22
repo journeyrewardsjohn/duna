@@ -23,9 +23,14 @@ import { signUpAction, withdrawAction } from "./actions";
 import {
   dayLabel,
   firstName,
+  money,
   type OpenTryout,
   peopleFor,
   placeLine,
+  registerPath,
+  registrationStep,
+  registrationStepWords,
+  termsLine,
   timeRange,
   type TryoutPerson,
   tryoutState,
@@ -106,6 +111,15 @@ function TryoutCard({
               <dd>{place}</dd>
             </div>
           ) : null}
+          {termsLine(tryout) ? (
+            <div className="tm-fact">
+              <dt>
+                <Icon name="info" size="inline" />
+                <span className="td-sr">To register</span>
+              </dt>
+              <dd className="td-num">{termsLine(tryout)}</dd>
+            </div>
+          ) : null}
         </dl>
         {tryout.note ? <p className="tm-note">{tryout.note}</p> : null}
         {people.length ? (
@@ -175,6 +189,11 @@ function PersonRow({
         description: tryout.signupOpen
           ? "The club takes the name off the list. You can sign up again while sign-up is open."
           : "Sign-up is closed, so there is no way back on the list after this.",
+        ...(tryout.feeMinor > 0
+          ? {
+              affected: `The ${money(tryout.feeMinor, tryout.currency)} fee isn’t refunded automatically. Ask ${tryout.organizationName} about it.`,
+            }
+          : {}),
         verb: person.self
           ? "Withdraw"
           : `Withdraw ${firstName(person.displayName)}`,
@@ -199,6 +218,43 @@ function PersonRow({
   };
 
   const signedUp = state === "signed-up" || state === "closed-signed-up";
+  // A fee, a waiver or a choice of program takes the registration page.
+  if (tryout.needsRegistration && !signedUp) {
+    const step = registrationStep(tryout, person);
+    return (
+      <li className="tm-person" data-state={step}>
+        <div className="tm-person__who">
+          <span className="tm-person__name">
+            {person.self ? "You" : person.displayName}
+          </span>
+          <Chip kind="status" tone={step === "paying" ? "warning" : "neutral"}>
+            {registrationStepWords(step, person)}
+          </Chip>
+        </div>
+        <div className="tm-person__actions">
+          {step === "ready" || step === "birth-date" || step === "paying" ? (
+            <Button
+              href={registerPath(tryout, person.personId)}
+              size="sm"
+              variant="secondary"
+            >
+              {step === "paying"
+                ? "Finish paying"
+                : person.self
+                  ? "Register"
+                  : `Register ${name}`}
+            </Button>
+          ) : (
+            <span className="td-meta">
+              {step === "full" || step === "closed"
+                ? "Ask the club if a place opens."
+                : "Look for another date."}
+            </span>
+          )}
+        </div>
+      </li>
+    );
+  }
   return (
     <li className="tm-person" data-state={state}>
       <div className="tm-person__who">

@@ -3,11 +3,13 @@
  * decisions the pages share, pure so they can be tested. Data comes from
  * `player.trainingTeams.*` (docs/plan/tryouts-teams.md).
  */
+import { formatMoney } from "@duna/core";
 import type {
   TrainingTeamsMyResults,
   TrainingTeamsNotices,
   TrainingTeamsOpenTryout,
   TrainingTeamsReveal,
+  TrainingTeamsStepDown,
   TrainingTeamsTeamPage,
 } from "@duna/api";
 
@@ -19,12 +21,24 @@ export type TeamPage = TrainingTeamsTeamPage;
 export type Reveal = TrainingTeamsReveal;
 export type MadeReveal = Extract<Reveal, { outcome: "made" }>;
 export type NotPlacedReveal = Extract<Reveal, { outcome: "not-placed" }>;
+export type Invitation = NonNullable<MadeReveal["invitation"]>;
+export type Offering = NonNullable<Invitation["offering"]>;
+export type StepDownOffer = NonNullable<TrainingTeamsStepDown["offer"]>;
+export type DeclineReason = NonNullable<Invitation["declineReason"]>;
 export type ColourKey = TeamPage["colourKey"];
 export type Practice = TeamPage["nextPractices"][number];
 
 export const TEAMS_PATH = "/app/teams";
 export const resultPath = (resultId: string) =>
   `${TEAMS_PATH}/results/${encodeURIComponent(resultId)}`;
+/** Registering for a tryout; the program lets a new family open it too. */
+export const registerPath = (
+  tryout: Pick<OpenTryout, "id" | "programId">,
+  personId?: string,
+) =>
+  `${TEAMS_PATH}/tryouts/${encodeURIComponent(tryout.id)}?program=${encodeURIComponent(tryout.programId)}${
+    personId ? `&for=${encodeURIComponent(personId)}` : ""
+  }`;
 export const teamPath = (teamId: string, personId?: string) =>
   `${TEAMS_PATH}/${encodeURIComponent(teamId)}${
     personId ? `?for=${encodeURIComponent(personId)}` : ""
@@ -208,6 +222,17 @@ export function resultCardLine(card: ResultCard): string {
     case "sealed":
       return `${whose} is sealed. Open it when you’re ready.`;
     case "opened":
+      if (card.answer === "pending") {
+        return card.answerBy
+          ? `${whose} is open. Answer by ${dayLabel(card.answerBy, card.timezone)}.`
+          : `${whose} is open. The club is waiting for your answer.`;
+      }
+      if (card.answer === "accepted") {
+        return card.actingAsGuardian
+          ? `You accepted ${firstName(card.person.displayName)}’s place.`
+          : "You accepted your place.";
+      }
+      if (card.answer === "declined") return "You turned this place down.";
       return `${whose} is open. See the team, or watch the reveal again.`;
     default:
       return `${whose} is in.`;
@@ -281,4 +306,141 @@ export function publishedLine(
 /** "10 on the roster". */
 export function rosterCount(count: number): string {
   return `${count} on the roster`;
+}
+
+// ------------------------------------------------------------ registering
+
+/** What stands between a person and registering, or where they already are. */
+export type RegistrationStep =
+  | "registered"
+  | "paying"
+  | "closed"
+  | "full"
+  | "too-young"
+  | "too-old"
+  | "birth-date"
+  | "ready";
+
+export function registrationStep(
+  tryout: Pick<OpenTryout, "signupOpen" | "placesLeft">,
+  person: Pick<TryoutPerson, "signedUp" | "fits" | "registration">,
+): RegistrationStep {
+  if (person.signedUp || person.registration?.status === "confirmed")
+    return "registered";
+  // Their place is held: it is theirs even when nothing else is left.
+  if (person.registration) return "paying";
+  if (!tryout.signupOpen) return "closed";
+  if (person.fits === "too-young" || person.fits === "too-old")
+    return person.fits;
+  if (tryout.placesLeft === 0) return "full";
+  return person.fits === "unknown" ? "birth-date" : "ready";
+}
+
+export function registrationStepWords(
+  step: RegistrationStep,
+  person: Pick<TryoutPerson, "self" | "displayName">,
+): string {
+  const who = person.self ? "You’re" : `${firstName(person.displayName)} is`;
+  switch (step) {
+    case "registered":
+      return `${who} registered`;
+    case "paying":
+      return "Place held";
+    case "closed":
+      return "Registration is closed";
+    case "full":
+      return "This date is full";
+    case "too-young":
+      return "For older players";
+    case "too-old":
+      return "For younger players";
+    case "birth-date":
+      return "Needs a birth date";
+    default:
+      return "Not registered yet";
+  }
+}
+
+export function money(amountMinor: number, currency: string): string {
+  return amountMinor === 0 ? "Free" : formatMoney(amountMinor, currency);
+}
+
+/** A birth date is a calendar date: no zone may move it. */
+function calendarDay(date: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00.000Z`));
+}
+
+/** "Born Sep 1, 2010 – Aug 31, 2012", or nothing when it is for everyone. */
+export function bornLine(
+  tryout: Pick<OpenTryout, "bornFrom" | "bornTo">,
+): string | undefined {
+  const { bornFrom, bornTo } = tryout;
+  if (bornFrom && bornTo)
+    return `Born ${calendarDay(bornFrom)} – ${calendarDay(bornTo)}`;
+  if (bornFrom) return `Born ${calendarDay(bornFrom)} or later`;
+  if (bornTo) return `Born ${calendarDay(bornTo)} or earlier`;
+  return undefined;
+}
+
+/** "$45.00 to register · 14 places left"; only what the club set. */
+export function termsLine(tryout: OpenTryout): string | undefined {
+  const parts = [
+    tryout.feeMinor > 0
+      ? `${money(tryout.feeMinor, tryout.currency)} to register`
+      : undefined,
+    tryout.placesLeft === undefined
+      ? undefined
+      : placesWords(tryout.placesLeft),
+    bornLine(tryout),
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : undefined;
+}
+
+export function placesWords(count: number): string {
+  return count === 0
+    ? "No places left"
+    : `${count} ${count === 1 ? "place" : "places"} left`;
+}
+
+/** "7:45 PM PST" for how long a place is held. */
+export function heldUntilWords(iso: string, timeZone: string): string {
+  const zone = zoneLabel(iso, timeZone);
+  return `${clockLabel(iso, timeZone)}${zone ? ` ${zone}` : ""}`;
+}
+
+// -------------------------------------------------------------- answering
+
+export const DECLINE_REASONS: readonly {
+  readonly value: DeclineReason;
+  readonly label: string;
+}[] = [
+  { value: "cost", label: "The cost" },
+  { value: "travel", label: "The travel" },
+  { value: "schedule", label: "The schedule" },
+  { value: "other-team", label: "Playing for another team" },
+  { value: "other", label: "Something else" },
+];
+
+/** Reasons the club may answer with a lower team that has room. */
+export function mayStepDown(reason: DeclineReason | undefined): boolean {
+  return reason === "cost" || reason === "travel";
+}
+
+/** "From $250.00 a month" for what joining costs. */
+export function offeringPrice(offering: Offering): string | undefined {
+  if (offering.fromMinor === undefined || !offering.currency) return undefined;
+  const every = offering.recurringInterval
+    ? ` a ${offering.recurringInterval}`
+    : "";
+  return `From ${money(offering.fromMinor, offering.currency)}${every}`;
+}
+
+/** "Answer by Fri, Jan 8, 8:00 PM PST." */
+export function answerByWords(iso: string, timeZone: string): string {
+  return `Answer by ${dayLabel(iso, timeZone)}, ${heldUntilWords(iso, timeZone)}.`;
 }

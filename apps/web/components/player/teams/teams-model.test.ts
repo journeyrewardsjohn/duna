@@ -33,9 +33,26 @@ const tryout = (over: Partial<OpenTryout> = {}): OpenTryout => ({
   endsAt: "2026-12-13T19:00:00.000Z",
   timezone: "America/Los_Angeles",
   signupOpen: true,
+  organizationId: "00000000-0000-4000-8000-0000000000d1",
+  feeMinor: 0,
+  currency: "USD",
+  programs: [],
+  needsRegistration: false,
   people: [
-    { personId: remy, displayName: "Remy Lewis", self: false, signedUp: true },
-    { personId: me, displayName: "Mara Lewis", self: true, signedUp: false },
+    {
+      personId: remy,
+      displayName: "Remy Lewis",
+      self: false,
+      signedUp: true,
+      fits: "yes",
+    },
+    {
+      personId: me,
+      displayName: "Mara Lewis",
+      self: true,
+      signedUp: false,
+      fits: "yes",
+    },
   ],
   ...over,
 });
