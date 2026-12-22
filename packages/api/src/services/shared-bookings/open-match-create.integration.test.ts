@@ -54,7 +54,7 @@ vi.mock("../../court-checkout", async (importOriginal) => ({
   }),
   loadCourtAvailability: async () => ({
     slots: state.free
-      ? [{ courtId: court, localStartsAt: "2026-12-12T18:00" }]
+      ? [{ courtId: court, localStartsAt: "2037-12-12T18:00" }]
       : [],
   }),
   // $70.01 for the slot: a place for four is $17.51 (rounded up).
@@ -93,7 +93,7 @@ const { pg, db } = createCatalogTestDatabase();
 state.db = db;
 const { org, players } = academy;
 const host = players[0]!;
-const startsAt = new Date("2026-12-12T18:00:00.000Z");
+const startsAt = new Date("2037-12-12T18:00:00.000Z");
 const before = (hours: number) =>
   new Date(startsAt.getTime() - hours * 3_600_000);
 let fake: FakeStripe;
@@ -190,7 +190,7 @@ describe("C: an open match at a club court, every player paying a place", () => 
     createOpenMatch({
       actor: testActor(host),
       courtId: court,
-      localStartsAt: "2026-12-12T18:00",
+      localStartsAt: "2037-12-12T18:00",
       durationMinutes: 90,
       format: "2s",
       ratingMinimum: 3,
@@ -204,7 +204,7 @@ describe("C: an open match at a club court, every player paying a place", () => 
       await quoteOpenMatch({
         actor: testActor(host),
         courtId: court,
-        localStartsAt: "2026-12-12T18:00",
+        localStartsAt: "2037-12-12T18:00",
         durationMinutes: 90,
         format: "2s",
       }),
