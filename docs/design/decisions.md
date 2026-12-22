@@ -272,6 +272,34 @@ everyday UI. Celebrations are the exception the owner asked for:
   it only from the HQ origin and its parent frame, and re-reads the page.
   Pages may be framed by HQ only while viewing as someone.
 
+## Forms and feedback (22 December)
+
+> "All form fields should get green check marks once complete AND if required
+> fields, they should say as much. Duna should add that including info help
+> into our design systems by default that we use WHENEVER generating Duna sites
+> and across Duna. We should also always build using UI-SDK.dev for agent use,
+> etc."
+
+> "We need better animations an debounce to also be a requirement in all
+> design systems we implement. Celebrations on success, beautiful error
+> messages, debounce on loading or things working, skeleton loaders that are
+> detailed, etc."
+
+- **In Tideline:** `Field` shows "Required" for a required control, a green
+  check once a field holds a valid answer and the person has moved on, and an
+  `info` button that opens help in a popover. All three are on by default
+  ([`interaction-kit.md`](interaction-kit.md), Forms). The feedback defaults
+  (delayed loaders, debounce, detailed skeletons, success moments, error
+  states) are listed there under Feedback defaults and are required on every
+  screen.
+- **UI SDK.** Tideline is already built on UI SDK (`@ui-sdk/react`, Vercel
+  Labs, ui-sdk.dev), which gives every control its keyboard, focus and ARIA
+  behaviour and lets an agent read and fill a form with a person approving.
+  New controls wrap a UI SDK part; they never re-implement one. Duna Sites
+  follow the same rule.
+- **Duna Sites** ship the same three field defaults and feedback rules in each
+  site's own look; the site kit carries the behaviour.
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup

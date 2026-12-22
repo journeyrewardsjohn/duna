@@ -9,3 +9,4 @@ export {
   type NumberInputProps,
   type TextareaProps,
 } from "./field";
+export { isFieldComplete, type ControlLike } from "./field-core";

@@ -8,8 +8,12 @@ const examples: GalleryExample[] = [
     title: "Field, Input and Textarea",
     content: (
       <>
-        <Field hint="Shown on your club page." label="Club name">
-          <Input defaultValue="Demo Beach Club" />
+        <Field
+          hint="Shown on your club page."
+          info="Players see this name on your club page, on receipts and in Duna search."
+          label="Club name"
+        >
+          <Input defaultValue="Demo Beach Club" required />
         </Field>
         <Field label="Contact email" optional>
           <Input placeholder="name@example.com" type="email" />
@@ -20,7 +24,7 @@ const examples: GalleryExample[] = [
         <Field disabled label="Disabled">
           <Input defaultValue="Locked value" />
         </Field>
-        <Field label="Search with clear">
+        <Field confirm={false} label="Search with clear">
           <Input clearable defaultValue="Sand" icon={<Icon name="search" />} />
         </Field>
         <Field label="Notes">
