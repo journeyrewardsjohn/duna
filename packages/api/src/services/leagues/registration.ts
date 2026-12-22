@@ -21,6 +21,7 @@ import {
   CatalogCheckoutError,
   startCatalogCheckout,
 } from "../../catalog-checkout";
+import { provisionHiddenOffer } from "../../catalog-service";
 import type { ApiActor } from "../../context";
 import { ensureSeasonOffer } from "./offer";
 import {
@@ -277,6 +278,17 @@ async function startRegistrationCheckout(input: {
   const offer = await ensureSeasonOffer(input.season, input.now);
   if (!offer) preconditionFailed("This season is free: nothing to pay.");
   try {
+    const canPay = await provisionHiddenOffer({
+      organizationId: input.season.organizationId,
+      catalogItemId: offer.catalogItemId,
+      now: input.now,
+    });
+    if (!canPay) {
+      throw new CatalogCheckoutError(
+        "CHECKOUT_UNAVAILABLE",
+        "This club can't take card payments yet. Ask the club how to pay.",
+      );
+    }
     const result = await startCatalogCheckout({
       actor: input.actor,
       catalogItemId: offer.catalogItemId,

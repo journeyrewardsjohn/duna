@@ -38,6 +38,8 @@ while IFS=$'\t' read -r module cfg expect finding note; do
     got="violates:$(grep -E "Invariant [A-Za-z0-9_]+ is violated" "$log" | head -1 | sed -E 's/.*Invariant ([A-Za-z0-9_]+) is violated.*/\1/')"
   elif grep -qE "Temporal propert(y|ies) .*violated" "$log"; then
     got="violates:$(grep -E "Temporal property [A-Za-z0-9_]+ was violated" "$log" | head -1 | sed -E 's/.*Temporal property ([A-Za-z0-9_]+) was violated.*/\1/')"
+  elif grep -qE "Action property [A-Za-z0-9_]+ is violated" "$log"; then
+    got="violates:$(grep -E "Action property [A-Za-z0-9_]+ is violated" "$log" | head -1 | sed -E 's/.*Action property ([A-Za-z0-9_]+) is violated.*/\1/')"
   else
     got="error"
   fi

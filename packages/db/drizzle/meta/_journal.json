@@ -1114,6 +1114,13 @@
       "when": 1796962240893,
       "tag": "0158_partner_board",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1797979290280,
+      "tag": "0159_tryout_invitations",
+      "breakpoints": true
     }
   ]
 }

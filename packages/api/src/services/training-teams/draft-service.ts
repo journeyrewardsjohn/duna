@@ -18,6 +18,7 @@ import {
   getTransactionalDatabase,
   trainingProgramCoaches,
   trainingProgramParticipants,
+  trainingPrograms,
   trainingTeamChanges,
   trainingTeamCoaches,
   trainingTeamPlayers,
@@ -27,7 +28,18 @@ import {
   trainingTryoutAttendees,
   trainingTryouts,
 } from "@duna/db";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import type {
   trainingTeamsChangesSchema,
@@ -41,6 +53,8 @@ import type {
   trainingTeamsRemoveCoachInputSchema,
   trainingTeamsRenameTeamInputSchema,
   trainingTeamsSetCoachInputSchema,
+  trainingTeamsSetInvitationInputSchema,
+  trainingTeamsSetStepDownInputSchema,
   trainingTeamsSetTeamLimitInputSchema,
   trainingTeamsTeamInputSchema,
   trainingTeamsUnplacePlayerInputSchema,
@@ -62,15 +76,18 @@ import {
   type TrainingContext,
   type Transaction,
 } from "./shared";
+import { programTitles } from "./tryout-terms";
 
 export type Draft = z.infer<typeof trainingTeamsDraftSchema>;
 export type DraftWrite = z.infer<typeof trainingTeamsDraftWriteSchema>;
 export type SetRow = typeof trainingTeamSets.$inferSelect;
 type TeamRow = typeof trainingTeams.$inferSelect;
 type DraftPlayer = z.infer<typeof trainingTeamsDraftPlayerSchema>;
+type DeclinedPlayer = Draft["declined"][number];
 
 export const MAX_TEAMS = 24;
 const CHANGE_LIST_LIMIT = 200;
+const TEAM_CHOICE_LIMIT = 300;
 
 // ------------------------------------------------------------------- reads
 
@@ -84,15 +101,35 @@ export async function setOfProgram(
   return row;
 }
 
-/** Everyone on a live tryout list of the program: attended, and the average score. */
+export interface ProgramAttendee {
+  readonly attended: boolean;
+  /**
+   * Attended hoping for this program, so this list owes them an answer. A
+   * tryout shared by programs also lists people hoping for another one.
+   */
+  readonly awaitsResult: boolean;
+  readonly averageScore?: number;
+  readonly interestProgramId?: string;
+}
+
+/**
+ * Everyone on a live tryout list of the program, and everyone who tried out
+ * elsewhere in the club hoping for this program.
+ */
 export async function programAttendees(
   programId: string,
   database: Reader = getDatabase(),
-): Promise<Map<string, { attended: boolean; averageScore?: number }>> {
+): Promise<Map<string, ProgramAttendee>> {
+  const interest = sql`coalesce(${trainingTryoutAttendees.interestProgramId}, ${trainingTryouts.programId})`;
   const rows = await database
     .select({
       personId: trainingTryoutAttendees.personId,
       attended: sql<boolean>`bool_or(${trainingTryoutAttendees.attendance} = 'attended')`,
+      awaitsResult: sql<boolean>`bool_or(${trainingTryoutAttendees.attendance} = 'attended' and ${interest} = ${programId})`,
+      // The latest choice, when a family registered for more than one date.
+      interestProgramId: sql<
+        string | null
+      >`(array_agg(${trainingTryoutAttendees.interestProgramId} order by ${trainingTryoutAttendees.createdAt} desc))[1]`,
       averageHalfPoints: sql<
         string | null
       >`avg(${trainingTryoutAttendees.scoreHalfPoints})`,
@@ -104,7 +141,10 @@ export async function programAttendees(
     )
     .where(
       and(
-        eq(trainingTryouts.programId, programId),
+        or(
+          eq(trainingTryouts.programId, programId),
+          eq(trainingTryoutAttendees.interestProgramId, programId),
+        ),
         isNull(trainingTryouts.cancelledAt),
       ),
     )
@@ -119,6 +159,10 @@ export async function programAttendees(
         row.personId,
         {
           attended: Boolean(row.attended),
+          awaitsResult: Boolean(row.awaitsResult),
+          ...(row.interestProgramId
+            ? { interestProgramId: row.interestProgramId }
+            : {}),
           ...(average !== undefined ? { averageScore: average } : {}),
         },
       ];
@@ -145,10 +189,26 @@ export async function buildDraft(
   program: ProgramRow,
 ): Promise<Draft> {
   const set = await setOfProgram(program.id);
-  const [attendees, canPublish] = await Promise.all([
+  const [attendees, canPublish, teamChoices, results] = await Promise.all([
     programAttendees(program.id),
     canManageProgram(context, program.id),
+    clubTeams(context.organizationId),
+    set
+      ? getDatabase()
+          .select()
+          .from(trainingTeamResults)
+          .where(
+            and(
+              eq(trainingTeamResults.setId, set.id),
+              isNull(trainingTeamResults.withdrawnAt),
+              isNotNull(trainingTeamResults.answer),
+            ),
+          )
+      : [],
   ]);
+  const choices = new Map(teamChoices.map((team) => [team.teamId, team]));
+  const answers = new Map(results.map((row) => [row.personId, row]));
+  const declined = results.filter((row) => row.answer === "declined");
   const teams = set
     ? await getDatabase()
         .select()
@@ -177,16 +237,32 @@ export async function buildDraft(
     ...coaches.map((row) => row.personId),
     ...players.map((row) => row.personId),
     ...unplacedIds,
+    ...declined.map((row) => row.personId),
     set?.publishedByPersonId,
   ]);
+  const interests = await programTitles(
+    [...attendees.values()].map((row) => row.interestProgramId),
+  );
   const playerOf = (personId: string): DraftPlayer => {
     const tryout = attendees.get(personId);
+    const interest = tryout?.interestProgramId;
+    // A declined place is listed on its own; here it is an open player again.
+    const answer = placed.has(personId) ? answers.get(personId) : undefined;
     return {
       person: staffPersonRef(facts.get(personId), personId),
       isMinor: facts.get(personId)?.isMinor ?? false,
       attended: tryout?.attended ?? false,
       ...(tryout?.averageScore !== undefined
         ? { averageScore: tryout.averageScore }
+        : {}),
+      ...(interest && interests.has(interest)
+        ? { interest: { programId: interest, title: interests.get(interest)! } }
+        : {}),
+      ...(answer
+        ? { answer: answer.answer as "pending" | "accepted" | "declined" }
+        : {}),
+      ...(answer?.answeredAt
+        ? { answeredAt: answer.answeredAt.toISOString() }
         : {}),
     };
   };
@@ -224,6 +300,9 @@ export async function buildDraft(
       ...(team.playerLimit ? { playerLimit: team.playerLimit } : {}),
       sortOrder: team.sortOrder,
       status: team.status as "draft" | "active",
+      ...(team.stepDownTeamId && choices.has(team.stepDownTeamId)
+        ? { stepDownTeam: choices.get(team.stepDownTeamId)! }
+        : {}),
       coaches: coaches
         .filter((row) => row.teamId === team.id)
         .sort((a, b) => (a.role === b.role ? 0 : a.role === "head" ? -1 : 1))
@@ -236,7 +315,53 @@ export async function buildDraft(
         .map((row) => playerOf(row.personId)),
     })),
     unplaced,
+    asksToAccept: set?.asksToAccept ?? false,
+    ...(set?.answerBy ? { answerBy: set.answerBy.toISOString() } : {}),
+    declined: declined.map((row) => ({
+      person: staffPersonRef(facts.get(row.personId), row.personId),
+      teamId: row.teamId!,
+      reason: row.declineReason as DeclinedPlayer["reason"],
+      ...(row.declineNote ? { note: row.declineNote } : {}),
+      answeredAt: row.answeredAt!.toISOString(),
+      ...(row.steppedToTeamId && choices.has(row.steppedToTeamId)
+        ? {
+            steppedTo: {
+              teamId: row.steppedToTeamId,
+              name: choices.get(row.steppedToTeamId)!.name,
+            },
+          }
+        : {}),
+    })),
+    teamChoices,
   };
+}
+
+/** Every team of the club's live programs, for "offer this team instead". */
+async function clubTeams(
+  organizationId: string,
+): Promise<Draft["teamChoices"]> {
+  return getDatabase()
+    .select({
+      teamId: trainingTeams.id,
+      name: trainingTeams.name,
+      programId: trainingPrograms.id,
+      programTitle: trainingPrograms.title,
+    })
+    .from(trainingTeams)
+    .innerJoin(trainingTeamSets, eq(trainingTeamSets.id, trainingTeams.setId))
+    .innerJoin(
+      trainingPrograms,
+      eq(trainingPrograms.id, trainingTeamSets.programId),
+    )
+    .where(
+      and(
+        eq(trainingTeams.organizationId, organizationId),
+        isNull(trainingPrograms.cancelledAt),
+        ne(trainingPrograms.status, "archived"),
+      ),
+    )
+    .orderBy(asc(trainingPrograms.title), asc(trainingTeams.sortOrder))
+    .limit(TEAM_CHOICE_LIMIT);
 }
 
 export async function getDraft(
@@ -388,9 +513,9 @@ async function assertRoom(tx: Transaction, team: TeamRow) {
   }
 }
 
-async function recordChange(
-  write: WriteStep,
-  context: TrainingContext,
+export async function recordChange(
+  write: Pick<WriteStep, "tx" | "set">,
+  context: Pick<TrainingContext, "actor" | "organizationId" | "now">,
   values: Omit<
     typeof trainingTeamChanges.$inferInsert,
     "setId" | "organizationId" | "actorPersonId" | "createdAt"
@@ -448,6 +573,43 @@ export async function activateParticipants(
         trainingProgramParticipants.personId,
       ],
       set: { status: "active", updatedAt: now },
+    });
+}
+
+/**
+ * Placed players who still have to accept: invited, unless they already
+ * train in the program.
+ */
+export async function inviteParticipants(
+  tx: Transaction,
+  programId: string,
+  personIds: readonly string[],
+  now: Date,
+) {
+  if (personIds.length === 0) return;
+  await tx
+    .insert(trainingProgramParticipants)
+    .values(
+      personIds.map((personId) => ({
+        programId,
+        personId,
+        role: "athlete",
+        status: "invited",
+        joinedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [
+        trainingProgramParticipants.programId,
+        trainingProgramParticipants.personId,
+      ],
+      set: { status: "invited", updatedAt: now },
+      setWhere: inArray(trainingProgramParticipants.status, [
+        "removed",
+        "completed",
+      ]),
     });
 }
 
@@ -575,6 +737,79 @@ export function setTeamLimit(
         .update(trainingTeams)
         .set({ playerLimit: input.playerLimit, updatedAt: context.now })
         .where(eq(trainingTeams.id, team.id));
+    },
+  );
+}
+
+/** The team a family is offered when they decline over cost or travel. */
+export function setStepDownTeam(
+  context: TrainingContext,
+  input: z.output<typeof trainingTeamsSetStepDownInputSchema>,
+): Promise<DraftWrite> {
+  return writeSet(
+    context,
+    input,
+    {
+      published: "allow",
+      action: "training-teams.team.step-down",
+      reason: "Lower team to offer changed",
+    },
+    async ({ tx, set }) => {
+      const team = await teamInSet(tx, set.id, input.teamId);
+      if (input.stepDownTeamId) {
+        const [lower] = await tx
+          .select({ id: trainingTeams.id })
+          .from(trainingTeams)
+          .where(
+            and(
+              eq(trainingTeams.id, input.stepDownTeamId),
+              eq(trainingTeams.organizationId, context.organizationId),
+              ne(trainingTeams.id, team.id),
+            ),
+          );
+        if (!lower) badRequest("Choose another team of this club.");
+      }
+      await tx
+        .update(trainingTeams)
+        .set({ stepDownTeamId: input.stepDownTeamId, updatedAt: context.now })
+        .where(eq(trainingTeams.id, team.id));
+    },
+  );
+}
+
+/**
+ * Whether families are asked to accept, and until when. After publishing
+ * the question stays as it was asked; a later time lets families who have
+ * not answered do it.
+ */
+export function setInvitation(
+  context: TrainingContext,
+  input: z.output<typeof trainingTeamsSetInvitationInputSchema>,
+): Promise<DraftWrite> {
+  const answerBy =
+    input.asksToAccept && input.answerBy ? new Date(input.answerBy) : null;
+  if (answerBy && answerBy <= context.now) {
+    badRequest("Choose a time to answer by that is still to come.");
+  }
+  return writeSet(
+    context,
+    input,
+    {
+      published: "allow",
+      action: "training-teams.invitation.set",
+      reason: "How families answer changed",
+    },
+    async ({ tx, set }) => {
+      if (
+        set.status === "published" &&
+        set.asksToAccept !== input.asksToAccept
+      ) {
+        conflict("These teams are published; only the answer-by time changes.");
+      }
+      await tx
+        .update(trainingTeamSets)
+        .set({ asksToAccept: input.asksToAccept, answerBy })
+        .where(eq(trainingTeamSets.id, set.id));
     },
   );
 }
@@ -842,7 +1077,17 @@ export function placePlayer(
         updatedAt: context.now,
       });
       if (set.status !== "published") return;
-      await activateParticipants(tx, program.id, [input.personId], context.now);
+      const join = set.asksToAccept ? inviteParticipants : activateParticipants;
+      await join(tx, program.id, [input.personId], context.now);
+      // Placing someone again asks them afresh.
+      const unanswered = {
+        answer: set.asksToAccept ? "pending" : null,
+        answeredAt: null,
+        answeredByPersonId: null,
+        declineReason: null,
+        declineNote: null,
+        steppedToTeamId: null,
+      };
       const [result] = await tx
         .insert(trainingTeamResults)
         .values({
@@ -852,6 +1097,7 @@ export function placePlayer(
           outcome: "made",
           teamId: team.id,
           visible: true,
+          ...unanswered,
           notifiedAt: context.now,
           createdAt: context.now,
           updatedAt: context.now,
@@ -865,6 +1111,7 @@ export function placePlayer(
             notifiedAt: context.now,
             openedAt: null,
             withdrawnAt: null,
+            ...unanswered,
             updatedAt: context.now,
           },
         })

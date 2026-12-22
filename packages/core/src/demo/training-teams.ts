@@ -153,7 +153,10 @@ const tryout = {
   note: "Bring water, sunscreen and a light layer.",
   signupOpen: false,
   status: "scheduled" as const,
-  counts: { signedUp: 27, attended: 24, absent: 3 },
+  feeMinor: 0,
+  currency: "USD",
+  programs: [],
+  counts: { signedUp: 27, attended: 24, absent: 3, paying: 0 },
 };
 
 const attendees = athletes.map((athlete, index) => ({
@@ -212,6 +215,14 @@ const draft = {
         a.displayName.localeCompare(b.displayName),
     )
     .map(draftPlayer),
+  asksToAccept: false,
+  declined: [],
+  teamChoices: draftTeams.map((team) => ({
+    teamId: team.id,
+    name: team.name,
+    programId: trainingTeamsDemoIds.program,
+    programTitle,
+  })),
 };
 
 const publishedAt = "2026-11-28T02:00:00.000Z";
@@ -282,6 +293,35 @@ export function trainingTeamsDemoPreview(personId: string) {
   };
 }
 
+/** An upcoming second look that anyone can join with one tap. */
+const openTryout = {
+  id: trainingTeamsDemoIds.secondLookTryout,
+  programId: trainingTeamsDemoIds.program,
+  programTitle,
+  organizationName: demoOrganization.name,
+  organizationId: demoOrganization.id,
+  title: `${programTitle} second look`,
+  startsAt: "2026-12-13T17:00:00.000Z",
+  endsAt: "2026-12-13T19:00:00.000Z",
+  timezone,
+  venueName: venue.name,
+  placeNote: "Courts 1–4, north of the pier",
+  signupOpen: true,
+  feeMinor: 0,
+  currency: "USD",
+  programs: [{ programId: trainingTeamsDemoIds.program, title: programTitle }],
+  needsRegistration: false,
+  people: [
+    {
+      personId: demoPlayer.id,
+      displayName: demoPlayer.displayName,
+      self: true,
+      signedUp: false,
+      fits: "yes" as const,
+    },
+  ],
+};
+
 const summerTitle = programTitleOf(trainingTeamsDemoIds.summerProgram);
 const notPlacedNote =
   "Thank you for trying out. We'd love to see you in Spring juniors in March.";
@@ -340,30 +380,35 @@ export const trainingTeamsDemo = {
       },
     ],
   },
-  openTryouts: {
-    items: [
-      {
-        id: trainingTeamsDemoIds.secondLookTryout,
-        programId: trainingTeamsDemoIds.program,
-        programTitle,
-        organizationName: demoOrganization.name,
-        title: `${programTitle} second look`,
-        startsAt: "2026-12-13T17:00:00.000Z",
-        endsAt: "2026-12-13T19:00:00.000Z",
-        timezone,
-        venueName: venue.name,
-        placeNote: "Courts 1–4, north of the pier",
-        signupOpen: true,
-        people: [
-          {
-            personId: demoPlayer.id,
-            displayName: demoPlayer.displayName,
-            self: true,
-            signedUp: false,
-          },
-        ],
-      },
-    ],
+  openTryouts: { items: [openTryout] },
+  registration: {
+    registrationId: id(60),
+    status: "confirmed" as const,
+    tryout: {
+      ...openTryout,
+      people: openTryout.people.map((person) => ({
+        ...person,
+        signedUp: true,
+        registration: { status: "confirmed" as const },
+      })),
+    },
+  },
+  /** What a list that asks families to accept adds to the reveal. */
+  invitation: {
+    answer: "pending" as const,
+    answerBy: "2026-12-12T04:00:00.000Z",
+    closed: false,
+  },
+  steppedTo: {
+    teamId: trainingTeamsDemoIds.swell,
+    name: "Swell",
+    programTitle,
+  },
+  stepDown: {
+    offer: {
+      team: { ...pageOf(draftTeams[1]!), players: [] },
+      placesLeft: 3,
+    },
   },
   myResults: {
     items: [

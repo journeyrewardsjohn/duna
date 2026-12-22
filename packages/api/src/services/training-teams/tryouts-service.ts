@@ -6,11 +6,17 @@
 import {
   getDatabase,
   getTransactionalDatabase,
+  orders,
+  organizations,
+  trainingPrograms,
   trainingTryoutAttendees,
+  trainingTryoutPrograms,
+  trainingTryoutRegistrations,
   trainingTryouts,
   venues,
+  waiverDocuments,
 } from "@duna/db";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type {
   trainingTeamsAttendeeSchema,
@@ -36,7 +42,15 @@ import {
   tryoutForManager,
   type ProgramRow,
   type TrainingContext,
+  type Transaction,
 } from "./shared";
+import {
+  closeRegistration,
+  heldPlaces,
+  linkedPrograms,
+  programTitles,
+  waiverTitles,
+} from "./tryout-terms";
 
 type Tryout = z.infer<typeof trainingTeamsTryoutSchema>;
 type TryoutRow = typeof trainingTryouts.$inferSelect;
@@ -53,8 +67,10 @@ async function venueNames(ids: readonly (string | null)[]) {
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
+type ListCounts = Omit<Tryout["counts"], "paying">;
+
 async function countsOf(tryoutIds: readonly string[]) {
-  if (tryoutIds.length === 0) return new Map<string, Tryout["counts"]>();
+  if (tryoutIds.length === 0) return new Map<string, ListCounts>();
   const rows = await getDatabase()
     .select({
       tryoutId: trainingTryoutAttendees.tryoutId,
@@ -76,10 +92,15 @@ async function countsOf(tryoutIds: readonly string[]) {
 export async function buildTryouts(
   rows: readonly TryoutRow[],
   timezone: string,
+  now: Date,
 ): Promise<Tryout[]> {
-  const [names, counts] = await Promise.all([
+  const ids = rows.map((row) => row.id);
+  const [names, counts, paying, programs, waivers] = await Promise.all([
     venueNames(rows.map((row) => row.venueId)),
-    countsOf(rows.map((row) => row.id)),
+    countsOf(ids),
+    heldPlaces(ids, now),
+    linkedPrograms(ids),
+    waiverTitles(rows.map((row) => row.waiverDocumentId)),
   ]);
   return rows.map((row) => {
     const venueName = row.venueId ? names.get(row.venueId) : undefined;
@@ -99,13 +120,34 @@ export async function buildTryouts(
       ...(row.cancellationReason
         ? { cancellationReason: row.cancellationReason }
         : {}),
-      counts: counts.get(row.id) ?? { signedUp: 0, attended: 0, absent: 0 },
+      feeMinor: row.feeMinor,
+      currency: row.currency,
+      ...(row.capacity !== null ? { capacity: row.capacity } : {}),
+      ...(row.bornFrom ? { bornFrom: row.bornFrom } : {}),
+      ...(row.bornTo ? { bornTo: row.bornTo } : {}),
+      ...(row.waiverDocumentId
+        ? {
+            waiver: {
+              documentId: row.waiverDocumentId,
+              title: waivers.get(row.waiverDocumentId) ?? "Waiver",
+            },
+          }
+        : {}),
+      programs: programs.get(row.id) ?? [],
+      counts: {
+        ...(counts.get(row.id) ?? { signedUp: 0, attended: 0, absent: 0 }),
+        paying: paying.get(row.id) ?? 0,
+      },
     };
   });
 }
 
-async function tryoutOf(row: TryoutRow, program: ProgramRow): Promise<Tryout> {
-  const [tryout] = await buildTryouts([row], program.timezone);
+async function tryoutOf(
+  row: TryoutRow,
+  program: ProgramRow,
+  now: Date,
+): Promise<Tryout> {
+  const [tryout] = await buildTryouts([row], program.timezone, now);
   return tryout!;
 }
 
@@ -129,6 +171,90 @@ async function assertVenue(organizationId: string, venueId?: string | null) {
   if (!row) badRequest("Choose one of this club's places.");
 }
 
+type TermsInput = Pick<
+  z.output<typeof trainingTeamsUpdateTryoutInputSchema>,
+  | "feeMinor"
+  | "capacity"
+  | "bornFrom"
+  | "bornTo"
+  | "waiverDocumentId"
+  | "programIds"
+>;
+
+/** The waiver and the programs offered belong to this club. */
+async function assertTerms(
+  organizationId: string,
+  programId: string,
+  input: TermsInput,
+) {
+  if (input.waiverDocumentId) {
+    const [document] = await getDatabase()
+      .select({ id: waiverDocuments.id })
+      .from(waiverDocuments)
+      .where(
+        and(
+          eq(waiverDocuments.id, input.waiverDocumentId),
+          eq(waiverDocuments.organizationId, organizationId),
+          eq(waiverDocuments.status, "active"),
+          isNotNull(waiverDocuments.currentVersionId),
+        ),
+      );
+    if (!document) badRequest("Choose one of this club's active waivers.");
+  }
+  const others = [...new Set(input.programIds ?? [])];
+  if (others.includes(programId)) {
+    badRequest("This tryout is already for this program.");
+  }
+  if (others.length > 0) {
+    const known = await getDatabase()
+      .select({ id: trainingPrograms.id })
+      .from(trainingPrograms)
+      .where(
+        and(
+          inArray(trainingPrograms.id, others),
+          eq(trainingPrograms.organizationId, organizationId),
+        ),
+      );
+    if (known.length !== others.length) {
+      badRequest("Choose programs of this club.");
+    }
+  }
+}
+
+function termColumns(input: TermsInput) {
+  return {
+    ...(input.feeMinor !== undefined ? { feeMinor: input.feeMinor } : {}),
+    ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
+    ...(input.bornFrom !== undefined ? { bornFrom: input.bornFrom } : {}),
+    ...(input.bornTo !== undefined ? { bornTo: input.bornTo } : {}),
+    ...(input.waiverDocumentId !== undefined
+      ? { waiverDocumentId: input.waiverDocumentId }
+      : {}),
+  };
+}
+
+async function replacePrograms(
+  tx: Transaction,
+  tryoutId: string,
+  programIds: readonly string[] | undefined,
+  now: Date,
+) {
+  if (!programIds) return;
+  await tx
+    .delete(trainingTryoutPrograms)
+    .where(eq(trainingTryoutPrograms.tryoutId, tryoutId));
+  const unique = [...new Set(programIds)];
+  if (unique.length === 0) return;
+  await tx.insert(trainingTryoutPrograms).values(
+    unique.map((programId, sortOrder) => ({
+      tryoutId,
+      programId,
+      sortOrder,
+      createdAt: now,
+    })),
+  );
+}
+
 export async function listTryouts(
   context: TrainingContext,
   programId: string,
@@ -144,7 +270,7 @@ export async function listTryouts(
     programId: program.id,
     programTitle: program.title,
     timezone: program.timezone,
-    items: await buildTryouts(rows, program.timezone),
+    items: await buildTryouts(rows, program.timezone, context.now),
   };
 }
 
@@ -157,6 +283,11 @@ export async function createTryout(
     conflict("This program has ended; tryouts cannot be added.");
   }
   await assertVenue(context.organizationId, input.venueId);
+  await assertTerms(context.organizationId, program.id, input);
+  const [club] = await getDatabase()
+    .select({ currency: organizations.currency })
+    .from(organizations)
+    .where(eq(organizations.id, context.organizationId));
   const row = await getTransactionalDatabase().transaction(async (tx) => {
     const [created] = await tx
       .insert(trainingTryouts)
@@ -170,11 +301,14 @@ export async function createTryout(
         placeNote: input.placeNote ?? null,
         note: input.note ?? null,
         signupOpen: input.signupOpen,
+        ...termColumns(input),
+        currency: club?.currency ?? "USD",
         createdByPersonId: context.actor.personId,
         createdAt: context.now,
         updatedAt: context.now,
       })
       .returning();
+    await replacePrograms(tx, created!.id, input.programIds, context.now);
     await audit(tx, context, {
       action: "training-teams.tryout.create",
       entityType: "training_tryout",
@@ -184,7 +318,7 @@ export async function createTryout(
     });
     return created!;
   });
-  return tryoutOf(row, program);
+  return tryoutOf(row, program, context.now);
 }
 
 export async function updateTryout(
@@ -197,6 +331,13 @@ export async function updateTryout(
   const startsAt = input.startsAt ? new Date(input.startsAt) : tryout.startsAt;
   const endsAt = input.endsAt ? new Date(input.endsAt) : tryout.endsAt;
   if (!(endsAt > startsAt)) badRequest("A tryout ends after it starts.");
+  await assertTerms(context.organizationId, program.id, input);
+  const bornFrom =
+    input.bornFrom ?? (input.bornFrom === null ? null : tryout.bornFrom);
+  const bornTo = input.bornTo ?? (input.bornTo === null ? null : tryout.bornTo);
+  if (bornFrom && bornTo && bornFrom > bornTo) {
+    badRequest("The first birth date comes before the last.");
+  }
   await getTransactionalDatabase().transaction(async (tx) => {
     const [updated] = await tx
       .update(trainingTryouts)
@@ -212,10 +353,12 @@ export async function updateTryout(
         ...(input.signupOpen !== undefined
           ? { signupOpen: input.signupOpen }
           : {}),
+        ...termColumns(input),
         updatedAt: context.now,
       })
       .where(eq(trainingTryouts.id, tryout.id))
       .returning();
+    await replacePrograms(tx, tryout.id, input.programIds, context.now);
     await audit(tx, context, {
       action: "training-teams.tryout.update",
       entityType: "training_tryout",
@@ -225,7 +368,7 @@ export async function updateTryout(
       reason: "Tryout updated",
     });
   });
-  return tryoutOf(await reload(tryout.id), program);
+  return tryoutOf(await reload(tryout.id), program, context.now);
 }
 
 /** Cancel keeps the row, its list and the reason; sign-up closes. */
@@ -255,17 +398,50 @@ export async function cancelTryout(
       });
     });
   }
-  return tryoutOf(await reload(tryout.id), program);
+  return tryoutOf(await reload(tryout.id), program, context.now);
 }
 
 // --------------------------------------------------------------- attendees
 
 type Attendee = z.infer<typeof trainingTeamsAttendeeSchema>;
 
+/** What each registered player paid; a free registration has no payment. */
+async function paymentsOf(
+  tryoutId: string | undefined,
+): Promise<Map<string, NonNullable<Attendee["payment"]>>> {
+  if (!tryoutId) return new Map();
+  const rows = await getDatabase()
+    .select({
+      personId: trainingTryoutRegistrations.personId,
+      amountMinor: trainingTryoutRegistrations.amountMinor,
+      currency: trainingTryoutRegistrations.currency,
+      orderStatus: orders.status,
+    })
+    .from(trainingTryoutRegistrations)
+    .innerJoin(orders, eq(orders.id, trainingTryoutRegistrations.orderId))
+    .where(
+      and(
+        eq(trainingTryoutRegistrations.tryoutId, tryoutId),
+        eq(trainingTryoutRegistrations.status, "confirmed"),
+      ),
+    );
+  return new Map(
+    rows.map(({ personId, orderStatus, ...paid }) => [
+      personId,
+      { ...paid, state: orderStatus === "refunded" ? "refunded" : "paid" },
+    ]),
+  );
+}
+
+/** Rows of one tryout. */
 async function buildAttendees(
   rows: readonly (typeof trainingTryoutAttendees.$inferSelect)[],
 ): Promise<Attendee[]> {
-  const facts = await loadPersonFacts(rows.map((row) => row.personId));
+  const [facts, payments, titles] = await Promise.all([
+    loadPersonFacts(rows.map((row) => row.personId)),
+    paymentsOf(rows[0]?.tryoutId),
+    programTitles(rows.map((row) => row.interestProgramId)),
+  ]);
   return rows.map((row) => {
     const score = scoreFromHalfPoints(row.scoreHalfPoints);
     return {
@@ -275,6 +451,17 @@ async function buildAttendees(
       attendance: row.attendance as Attendee["attendance"],
       ...(score !== undefined ? { score } : {}),
       ...(row.note ? { note: row.note } : {}),
+      ...(row.interestProgramId && titles.has(row.interestProgramId)
+        ? {
+            interest: {
+              programId: row.interestProgramId,
+              title: titles.get(row.interestProgramId)!,
+            },
+          }
+        : {}),
+      ...(payments.has(row.personId)
+        ? { payment: payments.get(row.personId)! }
+        : {}),
       signedUpAt: row.createdAt.toISOString(),
     };
   });
@@ -364,6 +551,11 @@ export async function removeAttendee(
         ),
       )
       .returning();
+    await closeRegistration(tx, {
+      tryoutId: tryout.id,
+      personId: input.personId,
+      now: context.now,
+    });
     if (rows.length > 0) {
       await audit(tx, context, {
         action: "training-teams.attendee.remove",

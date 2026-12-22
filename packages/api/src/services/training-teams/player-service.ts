@@ -21,7 +21,10 @@ import {
   trainingTeamResults,
   trainingTeamSets,
   trainingTeams,
+  people,
   trainingTryoutAttendees,
+  trainingTryoutPrograms,
+  trainingTryoutRegistrations,
   trainingTryouts,
   venues,
 } from "@duna/db";
@@ -37,6 +40,7 @@ import {
   ne,
   notInArray,
   or,
+  sql,
 } from "drizzle-orm";
 import type { z } from "zod";
 import { loadClubContact } from "../../club-service-contact";
@@ -52,7 +56,9 @@ import type {
   trainingTeamsTeamPageSchema,
 } from "../../contracts/training-teams";
 import type { ApiActor } from "../../context";
+import { cancelUnpaidCheckout } from "../../native-checkout";
 import { noticeTexts } from "./notices";
+import { loadInvitation } from "./invitation-read";
 import {
   actingFor,
   conflict,
@@ -64,6 +70,13 @@ import {
   teammateRef,
   type TrainingContext,
 } from "./shared";
+import {
+  birthDateFit,
+  closeRegistration,
+  heldPlaces,
+  linkedPrograms,
+  needsRegistration,
+} from "./tryout-terms";
 
 type TeamPage = z.infer<typeof trainingTeamsTeamPageSchema>;
 type Practice = z.infer<typeof trainingTeamsPracticeSchema>;
@@ -306,6 +319,8 @@ export async function myResults(
       outcome: trainingTeamResults.outcome,
       teamId: trainingTeamResults.teamId,
       openedAt: trainingTeamResults.openedAt,
+      answer: trainingTeamResults.answer,
+      answerBy: trainingTeamSets.answerBy,
       notifiedAt: trainingTeamResults.notifiedAt,
       publishedAt: trainingTeamSets.publishedAt,
       programId: trainingPrograms.id,
@@ -363,6 +378,13 @@ export async function myResults(
         ).toISOString(),
         ...(row.timezone ? { timezone: row.timezone } : {}),
         ...(opened && row.teamId ? { teamId: row.teamId } : {}),
+        // Sealed cards don't say a team is waiting for an answer.
+        ...(opened && row.answer
+          ? { answer: row.answer as "pending" | "accepted" | "declined" }
+          : {}),
+        ...(opened && row.answer === "pending" && row.answerBy
+          ? { answerBy: row.answerBy.toISOString() }
+          : {}),
       };
     }),
   };
@@ -476,12 +498,15 @@ export async function openResult(
       );
   }
   const [firstPractice] = team.nextPractices;
+  const invitation = await loadInvitation(row.id, now);
   return {
     outcome: "made",
     resultId: row.id,
     person,
-    team,
+    // The roster is for the people on it.
+    team: invitation?.answer === "declined" ? { ...team, players: [] } : team,
     ...(firstPractice ? { firstPractice } : {}),
+    ...(invitation ? { invitation } : {}),
   };
 }
 
@@ -553,7 +578,17 @@ export async function openTryouts(
     return { items: [] };
   }
   const scope = input.programId
-    ? eq(trainingTryouts.programId, input.programId)
+    ? or(
+        eq(trainingTryouts.programId, input.programId),
+        // A shared tryout is listed on every program a family can choose.
+        inArray(
+          trainingTryouts.id,
+          getDatabase()
+            .select({ id: trainingTryoutPrograms.tryoutId })
+            .from(trainingTryoutPrograms)
+            .where(eq(trainingTryoutPrograms.programId, input.programId)),
+        ),
+      )
     : or(
         clubs.length
           ? inArray(trainingTryouts.organizationId, clubs)
@@ -595,7 +630,7 @@ export async function openTryouts(
     )
     .orderBy(asc(trainingTryouts.startsAt))
     .limit(OPEN_TRYOUT_LIMIT);
-  return { items: await withPeople(rows, people, actor.personId) };
+  return { items: await withPeople(rows, people, actor.personId, now) };
 }
 
 async function withPeople(
@@ -606,28 +641,77 @@ async function withPeople(
     organizationName: string;
     venueName: string | null;
   }[],
-  people: readonly string[],
+  personIds: readonly string[],
   selfId: string,
+  now: Date,
 ): Promise<OpenTryout[]> {
   if (rows.length === 0) return [];
-  const [signups, facts] = await Promise.all([
-    getDatabase()
-      .select({
-        tryoutId: trainingTryoutAttendees.tryoutId,
-        personId: trainingTryoutAttendees.personId,
-      })
-      .from(trainingTryoutAttendees)
-      .where(
-        and(
-          inArray(
-            trainingTryoutAttendees.tryoutId,
-            rows.map((row) => row.tryout.id),
+  const tryoutIds = rows.map((row) => row.tryout.id);
+  const [signups, facts, births, registrations, lists, held, linked] =
+    await Promise.all([
+      getDatabase()
+        .select({
+          tryoutId: trainingTryoutAttendees.tryoutId,
+          personId: trainingTryoutAttendees.personId,
+        })
+        .from(trainingTryoutAttendees)
+        .where(
+          and(
+            inArray(trainingTryoutAttendees.tryoutId, tryoutIds),
+            inArray(trainingTryoutAttendees.personId, [...personIds]),
           ),
-          inArray(trainingTryoutAttendees.personId, [...people]),
         ),
-      ),
-    loadPersonFacts(people),
-  ]);
+      loadPersonFacts(personIds),
+      getDatabase()
+        .select({ personId: people.id, birthDate: people.birthDate })
+        .from(people)
+        .where(inArray(people.id, [...personIds])),
+      getDatabase()
+        .select()
+        .from(trainingTryoutRegistrations)
+        .where(
+          and(
+            inArray(trainingTryoutRegistrations.tryoutId, tryoutIds),
+            inArray(trainingTryoutRegistrations.personId, [...personIds]),
+            ne(trainingTryoutRegistrations.status, "cancelled"),
+          ),
+        ),
+      getDatabase()
+        .select({
+          tryoutId: trainingTryoutAttendees.tryoutId,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(trainingTryoutAttendees)
+        .where(inArray(trainingTryoutAttendees.tryoutId, tryoutIds))
+        .groupBy(trainingTryoutAttendees.tryoutId),
+      heldPlaces(tryoutIds, now),
+      linkedPrograms(tryoutIds),
+    ]);
+  const birthDateOf = new Map(
+    births.map((row) => [row.personId, row.birthDate]),
+  );
+  const listed = new Map(lists.map((row) => [row.tryoutId, row.count]));
+  const registrationOf = (tryoutId: string, personId: string) => {
+    const row = registrations.find(
+      (item) => item.tryoutId === tryoutId && item.personId === personId,
+    );
+    // A lapsed hold is over: the family can start again.
+    if (
+      !row ||
+      (row.status !== "confirmed" && !(row.heldUntil && row.heldUntil > now))
+    ) {
+      return {};
+    }
+    return {
+      registration: {
+        status: row.status as "pending-payment" | "confirmed",
+        ...(row.heldUntil ? { heldUntil: row.heldUntil.toISOString() } : {}),
+        ...(row.interestProgramId
+          ? { interestProgramId: row.interestProgramId }
+          : {}),
+      },
+    };
+  };
   const signed = new Set(
     signups.map((row) => `${row.tryoutId}:${row.personId}`),
   );
@@ -644,11 +728,39 @@ async function withPeople(
     ...(tryout.placeNote ? { placeNote: tryout.placeNote } : {}),
     ...(tryout.note ? { note: tryout.note } : {}),
     signupOpen: tryout.signupOpen,
-    people: people.map((personId) => ({
+    organizationId: tryout.organizationId,
+    feeMinor: tryout.feeMinor,
+    currency: tryout.currency,
+    ...(tryout.capacity !== null
+      ? {
+          placesLeft: Math.max(
+            0,
+            tryout.capacity -
+              (listed.get(tryout.id) ?? 0) -
+              (held.get(tryout.id) ?? 0),
+          ),
+        }
+      : {}),
+    ...(tryout.bornFrom ? { bornFrom: tryout.bornFrom } : {}),
+    ...(tryout.bornTo ? { bornTo: tryout.bornTo } : {}),
+    ...(tryout.waiverDocumentId
+      ? { waiverDocumentId: tryout.waiverDocumentId }
+      : {}),
+    programs: [
+      { programId: tryout.programId, title: row.programTitle },
+      ...(linked.get(tryout.id) ?? []),
+    ],
+    needsRegistration: needsRegistration(
+      tryout,
+      linked.get(tryout.id)?.length ?? 0,
+    ),
+    people: personIds.map((personId) => ({
       personId,
       displayName: facts.get(personId)?.displayName ?? "Player",
       self: personId === selfId,
       signedUp: signed.has(`${tryout.id}:${personId}`),
+      fits: birthDateFit(tryout, birthDateOf.get(personId)),
+      ...registrationOf(tryout.id, personId),
     })),
   }));
 }
@@ -685,6 +797,17 @@ async function tryoutForPlayer(actor: ApiActor, tryoutId: string, now: Date) {
   };
 }
 
+/** One tryout as the caller sees it, after they changed something on it. */
+export async function openTryoutFor(
+  actor: ApiActor,
+  tryoutId: string,
+  now: Date,
+): Promise<OpenTryout> {
+  const { row, people } = await tryoutForPlayer(actor, tryoutId, now);
+  const [tryout] = await withPeople([row], people, actor.personId, now);
+  return tryout!;
+}
+
 /** Sign up yourself, or a junior you are the verified guardian of. */
 export async function signUp(
   actor: ApiActor,
@@ -705,6 +828,10 @@ export async function signUp(
   ) {
     conflict("Sign-up for this tryout is closed.");
   }
+  const linked = await linkedPrograms([row.tryout.id]);
+  if (needsRegistration(row.tryout, linked.get(row.tryout.id)?.length ?? 0)) {
+    conflict("Register for this tryout from its own page.");
+  }
   await getTransactionalDatabase()
     .insert(trainingTryoutAttendees)
     .values({
@@ -717,7 +844,7 @@ export async function signUp(
       updatedAt: now,
     })
     .onConflictDoNothing();
-  const [tryout] = await withPeople([row], people, actor.personId);
+  const [tryout] = await withPeople([row], people, actor.personId, now);
   return tryout!;
 }
 
@@ -741,8 +868,29 @@ export async function withdraw(
   if (existing && existing.attendance !== "unmarked") {
     conflict("Attendance is already recorded; ask the club to change it.");
   }
-  if (existing) {
-    await getTransactionalDatabase()
+  const [unpaid] = await getDatabase()
+    .select({ orderId: trainingTryoutRegistrations.orderId })
+    .from(trainingTryoutRegistrations)
+    .where(
+      and(
+        eq(trainingTryoutRegistrations.tryoutId, row.tryout.id),
+        eq(trainingTryoutRegistrations.personId, target.personId),
+        eq(trainingTryoutRegistrations.registeredByPersonId, actor.personId),
+        eq(trainingTryoutRegistrations.status, "pending-payment"),
+      ),
+    );
+  // Ends the payment page first, so the family can't pay for a place they
+  // gave back. A payment that already went through is the club's to refund.
+  if (unpaid?.orderId) {
+    await cancelUnpaidCheckout({ actor, orderId: unpaid.orderId, now });
+  }
+  await getTransactionalDatabase().transaction(async (tx) => {
+    await tx
+      .select({ id: trainingTryouts.id })
+      .from(trainingTryouts)
+      .where(eq(trainingTryouts.id, row.tryout.id))
+      .for("update");
+    await tx
       .delete(trainingTryoutAttendees)
       .where(
         and(
@@ -751,8 +899,13 @@ export async function withdraw(
           eq(trainingTryoutAttendees.attendance, "unmarked"),
         ),
       );
-  }
-  const [tryout] = await withPeople([row], people, actor.personId);
+    await closeRegistration(tx, {
+      tryoutId: row.tryout.id,
+      personId: target.personId,
+      now,
+    });
+  });
+  const [tryout] = await withPeople([row], people, actor.personId, now);
   return tryout!;
 }
 
