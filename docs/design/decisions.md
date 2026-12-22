@@ -315,6 +315,15 @@ everyday UI. Celebrations are the exception the owner asked for:
 - **Default (unconfirmed):** on a Duna Site, the club's own colour may fill the
   primary button when its label passes 4.5:1.
 
+> "The dropdowns in general should be custom … more beautiful instead of stock
+> browser dropdowns. Like this should add some depth." "Our dropdowns should
+> all be custom too where possible and on brand."
+
+- **Dropdowns** are never the browser's stock popup, in Duna or on a Duna
+  Site: Tideline's `Select`, `Combobox` and `Menu` (UI SDK underneath) with a
+  raised, shadowed panel; sites build theirs on UI SDK in their own look (site
+  kit README, Dropdowns).
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup
