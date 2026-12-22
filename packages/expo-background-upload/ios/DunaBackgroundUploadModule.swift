@@ -64,6 +64,41 @@ private final class DunaBackgroundUploadCoordinator: NSObject, URLSessionTaskDel
     _ = cellularSession
   }
 
+  /// A whole, positive JavaScript number. Values from JavaScript reach Swift as
+  /// a Double (inside an NSNumber), and `as? Int` refuses a Double, so every
+  /// part number and length is read through NSNumber instead.
+  private func validatedPositiveInt(_ value: Any?) -> Int? {
+    guard let number = value as? NSNumber else { return nil }
+    let double = number.doubleValue
+    guard
+      double.isFinite,
+      double >= 1,
+      double.rounded(.towardZero) == double,
+      double <= Double(Int32.max)
+    else { return nil }
+    return Int(double)
+  }
+
+  /// Names the fields of a queued part that failed validation, so a refusal
+  /// says what was wrong instead of only that something was.
+  private func invalidPartFields(_ part: [String: Any]) -> [String] {
+    var fields = [String]()
+    if validatedPositiveInt(part["partNumber"]) == nil { fields.append("partNumber") }
+    if let length = validatedPositiveInt(part["length"]) {
+      if length > 64 * 1024 * 1024 { fields.append("length too large") }
+    } else {
+      fields.append("length")
+    }
+    if validatedOffset(part["offset"]) == nil { fields.append("offset") }
+    if (part["contentType"] as? String) == nil { fields.append("contentType") }
+    if let url = part["uploadUrl"] as? String, let destination = URL(string: url) {
+      if destination.scheme?.lowercased() != "https" { fields.append("uploadUrl scheme") }
+    } else {
+      fields.append("uploadUrl")
+    }
+    return fields.isEmpty ? ["unknown"] : fields
+  }
+
   private func validatedOffset(_ value: Any?) -> UInt64? {
     guard let number = value as? NSNumber else { return nil }
     let offset = number.doubleValue
@@ -110,11 +145,11 @@ private final class DunaBackgroundUploadCoordinator: NSObject, URLSessionTaskDel
   func uploadPart(input: [String: Any], promise: Promise) {
     guard
       let uploadId = input["uploadId"] as? String,
-      let partNumber = input["partNumber"] as? Int,
+      let partNumber = validatedPositiveInt(input["partNumber"]),
       let fileUri = input["fileUri"] as? String,
       let uploadUrl = input["uploadUrl"] as? String,
       let offset = validatedOffset(input["offset"]),
-      let length = input["length"] as? Int,
+      let length = validatedPositiveInt(input["length"]),
       let contentType = input["contentType"] as? String,
       let allowCellular = input["allowCellular"] as? Bool,
       !uploadId.isEmpty,
@@ -212,10 +247,10 @@ private final class DunaBackgroundUploadCoordinator: NSObject, URLSessionTaskDel
 
     for part in parts {
       guard
-        let partNumber = part["partNumber"] as? Int,
+        let partNumber = validatedPositiveInt(part["partNumber"]),
         let uploadUrl = part["uploadUrl"] as? String,
         let offset = validatedOffset(part["offset"]),
-        let length = part["length"] as? Int,
+        let length = validatedPositiveInt(part["length"]),
         let contentType = part["contentType"] as? String,
         partNumber > 0,
         length > 0,
@@ -226,7 +261,10 @@ private final class DunaBackgroundUploadCoordinator: NSObject, URLSessionTaskDel
         throw NSError(
           domain: "DunaBackgroundUpload",
           code: 3,
-          userInfo: [NSLocalizedDescriptionKey: "An upload queue part is invalid."]
+          userInfo: [
+            NSLocalizedDescriptionKey:
+              "An upload queue part is invalid (\(invalidPartFields(part).joined(separator: ", ")))."
+          ]
         )
       }
 
