@@ -92,3 +92,11 @@ VideoUploadQueue	upload-queue-asbuilt-honest	violates:HonestBanner	F33 (fixed)	A
 VideoUploadQueue	upload-queue-asbuilt-blocked	violates:AcceptedUploads	F33 (fixed)	As built: a refused video holds every saved video behind it
 VideoUploadQueue	upload-queue-server-only	violates:AcceptedUploads	F33 (fixed)	Server fix alone: a video for a deleted match still holds the queue
 VideoUploadQueue	upload-queue-fixed	pass	-	Fixed: all safety and liveness
+RunDay	runday-fixed	pass	-	Run-day desk design: one match per court and per team, nobody plays in a hold or on a closed court, a withdrawn team never plays, and the day ends
+RunDay	runday-asbuilt-start	violates:OneMatchPerTeam	courts gap 3	As built: starting a match checks neither its court nor the teams' other matches
+RunDay	runday-asbuilt-replay	violates:DayEnds	result gap 7, courts gap 6	As built: a match with no open court (a replay, or a closed court) is on no list, so it can wait for ever
+RunDay	runday-asbuilt-call	violates:DayEnds	courts gap 1	As built: a call never expires and a team that does not arrive is on no list
+RunDay	runday-asbuilt-closed	violates:NothingOnClosedCourt	courts gap 5	As built: closing a court leaves its called and live matches on it
+RunDay	runday-nohold-suspend	violates:NothingPlaysInHold	event gap 3	Control: a weather hold that does not suspend play lets matches continue
+RunDay	runday-nowithdraw-forfeit	violates:WithdrawnDoNotPlay	-	Control: withdrawing a team without forfeiting its matches leaves it in play
+RunDay	runday-list-only-replay	pass	-	Listing a replay that has no court is enough for the day to end; keeping the replaced match's court saves the desk a step
