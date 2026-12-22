@@ -300,6 +300,21 @@ everyday UI. Celebrations are the exception the owner asked for:
 - **Duna Sites** ship the same three field defaults and feedback rules in each
   site's own look; the site kit carries the behaviour.
 
+> "Our button styles should also have some rules around how we design buttons
+> in general. Hover effects, use of color, icons or not, debounce elements, and
+> more. Buttons are a way to bring the site alive and shouldn't ever be just
+> generic form buttons either. Just like form focus should generally be soft
+> and not have hard borders inside, etc."
+
+- **Buttons and focus** are in [`buttons.md`](buttons.md): pills, one dark
+  button, icons only when they add meaning, a 1 px lift and wider shadow on
+  hover with a Dune light crossing the primary once, a check when done, and
+  soft focus (halo and lift, no ring) on buttons and fields. This settles the
+  open "hover lift" question: a 1 px lift is allowed; scale on hover still is
+  not.
+- **Default (unconfirmed):** on a Duna Site, the club's own colour may fill the
+  primary button when its label passes 4.5:1.
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup

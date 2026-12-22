@@ -20,6 +20,8 @@ builds it is in [`../plan/README.md`](../plan/README.md).
 | [`tideline-5.md`](tideline-5.md)                               | Tideline 5: white pages, four mesh surfaces, glass, floating layer, live  |
 | [`decisions.md`](decisions.md)                                 | The owner's design decisions since 4.1.1, dated, with the boards          |
 | [`celebrations.md`](celebrations.md)                           | Celebration moments: powder burst, podium, membership, share cards        |
+| [`buttons.md`](buttons.md)                                     | Button kinds, colour, icons, hover, press, soft focus, loading and done   |
+| [`interaction-kit.md`](interaction-kit.md)                     | Field defaults, feedback defaults, async actions, states, forms, toasts   |
 
 In short: Jost Medium 500 for one title per screen and marketing headlines,
 Geist and Geist Mono for everything else, no serif; Night Court, Salt, Dune,

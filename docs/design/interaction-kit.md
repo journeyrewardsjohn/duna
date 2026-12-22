@@ -314,6 +314,9 @@ at most three (`TOAST_MAX_VISIBLE`); the rest wait with their timers paused.
 
 ## Feedback defaults
 
+Buttons follow [`buttons.md`](buttons.md) (kinds, colour, icons, hover,
+press, soft focus, loading and done).
+
 The owner asked for these in every design system Duna builds on (22
 December): better animation, debounce on anything loading or working,
 detailed skeletons, celebrations on success and beautiful error messages.
