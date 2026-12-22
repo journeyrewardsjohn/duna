@@ -2,9 +2,12 @@ import { trainingTeamsColourKeySchema } from "@duna/api";
 import { trainingTeamsDemo } from "@duna/core/demo/training-teams";
 import { describe, expect, it } from "vitest";
 import {
+  answerByProblem,
+  answerCounts,
   applyOp,
   type Draft,
   type DraftOp,
+  invitationWords,
   nextColour,
   opProblem,
   publishAudience,
@@ -180,5 +183,57 @@ describe("teams model", () => {
     expect(
       teammateName({ personId: "a", displayName: "Ada Lovelace" }, false),
     ).toBe("Ada Lovelace");
+  });
+});
+
+describe("asking families to accept", () => {
+  const asks: Draft = {
+    ...draft,
+    asksToAccept: true,
+    answerBy: "2027-01-09T04:00:00.000Z",
+    timezone: "America/Los_Angeles",
+  };
+
+  it("counts who accepted, who has not answered and who said no", () => {
+    const [first, second, ...rest] = tide.players;
+    const counted = answerCounts({
+      ...asks,
+      declined: [],
+      teams: [
+        {
+          ...tide,
+          players: [
+            { ...first!, answer: "accepted" },
+            { ...second!, answer: "pending" },
+            ...rest.map((player) => ({ ...player, answer: undefined })),
+          ],
+        },
+      ],
+    });
+    expect(counted).toEqual({ accepted: 1, waiting: 1, declined: 0 });
+  });
+
+  it("says whether families answer, and by when in the program's zone", () => {
+    expect(invitationWords({ ...asks, asksToAccept: false })).toMatch(
+      /^Players are on their team as soon as you publish/,
+    );
+    expect(invitationWords({ ...asks, answerBy: undefined })).toContain(
+      "No last day",
+    );
+    expect(invitationWords(asks)).toMatch(/Jan.*8|8.*Jan/);
+  });
+
+  it("wants a last day still to come, after the teams are out", () => {
+    const now = Date.parse("2027-01-01T00:00:00.000Z");
+    expect(answerByProblem({}, undefined, now)).toBeTruthy();
+    expect(answerByProblem({}, now - 1, now)).toContain("still to come");
+    expect(
+      answerByProblem(
+        { publishAt: "2027-01-05T00:00:00.000Z" },
+        now + 60_000,
+        now,
+      ),
+    ).toContain("after the teams are published");
+    expect(answerByProblem({}, now + 60_000, now)).toBeUndefined();
   });
 });

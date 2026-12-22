@@ -435,7 +435,7 @@ function TryoutFields({
       </Field>
       <div className="tt-form__when">
         <Field label="Date">
-          <DatePicker onValueChange={setDate} value={date} />
+          <DatePicker onValueChange={setDate} required value={date} />
         </Field>
         <Field label="Starts">
           <Input

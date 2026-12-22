@@ -413,6 +413,22 @@ describe("money and holds", () => {
     );
   });
 
+  it("keeps a closed tryout in view only for the family still paying", async () => {
+    const tryout = await tryoutWith({ capacity: 4 });
+    await holdFor(ana, tryout.id);
+    await pg.exec(
+      `UPDATE training_tryouts SET signup_open = false WHERE id = '${tryout.id}'`,
+    );
+    const seen = async (personId: string, at = now) =>
+      (await openTryouts(player(personId), { programId: ids.elite }, at)).items;
+    const [mine] = await seen(ana);
+    expect(mine!.people[0]!.registration).toMatchObject({
+      status: "pending-payment",
+    });
+    expect(await seen(bo)).toEqual([]);
+    expect(await seen(ana, later(36))).toEqual([]);
+  });
+
   it("frees the place when the unpaid order is released", async () => {
     const tryout = await tryoutWith({ capacity: 1 });
     await holdFor(ana, tryout.id);
