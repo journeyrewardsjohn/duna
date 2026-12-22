@@ -178,8 +178,9 @@
     }
 
     .lgw-code {
-      font-family: var(--td-font-mono);
-      letter-spacing: 0.08em;
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     .lgw-table {
@@ -205,8 +206,6 @@
       border-block-start: 0;
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .lgw-table tr[data-mine] th {

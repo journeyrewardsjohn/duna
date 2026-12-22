@@ -20,7 +20,8 @@
     }
 
     .pt-num {
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }

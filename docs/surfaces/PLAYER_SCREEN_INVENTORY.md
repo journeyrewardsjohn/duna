@@ -1144,8 +1144,8 @@ acceptance criteria:
    treatments. Do not reintroduce a global appearance toggle without a product
    decision and full state coverage.
 10. **The Duna Design System (Tideline 4.1.1) is the Player type system.**
-    Jost Medium 500 for one title per screen, Geist and Geist Mono for
-    everything else (see `docs/design/tideline-4.1.1/README.md`). Until the
+    Jost Medium 500 for one title per screen, Geist for everything else
+    (figures Geist 600 tabular; no mono face since 2026-12-08) (see `docs/design/tideline-4.1.1/README.md`). Until the
     native foundation lands, new screens use the shared text/input wrappers
     (today `satoshi-text.tsx`) rather than raw, screen-local font choices.
 11. **Venue Finder, Session Arrival, and the reusable Live Activities prompt

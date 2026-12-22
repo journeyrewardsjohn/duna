@@ -117,7 +117,11 @@ export type TidelineRule =
   | "important"
   | "vendor-name"
   | "tracking"
-  | "glass-outside-surface";
+  | "glass-outside-surface"
+  /** Owner, 2026-12-08: no tracked capitals (labels are sentence case). */
+  | "tracked-caps"
+  /** Owner, 2026-12-08: no mono face (repository-wide, not only migrated code). */
+  | "mono-face";
 
 export interface TidelineExemption {
   /** A file or directory prefix relative to the repo root. */

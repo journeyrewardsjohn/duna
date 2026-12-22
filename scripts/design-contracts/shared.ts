@@ -28,7 +28,7 @@ export const shared: SurfaceContract = {
       values: [
         "This folder overrides every older design document",
         "Jost Medium 500",
-        "Geist Mono",
+        "No mono face",
         "**live\n  states only**",
         "No serif anywhere",
         "never Salt, Dune",

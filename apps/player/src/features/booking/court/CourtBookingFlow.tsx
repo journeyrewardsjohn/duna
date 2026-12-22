@@ -1239,14 +1239,13 @@ function FlowHeader({
         <View style={styles.headerButton} />
       )}
       <Text
-        family="mono"
         maxFontSizeMultiplier={1.4}
         numberOfLines={1}
         style={styles.fillCenter}
         tone="text-2"
         variant="micro"
       >
-        {stepLabel.toUpperCase()}
+        {stepLabel}
       </Text>
       <CloseControl onPress={onClose} />
     </View>
@@ -2618,18 +2617,14 @@ function ConfirmedStep({
           </View>
           <Rise>
             <View style={{ gap: tokens.space["1"] }}>
-              <Text
-                family="mono"
-                style={{ color: tokens.brand.dune }}
-                variant="micro"
-              >
+              <Text style={{ color: tokens.brand.dune }} variant="micro">
                 {booking.match
-                  ? "CONFIRMED · OPEN MATCH"
+                  ? "Confirmed · open match"
                   : booking.complete && booking.shared && sharesOpen > 0
-                    ? "CONFIRMED · SHARES OPEN"
+                    ? "Confirmed · shares open"
                     : booking.complete
-                      ? "CONFIRMED"
-                      : "HELD FOR YOUR PLAYERS"}
+                      ? "Confirmed"
+                      : "Held for your players"}
               </Text>
               <Title>{title}</Title>
               <Text variant="phone-body" weight={600}>

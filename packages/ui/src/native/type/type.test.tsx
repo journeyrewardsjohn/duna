@@ -92,9 +92,17 @@ describe("Text", () => {
     const style = textStyleFor("phone-title", { color: "#000" });
     expect(style.fontFamily).toBe("Geist-SemiBold");
     expect(style.fontWeight).toBe("normal");
+    // Codes and figures are Geist 600 tabular: there is no mono face.
     expect(textStyleFor("code", { color: "#000" }).fontFamily).toBe(
-      "GeistMono-Regular",
+      "Geist-SemiBold",
     );
+    expect(
+      textStyleFor("phone-body", { color: "#000", figure: true }),
+    ).toMatchObject({
+      fontFamily: "Geist-SemiBold",
+      fontVariant: ["tabular-nums"],
+      letterSpacing: 0,
+    });
     expect(textStyleFor("figure", { color: "#000" }).fontVariant).toEqual([
       "tabular-nums",
     ]);

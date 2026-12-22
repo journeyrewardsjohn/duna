@@ -343,7 +343,7 @@ function StatusChip({ model }: { model: NetScoreModel }) {
 
 /**
  * The match score card (contract R16): a hairline net, set-by-set scores as
- * a table mirrored across the net in Geist Mono, a green check for the
+ * a table mirrored across the net in Geist 600 tabular, a green check for the
  * winner (a trophy only for a title match; hollow while it waits for
  * confirmation), and one designed state for every `match_status`,
  * including "not finished" (a match stopped part-way). Only live wears Solar.

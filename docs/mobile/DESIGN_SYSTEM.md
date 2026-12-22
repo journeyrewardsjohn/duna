@@ -72,10 +72,12 @@ action tint, and open a title region per pane and tab.
   at 28 pt by default, never below 22 pt. In development it warns when the
   text has a digit or when a second `Title` mounts in the same `TitleRegion`
   (the provider opens the root region; themed panes and tabs open their own).
-- `Text variant=… tone=…`: Geist on the type scale, coloured by role. `family="mono"`
-  for codes and small uppercase labels; `tabular` for figures that line up.
-- `Numerals`: tabular figures, Geist Mono by default (scores, data);
-  `family="ui"` for Geist 600 prices and times in rows.
+- `Text variant=… tone=…`: Geist on the type scale, coloured by role.
+  `figure` sets Geist 600, tabular, normal tracking for codes and inline
+  figures; `tabular` alone keeps the role's weight. Labels are plain Text in
+  sentence case: no `textTransform: "uppercase"`, no tracking.
+- `Numerals`: Geist 600, tabular, normal tracking, for scores, ratings,
+  prices and times. There is no mono face (owner, 2026-12-08).
 - Dynamic Type: everything scales with the system text size. Roles of 18 pt
   and under follow it to the largest accessibility size (about 3.1x);
   headings stop at 2.5x, titles at 2x, display and live-score figures at 1.5x
@@ -93,11 +95,11 @@ runtime anyway, so no over-the-air update can reach a binary without them.
 Files in `packages/ui/assets/fonts/`, named by PostScript name so the same
 `fontFamily` string works on iOS and Android:
 
-| Face                                     | Source                                                            | Licence                                        |
-| ---------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------- |
-| Geist Regular, Medium, SemiBold, Bold    | `vercel/geist-font` release v1.9.2, `Geist/ttf/`                  | SIL OFL 1.1, `docs/licenses/Geist-OFL-1.1.txt` |
-| Geist Mono Regular, Medium, SemiBold     | same release, `GeistMono/ttf/`                                    | same                                           |
-| Jost Medium (from `Jost-500-Medium.ttf`) | `indestructible-type/Jost` release 3.5 (`Jost.zip`, `fonts/ttf/`) | SIL OFL 1.1, `docs/licenses/Jost-OFL-1.1.txt`  |
+| Face                                  | Source                                           | Licence                                        |
+| ------------------------------------- | ------------------------------------------------ | ---------------------------------------------- |
+| Geist Regular, Medium, SemiBold, Bold | `vercel/geist-font` release v1.9.2, `Geist/ttf/` | SIL OFL 1.1, `docs/licenses/Geist-OFL-1.1.txt` |
+
+| Jost Medium (from `Jost-500-Medium.ttf`) | `indestructible-type/Jost` release 3.5 (`Jost.zip`, `fonts/ttf/`) | SIL OFL 1.1, `docs/licenses/Jost-OFL-1.1.txt` |
 
 No npm package was added for them. SHA-256 of the vendored files:
 
@@ -105,9 +107,6 @@ No npm package was added for them. SHA-256 of the vendored files:
 - `Geist-Medium.ttf`: `e9099e006d4934cae4a8c7d14a1ca2ea724ee2f69f9bdd5b2ffe715baf5524fc`
 - `Geist-Regular.ttf`: `2c460a7a71063e53491f343d44b382267bc0cf496e31db64865f962af3152e68`
 - `Geist-SemiBold.ttf`: `01923aa148e5202ae70a2e11b2ab4dc41b80bcc374aedccc913d47bb2f591c06`
-- `GeistMono-Medium.ttf`: `34c0828460d47e697655bc9d730027a4b8baf6e6c9aa46f5f32b653b4797cf36`
-- `GeistMono-Regular.ttf`: `686914333e77a620c85b35481064788deb33fc25f69901bdbf296c1bbc26a7fe`
-- `GeistMono-SemiBold.ttf`: `70b2e3e4218e8bfeed9bf01049411316457936f965e49291863c16f0dafc59a6`
 - `Jost-Medium.ttf`: `70a969b31bb2089340e442d4520f1b418eb389b881418451d22824a389648a31`
 
 ## Icons

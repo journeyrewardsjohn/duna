@@ -194,10 +194,10 @@ export function WalletBand({
             width={width}
           />
           <Text
-            family="mono"
             style={styles.caption}
             testID="wallet-caption"
             variant="phone-meta"
+            weight={500}
           >
             {flipped
               ? "Tap again for the card"

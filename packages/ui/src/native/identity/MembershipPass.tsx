@@ -133,12 +133,11 @@ export function MembershipPass({
           {card.club.name}
         </Text>
         <Text
-          family="mono"
           maxFontSizeMultiplier={1.4}
           style={{ color: brand.foreground }}
           variant="micro"
         >
-          CHECK-IN PASS
+          Check-in pass
         </Text>
       </View>
       {text.back.kind === "code" ? (

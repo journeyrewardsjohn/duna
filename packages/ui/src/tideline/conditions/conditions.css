@@ -112,9 +112,7 @@
 
       small {
         color: var(--td-text-2);
-        font: 500 12px/16px var(--td-font-mono);
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+        font: 500 12px/16px var(--td-font-ui);
       }
 
       b {
@@ -342,9 +340,7 @@
 
       dt {
         color: var(--td-text-2);
-        font: 500 12px/16px var(--td-font-mono);
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+        font: 500 12px/16px var(--td-font-ui);
       }
 
       dd {

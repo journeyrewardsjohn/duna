@@ -645,7 +645,6 @@ function Target({
         importantForAccessibility="no-hide-descendants"
       >
         <NumberRoll
-          family="mono"
           maxFontSizeMultiplier={1.15}
           style={[
             wide ? styles.pointsWide : styles.points,

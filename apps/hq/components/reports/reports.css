@@ -3,7 +3,7 @@
  * app/(next)/(hq)/reports/layout.tsx only. Tokens only, in the `hq` layer
  * (after the library), container queries on the shell's `hqs-main`.
  * One chart style: action-colour bars, hairline axes and gridlines, every
- * value written as text. Numerals in Geist Mono. Nothing wears the live
+ * value written as text. Numerals in Geist 600 tabular. Nothing wears the live
  * colour. No legacy sheet is imported (docs/plan/legacy-styles.md).
  */
 @layer hq {
@@ -114,7 +114,7 @@
       overflow-wrap: anywhere;
       color: var(--td-text);
       font: var(--td-type-heading-24);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
       font-variant-numeric: tabular-nums;
     }
 
@@ -185,7 +185,8 @@
 
     .rp-chart [aria-hidden="true"] {
       color: var(--td-text-3);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-size: 12px;
       font-variant-numeric: tabular-nums;
       line-height: 16px;
@@ -309,7 +310,6 @@
         overflow: hidden;
         color: var(--td-text);
         font: var(--td-type-label);
-        font-family: var(--td-font-ui);
         text-overflow: ellipsis;
         white-space: nowrap;
       }
@@ -317,7 +317,6 @@
       small {
         color: var(--td-text-3);
         font: var(--td-type-meta);
-        font-family: var(--td-font-ui);
       }
     }
 
@@ -434,7 +433,8 @@
       }
 
       [data-numeric] {
-        font-family: var(--td-font-mono);
+        font-family: var(--td-font-figure);
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
         text-align: end;
       }

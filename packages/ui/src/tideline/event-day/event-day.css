@@ -343,8 +343,9 @@
     }
 
     .td-courtcard__score {
-      font-family: var(--td-font-mono);
-      font-weight: 500;
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     .td-courtcard__note {
@@ -409,8 +410,9 @@
     }
 
     .td-match__score {
-      font-family: var(--td-font-mono);
-      font-weight: 500;
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     /* The followed team's match is outlined in ink. */

@@ -21,6 +21,17 @@ safety, and data truth always take precedence over visual novelty.
 > 4.1.1 (surfaces and gradients, native feel and haptics, celebrations,
 > sharing) are logged in
 > [`docs/design/decisions.md`](docs/design/decisions.md).
+>
+> **Override, 2026-12-08: owner removed Geist Mono; figures are Geist 600
+> tabular.** Ratings, scores, times, counts, prices, court numbers, seeds,
+> ranks and codes (region codes, join codes, order numbers, QR fallbacks) are
+> Geist 600 with tabular figures and normal tracking: `--td-font-figure` and
+> `.td-figure` on web, `<Numerals>` and `<Text figure>` on native. Labels and
+> eyebrows are Geist 500 or 600 in sentence case with normal tracking; no
+> tracked capitals anywhere. Jost is unchanged. No Duna surface loads a mono
+> face; the one exception is the platform `ui-monospace` for literal JSON and
+> code in Super Admin (`apps/hq/components/admin/admin-tools.css`).
+> `pnpm verify:design-system` fails on a mono face or tracked capitals.
 
 ## Earlier dated directions
 
@@ -44,8 +55,9 @@ are checkable; the essentials:
 - **Type.** Jost Medium 500 (tracking −0.015em) for marketing headlines and
   one title per screen, never below 22px and never on a numeral; club
   monograms are set in Jost. Geist for every other word; numbers, times,
-  scores and ratings are Geist 600 with tabular figures; Geist Mono for codes,
-  small uppercase labels and NetScore numerals. No serif anywhere. Satoshi,
+  scores, ratings and codes are Geist 600 with tabular figures and normal
+  tracking; labels are Geist in sentence case, never tracked capitals. There
+  is no mono face (override 2026-12-08). No serif anywhere. Satoshi,
   Fellix, Archivo and DM Mono are legacy faces that remain only until each
   surface migrates; never add new uses. Generic `sans-serif` is a failure
   fallback only. Never synthesize a font weight. Tracking follows the tokens

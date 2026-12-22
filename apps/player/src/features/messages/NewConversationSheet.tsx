@@ -166,8 +166,8 @@ export function NewConversationSheet({
         ) : null}
         {contextual.length > 0 && !search.trim() ? (
           <View style={{ gap: tokens.space["2"] }}>
-            <Text family="mono" tone="text-2" variant="micro">
-              YOUR DUNA GROUPS
+            <Text tone="text-2" variant="micro">
+              Your Duna groups
             </Text>
             <ScrollView
               contentContainerStyle={{ gap: tokens.space["2"] }}
@@ -243,8 +243,8 @@ export function NewConversationSheet({
         ) : null}
         {!followers ? (
           <View style={{ gap: tokens.space["1"] }}>
-            <Text family="mono" tone="text-2" variant="micro">
-              PEOPLE
+            <Text tone="text-2" variant="micro">
+              People
             </Text>
             {!options ? (
               <LoadingState

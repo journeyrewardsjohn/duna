@@ -267,7 +267,6 @@ function Target({
         importantForAccessibility="no-hide-descendants"
       >
         <NumberRoll
-          family="mono"
           maxFontSizeMultiplier={1.15}
           style={[
             wide ? styles.pointsWide : styles.points,
@@ -375,7 +374,6 @@ function Board({ sheet }: { readonly sheet: Scorekeeper }) {
         ) : null}
       </View>
       <NumberRoll
-        family="mono"
         maxFontSizeMultiplier={1.2}
         style={[styles.boardPoints, { color: colors["on-sf"] }]}
         value={sheet.score.points[index]}

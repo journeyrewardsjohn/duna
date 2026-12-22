@@ -66,6 +66,7 @@
     .td-confirm__code,
     .td-proposal__code {
       font: var(--td-type-code);
+      font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
 
@@ -86,6 +87,7 @@
     .td-confirm__phrase {
       font: var(--td-type-code);
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     .td-confirm__error {
@@ -137,8 +139,6 @@
       align-items: center;
       color: var(--td-text-2);
       font: var(--td-type-micro);
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
 
     .td-proposal__status {

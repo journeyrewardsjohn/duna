@@ -586,14 +586,15 @@ const LEGACY_ROOT_SCOPE: TokenCssScope = {
  * `apps/hq/app/fonts.ts`) sets on `<html>` through `next/font`, which serves
  * each face under a generated family name. The `--td-font-*` tokens read
  * them, so every scope, at the root or nested, resolves to the loaded face.
- * Display and numeric are the UI face (contract R2).
+ * Display, numeric and figure are the UI face (contract R2). There is no
+ * mono face: the owner removed it on 2026-12-08.
  */
 export const TIDELINE_FONT_VARIABLES: Readonly<Record<string, string>> = {
   ui: "--duna-font-ui",
   display: "--duna-font-ui",
   numeric: "--duna-font-ui",
+  figure: "--duna-font-ui",
   brand: "--duna-font-brand",
-  mono: "--duna-font-mono",
 };
 
 function fontFamilyValue(family: string, stack: string): string {

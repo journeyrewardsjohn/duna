@@ -396,8 +396,7 @@
     }
 
     .tr-week__phase {
-      font-family: var(--td-font-mono);
-      text-transform: uppercase;
+      font-family: var(--td-font-ui);
     }
 
     /* Conflicts */
@@ -873,6 +872,7 @@
 
     .tr-code {
       font: var(--td-type-code);
+      font-variant-numeric: tabular-nums;
     }
 
     /* The scene slot (until the design system's scene player lands) */
@@ -1211,7 +1211,8 @@
 
     .de-timeline__time {
       color: var(--td-text-2);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 

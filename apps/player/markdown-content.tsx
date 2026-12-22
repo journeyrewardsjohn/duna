@@ -154,8 +154,9 @@ const styles = StyleSheet.create({
   code: {
     backgroundColor: "rgba(0, 0, 0, 0.08)",
     borderRadius: 4,
-    fontFamily: "monospace",
+    fontFamily: "Geist-SemiBold",
     fontSize: 13,
+    fontVariant: ["tabular-nums"],
     paddingHorizontal: 3,
   },
   document: { gap: 0 },

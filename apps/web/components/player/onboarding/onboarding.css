@@ -650,9 +650,7 @@
 
     .ro-gauge__pro-label {
       fill: var(--td-on-sf-muted);
-      font-family: var(--td-font-mono);
       font-size: 12px;
-      letter-spacing: 0.04em;
     }
 
     .ro-gauge__label {
@@ -1059,7 +1057,6 @@
         font-variant-numeric: tabular-nums;
         font-weight: 600;
         text-align: center;
-        letter-spacing: 0.04em;
 
         &::placeholder {
           color: color-mix(in srgb, var(--td-on-sf) 38%, transparent);
@@ -1191,9 +1188,6 @@
       dt {
         color: var(--td-on-sf-muted);
         font-size: var(--td-type-meta-size);
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        font-family: var(--td-font-mono);
       }
     }
 

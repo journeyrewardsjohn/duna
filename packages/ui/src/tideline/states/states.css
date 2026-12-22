@@ -85,6 +85,7 @@
 
     .td-state__code {
       font: var(--td-type-code);
+      font-variant-numeric: tabular-nums;
       user-select: all;
       overflow-wrap: anywhere;
     }

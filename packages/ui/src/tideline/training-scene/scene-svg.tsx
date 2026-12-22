@@ -260,7 +260,7 @@ export function SceneSvg({
             x={label.at.x}
             y={label.at.y}
           >
-            {kind === "side" ? label.text.toUpperCase() : label.text}
+            {label.text}
           </text>
         ))}
       </g>

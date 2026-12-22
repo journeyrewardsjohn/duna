@@ -2,7 +2,7 @@
  * People (H-PEOPLE) on the Duna Design System. Imported by
  * app/(next)/(hq)/people/layout.tsx only. Tokens only, in the `hq` layer
  * (after the library), container queries on the shell's `hqs-main`.
- * Numbers set in Geist Mono; nothing here wears the live colour. No legacy
+ * Numbers set in Geist 600 tabular; nothing here wears the live colour. No legacy
  * sheet is imported (docs/plan/legacy-styles.md).
  */
 @layer hq {
@@ -52,11 +52,11 @@
       margin: 0;
       color: var(--td-text-3);
       font: var(--td-type-micro);
-      text-transform: uppercase;
     }
 
     .people-num {
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 
@@ -228,7 +228,8 @@
     .people-segment-count {
       margin-inline-start: var(--td-space-1);
       color: var(--td-text-3);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 
@@ -553,7 +554,7 @@
         margin: 0;
         color: var(--td-text);
         font: var(--td-type-heading-20);
-        font-family: var(--td-font-mono);
+        font-family: var(--td-font-figure);
         font-variant-numeric: tabular-nums;
       }
     }
@@ -656,7 +657,8 @@
     .people-payments .people-num {
       color: var(--td-text);
       font: var(--td-type-label);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
 
@@ -760,7 +762,9 @@
       margin: 0;
       color: var(--td-text);
       font: var(--td-type-label);
-      font-family: var(--td-font-mono);
+      font-family: var(--td-font-figure);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
 
     .people-trend__chart {

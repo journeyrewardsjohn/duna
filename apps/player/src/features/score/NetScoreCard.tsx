@@ -1,6 +1,6 @@
 /**
  * NetScore for React Native (M-P4a): two sides across a hairline net, the
- * score of every set in Geist Mono, a check beside the winner (a trophy only
+ * score of every set in Geist 600 tabular, a check beside the winner (a trophy only
  * for a title), the serve dot while live, and one sentence for VoiceOver
  * (`netScoreSentence`). Every `match_status` value draws from
  * `netScoreState` in `@duna/tideline-core`, so it says what the web card
@@ -96,8 +96,8 @@ export function NetScoreCard({
       testID={testID}
     >
       {showStatus ? (
-        <Text family="mono" tone="text-2" variant="phone-meta">
-          {NET_SCORE_STATUS_TEXT[state.status].toUpperCase()}
+        <Text tone="text-2" variant="phone-meta" weight={500}>
+          {NET_SCORE_STATUS_TEXT[state.status]}
         </Text>
       ) : null}
       {row("home")}

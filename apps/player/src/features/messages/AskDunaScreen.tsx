@@ -182,8 +182,8 @@ function Eyebrow({
   return (
     <View style={[styles.inline, { gap: tokens.space["1"] }]}>
       <Icon name={icon} size="chip" tone="text-2" />
-      <Text family="mono" tone="text-2" variant="micro">
-        {label.toUpperCase()}
+      <Text tone="text-2" variant="micro">
+        {label}
       </Text>
     </View>
   );
@@ -774,12 +774,8 @@ function AskDuna({
                     micro
                     size={14}
                   />
-                  <Text
-                    family="mono"
-                    style={{ color: tokens.brand.dune }}
-                    variant="micro"
-                  >
-                    DUNA AI
+                  <Text style={{ color: tokens.brand.dune }} variant="micro">
+                    Duna AI
                   </Text>
                 </View>
                 <Text selectable variant="phone-body">
@@ -820,7 +816,7 @@ function AskDuna({
               <Text variant="phone-meta" weight={600}>
                 {failure.text}
               </Text>
-              <Text family="mono" tone="text-2" variant="micro">
+              <Text figure tone="text-2" variant="micro">
                 {`Reference ${failure.reference}`}
               </Text>
             </View>

@@ -293,9 +293,8 @@ export function MembershipMoment({
             )}
             {numbered ? (
               <Text
-                family="mono"
+                figure
                 style={{ color: colors["on-sf"] }}
-                tabular
                 testID={testID ? `${testID}-number` : undefined}
                 variant="figure-sm"
               >
