@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   courtCalibrationChecklist,
+  draggedAnchorPoint,
+  edgeDragGain,
   deriveNetLine,
   edgeVisibility,
   geometryFromGuidance,
@@ -9,6 +11,8 @@ import {
   moveCourtCorner,
   moveNetTopAnchor,
   moveNetTopLine,
+  nearLineStep,
+  shiftNearLine,
   toggleAntennas,
   visibleCornerCount,
   withNearLineOffscreen,
@@ -141,5 +145,49 @@ describe("court calibration geometry", () => {
     expect(
       obstructed.find((step) => step.id === "clear-view")?.detail,
     ).toContain("close grid");
+  });
+});
+
+describe("pushing court corners beyond the frame", () => {
+  it("moves the near line further out along its sidelines, a step at a time", () => {
+    const start = withNearLineOffscreen(geometryFromGuidance(undefined));
+    const further = shiftNearLine(start, nearLineStep);
+    const nearY = (g: typeof start) => (g.corners[2].y + g.corners[3].y) / 2;
+
+    expect(nearY(further)).toBeCloseTo(nearY(start) + nearLineStep);
+    // The far corners stay; the near corners spread along the sidelines.
+    expect(further.corners[0]).toEqual(start.corners[0]);
+    expect(further.corners[2].x).toBeGreaterThan(start.corners[2].x);
+    expect(further.corners[3].x).toBeLessThan(start.corners[3].x);
+    expect(further.nearLineVisible).toBe(false);
+
+    const closer = shiftNearLine(further, -nearLineStep * 3);
+    expect(nearY(closer)).toBeLessThan(1);
+    expect(closer.nearLineVisible).toBe(closer.edgeVisibility.near);
+  });
+
+  it("never pulls the near line past the far line", () => {
+    const geometry = geometryFromGuidance(undefined);
+    const squashed = shiftNearLine(geometry, -5);
+    expect(squashed.corners[2].y).toBeGreaterThan(geometry.corners[1].y);
+  });
+
+  it("follows the finger on screen and gains five times beyond the frame", () => {
+    const middle = draggedAnchorPoint({ x: 0.5, y: 0.5 }, 0.1, 0.1);
+    expect(middle.x).toBeCloseTo(0.6);
+    expect(middle.y).toBeCloseTo(0.6);
+
+    // An off-screen corner drawn at the bottom edge: a short drag down still
+    // carries it much further.
+    const offscreen = draggedAnchorPoint({ x: 0.1, y: 1.2 }, 0, 0.04);
+    expect(offscreen.y).toBeCloseTo(1.2 + 0.04 * edgeDragGain);
+
+    // Back toward the middle it returns at the same rate it went out.
+    const out = draggedAnchorPoint({ x: 0.5, y: 0.9 }, 0, 0.1);
+    expect(out.y).toBeCloseTo(1);
+    const further = draggedAnchorPoint(out, 0, 0.06);
+    expect(further.y).toBeCloseTo(1.3);
+    const returned = draggedAnchorPoint(further, 0, -0.16);
+    expect(returned.y).toBeCloseTo(0.9);
   });
 });

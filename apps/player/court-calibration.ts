@@ -394,3 +394,78 @@ export function courtCalibrationChecklist(
     active: activeIndex === index,
   }));
 }
+
+/** How far one tap of "further" or "closer" moves the near line, in frame heights. */
+export const nearLineStep = 0.15;
+
+/**
+ * Moves the near line further off-screen (positive) or back toward the net
+ * (negative), sliding both near corners along their sidelines so the court
+ * keeps its shape. For a camera too close to fit the near line in frame.
+ */
+export function shiftNearLine(
+  geometry: CourtGeometry,
+  deltaY: number,
+): CourtGeometry {
+  const [farLeft, farRight, nearRight, nearLeft] = geometry.corners;
+  const farY = Math.max(farLeft.y, farRight.y);
+  const currentY = (nearRight.y + nearLeft.y) / 2;
+  const targetY = Math.max(farY + 0.1, Math.min(2.5, currentY + deltaY));
+  const corners = [
+    farLeft,
+    farRight,
+    extendToY(farRight, nearRight, targetY),
+    extendToY(farLeft, nearLeft, targetY),
+  ] as const;
+  const visibility = edgeVisibility(corners, geometry.netTopLine);
+  return {
+    ...geometry,
+    corners,
+    netLine: deriveNetLine(corners),
+    nearLineVisible: visibility.near,
+    edgeVisibility: visibility,
+    mode: "manual",
+  };
+}
+
+/** Where on screen an anchor is drawn: off-screen points sit at the edge. */
+export function anchorScreenPoint(value: CapturePoint): CapturePoint {
+  return {
+    x: Math.max(0.035, Math.min(0.965, value.x)),
+    y: Math.max(0.09, Math.min(0.94, value.y)),
+  };
+}
+
+/** Drag gain beyond the frame, where a finger has no room left. */
+export const edgeDragGain = 5;
+
+/** A coordinate in finger travel: 1:1 on screen, compressed beyond it. */
+function toFingerSpace(value: number): number {
+  if (value > 1) return 1 + (value - 1) / edgeDragGain;
+  if (value < 0) return value / edgeDragGain;
+  return value;
+}
+
+function fromFingerSpace(value: number): number {
+  if (value > 1) return 1 + (value - 1) * edgeDragGain;
+  if (value < 0) return value * edgeDragGain;
+  return value;
+}
+
+/**
+ * Where a dragged anchor lands. On screen it follows the finger exactly;
+ * once it passes the edge of the frame each bit of finger travel moves it
+ * five times as far, so a corner can be pushed well beyond the frame with a
+ * short drag, and dragged back the same way. `dx`/`dy` are finger travel as
+ * a fraction of the screen.
+ */
+export function draggedAnchorPoint(
+  start: CapturePoint,
+  dx: number,
+  dy: number,
+): CapturePoint {
+  return point({
+    x: fromFingerSpace(toFingerSpace(start.x) + dx),
+    y: fromFingerSpace(toFingerSpace(start.y) + dy),
+  });
+}
