@@ -382,13 +382,12 @@ test.describe("Duna Admin tool consoles (staff)", () => {
 });
 
 /**
- * Video service (VAULT): paste to connect, in demo mode. Values are sealed
- * in memory and the connection test is the fake (no network). The token and
- * workspace id below are made up for this test.
+ * Video service (VAULT): connect an API key, in demo mode. Values are
+ * sealed in memory and the connection test is the fake (no network). The
+ * key below is made up for this test.
  */
 test.describe("Duna Admin: video service (staff)", () => {
-  const fakeToken = "fake-token-NOT-REAL-e2e-0000000000-7c1d";
-  const fakeWorkspace = "fake-workspace-NOT-REAL-e2e-42aa";
+  const fakeToken = "fake-key-id-NOT-REAL-e2e:fake-secret-0000-7c1d";
 
   test("a platform admin who is not a Super Admin sees connected or not, and nothing else", async ({
     page,
@@ -411,8 +410,7 @@ test.describe("Duna Admin: video service (staff)", () => {
     ).toBeVisible();
     for (const hidden of [
       "Source in use",
-      "Token",
-      "Workspace id",
+      "API key",
       "Test connection",
       "Disconnect",
       "Ending in",
@@ -478,14 +476,17 @@ test.describe("Duna Admin: video service (staff)", () => {
     await expect(facts).toContainText("Not connected");
     await expect(facts).toContainText("Not saved here");
     await expect(
-      page.getByRole("heading", { name: "Paste to connect" }),
+      page.getByRole("heading", { name: "Connect API key" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Paste the API key copied from open.higgsfield.ai. Paste it as-is.",
+      ),
     ).toBeVisible();
 
-    // The fields are password fields and start empty.
-    const token = page.getByLabel("Token", { exact: true });
-    const workspace = page.getByLabel("Workspace id", { exact: true });
+    // One password field, empty to start.
+    const token = page.getByLabel("API key", { exact: true });
     await expect(token).toHaveAttribute("type", "password");
-    await expect(workspace).toHaveAttribute("type", "password");
     await expect(token).toHaveValue("");
     const save = page.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeDisabled();
@@ -494,11 +495,10 @@ test.describe("Duna Admin: video service (staff)", () => {
     const result = page.getByRole("status", { name: "Connection test" });
     await expect(async () => {
       await token.fill(fakeToken);
-      await workspace.fill(fakeWorkspace);
       await page.getByRole("button", { name: "Test connection" }).click();
       await expect(result).toContainText("Not refused", { timeout: 4000 });
     }).toPass({ timeout: 30_000 });
-    await expect(result).toContainText("the values pasted here");
+    await expect(result).toContainText("the key pasted here");
     await expect(result).toContainText(
       "The first real generation is the final proof.",
     );
@@ -510,9 +510,9 @@ test.describe("Duna Admin: video service (staff)", () => {
       .fill("Connecting the video service from the browser test.");
     await save.click();
     const question = page.getByRole("alertdialog", {
-      name: "Connect the video service with these values?",
+      name: "Connect the video service with this API key?",
     });
-    await expect(question).toContainText("Changes: token, workspace id.");
+    await expect(question).toContainText("Changes: API key.");
     await expect(question).not.toContainText(fakeToken);
     await question.getByRole("button", { name: "Not yet" }).click();
     await expect(question).toBeHidden();
@@ -521,48 +521,43 @@ test.describe("Duna Admin: video service (staff)", () => {
     await expect(token).toHaveValue(fakeToken);
     await save.click();
     await question.getByRole("button", { name: "Save and connect" }).click();
-    await expect(page.getByText("Video service connected")).toBeVisible();
+    await expect(page.getByText("API key saved")).toBeVisible();
 
     // Connected, from here, with only the endings shown; the fields are empty.
     await expect(facts).toContainText("Connected");
     await expect(facts).toContainText("Saved here");
     await expect(facts).toContainText("Ending in 7c1d");
-    await expect(facts).toContainText("Ending in 42aa");
     await expect(token).toHaveValue("");
-    await expect(workspace).toHaveValue("");
     await expect(
-      page.getByRole("heading", { name: "Replace the saved values" }),
+      page.getByRole("heading", { name: "Replace API key" }),
     ).toBeVisible();
-    // The save tried the saved values once.
-    await expect(result).toContainText("the values saved here");
+    // The save tried the saved key once.
+    await expect(result).toContainText("the key saved here");
     await expect(facts).not.toContainText("Not checked yet");
 
     // Nothing the server sends holds a saved value, on the page or reloaded.
     const html = async () => (await page.content()).replaceAll("&amp;", "&");
     expect(await html()).not.toContain(fakeToken);
-    expect(await html()).not.toContain(fakeWorkspace);
     await page.reload();
     await expect(facts).toContainText("Ending in 7c1d");
     expect(await html()).not.toContain(fakeToken);
-    expect(await html()).not.toContain(fakeWorkspace);
     const served = await page.request.get(`${hq}/admin/video-service`);
     const body = await served.text();
     expect(body).not.toContain(fakeToken);
-    expect(body).not.toContain(fakeWorkspace);
     expect(body).toContain("7c1d");
     await expect(token).toHaveValue("");
 
-    // Test the saved values.
+    // Test the saved key.
     await expect(async () => {
       await page.getByRole("button", { name: "Test connection" }).click();
-      await expect(result).toContainText("the values saved here", {
+      await expect(result).toContainText("the key saved here", {
         timeout: 4000,
       });
     }).toPass({ timeout: 30_000 });
 
     // Disconnect asks first and says what happens next.
     const asked = await disconnect();
-    await expect(asked).toContainText("No server settings exist");
+    await expect(asked).toContainText("No server setting exists");
     await asked.getByRole("button", { name: "Not yet" }).click();
     await expect(asked).toBeHidden();
     await expect(facts).toContainText("Saved here");
@@ -640,7 +635,7 @@ test.describe("Duna Admin refuses people who are not staff", () => {
           "youtube-nocookie.com",
           "cloudflarestream.com",
           "Source in use",
-          "Paste to connect",
+          "Connect API key",
         ]) {
           expect(html, `${path} leaks ${secret}`).not.toContain(secret);
         }

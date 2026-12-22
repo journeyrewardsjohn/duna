@@ -75,9 +75,6 @@ importers:
       '@duna/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@higgsfield/client':
-        specifier: 0.2.1
-        version: 0.2.1
       '@livekit/protocol':
         specifier: 1.50.4
         version: 1.50.4
@@ -2239,10 +2236,6 @@ packages:
 
   '@hapi/topo@5.1.0':
     resolution: {integrity: sha512-foQZKJig7Ob0BMAYBfcJk8d77QtOe7Wo4ox7ff1lQYoNNAb6jwcY1ncdoy2e9wQZzvNy7ODZCYJkK8kzmcAnAg==}
-
-  '@higgsfield/client@0.2.1':
-    resolution: {integrity: sha512-xRIlOF0jQwRQ1jIj93okju1PnG/ngx7yeJsmpPq2SSattWUMsL1TjkEZJlVfrrkUeDfP5g8TY/wJ/+TLRNwqFw==}
-    engines: {node: '>=14.0.0'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -11176,14 +11169,6 @@ snapshots:
   '@hapi/topo@5.1.0':
     dependencies:
       '@hapi/hoek': 9.3.0
-
-  '@higgsfield/client@0.2.1':
-    dependencies:
-      axios: 1.18.0
-      form-data: 4.0.6
-    transitivePeerDependencies:
-      - debug
-      - supports-color
 
   '@humanfs/core@0.19.2':
     dependencies:

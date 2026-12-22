@@ -72,7 +72,7 @@ export function createHiggsfieldCardBackgroundProvider(): CardBackgroundProvider
     key: "higgsfield",
 
     async generateLoopingBackground(request) {
-      const referenceIds = await withProviderCall(
+      const referenceUrls = await withProviderCall(
         "imageGeneration",
         "cardBackground.references",
         () =>
@@ -85,9 +85,8 @@ export function createHiggsfieldCardBackgroundProvider(): CardBackgroundProvider
         "cardBackground.frame",
         () =>
           createHiggsfieldImage({
-            jobType: "nano_banana_pro",
             prompt: request.composed.prompt,
-            imageReferenceIds: referenceIds,
+            referenceUrls,
             aspectRatio: "16:9",
             resolution: "1k",
             idempotencyKey: `${request.idempotencyKey}-frame`,
@@ -123,20 +122,19 @@ export function createHiggsfieldCardBackgroundProvider(): CardBackgroundProvider
           video = await withProviderCall(
             "imageGeneration",
             "cardBackground.loop",
-            async () => {
-              const frameId = await uploadHiggsfieldReference(frameUrl);
-              return createHiggsfieldVideo({
-                // A name, not a secret; malformed or unset falls back.
-                jobType: await videoServiceModel(),
+            async () =>
+              // The finished frame is already on the service's public
+              // storage, so it is both ends of the loop as it is.
+              createHiggsfieldVideo({
+                // A name, not a secret; unknown or unset falls back.
+                model: await videoServiceModel(),
                 prompt: String(ref.prompt),
-                startImageId: frameId,
-                endImageId: frameId,
-                aspectRatio: "16:9",
+                startImageUrl: frameUrl,
+                endImageUrl: frameUrl,
                 durationSeconds: brandLimits.loopSeconds,
                 resolution: "720p",
                 idempotencyKey: `${String(ref.idempotencyKey)}-loop`,
-              });
-            },
+              }),
           );
         } catch (error) {
           if (error instanceof HiggsfieldError)
@@ -188,9 +186,8 @@ export function createHiggsfieldLogoImprover(): LogoImprover {
       withProviderCall("imageGeneration", "logo.improve", async () => {
         const reference = await uploadHiggsfieldReference(sourceUrl);
         const job = await createHiggsfieldImage({
-          jobType: "nano_banana_pro",
           prompt: LOGO_IMPROVE_DIRECTION,
-          imageReferenceIds: [reference],
+          referenceUrls: [reference],
           aspectRatio: "1:1",
           resolution: "2k",
         });

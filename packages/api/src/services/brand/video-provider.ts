@@ -144,8 +144,8 @@ export function createFakeCardBackgroundProvider(
 
 /**
  * Is the video service set up here? What a Super Admin saved in Duna Admin
- * (Video service), else the server settings `HIGGSFIELD_API_TOKEN` and
- * `HIGGSFIELD_WORKSPACE_ID`; resolved in one place
+ * (Video service), else the server setting `HF_API_KEY`; resolved in one
+ * place
  * (../platform-secrets/video-service.ts). Never returns a value.
  */
 export function isCardBackgroundServiceConfigured(): Promise<boolean> {

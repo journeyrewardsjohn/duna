@@ -167,22 +167,21 @@ be mixed in source.
 
 ## AI, research, Sand data, and media generation
 
-| Name                                   | Class                  | Purpose                                                                                                       |
-| -------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `AI_GATEWAY_API_KEY`                   | Server secret          | Vercel AI Gateway credential outside workload identity                                                        |
-| `VERCEL_OIDC_TOKEN`                    | Provider/system secret | Short-lived Vercel workload identity used by Gateway-capable code                                             |
-| `OPENAI_API_KEY`                       | Server secret          | OpenAI Agents/LiveKit paths that are explicitly direct-provider                                               |
-| `DUNA_AI_MODEL`                        | Server config          | Duna messaging/support agent model                                                                            |
-| `DUNA_SAFETY_MODEL`                    | Server config          | Youth/safety screening model                                                                                  |
-| `DUNA_COPILOT_MODEL`                   | Server config          | Duna CoPilot model: `openai/gpt-5.6-sol` or `moonshotai/kimi-k3` through AI Gateway                           |
-| `OPENAI_ZERO_DATA_RETENTION_CONFIRMED` | Server config          | Fail-closed environment attestation for minor-content provider use                                            |
-| `FIRECRAWL_API_KEY`                    | Server secret          | Firecrawl access for rendered/source research                                                                 |
-| `SAND_SCRAPER_ENGINE`                  | Server config          | Explicit native/scraper selection                                                                             |
-| `DUNA_MEDIA_CONCURRENCY`               | Tool config            | Bounded media-generation script concurrency                                                                   |
-| `HF_CREDENTIALS`                       | Server/tool secret     | Higgsfield product-media generation credentials                                                               |
-| `HIGGSFIELD_BIN`                       | Tool config            | Optional local Higgsfield CLI path override                                                                   |
-| `HIGGSFIELD_CARD_VIDEO_MODEL`          | HQ server              | Optional video model name for club card backgrounds (default `seedance1_5`); see `docs/product/club-brand.md` |
-| `SERP_API_KEY`                         | Server secret          | Instagram profile lookup on Duna Rating onboarding; without it the handle still saves, with no photo          |
+| Name                                   | Class                  | Purpose                                                                                                                            |
+| -------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `AI_GATEWAY_API_KEY`                   | Server secret          | Vercel AI Gateway credential outside workload identity                                                                             |
+| `VERCEL_OIDC_TOKEN`                    | Provider/system secret | Short-lived Vercel workload identity used by Gateway-capable code                                                                  |
+| `OPENAI_API_KEY`                       | Server secret          | OpenAI Agents/LiveKit paths that are explicitly direct-provider                                                                    |
+| `DUNA_AI_MODEL`                        | Server config          | Duna messaging/support agent model                                                                                                 |
+| `DUNA_SAFETY_MODEL`                    | Server config          | Youth/safety screening model                                                                                                       |
+| `DUNA_COPILOT_MODEL`                   | Server config          | Duna CoPilot model: `openai/gpt-5.6-sol` or `moonshotai/kimi-k3` through AI Gateway                                                |
+| `OPENAI_ZERO_DATA_RETENTION_CONFIRMED` | Server config          | Fail-closed environment attestation for minor-content provider use                                                                 |
+| `FIRECRAWL_API_KEY`                    | Server secret          | Firecrawl access for rendered/source research                                                                                      |
+| `SAND_SCRAPER_ENGINE`                  | Server config          | Explicit native/scraper selection                                                                                                  |
+| `DUNA_MEDIA_CONCURRENCY`               | Tool config            | Bounded media-generation script concurrency                                                                                        |
+| `HIGGSFIELD_BIN`                       | Tool config            | Optional local Higgsfield CLI path override                                                                                        |
+| `HIGGSFIELD_CARD_VIDEO_MODEL`          | HQ server              | Optional video model for club card backgrounds (default `bytedance/seedance-2.0/image-to-video`); see `docs/product/club-brand.md` |
+| `SERP_API_KEY`                         | Server secret          | Instagram profile lookup on Duna Rating onboarding; without it the handle still saves, with no photo                               |
 
 Gateway model selectors (server config, provider-qualified values):
 
@@ -263,8 +262,9 @@ retention period, because it deletes recordings.
 | `PLATFORM_SECRETS_KEY_ID`   | Server config | Optional label of that key, stored with each sealed value (default `k1`)                                                      |
 | `PLATFORM_SECRETS_OLD_KEYS` | Server secret | Optional `id:base64,id:base64`: earlier keys that still open old values during a rotation                                     |
 
-`HIGGSFIELD_API_TOKEN` and `HIGGSFIELD_WORKSPACE_ID` are the fallback when
-nothing is saved on that page.
+`HF_API_KEY` (the Higgsfield API key as copied, `key-id:secret`) is the
+fallback when nothing is saved on that page. Optional: `HF_API_BASE_URL`
+(default `https://api.higgsfield.ai`). Higgsfield has no workspace id.
 
 ## Health encryption
 

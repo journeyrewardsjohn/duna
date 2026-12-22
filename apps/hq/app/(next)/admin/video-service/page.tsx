@@ -8,8 +8,8 @@ export const metadata = { title: "Video service" };
 
 /**
  * The video generation service's connection (VAULT). A Super Admin pastes
- * the service's token and workspace id here; they are sealed in Duna
- * Database and no server setting or redeploy is needed.
+ * the service's API key here; it is sealed in Duna Database and no server
+ * setting or redeploy is needed.
  *
  * Decided on the server before anything is read, and again by the API on
  * every call: a Super Admin gets the page; a platform admin who is not one
@@ -21,7 +21,7 @@ export default async function VideoServicePage() {
   if (gate) return gate;
   const header = (
     <PageHeader
-      description="The service that makes membership card backgrounds, improved logos and player media. Connect it by pasting its token and workspace id."
+      description="The service that makes membership card backgrounds, improved logos and player media. Connect it by pasting the API key copied from open.higgsfield.ai."
       title="Video service"
     />
   );

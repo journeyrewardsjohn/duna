@@ -57,12 +57,12 @@ const staff = "13000000-0000-4000-8000-0000000000b1";
 const now = new Date("2026-12-01T18:00:00.000Z");
 const reason = "Moving the video service off the server settings.";
 
-const FAKE_TOKEN = "fake-token-NOT-REAL-aaaaaaaaaaaaaaaa-9f3c";
-const FAKE_WORKSPACE = "fake-workspace-NOT-REAL-7b21";
-const FAKE_TOKEN_2 = "fake-token-NOT-REAL-bbbbbbbbbbbbbbbb-51de";
-const ENV_TOKEN = "fake-server-setting-token-NOT-REAL-0001";
-const ENV_WORKSPACE = "fake-server-setting-workspace-0001";
-const fakes = [FAKE_TOKEN, FAKE_WORKSPACE, FAKE_TOKEN_2];
+const FAKE_TOKEN = "fake-key-id-NOT-REAL:fake-secret-aaaaaaaa-9f3c";
+const FAKE_TOKEN_2 = "fake-key-id-NOT-REAL:fake-secret-bbbbbbbb-51de";
+const ENV_TOKEN = "fake-server-setting-key-NOT-REAL:0001";
+const fakes = [FAKE_TOKEN, FAKE_TOKEN_2];
+const MODEL = "kling-video/o3/first-last-frame";
+const MODEL_2 = "bytedance/seedance-2.5/image-to-video";
 
 const key = () => randomBytes(32).toString("base64");
 const KEY_1 = key();
@@ -81,7 +81,7 @@ const connect = () =>
     integration: "videoService",
     values: {
       "videoService.apiToken": FAKE_TOKEN,
-      "videoService.workspaceId": FAKE_WORKSPACE,
+      "videoService.model": MODEL,
     },
     reason,
   });
@@ -120,8 +120,8 @@ beforeEach(async () => {
   vi.stubEnv("PLATFORM_SECRETS_KEY", KEY_1);
   vi.stubEnv("PLATFORM_SECRETS_KEY_ID", "");
   vi.stubEnv("PLATFORM_SECRETS_OLD_KEYS", "");
-  vi.stubEnv("HIGGSFIELD_API_TOKEN", "");
-  vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "");
+  vi.stubEnv("HF_API_KEY", "");
+  vi.stubEnv("HF_API_BASE_URL", "");
   vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", "");
   resetObservability();
   lines = [];
@@ -141,13 +141,13 @@ afterAll(async () => {
 describe("the platform secrets store on the database", () => {
   it("saves sealed values that read back, and stores no plaintext anywhere", async () => {
     expect(await connect()).toEqual({
-      changed: ["videoService.apiToken", "videoService.workspaceId"],
+      changed: ["videoService.apiToken", "videoService.model"],
     });
     expect(await readPlatformIntegration("videoService")).toEqual({
       state: "saved",
       values: {
         "videoService.apiToken": FAKE_TOKEN,
-        "videoService.workspaceId": FAKE_WORKSPACE,
+        "videoService.model": MODEL,
       },
     });
     const rows = await pg.query<{
@@ -161,14 +161,14 @@ describe("the platform secrets store on the database", () => {
     expect(rows.rows).toHaveLength(2);
     expect(rows.rows.map((row) => row.name)).toEqual([
       "videoService.apiToken",
-      "videoService.workspaceId",
+      "videoService.model",
     ]);
     expect(rows.rows.every((row) => row.key_id === "k1")).toBe(true);
     expect(rows.rows.every((row) => row.version === 1)).toBe(true);
     expect(rows.rows.every((row) => row.set_by_person_id === staff)).toBe(true);
     expect(rows.rows[0]!.nonce).not.toBe(rows.rows[1]!.nonce);
-    // Only the last four characters are kept in the clear.
-    expect(rows.rows.map((row) => row.hint)).toEqual(["9f3c", "7b21"]);
+    // Only the key's last four characters are kept in the clear.
+    expect(rows.rows.map((row) => row.hint)).toEqual(["9f3c", null]);
     expectNoFake(await everythingStored());
   });
 
@@ -195,7 +195,7 @@ describe("the platform secrets store on the database", () => {
       },
       {
         action: "platform_secret.saved",
-        entity: "videoService.workspaceId",
+        entity: "videoService.model",
         actor: staff,
         reason,
         before: null,
@@ -216,18 +216,17 @@ describe("the platform secrets store on the database", () => {
         integration: "videoService",
         values: {
           "videoService.apiToken": FAKE_TOKEN_2,
-          "videoService.model": "seedance_2_0",
+          "videoService.model": MODEL_2,
         },
         reason,
       }),
     ).toEqual({ changed: ["videoService.apiToken", "videoService.model"] });
     expect(await resolveVideoServiceSettings()).toMatchObject({
-      token: FAKE_TOKEN_2,
-      workspaceId: FAKE_WORKSPACE,
-      model: "seedance_2_0",
+      apiKey: FAKE_TOKEN_2,
+      model: MODEL_2,
       source: "saved",
     });
-    expect(await videoServiceModel()).toBe("seedance_2_0");
+    expect(await videoServiceModel()).toBe(MODEL_2);
     expect(
       await savePlatformSecrets(writer(), {
         integration: "videoService",
@@ -235,7 +234,9 @@ describe("the platform secrets store on the database", () => {
         reason,
       }),
     ).toEqual({ changed: ["videoService.model"] });
-    expect(await videoServiceModel()).toBe("seedance1_5");
+    expect(await videoServiceModel()).toBe(
+      "bytedance/seedance-2.0/image-to-video",
+    );
     const actions = await pg.query<{ action: string; entity_id: string }>(
       `select action, entity_id from audit_log where entity_type = 'platform_secret' order by created_at, action, entity_id`,
     );
@@ -244,9 +245,9 @@ describe("the platform secrets store on the database", () => {
     ).toEqual(
       [
         "platform_secret.saved videoService.apiToken",
-        "platform_secret.saved videoService.workspaceId",
-        "platform_secret.replaced videoService.apiToken",
         "platform_secret.saved videoService.model",
+        "platform_secret.replaced videoService.apiToken",
+        "platform_secret.replaced videoService.model",
         "platform_secret.removed videoService.model",
       ].sort(),
     );
@@ -257,21 +258,18 @@ describe("the platform secrets store on the database", () => {
     expectNoFake(await everythingStored());
   });
 
-  it("refuses a half connection, an unknown shape and a missing key, without echoing a value", async () => {
+  it("refuses a model without a key, an unknown shape and a missing sealing key, without echoing a value", async () => {
     await expect(
       savePlatformSecrets(writer(), {
         integration: "videoService",
-        values: { "videoService.apiToken": FAKE_TOKEN },
+        values: { "videoService.model": MODEL },
         reason,
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     const spaced = "fake token NOT REAL with spaces 0000";
     const refusal = await savePlatformSecrets(writer(), {
       integration: "videoService",
-      values: {
-        "videoService.apiToken": spaced,
-        "videoService.workspaceId": FAKE_WORKSPACE,
-      },
+      values: { "videoService.apiToken": spaced },
       reason,
     }).catch((error: Error) => error);
     expect(refusal).toMatchObject({ code: "BAD_REQUEST" });
@@ -322,16 +320,14 @@ describe("resolution order for the video service", () => {
     });
   });
 
-  it("uses the server settings when nothing is saved, even without a key", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", ENV_TOKEN);
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", ENV_WORKSPACE);
-    vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", "seedance_9");
+  it("uses the server setting when nothing is saved, even without a sealing key", async () => {
+    vi.stubEnv("HF_API_KEY", ENV_TOKEN);
+    vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", MODEL_2);
     vi.stubEnv("PLATFORM_SECRETS_KEY", "");
     expect(await resolveVideoServiceSettings()).toEqual({
-      apiUrl: "https://fnf-api-gw.higgsfield.ai/fnf",
-      token: ENV_TOKEN,
-      workspaceId: ENV_WORKSPACE,
-      model: "seedance_9",
+      apiUrl: "https://api.higgsfield.ai",
+      apiKey: ENV_TOKEN,
+      model: MODEL_2,
       source: "server-setting",
     });
     expect(await isHiggsfieldConfigured()).toBe(true);
@@ -348,13 +344,11 @@ describe("resolution order for the video service", () => {
     expect(JSON.stringify(detail)).not.toContain(ENV_TOKEN.slice(-4));
   });
 
-  it("prefers what was saved, and falls back to the server settings on disconnect", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", ENV_TOKEN);
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", ENV_WORKSPACE);
+  it("prefers what was saved, and falls back to the server setting on disconnect", async () => {
+    vi.stubEnv("HF_API_KEY", ENV_TOKEN);
     await connect();
     expect(await resolveVideoServiceSettings()).toMatchObject({
-      token: FAKE_TOKEN,
-      workspaceId: FAKE_WORKSPACE,
+      apiKey: FAKE_TOKEN,
       source: "saved",
     });
     const detail = await describeVideoService();
@@ -366,7 +360,7 @@ describe("resolution order for the video service", () => {
       changedAt: now.toISOString(),
       lastVerifiedAt: null,
       apiToken: { saved: true, endingIn: "9f3c" },
-      workspaceId: { saved: true, endingIn: "7b21" },
+      savedModel: MODEL,
     });
     expectNoFake(JSON.stringify(detail));
 
@@ -378,12 +372,12 @@ describe("resolution order for the video service", () => {
     ).toEqual({
       removed: expect.arrayContaining([
         "videoService.apiToken",
-        "videoService.workspaceId",
+        "videoService.model",
       ]),
     });
     expect((await pg.query(`select 1 from platform_secrets`)).rows).toEqual([]);
     expect(await resolveVideoServiceSettings()).toMatchObject({
-      token: ENV_TOKEN,
+      apiKey: ENV_TOKEN,
       source: "server-setting",
     });
     const removals = await pg.query<{ entity_id: string; reason: string }>(
@@ -391,7 +385,7 @@ describe("resolution order for the video service", () => {
     );
     expect(removals.rows).toEqual([
       { entity_id: "videoService.apiToken", reason },
-      { entity_id: "videoService.workspaceId", reason },
+      { entity_id: "videoService.model", reason },
     ]);
     // Disconnecting again changes and logs nothing.
     expect(
@@ -401,13 +395,12 @@ describe("resolution order for the video service", () => {
       }),
     ).toEqual({ removed: [] });
     // Without server settings, disconnecting means not connected.
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", "");
+    vi.stubEnv("HF_API_KEY", "");
     expect(await resolveVideoServiceSettings()).toBeUndefined();
   });
 
-  it("fails closed: unreadable saved values are not replaced by the server settings", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", ENV_TOKEN);
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", ENV_WORKSPACE);
+  it("fails closed: unreadable saved values are not replaced by the server setting", async () => {
+    vi.stubEnv("HF_API_KEY", ENV_TOKEN);
     await connect();
 
     // The wrong key.
@@ -444,7 +437,7 @@ describe("resolution order for the video service", () => {
       source: "saved",
     });
     await pg.exec(
-      `update platform_secrets set ciphertext = (select ciphertext from platform_secrets where name = 'videoService.workspaceId') where name = 'videoService.apiToken'`,
+      `update platform_secrets set ciphertext = (select ciphertext from platform_secrets where name = 'videoService.model') where name = 'videoService.apiToken'`,
     );
     clearPlatformSecretCache();
     expect(await readPlatformIntegration("videoService")).toEqual({
@@ -453,7 +446,7 @@ describe("resolution order for the video service", () => {
     });
     expect(await resolveVideoServiceSettings()).toBeUndefined();
 
-    // One of the two required rows gone.
+    // The required key row gone (the optional model row stays).
     await pg.exec(
       `delete from platform_secrets where name = 'videoService.apiToken'`,
     );
@@ -466,8 +459,7 @@ describe("resolution order for the video service", () => {
   });
 
   it("fails closed when the database does not answer", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", ENV_TOKEN);
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", ENV_WORKSPACE);
+    vi.stubEnv("HF_API_KEY", ENV_TOKEN);
     const real = state.db;
     state.db = {
       select: () => {
@@ -492,14 +484,14 @@ describe("resolution order for the video service", () => {
     vi.stubEnv("PLATFORM_SECRETS_OLD_KEYS", `k1:${KEY_1}`);
     clearPlatformSecretCache();
     expect(await resolveVideoServiceSettings()).toMatchObject({
-      token: FAKE_TOKEN,
+      apiKey: FAKE_TOKEN,
       source: "saved",
     });
     await savePlatformSecrets(writer(), {
       integration: "videoService",
       values: {
         "videoService.apiToken": FAKE_TOKEN_2,
-        "videoService.workspaceId": "fake-workspace-NOT-REAL-0002",
+        "videoService.model": MODEL_2,
       },
       reason,
     });
@@ -510,7 +502,7 @@ describe("resolution order for the video service", () => {
     vi.stubEnv("PLATFORM_SECRETS_OLD_KEYS", "");
     clearPlatformSecretCache();
     expect(await resolveVideoServiceSettings()).toMatchObject({
-      token: FAKE_TOKEN_2,
+      apiKey: FAKE_TOKEN_2,
       source: "saved",
     });
   });
@@ -570,16 +562,15 @@ describe("testing the connection (the fake at the seam, no network)", () => {
     };
     expect(
       await testVideoServiceConnection({
-        pasted: { apiToken: FAKE_TOKEN, workspaceId: FAKE_WORKSPACE },
+        pasted: { apiToken: `Key ${FAKE_TOKEN}` },
         checker,
         now,
       }),
     ).toEqual({ outcome: "accepted", tested: "pasted" });
     expect(seen).toEqual([
       {
-        apiUrl: "https://fnf-api-gw.higgsfield.ai/fnf",
-        token: FAKE_TOKEN,
-        workspaceId: FAKE_WORKSPACE,
+        apiUrl: "https://api.higgsfield.ai",
+        apiKey: FAKE_TOKEN,
       },
     ]);
     expect((await pg.query(`select 1 from platform_secrets`)).rows).toEqual([]);
@@ -606,8 +597,8 @@ describe("testing the connection (the fake at the seam, no network)", () => {
     const later = new Date("2026-12-01T19:30:00.000Z");
     expect(
       await testVideoServiceConnection({
-        checker: async ({ token }) =>
-          token === FAKE_TOKEN ? "accepted" : "rejected",
+        checker: async ({ apiKey }) =>
+          apiKey === FAKE_TOKEN ? "accepted" : "rejected",
         now: later,
       }),
     ).toEqual({ outcome: "accepted", tested: "saved" });
@@ -631,7 +622,7 @@ describe("testing the connection (the fake at the seam, no network)", () => {
     });
     expect(
       await testVideoServiceConnection({
-        pasted: { apiToken: FAKE_TOKEN },
+        pasted: { apiToken: "   " },
         checker,
         now,
       }),
