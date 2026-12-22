@@ -28,6 +28,13 @@ export function watchEventToScoreEvent(
   return null;
 }
 
+/** First names for the Watch's serve tracker, in the order they were added. */
+function firstNames(people: readonly { readonly name: string }[]) {
+  return people
+    .map((person) => person.name.trim().split(/\s+/)[0] ?? "")
+    .filter(Boolean);
+}
+
 /** The context the Watch shows for this match. Pure. */
 export function watchContextFor(
   match: LiveMatch,
@@ -41,6 +48,8 @@ export function watchContextFor(
     ...(matchId ? { matchId } : {}),
     teamA: view.names.home,
     teamB: view.names.away,
+    playersA: firstNames(match.teams.A.people),
+    playersB: firstNames(match.teams.B.people),
     status: match.endedAt ? ("ended" as const) : ("recording" as const),
     recordingStartedAt: match.createdAt,
     score: {

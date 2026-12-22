@@ -7,33 +7,84 @@ struct WatchSetScore: Codable, Hashable {
   var b: Int = 0
 }
 
+/// Who is serving: a side ("A" or "B") and which of its two players (0, 1).
+struct WatchServer: Hashable {
+  var side: String
+  var player: Int
+}
+
+/// Everything one point changes, so undo puts all of it back.
 private struct WatchPointHistory {
   let eventID: String
   let winner: String
   let before: [WatchSetScore]
-  let beforeServing: String?
+  let beforeServer: WatchServer?
+  let beforeLastServer: [String: Int]
+  let beforeAwaitingServer: Bool
 }
 
+/// A short message that slides in over the face and fades away.
+struct WatchToast: Equatable, Identifiable {
+  enum Kind: Equatable {
+    case point(side: String)
+    case undo
+    case highlight
+    case synced
+    case info
+    case failure
+  }
+
+  let id = UUID()
+  let kind: Kind
+  let title: String
+  let detail: String?
+}
+
+/// The Watch scorer (watchOS 10). It keeps the score, the serve and the serve
+/// order on the wrist, and keeps the iPhone in step without being asked:
+/// while Duna Vision films, every swipe goes to the phone as an event with
+/// its own id (queued while out of range, sent once, applied once); without
+/// a film, the latest score rides in the Watch's application context, which
+/// watchOS delivers on its own as soon as the phone is back in range.
+///
+/// The four swipes never change: up = point to A, down = point to B,
+/// left = undo, right = highlight.
 @MainActor
 final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
+  // Match
   @Published var sessionID: String?
   @Published var videoID: String?
   @Published var matchID: String?
   @Published var captureMode = "record"
   @Published var teamA = "Team A"
   @Published var teamB = "Team B"
+  @Published var playersA: [String] = []
+  @Published var playersB: [String] = []
   @Published var sets: [WatchSetScore] = [WatchSetScore()]
-  @Published var serving: String?
+  @Published var server: WatchServer?
+  /// The next point waits for someone to say who serves: at the start of the
+  /// match and after each set.
+  @Published var awaitingServer = true
   @Published var sessionStatus = "setup"
-  @Published var sentNotice: String?
+  @Published var sideChangeDue = false
+  @Published var toast: WatchToast?
+
+  // Sync with the iPhone
+  @Published var phoneReachable = false
+  @Published var pendingCount = 0
+
+  // Film and stream
+  @Published var scoreOverlay = false
+  @Published var officialScoring = false
   @Published var previewImage: UIImage?
   @Published var previewQuality = "Waiting for camera"
   @Published var previewScore = 0
   @Published var previewAcceptable = false
   @Published var previewPartial = false
   @Published var previewCapturedAt: Date?
-  @Published var sideChangeDue = false
-  @Published var lastRallyLabel = "No rally marked yet"
+  @Published var liveFrames = false
+  @Published var lastRallyLabel = "No rally yet"
+  @Published var lastRallyServer: String?
   @Published var lastRallyElapsedSeconds: Int?
   @Published var captureHealthState = "preview"
   @Published var cameraActive = false
@@ -45,6 +96,11 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
   private var latestLocalScoreAt: Date?
   private var lastRallyEventID: String?
   private var pointHistory: [WatchPointHistory] = []
+  /// The player of each side who served last in this set; the other one
+  /// serves the side's next turn (beach: A1, B1, A2, B2).
+  private var lastServer: [String: Int] = [:]
+  /// The side that served first in each set; the other side opens the next.
+  private var openingSide: [Int: String] = [:]
   private var setsToWin = 2
   private var maximumSets = 3
   private var pointTargets = [21, 21, 15]
@@ -54,37 +110,11 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
   private var pendingPayloads: [[String: Any]] = []
   private var pendingDeliveryIDs: Set<String> = []
   private var backgroundQueuedIDs: Set<String> = []
-
-  private var winsA: Int {
-    sets.enumerated().reduce(0) { total, item in
-      total + (isComplete(item.element, at: item.offset) && item.element.a > item.element.b ? 1 : 0)
-    }
-  }
-
-  private var winsB: Int {
-    sets.enumerated().reduce(0) { total, item in
-      total + (isComplete(item.element, at: item.offset) && item.element.b > item.element.a ? 1 : 0)
-    }
-  }
-
-  var currentSetIndex: Int { max(sets.count - 1, 0) }
-  var current: WatchSetScore { sets[currentSetIndex] }
-  var setsWonA: Int { winsA }
-  var setsWonB: Int { winsB }
-  var matchComplete: Bool { winsA >= setsToWin || winsB >= setsToWin }
-  var currentSetComplete: Bool { isComplete(current, at: currentSetIndex) }
-  var canAddSet: Bool {
-    currentSetComplete && !matchComplete && sets.count < maximumSets
-  }
-  var isVisionActive: Bool { sessionID != nil && sessionStatus != "ended" }
-  var captureDeviceBatteryCritical: Bool {
-    captureDeviceBatteryPercent >= 0 &&
-      captureDeviceBatteryPercent <= 3 &&
-      !captureDeviceCharging
-  }
-  var favoriteCount: Int { favoriteEventIDs.count }
-
-  private var favoriteEventIDs: [String] = []
+  private var draftID = UUID().uuidString
+  private var draftRevision = 0
+  private var draftSentRevision = 0
+  private var draftAckedRevision = 0
+  private var highlightCount = 0
 
   override init() {
     super.init()
@@ -94,41 +124,156 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
     session.activate()
   }
 
+  // MARK: - Derived state
+
+  private func wins(_ side: String) -> Int {
+    sets.enumerated().reduce(0) { total, item in
+      guard isComplete(item.element, at: item.offset) else { return total }
+      let won = side == "A" ? item.element.a > item.element.b : item.element.b > item.element.a
+      return total + (won ? 1 : 0)
+    }
+  }
+
+  var currentSetIndex: Int { max(sets.count - 1, 0) }
+  var current: WatchSetScore { sets[currentSetIndex] }
+  var setsWonA: Int { wins("A") }
+  var setsWonB: Int { wins("B") }
+  var matchComplete: Bool { setsWonA >= setsToWin || setsWonB >= setsToWin }
+  var currentSetComplete: Bool { isComplete(current, at: currentSetIndex) }
+  /// A set has just been won and the match goes on: the Watch shows the
+  /// set result and asks who serves the next set.
+  var betweenSets: Bool { currentSetComplete && !matchComplete }
+  var isVisionActive: Bool { sessionID != nil && sessionStatus != "ended" }
+  var isFilming: Bool { isVisionActive && sessionStatus == "recording" }
+  var captureDeviceBatteryCritical: Bool {
+    captureDeviceBatteryPercent >= 0 &&
+      captureDeviceBatteryPercent <= 3 &&
+      !captureDeviceCharging
+  }
+  var captureInterrupted: Bool {
+    isVisionActive &&
+      ["interrupted", "failed", "obscured"].contains(captureHealthState)
+  }
+  var serving: String? { server?.side }
+  /// Which side opens the next set: the side that did not open this one.
+  var nextSetOpeningSide: String {
+    (openingSide[currentSetIndex] ?? "A") == "A" ? "B" : "A"
+  }
+
+  func players(of side: String) -> [String] {
+    let named = side == "A" ? playersA : playersB
+    if named.count >= 2 { return Array(named.prefix(2)) }
+    let team = side == "A" ? teamA : teamB
+    let split = Self.splitTeam(team)
+    if split.count >= 2 { return Array(split.prefix(2)) }
+    let fallback = named.first ?? split.first ?? team
+    return [fallback, "\(side == "A" ? "A" : "B")2"]
+  }
+
+  func name(of server: WatchServer) -> String {
+    let list = players(of: server.side)
+    return list.indices.contains(server.player) ? list[server.player] : server.side
+  }
+
+  func initials(_ name: String) -> String {
+    let parts = name.split(whereSeparator: { $0 == " " || $0 == "-" })
+    let letters = parts.prefix(2).compactMap { $0.first }.map(String.init)
+    let joined = letters.joined()
+    return joined.isEmpty ? "?" : joined.uppercased()
+  }
+
+  /// The serve order for this set, starting with whoever serves now:
+  /// alternating sides, each side alternating its players.
+  var serveOrder: [WatchServer] {
+    guard let server else { return [] }
+    let other = server.side == "A" ? "B" : "A"
+    let otherNext = lastServer[other].map { 1 - $0 } ?? 0
+    return [
+      server,
+      WatchServer(side: other, player: otherNext),
+      WatchServer(side: server.side, player: 1 - server.player),
+      WatchServer(side: other, player: 1 - otherNext),
+    ]
+  }
+
+  /// Who serves after a rally won by `winner`: the same player when the
+  /// serving side wins it; on a side-out, the other player from the one who
+  /// served that side's last turn (the first time, its first player).
+  static func nextServer(
+    after winner: String,
+    current: WatchServer?,
+    lastServer: [String: Int]
+  ) -> WatchServer {
+    if let current, current.side == winner { return current }
+    let player = lastServer[winner].map { 1 - $0 } ?? 0
+    return WatchServer(side: winner, player: player)
+  }
+
+  static func splitTeam(_ team: String) -> [String] {
+    team
+      .components(separatedBy: CharacterSet(charactersIn: "/&"))
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+  }
+
+  // MARK: - Swipes
+
   func addPoint(to side: String) {
     guard
       sessionStatus != "ended",
       side == "A" || side == "B",
-      !matchComplete
+      !matchComplete,
+      !betweenSets
     else { return }
-    if currentSetComplete && canAddSet {
-      sets.append(WatchSetScore())
+    if awaitingServer {
+      // A swipe before anyone picked the server: the side that opens the
+      // set serves with its first player, and Change server can fix it.
+      let opening = nextSetOpeningSideForCurrent
+      chooseServer(WatchServer(side: opening, player: 0), announce: false)
     }
     let before = sets
-    let beforeServing = serving
+    let beforeServer = server
+    let beforeLastServer = lastServer
     if side == "A" {
       sets[currentSetIndex].a += 1
     } else {
       sets[currentSetIndex].b += 1
     }
-    serving = side
+    let rallyServer = server
+    let next = Self.nextServer(after: side, current: server, lastServer: lastServer)
+    let sideOut = next.side != beforeServer?.side
+    server = next
+    lastServer[next.side] = next.player
     let eventID = UUID().uuidString
     pointHistory.append(
       WatchPointHistory(
         eventID: eventID,
         winner: side,
         before: before,
-        beforeServing: beforeServing
+        beforeServer: beforeServer,
+        beforeLastServer: beforeLastServer,
+        beforeAwaitingServer: false
       )
     )
     lastRallyEventID = eventID
     lastRallyElapsedSeconds = elapsedSeconds()
-    lastRallyLabel = side == "A" ? "Point · \(teamA)" : "Point · \(teamB)"
+    lastRallyServer = rallyServer.map { name(of: $0) }
+    lastRallyLabel = "Point · \(side == "A" ? teamA : teamB)"
     sideChangeDue = shouldSwitchSides()
-    sentNotice = side == "A" ? "Point · \(teamA)" : "Point · \(teamB)"
+    if currentSetComplete { awaitingServer = !matchComplete }
+    let serverName = name(of: next)
+    show(
+      .point(side: side),
+      title: "+1 \(side == "A" ? teamA : teamB)",
+      detail: sideOut ? "Side-out · \(serverName) serves" : "\(serverName) serves again"
+    )
+    var payload: [String: Any] = ["nextServer": serverPayload(next)]
+    if let rallyServer { payload["server"] = serverPayload(rallyServer) }
     emitVisionEvent(
       eventID: eventID,
       eventType: "rally-won",
-      winnerSide: side
+      winnerSide: side,
+      eventPayload: payload
     )
     if sideChangeDue {
       emitVisionEvent(
@@ -137,57 +282,109 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
         label: "Side-switch checkpoint"
       )
     }
-    WKInterfaceDevice.current().play(.click)
+    syncDraft()
+    if matchComplete {
+      WKInterfaceDevice.current().play(.success)
+    } else if currentSetComplete {
+      WKInterfaceDevice.current().play(.notification)
+    } else if sideChangeDue {
+      WKInterfaceDevice.current().play(.retry)
+    } else {
+      WKInterfaceDevice.current().play(.click)
+    }
+  }
+
+  /// The side that opens the current set when nobody has picked yet.
+  var nextSetOpeningSideForCurrent: String {
+    guard currentSetIndex > 0 else { return "A" }
+    let previous = openingSide[currentSetIndex - 1] ?? "A"
+    return previous == "A" ? "B" : "A"
   }
 
   func undoLastPoint() {
     guard sessionStatus != "ended", let point = pointHistory.popLast() else {
+      show(.failure, title: "Nothing to undo", detail: nil)
+      WKInterfaceDevice.current().play(.failure)
       return
     }
+    // Undo across a set boundary: drop the empty set that was opened.
     sets = point.before
-    serving = point.beforeServing
+    server = point.beforeServer
+    lastServer = point.beforeLastServer
+    awaitingServer = point.beforeAwaitingServer
+    openingSide = openingSide.filter { $0.key <= currentSetIndex }
     sideChangeDue = shouldSwitchSides()
-    sentNotice = "Last point undone"
+    show(.undo, title: "Point undone", detail: server.map { "\(name(of: $0)) serves" })
     emitVisionEvent(
       eventID: UUID().uuidString,
       eventType: "undo",
       targetEventID: point.eventID
     )
+    syncDraft()
     WKInterfaceDevice.current().play(.directionDown)
   }
 
-  func undoPoint(from side: String) {
-    guard pointHistory.last?.winner == side else { return }
-    undoLastPoint()
-  }
-
-  func favoriteMoment() {
-    guard isVisionActive else {
-      sentNotice = "Start Duna Vision on iPhone"
-      WKInterfaceDevice.current().play(.failure)
-      return
-    }
-    let eventID = UUID().uuidString
-    favoriteEventIDs.append(eventID)
-    sentNotice = "Moment saved"
-    emitVisionEvent(
-      eventID: eventID,
-      eventType: "favorite",
-      label: "Favorite moment"
+  /// Right swipe. While filming it marks the moment in the film as a
+  /// highlight; without a film it is kept with the score.
+  func markHighlight() {
+    highlightCount += 1
+    show(
+      .highlight,
+      title: "Highlight saved",
+      detail: isVisionActive ? "Marked in the film" : "Kept with this match"
     )
+    emitVisionEvent(
+      eventID: UUID().uuidString,
+      eventType: "favorite",
+      label: "Highlight"
+    )
+    syncDraft()
     WKInterfaceDevice.current().play(.success)
   }
 
-  /// Asks the phone for a replay of the last ten seconds. While broadcasting
-  /// live the phone plays it into the stream; while recording it marks the
-  /// moment so it is one tap away when the film is reviewed.
+  // MARK: - Serve
+
+  /// Picks who serves: at the start of the match, at the start of a set
+  /// (which opens it), or as a correction from the Match screen.
+  func chooseServer(_ choice: WatchServer, announce: Bool = true) {
+    guard sessionStatus != "ended", !matchComplete else { return }
+    if betweenSets && sets.count < maximumSets {
+      let endedSet = currentSetIndex + 1
+      sets.append(WatchSetScore())
+      lastServer = [:]
+      sideChangeDue = false
+      emitVisionEvent(
+        eventID: UUID().uuidString,
+        eventType: "set-ended",
+        label: "Set \(endedSet) ended"
+      )
+    }
+    if awaitingServer || current.a + current.b == 0 {
+      openingSide[currentSetIndex] = choice.side
+    }
+    server = choice
+    lastServer[choice.side] = choice.player
+    awaitingServer = false
+    if announce {
+      show(.info, title: "\(name(of: choice)) serves", detail: nil)
+      WKInterfaceDevice.current().play(.start)
+    }
+    syncDraft()
+  }
+
+  // MARK: - Film, stream and camera
+
   func requestReplay() {
     guard isVisionActive else {
-      sentNotice = "Start Duna Vision on iPhone"
+      show(.failure, title: "Start Duna Vision on iPhone", detail: nil)
       WKInterfaceDevice.current().play(.failure)
       return
     }
-    sentNotice = captureMode == "live" ? "Replay sent" : "Marked for replay"
+    show(
+      .info,
+      title: captureMode == "live" ? "Replay sent" : "Marked for replay",
+      detail: "Last 10 seconds"
+    )
     emitVisionEvent(
       eventID: UUID().uuidString,
       eventType: "review-marker",
@@ -198,17 +395,12 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
   }
 
   func flagLastRallyForReview() {
-    guard isVisionActive else {
-      sentNotice = "Start Duna Vision on iPhone"
+    guard isVisionActive, let lastRallyEventID else {
+      show(.failure, title: "Score a rally first", detail: nil)
       WKInterfaceDevice.current().play(.failure)
       return
     }
-    guard let lastRallyEventID else {
-      sentNotice = "Score a rally first"
-      WKInterfaceDevice.current().play(.failure)
-      return
-    }
-    sentNotice = "Rally flagged for review"
+    show(.info, title: "Flagged for coach review", detail: nil)
     emitVisionEvent(
       eventID: UUID().uuidString,
       eventType: "review-marker",
@@ -221,7 +413,7 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
   func confirmSideChange() {
     guard sessionStatus != "ended" else { return }
     sideChangeDue = false
-    sentNotice = "Sides changed"
+    show(.info, title: "Sides switched", detail: nil)
     emitVisionEvent(
       eventID: UUID().uuidString,
       eventType: "side-change",
@@ -230,24 +422,47 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
     WKInterfaceDevice.current().play(.directionUp)
   }
 
-  func addNextSet() {
-    guard sessionStatus != "ended", canAddSet else { return }
-    sets.append(WatchSetScore())
-    WKInterfaceDevice.current().play(.start)
+  /// The score drawn over the film or stream. Off, and locked off, while
+  /// someone else keeps the official live score.
+  func setScoreOverlay(_ on: Bool) {
+    guard !officialScoring || !on else { return }
+    scoreOverlay = on
+    sendEphemeral(["type": "duna.watchPreference", "scoreOverlay": on], queueIfAway: true)
   }
+
+  /// Opens or closes the live camera view; while open the phone streams
+  /// frames several times a second. The view renews this every few seconds.
+  func setLiveCamera(_ open: Bool) {
+    if !open { liveFrames = false }
+    sendEphemeral(["type": "duna.cameraCommand", "livePreview": open], queueIfAway: false)
+  }
+
+  func zoom(_ step: Int) {
+    sendEphemeral(["type": "duna.cameraCommand", "zoomStep": step], queueIfAway: false)
+    WKInterfaceDevice.current().play(.click)
+  }
+
+  // MARK: - Match lifecycle
 
   @discardableResult
   func endCurrentSet() -> Bool {
-    guard sessionStatus != "ended", canAddSet else { return false }
+    guard sessionStatus != "ended", !currentSetComplete, !matchComplete,
+      current.a != current.b, sets.count < maximumSets
+    else { return false }
+    // The scorer ends a set early (a forfeit or a shortened set): the next
+    // set opens and asks who serves.
     let endedSet = currentSetIndex + 1
     sets.append(WatchSetScore())
+    lastServer = [:]
+    awaitingServer = true
     sideChangeDue = false
-    sentNotice = "Set \(endedSet) complete"
+    show(.info, title: "Set \(endedSet) ended", detail: nil)
     emitVisionEvent(
       eventID: UUID().uuidString,
       eventType: "set-ended",
       label: "Set \(endedSet) ended"
     )
+    syncDraft()
     WKInterfaceDevice.current().play(.success)
     return true
   }
@@ -257,46 +472,50 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
       sessionID = nil
       videoID = nil
       matchID = nil
-      teamA = "Team A"
-      teamB = "Team B"
       sessionStatus = "setup"
       captureMode = "record"
       recordingStartedAt = nil
     }
     sets = [WatchSetScore()]
-    serving = nil
-    sentNotice = nil
+    server = nil
+    awaitingServer = true
+    lastServer = [:]
+    openingSide = [:]
     pointHistory = []
-    favoriteEventIDs = []
+    highlightCount = 0
     sideChangeDue = false
     lastRallyEventID = nil
     lastRallyElapsedSeconds = nil
-    lastRallyLabel = "No rally marked yet"
+    lastRallyServer = nil
+    lastRallyLabel = "No rally yet"
     latestLocalScoreAt = nil
+    draftID = UUID().uuidString
+    draftRevision = 0
+    draftSentRevision = 0
+    draftAckedRevision = 0
+    updatePendingCount()
   }
+
+  var canUndo: Bool { !pointHistory.isEmpty }
 
   func elapsedSeconds(at date: Date = Date()) -> Int {
     elapsedMilliseconds(at: date) / 1_000
   }
 
-  func sendForReview() {
-    guard matchComplete || currentSetComplete else { return }
-    let formatter = ISO8601DateFormatter()
-    let scorePayload = sets.map { ["a": $0.a, "b": $0.b] }
-    var payload: [String: Any] = [
-      "type": "duna.scoreDraft",
-      "draftId": UUID().uuidString,
-      "source": "apple-watch",
-      "teamA": teamA,
-      "teamB": teamB,
-      "sets": scorePayload,
-      "capturedAt": formatter.string(from: Date()),
-    ]
-    if let matchID {
-      payload["matchId"] = matchID
+  // MARK: - Toasts
+
+  private func show(_ kind: WatchToast.Kind, title: String, detail: String?) {
+    let next = WatchToast(kind: kind, title: title, detail: detail)
+    toast = next
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+      if self?.toast?.id == next.id { self?.toast = nil }
     }
-    send(payload)
-    WKInterfaceDevice.current().play(.success)
+  }
+
+  // MARK: - Sync: film events
+
+  private func serverPayload(_ server: WatchServer) -> [String: Any] {
+    ["side": server.side, "player": server.player, "name": name(of: server)]
   }
 
   private func emitVisionEvent(
@@ -341,14 +560,10 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
   }
 
   private func send(_ payload: [String: Any]) {
-    guard WCSession.isSupported() else {
-      sentNotice = "iPhone connection unavailable"
-      return
-    }
+    guard WCSession.isSupported() else { return }
     let session = WCSession.default
     guard session.activationState == .activated else {
       enqueuePending(payload)
-      sentNotice = "Connecting to iPhone…"
       session.activate()
       return
     }
@@ -358,9 +573,9 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
   private func deliver(_ payload: [String: Any], through session: WCSession) {
     if let deliveryID = payloadIdentifier(payload) {
       pendingDeliveryIDs.insert(deliveryID)
+      updatePendingCount()
     }
     if session.isReachable {
-      sentNotice = "Sending to iPhone…"
       session.sendMessage(payload) { [weak self] receipt in
         Task { @MainActor in
           self?.applyReceipt(receipt)
@@ -399,30 +614,25 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
   ) {
     guard session.activationState == .activated else {
       enqueuePending(payload)
-      sentNotice = "Connecting to iPhone…"
       session.activate()
       return
     }
     if let identifier = payloadIdentifier(payload) {
       guard backgroundQueuedIDs.insert(identifier).inserted else { return }
     }
+    // watchOS keeps this queue across launches and delivers it in order
+    // once the phone is reachable; the phone ignores a repeated event id.
     session.transferUserInfo(payload)
-    sentNotice = "Queued safely for iPhone"
   }
 
   private func enqueuePending(_ payload: [String: Any]) {
-    guard let identifier = payloadIdentifier(payload) else {
-      pendingPayloads.append(payload)
-      return
-    }
-    guard
-      !pendingPayloads.contains(where: {
-        payloadIdentifier($0) == identifier
-      })
-    else {
+    if let identifier = payloadIdentifier(payload),
+      pendingPayloads.contains(where: { payloadIdentifier($0) == identifier })
+    {
       return
     }
     pendingPayloads.append(payload)
+    updatePendingCount()
   }
 
   private func flushPendingPayloads() {
@@ -444,24 +654,98 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
     (payload["eventId"] as? String) ?? (payload["draftId"] as? String)
   }
 
+  // MARK: - Sync: a score kept without a film
+
+  /// Keeps the phone's copy of a score kept on the Watch alone current. The
+  /// application context holds only the latest copy and watchOS delivers it
+  /// on its own once the phone is reachable; while reachable it is also sent
+  /// at once. The phone offers to save it only once the match is finished.
+  private func syncDraft() {
+    guard !isVisionActive, WCSession.isSupported() else { return }
+    guard sets.contains(where: { $0.a + $0.b > 0 }) || highlightCount > 0 else {
+      return
+    }
+    draftRevision += 1
+    let formatter = ISO8601DateFormatter()
+    var payload: [String: Any] = [
+      "type": "duna.scoreDraft",
+      "draftId": draftID,
+      "revision": draftRevision,
+      "source": "apple-watch",
+      "status": matchComplete ? "complete" : "live",
+      "teamA": teamA,
+      "teamB": teamB,
+      "playersA": players(of: "A"),
+      "playersB": players(of: "B"),
+      "sets": sets.filter { $0.a + $0.b > 0 }.map { ["a": $0.a, "b": $0.b] },
+      "highlights": highlightCount,
+      "capturedAt": formatter.string(from: Date()),
+    ]
+    if let matchID { payload["matchId"] = matchID }
+    let session = WCSession.default
+    guard session.activationState == .activated else {
+      session.activate()
+      updatePendingCount()
+      return
+    }
+    try? session.updateApplicationContext(payload)
+    draftSentRevision = draftRevision
+    if session.isReachable {
+      let revision = draftRevision
+      session.sendMessage(payload) { [weak self] receipt in
+        Task { @MainActor in
+          if receipt["accepted"] as? Bool == true {
+            self?.draftAcknowledged(revision)
+          }
+        }
+      } errorHandler: { _ in
+        // The application context still carries it.
+      }
+    }
+    updatePendingCount()
+  }
+
+  private func draftAcknowledged(_ revision: Int) {
+    draftAckedRevision = max(draftAckedRevision, revision)
+    updatePendingCount()
+  }
+
+  private func updatePendingCount() {
+    let draftPending = draftRevision > draftAckedRevision ? 1 : 0
+    let next = pendingDeliveryIDs.count + pendingPayloads.count + draftPending
+    let caughtUp = pendingCount > 0 && next == 0
+    pendingCount = next
+    if caughtUp && toast == nil {
+      show(.synced, title: "Caught up with iPhone", detail: nil)
+    }
+  }
+
   private func applyReceipt(_ receipt: [String: Any]) {
     guard receipt["type"] as? String == "duna.watchReceipt" else { return }
-    let identifier = payloadIdentifier(receipt)
-    if let identifier {
+    if let draftId = receipt["draftId"] as? String {
+      if draftId == draftID, receipt["accepted"] as? Bool == true {
+        draftAcknowledged(draftSentRevision)
+      }
+      return
+    }
+    if let identifier = receipt["eventId"] as? String {
       pendingDeliveryIDs.remove(identifier)
       backgroundQueuedIDs.remove(identifier)
     }
-    if receipt["accepted"] as? Bool == true {
-      sentNotice = "Saved on iPhone"
-    } else {
-      sentNotice =
-        receipt["message"] as? String ?? "iPhone could not save this action"
+    updatePendingCount()
+    if receipt["accepted"] as? Bool != true,
+      let message = receipt["message"] as? String,
+      message != "iPhone already received this action"
+    {
+      show(.failure, title: message, detail: nil)
       WKInterfaceDevice.current().play(.failure)
     }
   }
 
+  // MARK: - Rules
+
   private func shouldSwitchSides() -> Bool {
-    guard !matchComplete else { return false }
+    guard !matchComplete, !currentSetComplete else { return false }
     let interval = value(in: sideSwitchIntervals, at: currentSetIndex) ?? 0
     guard interval > 0 else { return false }
     let total = current.a + current.b
@@ -492,6 +776,8 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
     return precise.date(from: value) ?? ISO8601DateFormatter().date(from: value)
   }
 
+  // MARK: - From the iPhone
+
   private func applyContext(_ applicationContext: [String: Any]) {
     let type = applicationContext["type"] as? String
     guard type == "duna.visionContext" || type == "duna.matchContext" else {
@@ -501,12 +787,16 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
     let isNewSession = incomingSessionID != nil && incomingSessionID != sessionID
     if isNewSession {
       pointHistory = []
-      favoriteEventIDs = []
+      highlightCount = 0
       sets = [WatchSetScore()]
-      serving = nil
+      server = nil
+      awaitingServer = true
+      lastServer = [:]
+      openingSide = [:]
       lastRallyEventID = nil
       lastRallyElapsedSeconds = nil
-      lastRallyLabel = "No rally marked yet"
+      lastRallyServer = nil
+      lastRallyLabel = "No rally yet"
       videoID = nil
       matchID = nil
       latestLocalScoreAt = nil
@@ -524,12 +814,16 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
     matchID = applicationContext["matchId"] as? String ?? matchID
     teamA = applicationContext["teamA"] as? String ?? teamA
     teamB = applicationContext["teamB"] as? String ?? teamB
+    playersA = applicationContext["playersA"] as? [String] ?? playersA
+    playersB = applicationContext["playersB"] as? [String] ?? playersB
+    officialScoring = applicationContext["officialScoring"] as? Bool ?? officialScoring
+    scoreOverlay = (applicationContext["scoreOverlay"] as? Bool ?? scoreOverlay) && !officialScoring
     sessionStatus = applicationContext["status"] as? String ?? sessionStatus
     if sessionStatus == "ended", let endedSessionID = sessionID {
       pendingPayloads.removeAll {
         $0["sessionId"] as? String == endedSessionID
       }
-      sentNotice = "Session ended on iPhone"
+      updatePendingCount()
     }
     captureMode = applicationContext["captureMode"] as? String ?? captureMode
     if let startedAt = applicationContext["recordingStartedAt"] as? String {
@@ -556,8 +850,17 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
         }
         return WatchSetScore(a: a, b: b)
       }
-      if !next.isEmpty { sets = next }
-      serving = score["serving"] as? String ?? serving
+      if !next.isEmpty && next != sets {
+        sets = next
+        // The phone's score wins; its serving side wins too. Keep the
+        // player if the side matches, else that side's next player.
+        if let side = score["serving"] as? String, side == "A" || side == "B" {
+          if server?.side != side {
+            server = Self.nextServer(after: side, current: server, lastServer: lastServer)
+          }
+          awaitingServer = false
+        }
+      }
       latestLocalScoreAt = incomingScoreAt ?? latestLocalScoreAt
     }
     if let format = applicationContext["format"] as? [String: Any] {
@@ -569,10 +872,10 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
         format["sideSwitchIntervals"] as? [Int] ?? sideSwitchIntervals
       hardCaps = format["hardCaps"] as? [Int] ?? hardCaps
     }
-    if let data = applicationContext["previewJPEG"] as? Data {
+    if !liveFrames, let data = applicationContext["previewJPEG"] as? Data {
       previewImage = UIImage(data: data)
     }
-    if let capturedAt = applicationContext["previewCapturedAt"] as? String {
+    if !liveFrames, let capturedAt = applicationContext["previewCapturedAt"] as? String {
       previewCapturedAt = parseDate(capturedAt)
     }
     if let guidance = applicationContext["guidance"] as? [String: Any] {
@@ -613,19 +916,51 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
     }
   }
 
+  /// A one-off command (camera, overlay). Commands that only make sense now
+  /// (zoom, live view) are dropped when the phone is away; a setting is
+  /// queued so it lands when the phone is back.
+  private func sendEphemeral(_ payload: [String: Any], queueIfAway: Bool) {
+    guard WCSession.isSupported() else { return }
+    let session = WCSession.default
+    guard session.activationState == .activated else { return }
+    if session.isReachable {
+      session.sendMessage(payload, replyHandler: nil) { _ in
+        if queueIfAway { session.transferUserInfo(payload) }
+      }
+    } else if queueIfAway {
+      session.transferUserInfo(payload)
+    }
+  }
+
+  private func reachabilityChanged(_ reachable: Bool) {
+    phoneReachable = reachable
+    guard reachable else { return }
+    flushPendingPayloads()
+    if draftRevision > draftAckedRevision {
+      draftRevision -= 1
+      syncDraft()
+    }
+  }
+
+  // MARK: - WCSessionDelegate
+
   nonisolated func session(
     _ session: WCSession,
     activationDidCompleteWith activationState: WCSessionActivationState,
     error: Error?
   ) {
-    guard activationState == .activated, error == nil else {
-      Task { @MainActor [weak self] in
-        self?.sentNotice = "iPhone unavailable · tap again"
-      }
-      return
-    }
+    let reachable = session.isReachable
     Task { @MainActor [weak self] in
+      self?.phoneReachable = reachable
+      guard activationState == .activated, error == nil else { return }
       self?.flushPendingPayloads()
+    }
+  }
+
+  nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+    let reachable = session.isReachable
+    Task { @MainActor [weak self] in
+      self?.reachabilityChanged(reachable)
     }
   }
 
@@ -639,6 +974,16 @@ final class WatchScoringStore: NSObject, ObservableObject, WCSessionDelegate {
       } else {
         self?.applyReceipt(message)
       }
+    }
+  }
+
+  /// A live camera frame from the phone while the camera view is open.
+  nonisolated func session(_ session: WCSession, didReceiveMessageData messageData: Data) {
+    Task { @MainActor [weak self] in
+      guard let self, let image = UIImage(data: messageData) else { return }
+      self.previewImage = image
+      self.previewCapturedAt = Date()
+      self.liveFrames = true
     }
   }
 

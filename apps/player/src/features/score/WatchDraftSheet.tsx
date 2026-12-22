@@ -1,7 +1,9 @@
 /**
  * A score kept on the Apple Watch alone arrives here (M-P4a; replaces the
  * legacy `WatchScoreInbox`, same bridge, same behaviour): review it, which
- * opens "Add a result" filled in, or discard it.
+ * opens "Add a result" filled in, or discard it. The Watch syncs its score
+ * to the phone on every point without being asked; this sheet appears only
+ * once the match is finished (a live draft just keeps the copy current).
  */
 import { ScrollView, StyleSheet, View } from "react-native";
 import { netScoreState } from "@duna/tideline-core";
@@ -10,6 +12,7 @@ import { useEffect, useState } from "react";
 import {
   clearPendingWatchScoreDraft,
   getPendingWatchScoreDraft,
+  isWatchDraftReady,
   subscribeToWatchScoreDraft,
   type WatchScoreDraft,
 } from "../../../watch-scoring";
@@ -33,7 +36,7 @@ export function WatchDraftSheet({
       return undefined;
     }
   }, []);
-  if (!draft) return null;
+  if (!draft || !isWatchDraftReady(draft)) return null;
   const names = { home: draft.teamA, away: draft.teamB };
   const state = netScoreState({
     status: "pending-verification",

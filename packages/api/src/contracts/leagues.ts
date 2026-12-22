@@ -100,7 +100,12 @@ export const leagueSeasonSettingsSchema = z.object({
   subApprovalRequired: z.boolean(),
   tiebreakers: z.array(leagueTiebreakerSchema).max(6),
   playoff: leaguePlayoffSchema.nullable(),
-  registrationClosesAt: dateTime.optional(),
+  /**
+   * When entries stop being taken as places. After it, new teams and players
+   * go on the waitlist, exactly as when the club closes registration by hand.
+   * `null` clears it.
+   */
+  registrationClosesAt: dateTime.nullable().optional(),
 });
 export type LeagueSeasonSettings = z.infer<typeof leagueSeasonSettingsSchema>;
 
@@ -432,9 +437,22 @@ export const leaguePublicSeasonSchema = leagueSeasonSummarySchema.extend({
   ),
   playoffs: z.array(leaguePlayoffDivisionSchema),
   registration: z.object({
+    /** Entries take places now (status open and the deadline not passed). */
     open: z.boolean(),
+    /** Entries go on the waitlist. */
     waitlist: z.boolean(),
+    /** The deadline, while it is still ahead or just passed. */
     closesAt: dateTime.nullable(),
+  }),
+  /** How a night plays: what a player needs to know before joining. */
+  play: z.object({
+    matchMinutes: z.number().int(),
+    roundsPerWeek: z.number().int(),
+    matchFormat: leagueMatchFormatSchema,
+    rosterMin: z.number().int(),
+    rosterMax: z.number().int(),
+    subsAllowed: z.boolean(),
+    subApprovalRequired: z.boolean(),
   }),
 });
 export type LeaguePublicSeason = z.infer<typeof leaguePublicSeasonSchema>;

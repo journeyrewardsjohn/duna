@@ -44,6 +44,7 @@ import {
   seasonDetail,
   seedDemoLeagueSeasons,
   transitionSeason,
+  updateSeason,
   type LeagueContext,
 } from "./index";
 
@@ -365,6 +366,68 @@ describe("a league season, start to finish", () => {
     });
     expect(page.demo).toBe(true);
     expect(JSON.stringify(page)).not.toContain("Player 1");
+  });
+
+  it("takes places until the registration deadline, then waitlists", async () => {
+    const created = await createSeason(hq(), {
+      ...baseSeason,
+      name: "Deadline Doubles",
+      registrationClosesAt: "2027-01-04T23:00:00.000Z",
+    });
+    const divisionId = created.divisionIds[0]!;
+    await transitionSeason(hq(), {
+      seasonId: created.id,
+      action: "open-registration",
+    });
+    const enter = (index: number) =>
+      joinSeason({
+        actor: testActor(players[index]!),
+        seasonId: created.id,
+        divisionId,
+        mode: "team",
+        teamName: `Deadline ${index}`,
+        ...urls,
+        idempotencyKey: `deadline-${index}-key`,
+        requestId: `deadline-${index}`,
+        now: clock,
+      });
+
+    // Before the deadline: a place, and the page counts down to it.
+    const before = await enter(0);
+    expect(before.status).toBe("confirmed");
+    let page = await publicSeason({
+      organizationSlug: "beach-test",
+      seasonSlug: created.slug,
+      now: clock,
+    });
+    expect(page.registration).toMatchObject({
+      open: true,
+      waitlist: false,
+      closesAt: "2027-01-04T23:00:00.000Z",
+    });
+    expect(page.play).toMatchObject({ matchMinutes: 45, subsAllowed: true });
+
+    // After it: the status is unchanged, but new teams wait.
+    clock = new Date("2027-01-04T23:00:00.000Z");
+    const after = await enter(2);
+    expect(after.status).toBe("waitlisted");
+    const detail = await seasonDetail(hq(), created.id);
+    expect(detail.status).toBe("registration-open");
+    page = await publicSeason({
+      organizationSlug: "beach-test",
+      seasonSlug: created.slug,
+      now: clock,
+    });
+    expect(page.registration).toMatchObject({ open: false, waitlist: true });
+
+    // Clearing the deadline reopens places.
+    await updateSeason(hq(), {
+      seasonId: created.id,
+      version: detail.version,
+      settings: { registrationClosesAt: null },
+    });
+    const cleared = await enter(4);
+    expect(cleared.status).toBe("confirmed");
   });
 
   it("refunds paid registrations when a season is cancelled", async () => {

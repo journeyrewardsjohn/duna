@@ -61,8 +61,10 @@ import { usesDemoData } from "../services/data-source";
 import * as service from "../services/leagues";
 import {
   DEMO_LEAGUE_SEASON_ID,
+  DEMO_LEAGUE_ORGANIZATION,
   demoLeagueSeason,
   demoLeagueSeasons,
+  demoPublicSeason,
 } from "../services/leagues/demo-fixture";
 
 const read = organizationProcedure("sessions:read");
@@ -358,7 +360,14 @@ export const leaguesPublicRouter = router({
     .input(leaguePublicSeasonInputSchema)
     .output(leaguePublicSeasonSchema)
     .query(async ({ ctx, input }) => {
-      if (usesDemoData()) throw new TRPCError({ code: "NOT_FOUND" });
+      if (usesDemoData()) {
+        const season =
+          input.organizationSlug === DEMO_LEAGUE_ORGANIZATION.slug
+            ? demoPublicSeason(input.seasonSlug, ctx.now)
+            : null;
+        if (!season) throw new TRPCError({ code: "NOT_FOUND" });
+        return season;
+      }
       return service.publicSeason({ ...input, now: ctx.now });
     }),
 });

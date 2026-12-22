@@ -186,7 +186,11 @@ function settingsColumns(settings: Partial<LeagueSeasonSettings>) {
       : {}),
     ...(settings.playoff !== undefined ? { playoff: settings.playoff } : {}),
     ...(settings.registrationClosesAt !== undefined
-      ? { registrationClosesAt: new Date(settings.registrationClosesAt) }
+      ? {
+          registrationClosesAt: settings.registrationClosesAt
+            ? new Date(settings.registrationClosesAt)
+            : null,
+        }
       : {}),
   };
 }

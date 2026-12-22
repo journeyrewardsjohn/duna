@@ -8,7 +8,7 @@ import {
   generateLeagueSchedule,
   weekdayOf,
 } from "@duna/league-engine";
-import { detailView, summaryView, type SeasonGraph } from "./store";
+import { detailView, publicView, summaryView, type SeasonGraph } from "./store";
 import { localToUtc } from "./shared";
 
 export const DEMO_LEAGUE_SEASON_ID = "7f000000-0000-4000-8000-000000000001";
@@ -181,4 +181,66 @@ export function demoLeagueSeasons(now: Date) {
 
 export function demoLeagueSeason(now: Date) {
   return detailView(demoGraph(now), now);
+}
+
+/** The organisation the demo season's public page belongs to. */
+export const DEMO_LEAGUE_ORGANIZATION = {
+  slug: "demo-club",
+  name: "Demo Beach Club",
+} as const;
+export const DEMO_LEAGUE_OPEN_SLUG = "wednesday-doubles";
+export const DEMO_LEAGUE_IN_SEASON_SLUG = "tuesday-coed";
+
+/**
+ * Demo mode's public season pages: the in-season league above, and one
+ * taking entries (five of eight teams in, registration closing in three
+ * days), so the join page can be seen and tested without a database.
+ */
+export function demoPublicSeason(seasonSlug: string, now: Date) {
+  const organization = { ...DEMO_LEAGUE_ORGANIZATION, demo: true };
+  if (seasonSlug === DEMO_LEAGUE_IN_SEASON_SLUG) {
+    const graph = demoGraph(now);
+    return publicView(
+      { ...graph, season: { ...graph.season, slug: seasonSlug } },
+      organization,
+      now,
+    );
+  }
+  if (seasonSlug !== DEMO_LEAGUE_OPEN_SLUG) return null;
+  const graph = demoGraph(now);
+  const today = now.toISOString().slice(0, 10);
+  // The Wednesday at least nine days out.
+  const startsOn = addDays(
+    addDays(today, 9),
+    (3 - weekdayOf(addDays(today, 9)) + 7) % 7,
+  );
+  return publicView(
+    {
+      ...graph,
+      season: {
+        ...graph.season,
+        slug: seasonSlug,
+        name: "Wednesday Night Doubles",
+        summary:
+          "Competitive 2s under the lights. Eight weeks of matches, a real table and a playoff night to finish.",
+        status: "registration-open",
+        currentWeek: 0,
+        startsOn,
+        nights: [{ weekday: 3, startsAt: "18:30", endsAt: "21:30" }],
+        matchFormat: { sets: 3, pointsTo: 21 },
+        matchMinutes: 50,
+        roundsPerWeek: 1,
+        priceMinor: 12_000,
+        registrationClosesAt: new Date(
+          now.getTime() + ((3 * 24 + 5) * 60 + 17) * 60_000,
+        ),
+        schedulePublishedAt: null,
+      },
+      teams: graph.teams.slice(0, 5),
+      weeks: [],
+      fixtures: [],
+    },
+    organization,
+    now,
+  );
 }

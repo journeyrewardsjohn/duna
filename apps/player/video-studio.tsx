@@ -89,11 +89,13 @@ import {
 import {
   acknowledgeWatchVisionEvents,
   getPendingWatchVisionEvents,
+  subscribeToWatchPreference,
   subscribeToWatchVisionEvents,
   syncVisionSessionToWatch,
   type WatchScoreSnapshot,
   type WatchVisionEvent,
 } from "./watch-scoring";
+import { hasOtherLiveScorer } from "./src/features/score/watch-overlay";
 import {
   edgeVisibility,
   geometryFromGuidance,
@@ -4185,6 +4187,9 @@ function CaptureExperience({
   const sessionRef = useRef<VisionSession | undefined>(undefined);
   const liveSessionRef = useRef<LiveVideoSession | undefined>(undefined);
   const settingsRef = useRef(visionSettings);
+  /** Match events this phone and its Watch sent (lowercased ids), so the
+   * Watch can tell another live scorer apart from itself. */
+  const ownMatchEventIds = useRef(new Set<string>());
   const geometryRef = useRef(courtGeometry);
   const guidanceRef = useRef<CaptureGuidance | undefined>(undefined);
   /** What the recording engine's court finder last reported. */
@@ -5070,6 +5075,7 @@ function CaptureExperience({
         remoteMatchScoreCommand.current !== scoreCommand.id
       ) {
         remoteMatchScoreCommand.current = scoreCommand.id;
+        ownMatchEventIds.current.add(scoreCommand.id.toLowerCase());
         try {
           const current = await client.player.matchScoringState.query({
             matchId,
@@ -5266,6 +5272,9 @@ function CaptureExperience({
         acknowledgeWatchVisionEvents(applicable.map((event) => event.eventId));
         return;
       }
+      scoreEvents.forEach((event) =>
+        ownMatchEventIds.current.add(event.id.toLowerCase()),
+      );
       try {
         const current = await client.player.matchScoringState.query({
           matchId,
@@ -5341,9 +5350,50 @@ function CaptureExperience({
     };
   }, [processWatchEvents, showCaptureNotice, visionSession?.id]);
 
+  // Someone else keeping the official live score of this match: the Watch
+  // leaves the score overlay off so two scores are never drawn on one film.
+  const officialScoring = hasOtherLiveScorer(
+    matchScoring?.events,
+    ownMatchEventIds.current,
+    Date.now(),
+  );
+
+  // The score overlay switch on the Watch.
+  useEffect(
+    () =>
+      subscribeToWatchPreference(({ scoreOverlay }) => {
+        if (typeof scoreOverlay !== "boolean") return;
+        if (scoreOverlay && officialScoring) return;
+        const next: VisionSettings = {
+          ...settingsRef.current,
+          overlayScoreboard: scoreOverlay,
+        };
+        settingsRef.current = next;
+        setVisionSettings(next);
+        const latest = sessionRef.current;
+        if (
+          !latest ||
+          latest.status === "ended" ||
+          latest.status === "expired"
+        ) {
+          return;
+        }
+        void client.player.updateVisionSession
+          .mutate({ sessionId: latest.id, settings: next })
+          .then(updateSessionState)
+          .catch(() => undefined);
+      }),
+    [client, officialScoring, updateSessionState],
+  );
+
   useEffect(() => {
     const current = visionSession;
     if (!current || current.status === "expired") return;
+    const players = (team: string) =>
+      team
+        .split(/\s*(?:\/|&)\s*/)
+        .map((name) => name.trim())
+        .filter(Boolean);
     syncVisionSessionToWatch({
       sessionId: current.id,
       captureMode: mode,
@@ -5351,6 +5401,10 @@ function CaptureExperience({
       matchId: current.matchId,
       teamA: visionSettings.teamA,
       teamB: visionSettings.teamB,
+      playersA: players(visionSettings.teamA),
+      playersB: players(visionSettings.teamB),
+      scoreOverlay: visionSettings.overlayScoreboard && !officialScoring,
+      officialScoring,
       recordingStartedAt: current.recordingStartedAt,
       status: current.status,
       score: visionScore,
@@ -5369,8 +5423,10 @@ function CaptureExperience({
   }, [
     matchScoring?.format,
     mode,
+    officialScoring,
     visionScore,
     visionSession,
+    visionSettings.overlayScoreboard,
     visionSettings.teamA,
     visionSettings.teamB,
   ]);
