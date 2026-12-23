@@ -1,25 +1,26 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
-import { listClubWebsites } from "@duna/api/website-service";
+import { listSites } from "@duna/api/website-workspace";
 import { operatorForSession } from "../runtime";
 export default defineTool({
   description:
-    "Find the club's AI websites and open its conversational website studio. Use for building, redesigning or editing a club website. The studio accepts a brief and reference URLs, generates previews, manages credits, and requires explicit publishing review. This read-only tool does not publish, change domains or buy subscriptions.",
+    "Find the club's website and open the page where it is changed. Use when someone wants to change their club website: its words, photos, look or pages. They describe the change there, with files, and Duna makes a preview. This read-only tool changes and publishes nothing.",
   inputSchema: z.object({}),
-  label: { start: () => "Opening your website studio" },
+  label: { start: () => "Finding your website" },
   async execute(_input, ctx) {
     const { actor } = await operatorForSession(ctx);
-    const sites = await listClubWebsites(actor);
+    const { sites } = await listSites(actor);
     return {
-      studio: "/website",
+      page: "/website",
       websites: sites.map((site) => ({
         name: site.name,
-        url: `/website?site=${site.id}`,
-        status: site.provisioningStatus,
-        published: Boolean(site.publishedRevisionId),
+        url: `/website?site=${site.siteId}`,
+        address: site.address,
+        openChanges: site.openChanges,
       })),
-      guidance:
-        "Open the studio link to describe the website or edit. First preview is free; publishing and further edits require the $200/month website subscription with 1,000 monthly credits. Standard edits use 25 credits. Keep running club programs, tournaments, leagues, courts and lessons in their existing workspaces.",
+      guidance: sites.length
+        ? "Open the page and say what should change, with photos, videos or documents attached. Duna makes a private preview; an owner publishes it. Changes need the website plan and use credits. Events, prices, bookings, coaches and payments on the site come from HQ, so change those in HQ."
+        : "Duna builds each club's website with them. The website page has the way to ask for one.",
     };
   },
 });

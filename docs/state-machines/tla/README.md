@@ -40,6 +40,8 @@ Since PR #467 the as-built configurations of every fixed finding (F1, F2, F3, F4
 | `TryoutRegistration` | Registering for a tryout with a fee and limited places: hold, pay, hold ends, a payment after the hold ended, the sweep, withdrawing, refund, closing                                                                                                                                                               | one family per player; the payment is outside our lock            | 3 players, 1 or 2 places                                                                                            |
 | `TeamInvitation`     | A published team list that asks families to accept: accept, decline with a reason, look at and take a lower team's place, the answer-by time, staff placing and removing                                                                                                                                            | families and staff; both lists locked together for a step down    | 3 players, two teams                                                                                                |
 
+| `WebsiteChange` | A bespoke club website: changes on their own previews, credits, publish, undo and restore, runs that die half way, staff pushing to the same branch | owner, managers, workers, hosting, Duna staff | 2 changes of 2 rounds each, 4 versions, 1 staff push, 1 crash |
+
 ## Properties
 
 Safety (invariants) and liveness (under the fairness above). "As built" says what TLC found on the unmodified model.

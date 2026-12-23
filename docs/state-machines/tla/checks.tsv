@@ -121,3 +121,9 @@ SessionAnswers	answers-two	pass	-	Practice answers, two players: answer, change,
 SessionAnswers	answers-control-stale-page	violates:CountedMeantThisTime	-	Control: accepting an answer from a page opened before the move counts a family for a time they never saw
 SessionAnswers	answers-control-keep-old	violates:CountedMeantThisTime	-	Control: keeping answers after a move counts people for the old time
 SessionAnswers	answers-witness-ask-again	violates:WitnessAskAgain	-	Witness: a moved practice asks again
+WebsiteChange	website-safe	pass	-	Fixed (the code): only confirmed changes are live, a ready preview is exactly the next version, a discard is final, credits are charged only for a preview, branch, record and hosting agree once settled, statuses say what is live, staff work and history stay
+WebsiteChange	website-ends	pass	-	Work on a change and a publish always end, with crashes and staff pushes
+WebsiteChange	website-before-status	violates:StatusMatchesLive	F36 (fixed)	Before the fix: a change brought back by undoing its undo, or by a restore, still said Undone
+WebsiteChange	website-staff-dont-wait	violates:StaffWorkStays	F37	Operating rule, not code: staff push and deploy by hand only while nothing is publishing, or that publish replaces their work and a half-done undo rides along with it
+WebsiteChange	website-witness-restore	violates:NoRestoreBringsBack	-	Witness: a restore brings an undone change back
+WebsiteChange	website-witness-staff	violates:NoStaffUnderAPublish	-	Witness: a publish meets a staff push and gives way

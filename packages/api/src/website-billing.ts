@@ -2,6 +2,7 @@ import {
   getDatabase,
   getTransactionalDatabase,
   websiteSites,
+  websiteSources,
   websiteSubscriptions,
   websiteCreditGrants,
   websiteCreditReservations,
@@ -13,7 +14,8 @@ import type Stripe from "stripe";
 import type { ApiActor } from "./context";
 import { getStripeClient, createBillingPortalSession } from "./payments";
 
-import { assertWebsiteHostingConnection } from "./website-hosting-connection";
+import { siteHostingConfigured } from "./services/website-workspace/hosting";
+import { siteRepositoryConfigured } from "./services/website-workspace/repository";
 
 export const WEBSITE_MONTHLY_PRICE_MINOR = 20_000;
 export const WEBSITE_MONTHLY_CREDITS = 1_000;
@@ -172,7 +174,14 @@ export async function startWebsiteCheckout(input: {
   const db = getDatabase();
   const successUrl = safeReturnUrl(input.successUrl),
     cancelUrl = safeReturnUrl(input.cancelUrl);
-  await assertWebsiteHostingConnection();
+  // Never take money for a site Duna can't change yet.
+  const source = await db.query.websiteSources.findFirst({
+    where: eq(websiteSources.siteId, site.id),
+  });
+  if (!source || !siteHostingConfigured() || !siteRepositoryConfigured())
+    throw new Error(
+      "Changing this website isn't set up yet. Contact Duna before starting the plan.",
+    );
   const priceId = await resolveWebsitePriceId();
   const stripe = getStripeClient();
   const org = await db.query.organizations.findFirst({
@@ -345,127 +354,122 @@ export function validateCreditAmount(credits: number) {
   )
     throw new Error("Invalid website credit amount.");
 }
-type CreditInput = { actor: ApiActor; siteId: string; operationId: string };
+/** The transaction a caller already holds, so work and credits move together. */
+export type WebsiteTransaction = Parameters<
+  Parameters<ReturnType<typeof getTransactionalDatabase>["transaction"]>[0]
+>[0];
+interface CreditOperation {
+  readonly organizationId: string;
+  readonly siteId: string;
+  /** One per piece of work: asking again never takes credits twice. */
+  readonly operationId: string;
+}
+/** Every credit movement on a site waits for the one before it. */
+async function lockBilling(tx: WebsiteTransaction, input: CreditOperation) {
+  const [billing] = await tx
+    .select()
+    .from(websiteSubscriptions)
+    .where(
+      and(
+        eq(websiteSubscriptions.siteId, input.siteId),
+        eq(websiteSubscriptions.organizationId, input.organizationId),
+      ),
+    )
+    .for("update");
+  const [reservation] = await tx
+    .select()
+    .from(websiteCreditReservations)
+    .where(
+      and(
+        eq(websiteCreditReservations.siteId, input.siteId),
+        eq(websiteCreditReservations.organizationId, input.organizationId),
+        eq(websiteCreditReservations.operationId, input.operationId),
+      ),
+    )
+    .for("update");
+  return { billing, reservation };
+}
 export async function reserveWebsiteCredits(
-  input: CreditInput & { credits: number },
+  tx: WebsiteTransaction,
+  input: CreditOperation & { readonly credits: number },
 ) {
   validateCreditAmount(input.credits);
-  const site = await ownedSite(input.actor, input.siteId);
   if (!input.operationId || input.operationId.length > 200)
     throw new Error("A valid operation ID is required.");
-  return getTransactionalDatabase().transaction(async (tx) => {
-    const [billing] = await tx
-      .select()
-      .from(websiteSubscriptions)
-      .where(eq(websiteSubscriptions.siteId, site.id))
-      .for("update");
-    const [previous] = await tx
-      .select()
-      .from(websiteCreditReservations)
-      .where(
-        and(
-          eq(websiteCreditReservations.siteId, site.id),
-          eq(websiteCreditReservations.operationId, input.operationId),
-        ),
-      );
-    if (previous) {
-      if (previous.reserved !== input.credits)
-        throw new Error("Operation already has a different estimate.");
-      return previous;
-    }
-    if (
-      billing?.status !== "active" ||
-      !billing.periodEndsAt ||
-      billing.periodEndsAt <= new Date()
+  const { billing, reservation: previous } = await lockBilling(tx, input);
+  if (previous) {
+    if (previous.reserved !== input.credits)
+      throw new Error("Operation already has a different estimate.");
+    return previous;
+  }
+  if (
+    billing?.status !== "active" ||
+    !billing.periodEndsAt ||
+    billing.periodEndsAt <= new Date()
+  )
+    throw new Error("An active website subscription is required for AI edits.");
+  const [grant] = await tx
+    .select()
+    .from(websiteCreditGrants)
+    .where(
+      and(
+        eq(websiteCreditGrants.siteId, input.siteId),
+        gt(websiteCreditGrants.expiresAt, new Date()),
+      ),
     )
-      throw new Error(
-        "An active website subscription is required for AI edits.",
-      );
-    const [grant] = await tx
-      .select()
-      .from(websiteCreditGrants)
-      .where(
-        and(
-          eq(websiteCreditGrants.siteId, site.id),
-          gt(websiteCreditGrants.expiresAt, new Date()),
-        ),
-      )
-      .orderBy(desc(websiteCreditGrants.expiresAt))
-      .for("update");
-    if (!grant || grant.remaining < input.credits)
-      throw new Error(
-        "Not enough website AI credits. Your published website stays online.",
-      );
-    await tx
-      .update(websiteCreditGrants)
-      .set({ remaining: grant.remaining - input.credits })
-      .where(eq(websiteCreditGrants.id, grant.id));
-    const [reservation] = await tx
-      .insert(websiteCreditReservations)
-      .values({
-        organizationId: site.organizationId,
-        siteId: site.id,
-        grantId: grant.id,
-        operationId: input.operationId,
-        reserved: input.credits,
-      })
-      .returning();
-    return reservation!;
-  });
+    .orderBy(desc(websiteCreditGrants.expiresAt))
+    .for("update");
+  if (!grant || grant.remaining < input.credits)
+    throw new Error(
+      "Not enough website AI credits. Your published website stays online.",
+    );
+  await tx
+    .update(websiteCreditGrants)
+    .set({ remaining: grant.remaining - input.credits })
+    .where(eq(websiteCreditGrants.id, grant.id));
+  const [reservation] = await tx
+    .insert(websiteCreditReservations)
+    .values({
+      organizationId: input.organizationId,
+      siteId: input.siteId,
+      grantId: grant.id,
+      operationId: input.operationId,
+      reserved: input.credits,
+    })
+    .returning();
+  return reservation!;
 }
-export async function settleWebsiteCredits(
-  input: CreditInput & { credits: number },
-) {
-  return finishCredits(input, input.credits);
-}
-export async function releaseWebsiteCredits(input: CreditInput) {
-  return finishCredits(input, 0);
-}
-async function finishCredits(input: CreditInput, credits: number) {
-  if (!Number.isSafeInteger(credits) || credits < 0)
+/**
+ * Ends a reservation: what was used is kept, the rest goes back (0 gives it
+ * all back). Work that never reserved credits, or already ended, changes
+ * nothing. Answers the credits used.
+ */
+export async function closeWebsiteCredits(
+  tx: WebsiteTransaction,
+  input: CreditOperation & { readonly credits: number },
+): Promise<number> {
+  if (!Number.isSafeInteger(input.credits) || input.credits < 0)
     throw new Error("Invalid consumed credits.");
-  const site = await ownedSite(input.actor, input.siteId);
-  return getTransactionalDatabase().transaction(async (tx) => {
-    await tx
-      .select()
-      .from(websiteSubscriptions)
-      .where(eq(websiteSubscriptions.siteId, site.id))
-      .for("update");
-    const [reservation] = await tx
-      .select()
-      .from(websiteCreditReservations)
-      .where(
-        and(
-          eq(websiteCreditReservations.siteId, site.id),
-          eq(websiteCreditReservations.operationId, input.operationId),
-        ),
-      )
-      .for("update");
-    if (!reservation) throw new Error("Credit reservation was not found.");
-    if (reservation.status !== "reserved") {
-      if (reservation.consumed !== credits)
-        throw new Error("Credit reservation is already finalized.");
-      return reservation;
-    }
-    if (credits > reservation.reserved)
-      throw new Error("Credit charge exceeds the approved estimate.");
-    await tx
-      .update(websiteCreditGrants)
-      .set({
-        remaining: sql`${websiteCreditGrants.remaining} + ${reservation.reserved - credits}`,
-      })
-      .where(eq(websiteCreditGrants.id, reservation.grantId));
-    const [updated] = await tx
-      .update(websiteCreditReservations)
-      .set({
-        consumed: credits,
-        status: credits === 0 ? "released" : "settled",
-        updatedAt: new Date(),
-      })
-      .where(eq(websiteCreditReservations.id, reservation.id))
-      .returning();
-    return updated!;
-  });
+  const { reservation } = await lockBilling(tx, input);
+  if (!reservation) return 0;
+  if (reservation.status !== "reserved") return reservation.consumed ?? 0;
+  if (input.credits > reservation.reserved)
+    throw new Error("Credit charge exceeds the approved estimate.");
+  await tx
+    .update(websiteCreditGrants)
+    .set({
+      remaining: sql`${websiteCreditGrants.remaining} + ${reservation.reserved - input.credits}`,
+    })
+    .where(eq(websiteCreditGrants.id, reservation.grantId));
+  await tx
+    .update(websiteCreditReservations)
+    .set({
+      consumed: input.credits,
+      status: input.credits === 0 ? "released" : "settled",
+      updatedAt: new Date(),
+    })
+    .where(eq(websiteCreditReservations.id, reservation.id));
+  return input.credits;
 }
 
 /** Called only by the persisted signature-verified Stripe workflow. Fetch current state to tolerate reordered events. */

@@ -155,11 +155,10 @@ import {
   conciergeOperatorRouter,
   conciergePlayerRouter,
 } from "./routers/concierge";
-import { websiteWorkspaceOperatorRouter } from "./routers/website-workspace";
 import {
-  websiteTemplatesOperatorRouter,
-  websiteTemplatesPublicRouter,
-} from "./routers/website-templates";
+  websiteWorkspaceAdminRouter,
+  websiteWorkspaceOperatorRouter,
+} from "./routers/website-workspace";
 import {
   facilityOperatorRouter,
   facilityPlayerRouter,
@@ -2994,7 +2993,6 @@ const publicRouter = router({
   // R3 domain seams: code lives in ./routers/<domain>.ts (see ./routers/README.md).
   flags: flagsPublicRouter,
   trainingDrills: trainingDrillsPublicRouter,
-  websiteTemplates: websiteTemplatesPublicRouter,
   facility: facilityPublicRouter,
   search: searchPublicRouter,
   conditions: conditionsPublicRouter,
@@ -14952,7 +14950,6 @@ const operatorRouter = router({
   trainingSceneAi: trainingSceneAiOperatorRouter,
   concierge: conciergeOperatorRouter,
   websiteWorkspace: websiteWorkspaceOperatorRouter,
-  websiteTemplates: websiteTemplatesOperatorRouter,
   // CONNECT: the club's allowed website origins (./routers/connect.ts).
   connect: connectOperatorRouter,
   facility: facilityOperatorRouter,
@@ -17340,6 +17337,7 @@ const adminRouter = router({
   videoService: videoServiceAdminRouter,
   // Duna Rating: Super Admin match result edits (./routers/admin-matches.ts).
   matches: adminMatchesRouter,
+  websites: websiteWorkspaceAdminRouter,
   // CLAIM-ID: request an ID check on a profile claim
   // (./routers/profile-claim-identity.ts).
   profileClaimIdentity: profileClaimIdentityAdminRouter,
