@@ -8,6 +8,12 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 import type { z } from "zod";
 import {
+  clubProfileFieldsSchema,
+  clubProfileMineSchema,
+  clubProfilePublicListSchema,
+  clubProfileSchema,
+} from "./contracts/club-profiles";
+import {
   adminOverviewSchema,
   adminVideoOverviewSchema,
   adminVisionOverviewSchema,
@@ -755,3 +761,31 @@ export const trainingWorkspaceOutput: z.ZodType<
   TrainingWorkspaceOutput,
   z.input<typeof trainingWorkspaceSchema>
 > = trainingWorkspaceSchema;
+
+export interface ClubProfileFieldsOutput extends z.infer<
+  typeof clubProfileFieldsSchema
+> {}
+export const clubProfileFieldsOutput: z.ZodType<
+  ClubProfileFieldsOutput,
+  z.input<typeof clubProfileFieldsSchema>
+> = clubProfileFieldsSchema;
+
+export type ClubProfileMineOutput = z.infer<typeof clubProfileMineSchema>;
+export const clubProfileMineOutput: z.ZodType<
+  ClubProfileMineOutput,
+  z.input<typeof clubProfileMineSchema>
+> = clubProfileMineSchema;
+
+export interface ClubProfilePublicListOutput extends z.infer<
+  typeof clubProfilePublicListSchema
+> {}
+export const clubProfilePublicListOutput: z.ZodType<
+  ClubProfilePublicListOutput,
+  z.input<typeof clubProfilePublicListSchema>
+> = clubProfilePublicListSchema;
+
+export interface ClubProfileOutput extends z.infer<typeof clubProfileSchema> {}
+export const clubProfileOutput: z.ZodType<
+  ClubProfileOutput,
+  z.input<typeof clubProfileSchema>
+> = clubProfileSchema;

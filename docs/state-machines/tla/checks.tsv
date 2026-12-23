@@ -121,6 +121,12 @@ SessionAnswers	answers-two	pass	-	Practice answers, two players: answer, change,
 SessionAnswers	answers-control-stale-page	violates:CountedMeantThisTime	-	Control: accepting an answer from a page opened before the move counts a family for a time they never saw
 SessionAnswers	answers-control-keep-old	violates:CountedMeantThisTime	-	Control: keeping answers after a move counts people for the old time
 SessionAnswers	answers-witness-ask-again	violates:WitnessAskAgain	-	Witness: a moved practice asks again
+ClubProfileConsent	clubprofile-consent	pass	-	Club profiles on a website: edit, ask, read, answer, stop, field goes private, leave, return
+ClubProfileConsent	clubprofile-control-stale-ask	violates:OnlyWhatTheyRead	-	Control: a yes from a page opened before a newer ask shows what the family never read
+ClubProfileConsent	clubprofile-control-keep-field	violates:FieldOnlyWhenAgreed	-	Control: a field made private stays on the website
+ClubProfileConsent	clubprofile-control-left-stays	violates:OnlyWhatTheyRead	-	Control: a player who left stays on the club's website
+ClubProfileConsent	clubprofile-control-junior-yes	violates:GuardianDecides	-	Control: a junior puts themself on the website
+ClubProfileConsent	clubprofile-witness-old-stays	violates:WitnessOldStaysUp	-	Witness: the approved copy stays up while a newer version waits
 WebsiteChange	website-safe	pass	-	Fixed (the code): only confirmed changes are live, a ready preview is exactly the next version, a discard is final, credits are charged only for a preview, branch, record and hosting agree once settled, statuses say what is live, staff work and history stay
 WebsiteChange	website-ends	pass	-	Work on a change and a publish always end, with crashes and staff pushes
 WebsiteChange	website-before-status	violates:StatusMatchesLive	F36 (fixed)	Before the fix: a change brought back by undoing its undo, or by a restore, still said Undone

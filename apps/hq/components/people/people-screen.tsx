@@ -36,7 +36,8 @@ export type PersonTab =
   | "family"
   | "documents"
   | "notes"
-  | "health";
+  | "health"
+  | "club-profile";
 
 /** The honest states a People block can be in. A block in one shows no data. */
 export function PeopleBlockState({
@@ -273,6 +274,11 @@ export function personTabs(page: PersonPage): SubNavItem[] {
   return [
     { id: "overview", label: "Overview", href: hqHref("member", params) },
     {
+      id: "club-profile",
+      label: "Club profile",
+      href: hqHref("memberClubProfile", params),
+    },
+    {
       id: "memberships",
       label: "Memberships and credits",
       href: hqHref("memberMemberships", params),
@@ -368,6 +374,7 @@ export function PersonScreen({
     documents: " documents",
     notes: " notes",
     health: " health summary",
+    "club-profile": " club profile",
   };
   return (
     <div className="people">

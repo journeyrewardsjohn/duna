@@ -53,7 +53,9 @@ Merge rules (conservative, because a person record is shared across Duna):
 
 What moves: bookings, attendance, memberships, the credit wallet, orders,
 waiver signatures, family links, notes and tags (a tag the kept record
-already has is dropped). The merged record is marked merged and restricted,
+already has is dropped) and the club's own page about the player (blanks are
+filled; what a family allowed on the website is not carried over). The merged
+record is marked merged and restricted,
 and every moved row id is kept in `people_merges.moved`.
 
 **Notes.** Staff notes on a person, with author and time. Owners and

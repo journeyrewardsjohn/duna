@@ -1,10 +1,12 @@
 import "@/components/player/player.css";
+import "@/components/player/clubs/clubs.css";
 
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getAppSession } from "@/components/app-shell/session";
 import { getServerCaller } from "@/lib/api";
 import { settleServerRead } from "@/lib/server-read";
+import { loadMyClubProfiles } from "@/components/player/clubs/clubs-data";
 import { loadMatches } from "@/components/player/matches/matches-data";
 import { ProfileView } from "@/components/player/profile/profile-view";
 import { loadSettingsPage } from "@/components/player/settings/settings-data";
@@ -20,22 +22,24 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage() {
   const session = await getAppSession();
   const caller = await getServerCaller();
-  const [settings, matches, wallets, shelf, answers] = await Promise.all([
-    loadSettingsPage(),
-    loadMatches(),
-    settleServerRead(
-      () => caller.player.organizationWallets(),
-      "web.profile.wallets_failed",
-    ),
-    settleServerRead(
-      () => caller.player.moments.shelf(),
-      "web.profile.medal_shelf_failed",
-    ),
-    settleServerRead(
-      () => caller.player.ratingOnboarding.state(),
-      "web.profile.rating_answers_failed",
-    ),
-  ]);
+  const [settings, matches, wallets, shelf, answers, clubProfiles] =
+    await Promise.all([
+      loadSettingsPage(),
+      loadMatches(),
+      settleServerRead(
+        () => caller.player.organizationWallets(),
+        "web.profile.wallets_failed",
+      ),
+      settleServerRead(
+        () => caller.player.moments.shelf(),
+        "web.profile.medal_shelf_failed",
+      ),
+      settleServerRead(
+        () => caller.player.ratingOnboarding.state(),
+        "web.profile.rating_answers_failed",
+      ),
+      loadMyClubProfiles(),
+    ]);
   if (!settings.ok || !matches.ok) {
     const failed = !settings.ok ? settings : !matches.ok ? matches : null;
     return (
@@ -56,6 +60,7 @@ export default async function ProfilePage() {
   return (
     <div className="pp">
       <ProfileView
+        clubProfiles={clubProfiles.ok ? clubProfiles.value : null}
         matches={matches.value.matches}
         me={matches.value.me}
         ratingAnswers={

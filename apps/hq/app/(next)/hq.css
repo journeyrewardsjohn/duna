@@ -1894,9 +1894,17 @@
       .hqs-side,
       .hqs-top__collapse,
       .hqs-askbtn__keys,
-      .hqs-search .td-btn__label,
       .hqs-search .td-kbd {
         display: none;
+      }
+
+      /* Only the icon shows; the word stays as the button's name. */
+      .hqs-search .td-btn__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
       }
 
       .hqs-top__brand {

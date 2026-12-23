@@ -13637,3 +13637,5 @@ export * from "./schema/partner-board";
 export * from "./schema/moments";
 // League seasons (docs/product/leagues.md).
 export * from "./schema/leagues";
+// Club player profiles: a club's own page about its player, and its fields.
+export * from "./schema/club-profiles";

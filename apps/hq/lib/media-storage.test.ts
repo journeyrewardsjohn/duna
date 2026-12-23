@@ -3,11 +3,13 @@ import {
   assertBrandMediaPath,
   assertCourtMediaPath,
   assertEventMediaPath,
+  assertPlayerMediaPath,
   assertProfessionalEventMediaPath,
   assertVenueMediaPath,
   createBrandMediaPath,
   createCourtMediaPath,
   createEventMediaPath,
+  createPlayerMediaPath,
   createProfessionalEventMediaPath,
   createVenueMediaPath,
   inferMediaKindFromUrl,
@@ -158,5 +160,17 @@ describe("event media storage", () => {
         "mp4",
       ),
     ).toThrow("destination is invalid");
+  });
+});
+
+describe("player media storage", () => {
+  it("keeps a club's player films under that club", () => {
+    const path = createPlayerMediaPath(organizationId, "video/mp4", identifier);
+    expect(path).toBe(`players/${organizationId}/${identifier}.mp4`);
+    expect(() =>
+      assertPlayerMediaPath(path, organizationId, "mp4"),
+    ).not.toThrow();
+    expect(() => assertPlayerMediaPath(path, identifier, "mp4")).toThrow();
+    expect(() => assertPlayerMediaPath(path, organizationId, "webp")).toThrow();
   });
 });

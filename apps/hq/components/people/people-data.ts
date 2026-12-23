@@ -1,4 +1,6 @@
 import type {
+  ClubProfile,
+  ClubProfileFields,
   HealthProfile,
   OperatorMemberProfile,
   OperatorWorkspace,
@@ -363,3 +365,21 @@ export const loadDocuments = cache(async (personId: string) => {
     "peopleDocuments",
   );
 });
+
+/** The club's own page about this player, with the staff's fields. */
+export async function loadClubProfile(
+  personId: string,
+): Promise<Loaded<ClubProfile>> {
+  return settle(
+    async () =>
+      (await getServerCaller()).operator.clubProfiles.person({ personId }),
+    "club-profile",
+  );
+}
+
+export async function loadProfileFields(): Promise<Loaded<ClubProfileFields>> {
+  return settle(
+    async () => (await getServerCaller()).operator.clubProfiles.fields(),
+    "club-profile-fields",
+  );
+}
