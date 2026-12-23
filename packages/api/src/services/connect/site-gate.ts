@@ -154,6 +154,17 @@ export const SITE_PROCEDURE_POLICIES: Readonly<Record<string, SitePolicy>> = {
         session,
       ),
   },
+  // Which of the family has a page at this club. Reading one in full, and
+  // saying yes or no to the website, stay on Duna.
+  "player.clubProfiles.mine": {
+    type: "query",
+    after: (data, session) =>
+      byOrganization<{ organizationId: string }>(
+        data,
+        (row) => row.organizationId,
+        session,
+      ),
+  },
   "player.catalogSessionBookings": {
     type: "query",
     after: (data, session) =>

@@ -27,6 +27,7 @@ import {
   loadClubPeople,
   loadClubs,
   loadFields,
+  loadTeams,
   loadValues,
   lockFields,
   lockProfile,
@@ -44,10 +45,11 @@ export async function staffProfile(
   personId: string,
 ): Promise<ClubProfile> {
   await requireClubPlayer(context, personId);
-  const [clubs, persons, fields, [row]] = await Promise.all([
+  const [clubs, persons, fields, teams, [row]] = await Promise.all([
     loadClubs([context.organizationId]),
     loadClubPeople([personId]),
     loadFields([context.organizationId]),
+    loadTeams(context.organizationId, [personId], context.now),
     getDatabase()
       .select()
       .from(clubPlayerProfiles)
@@ -68,6 +70,7 @@ export async function staffProfile(
     row,
     fields,
     values: row ? values?.get(row.id) : undefined,
+    teams: teams.get(personId),
     reader: "staff",
     canAnswer: false,
     canEdit: mayWriteProfiles(context.actor),
@@ -134,7 +137,18 @@ export async function askToShare(
     if (!row) badRequest("Fill in the page first.");
     if (row.leftAt) conflict(LEFT);
     const values = await loadValues([row.id], tx);
-    const asked = publicContent(row, fields, values.get(row.id));
+    const teams = await loadTeams(
+      context.organizationId,
+      [input.personId],
+      context.now,
+      tx,
+    );
+    const asked = publicContent(
+      row,
+      fields,
+      values.get(row.id),
+      teams.get(input.personId) ?? [],
+    );
     if (isEmptyContent(asked)) {
       badRequest("There is nothing to show yet. Fill in the page first.");
     }

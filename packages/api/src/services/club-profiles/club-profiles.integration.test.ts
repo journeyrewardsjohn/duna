@@ -40,6 +40,9 @@ const ids = {
   unverified: "33000000-0000-4000-8000-000000000004",
   duplicate: "33000000-0000-4000-8000-000000000005",
   program: "34000000-0000-4000-8000-000000000001",
+  teamSet: "35000000-0000-4000-8000-000000000001",
+  gold: "35000000-0000-4000-8000-000000000002",
+  black: "35000000-0000-4000-8000-000000000003",
 } as const;
 
 let clock = new Date("2026-12-01T18:00:00.000Z");
@@ -350,6 +353,7 @@ describe("the website", () => {
         jerseyNumber: 12,
         position: "Libero",
         filmUrl: film,
+        teams: [],
         facts: [{ label: "Song", value: "Here comes the sun" }],
       },
     ]);
@@ -417,6 +421,73 @@ describe("the website", () => {
         ...key(),
       }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  describe("the player's team", () => {
+    const teams = async () => (await website())[0]?.teams;
+    const place = (teamId: string, answer: string | null = null) =>
+      pg.exec(`
+        DELETE FROM training_team_players WHERE person_id = '${ids.junior}';
+        DELETE FROM training_team_results WHERE person_id = '${ids.junior}';
+        INSERT INTO training_team_players (team_id, set_id, person_id)
+          VALUES ('${teamId}', '${ids.teamSet}', '${ids.junior}');
+        INSERT INTO training_team_results (set_id, organization_id, person_id, outcome, team_id, answer, answered_at)
+          VALUES ('${ids.teamSet}', '${ids.club}', '${ids.junior}', 'made', '${teamId}',
+            ${answer ? `'${answer}'` : "null"}, ${answer === "accepted" ? "now()" : "null"});
+      `);
+
+    it("is not on the website until the family says yes to it", async () => {
+      await pg.exec(`
+        INSERT INTO training_team_sets (id, organization_id, program_id, status) VALUES
+          ('${ids.teamSet}', '${ids.club}', '${ids.program}', 'draft');
+        INSERT INTO training_teams (id, set_id, organization_id, name, colour_key) VALUES
+          ('${ids.gold}', '${ids.teamSet}', '${ids.club}', '16 Elite Gold', 'tide'),
+          ('${ids.black}', '${ids.teamSet}', '${ids.club}', '16 Elite Black', 'tide');
+      `);
+      await place(ids.gold);
+      const person = () => owner().person({ personId: ids.junior });
+      // Teams the club has not published are nobody's business yet.
+      await shareJunior();
+      expect(await teams()).toEqual([]);
+      await pg.exec(
+        `UPDATE training_team_sets SET status = 'published', published_at = now()`,
+      );
+      expect((await person()).sharing.newer).toBe(true);
+      expect(await teams()).toEqual([]);
+      const shared = await shareJunior();
+      expect(shared.sharing.shared?.teams).toEqual([
+        { teamId: ids.gold, name: "16 Elite Gold" },
+      ]);
+      expect(await teams()).toEqual(["16 Elite Gold"]);
+    });
+
+    it("goes when they change teams, and the new one waits for a yes", async () => {
+      await place(ids.black);
+      expect(await website()).toHaveLength(1);
+      expect(await teams()).toEqual([]);
+      await shareJunior();
+      expect(await teams()).toEqual(["16 Elite Black"]);
+    });
+
+    it("shows only while the place is accepted and the season is on", async () => {
+      await place(ids.black, "pending");
+      expect(await teams()).toEqual([]);
+      await place(ids.black, "accepted");
+      expect(await teams()).toEqual(["16 Elite Black"]);
+      await pg.exec(`UPDATE training_team_results SET withdrawn_at = now()`);
+      expect(await teams()).toEqual([]);
+      await place(ids.black);
+      for (const status of ["completed", "archived"]) {
+        await pg.exec(`UPDATE training_programs SET status = '${status}'`);
+        expect(await teams()).toEqual([]);
+      }
+      await pg.exec(
+        `UPDATE training_programs SET status = 'active', end_date = '2026-11-30'`,
+      );
+      expect(await teams()).toEqual([]);
+      await pg.exec(`UPDATE training_programs SET end_date = '2027-03-01'`);
+      expect(await teams()).toEqual(["16 Elite Black"]);
+    });
   });
 
   it("anyone on the page can take it down, a junior included", async () => {

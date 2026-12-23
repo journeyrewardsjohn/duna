@@ -195,6 +195,7 @@ site, and only for these procedures. Everything else answers `FORBIDDEN`.
 | `player.startCatalogCheckout`        | Buy (card, credits, cash); card pages return to your site                                             |
 | `player.catalogCheckoutStatus`       | The outcome of a purchase made at this club                                                           |
 | `player.bookCatalogSessions`         | Book sessions with credits                                                                            |
+| `player.clubProfiles.mine`           | Which of the family has a player page here, and whether it is on the website (only this club's)       |
 | `player.catalogSessionBookings`      | Their schedule (only this club's sessions), each row with its `soloPrivateOffer` when one applies     |
 | `player.cancelCatalogSessionBooking` | Cancel one of their bookings here                                                                     |
 | `player.answerSoloPrivateOffer`      | Answer "run it as a private lesson?" for one of their bookings here (accept or decline)               |
