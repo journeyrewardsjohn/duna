@@ -27,6 +27,7 @@
        markup on the server (:has) and from UI SDK once it hydrates. */
     .td-field__required {
       display: none;
+      margin-inline-start: var(--td-space-1);
     }
 
     .td-field:is(
@@ -268,19 +269,21 @@
       animation: td-rise var(--td-duration-rise) var(--td-ease-rise) backwards;
     }
 
-    .td-phone[data-contact="text"] .td-phone__number {
-      border-inline-start: 0;
-    }
-
     .td-phone__iso {
       color: var(--td-text-2);
     }
 
-    .td-phone__number {
+    /* Two classes, so it wins over the plain input in a group below. */
+    .td-phone .td-phone__number {
       margin-inline-start: var(--td-space-1);
       padding-inline: var(--td-space-3) var(--td-space-2);
       border-inline-start: 1px solid var(--td-line);
       font-variant-numeric: tabular-nums;
+    }
+
+    .td-phone[data-contact="text"] .td-phone__number {
+      margin-inline-start: 0;
+      border-inline-start: 0;
     }
 
     .td-phone__popup {

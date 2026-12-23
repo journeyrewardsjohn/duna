@@ -174,15 +174,16 @@ test.describe("Add a score without an account", () => {
       await page
         .getByRole("textbox", { name: /Phone or email/ })
         .nth(1)
-        .fill("310 555 0100");
+        .fill("310 555");
       await page.getByRole("button", { name: "Save to my account" }).click();
       await expect(
-        page.getByText(/full number with its country code/),
+        page.getByText(/That number is too short for United States/).first(),
       ).toBeVisible();
+      // A number without its country code is read in the visitor's country.
       await page
         .getByRole("textbox", { name: /Phone or email/ })
         .nth(1)
-        .fill("+1 310 555 0100");
+        .fill("310 555 0100");
       await page.getByRole("button", { name: "Save to my account" }).click();
       await page.waitForURL(/\/app\/matches\/[0-9a-f-]{36}$/);
 

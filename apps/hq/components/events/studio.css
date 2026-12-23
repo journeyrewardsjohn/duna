@@ -931,7 +931,9 @@
 
     @container hqs-main (min-width: 761px) {
       /* In the table the column heads name the controls. */
-      .ev-setup__division > tr:first-child .td-field__label {
+      .ev-setup__division
+        > tr:first-child
+        :is(.td-field__label, .td-field__required) {
         position: absolute;
         width: 1px;
         height: 1px;
