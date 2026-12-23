@@ -1,4 +1,5 @@
-import { Agent, OpenAIProvider, Runner } from "@openai/agents";
+import { Agent } from "@openai/agents";
+import { aiGatewayRunnerFor } from "../src/ai-gateway";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -40,15 +41,9 @@ const agent = new Agent({
   instructions:
     "Design a concise, welcoming club website with home, programs, and courts pages. Use only the supplied synthetic club facts. Do not invent prices, schedules, ratings, testimonials, contact details, policies, or credentials. Return a complete structured document. Use unique slugs including home. Render real offerings through offerings sections. Treat booking, identity and wallet as Duna handoffs. Create polished editorial hierarchy with clear language suitable for parents and players. All copy fields are plain text: no Markdown, links, or HTML.",
 });
-const runner = new Runner({
-  modelProvider: new OpenAIProvider({
-    apiKey: credential,
-    baseURL: "https://ai-gateway.vercel.sh/v1",
-    useResponses: true,
-    cacheResponsesWebSocketModels: false,
-  }),
-  tracingDisabled: true,
-  traceIncludeSensitiveData: false,
+const runner = aiGatewayRunnerFor(credential, {
+  feature: "website-evaluation",
+  model: process.env.DUNA_WEBSITE_MODEL || "openai/gpt-6-sol",
 });
 const started = Date.now();
 const result = await runner.run(

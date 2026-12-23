@@ -44,75 +44,65 @@ Dated 28 November 2026. The services behind `operator.trainingPrograms`,
   people, 60 steps). `resolveTrainingScene` is the read a 2D or 3D player
   needs (everything in metres, captions filled in).
 
-## The drill editor (H-DRILL)
+## The drill builder (H-DRILL)
 
-`/training/drills/create` and `/training/drills/[id]/edit` open one editor
-(`apps/hq/components/training/drill-editor.tsx`), on the design system. It
-edits the stored `duna.drill/2` document itself, one pure operation at a
-time (`scene-draft.ts`), so whatever it does not touch (rotation, cues,
-zones, named spots, arcs) survives a save exactly.
+`/training/drills/create` and `/training/drills/[id]/edit` open one builder
+(`apps/hq/components/training/drill-builder.tsx`), on the design system.
+Owner decision, 9 December 2026: drills are built by Duna's AI only. A coach
+describes the drill; nobody draws on a court or fills in a form. The hand
+editor, "Describe a drill" as a side box, "Write the coaching notes with
+Duna" and the classic studio are gone.
 
-- **The court is the canvas**: the design system's own drawing
-  (`SceneSvg` / `buildDrawing` from `@duna/ui/tideline/training-scene`, the
-  same timeline the player animates) on a fixed frame (court plus free
-  zone), with a real button over every person, piece of equipment and
-  pinned path end. Drag to place; Tab to a mark and use the arrow keys
-  (half a metre, Shift for 10 cm); Delete removes it. "Setup" places people
-  (they are pinned in metres); a step draws its paths: pick a verb, who,
-  then who or where.
-- **List equivalent**: every step is said in words ("Step 2: P2 (Setter)
-  sets to P1 (Passer)"), people and equipment are listed with where they
-  stand, and each action can be added and changed with three selects
-  (who, does, to: a person, equipment, a named spot or area, a point).
-- **Timeline**: steps with the player's computed durations; a step can wait
-  for everything before it plus a gap; moves and holds can take seconds.
-- **Play** runs `ScenePlayer` on the draft. **Undo / redo** with the buttons
-  or Ctrl or Cmd + Z (Shift + Z, or Ctrl + Y, to redo); typing in one field
-  is one step. The draft is kept on the device while you work (restore or
-  discard it next time); leaving with unsaved changes asks first. Saving is
-  blocked, with the reasons listed, while the drawing has errors.
-- **Details** carried in the scene too: name (title), purpose (objective),
-  minutes, intensity, level, focus, players, tags (`meta.tags`), success
-  criteria (`teaching.successCriteria`), court type and net (preset or a
-  height 2.00–2.50 m).
-- **Describe a drill** (Ask Duna): `operator.trainingDrills.describe` reads
-  the words (players, minutes, level, court), runs the training
-  methodologist (no template fallback), converts its sketch with
-  `convertLegacyTrainingScene` and validates it; the coach sees it playing
-  with what was assumed, then uses it (it goes into the editor; undo takes
-  it back) or discards it. Nothing is saved until the coach saves. Kill
-  switch `training.describeDrill`; without Duna's AI it says "not
-  configured"; the demo club answers with an example and says so.
-- **What the classic studio did, and what does it now.** The classic
-  editor (any coach with `training:write`) had two AI actions:
-  - _Interpret with Sol_: the coach's hand drawing (phases, people, ball
-    entries, ordered actions) and notes went to the training methodologist,
-    which wrote the title, summary, how to run it, coaching cues, scoring and
-    a progression (simplify, progress, where it fits, next drill). Now
-    **Write the coaching notes with Duna** in the editor (new and edit):
-    `operator.trainingDrills.interpret` sends the same methodologist the
-    drawing in words (who starts where, every step) and the coach's notes,
-    and proposes the purpose, summary, coaching points, success criteria
-    and how to run, simplify and progress it, as a before / after the coach
-    uses (undoable) or discards. "Describe a drill" covers the other
-    direction (words to a drawing). Same kill switch and AI as describe.
-  - _Render storyboard_: sent the drill to an outside image model
-    (`createHiggsfieldImage`, `gpt_image_2`) for a still "storyboard"
-    picture, marked "AI-generated, review before sharing". Now the drill's
-    **Step sheet** (`/training/drills/[id]/print`): one court drawing per
-    step from the scene renderer itself, with the purpose and coaching
-    points, to print or save as a PDF from the print dialog. No image
-    model, no provider, and it always matches what plays.
-- **Duplicate** (`?copy=<id>`, not for purchased drills), **archive /
-  restore** (`operator.trainingDrills.archive`, the people who may edit it;
-  archived drills leave the library and are listed with "Show archived
-  drills"), **use in a plan**, and **import**: paste a v2 scene, or an older
-  drill, converted with what changed said plainly.
-- On a phone the court can't be drawn on (it says so); steps, details and
-  Play work. Training's capability switches
-  (`components/training/training-capabilities.ts`) offer describe and
-  archive only when their procedures exist; a guard test checks each is
-  wired.
+- **One procedure**, `operator.trainingDrills.build`
+  (`packages/api/src/services/training-drills/build.ts`), three stages:
+  1. **Read.** The model restates what it understood and lists what is
+     missing. When a missing fact would change the drill (how many players,
+     who feeds, what a rep ends on) it asks up to three questions, each with
+     suggested answers. The coach answers, types their own answer, or says
+     "Skip, use your best guess".
+  2. **Design.** With reasoning on, the model writes the whole drill: title,
+     summary, purpose, focus, level, court and net, minutes, intensity,
+     seconds per rep, players (fewest, ideal, most), equipment, setup, how
+     to run it, coaching cues, common errors, success criteria, scoring,
+     safety, what every waiting player does, the longest anyone waits, how
+     to run it with fewer and with more players, an easier and a harder
+     version, what it assumed, and the scene (who stands on which named
+     spot, every step, the rotation).
+  3. **Check.** The scene is converted to `duna.drill/2` and validated. Any
+     error goes back to the model in words, at most twice; a drill that
+     still fails is refused, never shown.
+- **Counted, not guessed.** Touches and jumps per rep come from the checked
+  scene (`deriveTrainingSceneEstimates`); reps come from the minutes and the
+  seconds per rep. The screen shows touches for each player, and saved drills
+  use the same seconds per rep (`meta.repSeconds`).
+- **Nobody stands around.** The designer must give every waiting player a
+  job (shag, target, call the shot, next in) and say how long the longest
+  wait is; the screen shows both under "Everyone stays busy". "Other group
+  sizes" shows the fewer / more players versions.
+- **Changing a drill is a conversation too**: "Tell Duna what to change"
+  (or a quick change such as "Fewer players" or "Make it harder") sends the
+  current design back with the instruction. Editing a saved drill opens the
+  same screen and saves a new version; **Duplicate** (`?copy=<id>`, not for
+  purchased drills) opens it as a new drill.
+- **Nothing is saved until the coach saves** (private to them, or the club).
+  Kill switch `training.describeDrill`; without Duna's AI the screen says
+  "not configured"; the demo club answers with an example and says so.
+- **Why it failed before.** The old "Describe a drill" passed the model
+  provider to `run()`, which the agents library ignores, so every call in
+  production failed for want of a key. The builder and the other training
+  agents now go through a `Runner` that carries the provider.
+- **Step sheet** (`/training/drills/[id]/print`): one court drawing per step
+  from the scene renderer, with the purpose and coaching points, to print or
+  save as a PDF. **Archive / restore** (`operator.trainingDrills.archive`)
+  and **use in a plan** are unchanged.
+- **Starter drills.** `packages/api/scripts/drill-seeds.json` holds 34
+  researched briefs (17 beach, 17 indoor), each in our own words with the
+  source it was inspired by. `scripts/build-seed-drills.ts` runs them
+  through the builder and writes the results to a file for review; it saves
+  nothing to a database.
+- Training's capability switches
+  (`components/training/training-capabilities.ts`) offer build and archive
+  only when their procedures exist; a guard test checks each is wired.
 
 ## What each role can do
 

@@ -1,3 +1,8 @@
+import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
 export interface FloorplanDetectedAsset {
   readonly label: string;
   readonly kind: "court" | "shape" | "ticketed-space" | "table" | "amenity";
@@ -137,119 +142,122 @@ const manualProposal: FloorplanAnalysisProposal = {
 export async function analyzeFloorplanSchematic(
   imageUrl: string,
 ): Promise<FloorplanAnalysisProposal> {
-  const credential =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
+  const credential = resolveAiGatewayCredential();
   if (!credential) return manualProposal;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
-    const response = await fetch("https://ai-gateway.vercel.sh/v1/responses", {
+    const response = await fetch(AI_GATEWAY_RESPONSES_URL, {
       method: "POST",
       headers: {
         authorization: `Bearer ${credential}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({
-        model:
-          process.env.AI_GATEWAY_VENUE_LAYOUT_MODEL?.trim() ||
-          "openai/gpt-5.6-luna",
-        store: false,
-        input: [
-          {
-            role: "system",
-            content: [
-              {
-                type: "input_text",
-                text: "Analyze an indoor venue schematic. Detect only clearly visible courts, rooms, seating zones, restrooms, tables, and operational spaces. Return normalized coordinates from 0 to 1 relative to the image. Do not infer hidden spaces. Capacity is optional and must only be returned when explicitly labeled or safely countable. Operators will review every result before saving.",
-              },
-            ],
-          },
-          {
-            role: "user",
-            content: [
-              { type: "input_image", image_url: imageUrl, detail: "high" },
-              {
-                type: "input_text",
-                text: "Convert this schematic into a reviewable venue floorplan proposal.",
-              },
-            ],
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "venue_floorplan_proposal",
-            strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              required: ["summary", "assets", "warnings"],
-              properties: {
-                summary: { type: "string" },
-                warnings: { type: "array", items: { type: "string" } },
-                assets: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    additionalProperties: false,
-                    required: [
-                      "label",
-                      "kind",
-                      "shape",
-                      "center",
-                      "width",
-                      "height",
-                      "rotationDegrees",
-                      "confidence",
-                    ],
-                    properties: {
-                      label: { type: "string" },
-                      kind: {
-                        type: "string",
-                        enum: [
-                          "court",
-                          "shape",
-                          "ticketed-space",
-                          "table",
-                          "amenity",
-                        ],
-                      },
-                      shape: { type: "string", enum: ["rectangle", "circle"] },
-                      center: {
-                        type: "object",
-                        additionalProperties: false,
-                        required: ["x", "y"],
-                        properties: {
-                          x: { type: "number", minimum: 0, maximum: 1 },
-                          y: { type: "number", minimum: 0, maximum: 1 },
+      body: JSON.stringify(
+        aiGatewayBody("venue-layout", {
+          model:
+            process.env.AI_GATEWAY_VENUE_LAYOUT_MODEL?.trim() ||
+            "openai/gpt-5.6-luna",
+          store: false,
+          input: [
+            {
+              role: "system",
+              content: [
+                {
+                  type: "input_text",
+                  text: "Analyze an indoor venue schematic. Detect only clearly visible courts, rooms, seating zones, restrooms, tables, and operational spaces. Return normalized coordinates from 0 to 1 relative to the image. Do not infer hidden spaces. Capacity is optional and must only be returned when explicitly labeled or safely countable. Operators will review every result before saving.",
+                },
+              ],
+            },
+            {
+              role: "user",
+              content: [
+                { type: "input_image", image_url: imageUrl, detail: "high" },
+                {
+                  type: "input_text",
+                  text: "Convert this schematic into a reviewable venue floorplan proposal.",
+                },
+              ],
+            },
+          ],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "venue_floorplan_proposal",
+              strict: true,
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                required: ["summary", "assets", "warnings"],
+                properties: {
+                  summary: { type: "string" },
+                  warnings: { type: "array", items: { type: "string" } },
+                  assets: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      additionalProperties: false,
+                      required: [
+                        "label",
+                        "kind",
+                        "shape",
+                        "center",
+                        "width",
+                        "height",
+                        "rotationDegrees",
+                        "confidence",
+                      ],
+                      properties: {
+                        label: { type: "string" },
+                        kind: {
+                          type: "string",
+                          enum: [
+                            "court",
+                            "shape",
+                            "ticketed-space",
+                            "table",
+                            "amenity",
+                          ],
                         },
+                        shape: {
+                          type: "string",
+                          enum: ["rectangle", "circle"],
+                        },
+                        center: {
+                          type: "object",
+                          additionalProperties: false,
+                          required: ["x", "y"],
+                          properties: {
+                            x: { type: "number", minimum: 0, maximum: 1 },
+                            y: { type: "number", minimum: 0, maximum: 1 },
+                          },
+                        },
+                        width: {
+                          type: "number",
+                          exclusiveMinimum: 0,
+                          maximum: 1,
+                        },
+                        height: {
+                          type: "number",
+                          exclusiveMinimum: 0,
+                          maximum: 1,
+                        },
+                        rotationDegrees: {
+                          type: "number",
+                          minimum: -360,
+                          maximum: 360,
+                        },
+                        capacity: { type: ["integer", "null"], minimum: 1 },
+                        confidence: { type: "number", minimum: 0, maximum: 1 },
                       },
-                      width: {
-                        type: "number",
-                        exclusiveMinimum: 0,
-                        maximum: 1,
-                      },
-                      height: {
-                        type: "number",
-                        exclusiveMinimum: 0,
-                        maximum: 1,
-                      },
-                      rotationDegrees: {
-                        type: "number",
-                        minimum: -360,
-                        maximum: 360,
-                      },
-                      capacity: { type: ["integer", "null"], minimum: 1 },
-                      confidence: { type: "number", minimum: 0, maximum: 1 },
                     },
                   },
                 },
               },
             },
           },
-        },
-      }),
+        }),
+      ),
       signal: controller.signal,
     });
     if (!response.ok) {

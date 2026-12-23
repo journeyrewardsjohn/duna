@@ -1,4 +1,9 @@
 import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
+import {
   adminRoles,
   auditLog,
   externalPlayerProfiles,
@@ -240,9 +245,7 @@ async function buildMatchResultNarratives(
   const fallback = new Map(
     matches.map((match) => [match.id, computedMatchNarrative(match)]),
   );
-  const credential =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
+  const credential = resolveAiGatewayCredential();
   if (!credential || matches.length === 0) {
     matchNarrativeCache.set(cacheKey, fallback);
     return fallback;
@@ -250,63 +253,65 @@ async function buildMatchResultNarratives(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 6_000);
   try {
-    const response = await fetch("https://ai-gateway.vercel.sh/v1/responses", {
+    const response = await fetch(AI_GATEWAY_RESPONSES_URL, {
       method: "POST",
       headers: {
         authorization: `Bearer ${credential}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({
-        model:
-          process.env.AI_GATEWAY_SPORTSWRITER_MODEL?.trim() ||
-          "openai/gpt-5.6-luna",
-        store: false,
-        input: [
-          {
-            role: "system",
-            content: [
-              {
-                type: "input_text",
-                text: "Write one upbeat, premium sports-card line per beach-volleyball result. Use only supplied facts. Losses must feel constructive, never patronizing. No quotes, invented context, emojis, player names, or betting language. Each summary must be 8 to 18 words.",
-              },
-            ],
-          },
-          {
-            role: "user",
-            content: [{ type: "input_text", text: JSON.stringify(matches) }],
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "match_result_narratives",
-            strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              properties: {
-                results: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    additionalProperties: false,
-                    properties: {
-                      id: { type: "string" },
-                      summary: {
-                        type: "string",
-                        minLength: 20,
-                        maxLength: 180,
+      body: JSON.stringify(
+        aiGatewayBody("match-narrative", {
+          model:
+            process.env.AI_GATEWAY_SPORTSWRITER_MODEL?.trim() ||
+            "openai/gpt-5.6-luna",
+          store: false,
+          input: [
+            {
+              role: "system",
+              content: [
+                {
+                  type: "input_text",
+                  text: "Write one upbeat, premium sports-card line per beach-volleyball result. Use only supplied facts. Losses must feel constructive, never patronizing. No quotes, invented context, emojis, player names, or betting language. Each summary must be 8 to 18 words.",
+                },
+              ],
+            },
+            {
+              role: "user",
+              content: [{ type: "input_text", text: JSON.stringify(matches) }],
+            },
+          ],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "match_result_narratives",
+              strict: true,
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  results: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      additionalProperties: false,
+                      properties: {
+                        id: { type: "string" },
+                        summary: {
+                          type: "string",
+                          minLength: 20,
+                          maxLength: 180,
+                        },
                       },
+                      required: ["id", "summary"],
                     },
-                    required: ["id", "summary"],
                   },
                 },
+                required: ["results"],
               },
-              required: ["results"],
             },
           },
-        },
-      }),
+        }),
+      ),
       signal: controller.signal,
     });
     if (response.ok) {

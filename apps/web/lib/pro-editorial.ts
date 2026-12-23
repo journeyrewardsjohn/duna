@@ -1,3 +1,8 @@
+import {
+  AI_GATEWAY_RESPONSES_URL,
+  aiGatewayBody,
+  resolveAiGatewayCredential,
+} from "@duna/core/ai-gateway";
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -49,65 +54,65 @@ async function generateProfessionalEditorial(
   fallback: string,
   _contentHash: string,
 ) {
-  const gatewayCredential =
-    process.env.AI_GATEWAY_API_KEY?.trim() ||
-    process.env.VERCEL_OIDC_TOKEN?.trim();
+  const gatewayCredential = resolveAiGatewayCredential();
   if (!gatewayCredential || facts.length === 0) return fallback;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 18_000);
   try {
-    const response = await fetch("https://ai-gateway.vercel.sh/v1/responses", {
+    const response = await fetch(AI_GATEWAY_RESPONSES_URL, {
       method: "POST",
       headers: {
         authorization: `Bearer ${gatewayCredential}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({
-        model:
-          process.env.AI_GATEWAY_SPORTSWRITER_MODEL?.trim() ||
-          "openai/gpt-5.6-luna",
-        store: false,
-        input: [
-          {
-            role: "system",
-            content: [
-              {
-                type: "input_text",
-                text: `Write one concise, vivid beach-volleyball ${kind} summary in the voice of a careful sports reporter. Use only the supplied facts. Do not invent biography, context, injuries, motives, seeding, or quotes. Never describe a player as an underdog unless the facts explicitly say so. Explain trends with dates and records when useful. Keep it between 80 and 150 words and avoid betting language.`,
-              },
-            ],
-          },
-          {
-            role: "user",
-            content: [
-              {
-                type: "input_text",
-                text: JSON.stringify({ subject, facts }),
-              },
-            ],
-          },
-        ],
-        text: {
-          format: {
-            type: "json_schema",
-            name: "professional_sports_summary",
-            strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              properties: {
-                summary: {
-                  type: "string",
-                  minLength: 80,
-                  maxLength: 1_200,
+      body: JSON.stringify(
+        aiGatewayBody("pro-editorial", {
+          model:
+            process.env.AI_GATEWAY_SPORTSWRITER_MODEL?.trim() ||
+            "openai/gpt-5.6-luna",
+          store: false,
+          input: [
+            {
+              role: "system",
+              content: [
+                {
+                  type: "input_text",
+                  text: `Write one concise, vivid beach-volleyball ${kind} summary in the voice of a careful sports reporter. Use only the supplied facts. Do not invent biography, context, injuries, motives, seeding, or quotes. Never describe a player as an underdog unless the facts explicitly say so. Explain trends with dates and records when useful. Keep it between 80 and 150 words and avoid betting language.`,
                 },
+              ],
+            },
+            {
+              role: "user",
+              content: [
+                {
+                  type: "input_text",
+                  text: JSON.stringify({ subject, facts }),
+                },
+              ],
+            },
+          ],
+          text: {
+            format: {
+              type: "json_schema",
+              name: "professional_sports_summary",
+              strict: true,
+              schema: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                  summary: {
+                    type: "string",
+                    minLength: 80,
+                    maxLength: 1_200,
+                  },
+                },
+                required: ["summary"],
               },
-              required: ["summary"],
             },
           },
-        },
-      }),
+        }),
+      ),
       signal: controller.signal,
     });
     if (!response.ok) return fallback;

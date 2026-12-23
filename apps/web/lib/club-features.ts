@@ -709,7 +709,7 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
       {
         title: "Drill Studio",
         description:
-          "Describe a drill in plain language, then review and correct its steps, cues, scoring, and court scene.",
+          "Describe a drill in plain language. Duna asks what it needs, then builds the steps, cues, scoring, touches, and court scene.",
       },
       {
         title: "Drill Library",

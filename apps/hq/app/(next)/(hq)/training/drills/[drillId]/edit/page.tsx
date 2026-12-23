@@ -2,11 +2,10 @@ import { hqHref } from "@duna/core/hq-routes";
 import { Notice } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DrillEditor } from "@/components/training/drill-editor";
+import { DrillBuilder } from "@/components/training/drill-builder";
 import {
   loadDescribeState,
   loadDrill,
-  trainingCapabilities,
   trainingContext,
 } from "@/components/training/training-data";
 import {
@@ -16,7 +15,9 @@ import {
 
 export const metadata: Metadata = { title: "Edit drill" };
 
-/** Edit a drill in the drill editor; saving makes a new version (plans keep theirs). */
+/** Change a drill by telling Duna what to change; saving makes a new version (plans keep theirs). */
+export const maxDuration = 300;
+
 export default async function EditDrillPage({
   params,
 }: {
@@ -26,10 +27,7 @@ export default async function EditDrillPage({
   const context = await trainingContext();
   if (context.session.access !== "operator") return null;
   const [drill, writer] = context.canWrite
-    ? await Promise.all([
-        loadDrill(drillId),
-        trainingCapabilities().interpretDrill ? loadDescribeState() : undefined,
-      ])
+    ? await Promise.all([loadDrill(drillId), loadDescribeState()])
     : [undefined, undefined];
   if (drill?.state === "not-found") notFound();
   const data = drill?.state === "ok" ? drill.data : undefined;
@@ -45,7 +43,7 @@ export default async function EditDrillPage({
       crumb="Edit"
       description={
         data
-          ? `Saving makes version ${data.version + 1}. Plans keep the version they use.`
+          ? `Tell Duna what to change. Saving makes version ${data.version + 1}; plans keep the version they use.`
           : undefined
       }
       needsWrite
@@ -69,9 +67,11 @@ export default async function EditDrillPage({
           This drill is archived. Restore it from its page to change it.
         </Notice>
       ) : (
-        <DrillEditor
-          drill={drill.data}
-          {...(writer ? { interpret: writer } : {})}
+        <DrillBuilder
+          demo={writer?.demo ?? false}
+          existing={drill.data}
+          mode="edit"
+          state={writer?.state ?? "missing"}
         />
       )}
     </TrainingScreen>

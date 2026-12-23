@@ -20,7 +20,6 @@ describe("training capability switches", () => {
   it("turns a control on only when its procedure exists", () => {
     expect(capabilitiesFrom(["operator.workspace"])).toEqual({
       describeDrill: false,
-      interpretDrill: false,
       archiveDrill: false,
     });
     expect(
@@ -49,19 +48,19 @@ describe("training capability switches", () => {
     }
   });
 
-  it("the describe procedure saves nothing: its action does not revalidate", () => {
+  it("the build procedure saves nothing: its action does not revalidate", () => {
     const source = readFileSync(
       fileURLToPath(
         new URL("../../app/(next)/(hq)/training/actions.ts", import.meta.url),
       ),
       "utf8",
     );
-    const describeAction = source.slice(
-      source.indexOf("export async function describeDrillAction"),
+    const buildAction = source.slice(
+      source.indexOf("export async function buildDrillAction"),
       source.indexOf("export async function setDrillScopeAction"),
     );
-    expect(describeAction).toContain("trainingDrills.describe(");
-    expect(describeAction).not.toMatch(/saveVersion|archive\(/);
-    expect(describeAction).toContain("revalidate: false");
+    expect(buildAction).toContain("trainingDrills.build(");
+    expect(buildAction).not.toMatch(/saveVersion|archive\(/);
+    expect(buildAction).toContain("revalidate: false");
   });
 });
