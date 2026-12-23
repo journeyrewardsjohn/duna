@@ -196,7 +196,13 @@ export function DataDemo() {
   const [tasks, setTasks] = useState(["waitlist", "price"]);
   const drop = (id: string) => setTasks((list) => list.filter((t) => t !== id));
   return (
-    <div style={{ display: "grid", gap: 24 }}>
+    <div
+      style={{
+        display: "grid",
+        gap: 24,
+        gridTemplateColumns: "minmax(0, 1fr)",
+      }}
+    >
       <div
         style={{
           display: "grid",

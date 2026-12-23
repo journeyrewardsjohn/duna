@@ -142,14 +142,16 @@ export function Field({
           {label}
           {optional ? (
             <span className="td-field__optional">Optional</span>
-          ) : (
-            // Shown by CSS only when the control is required; the control
-            // itself announces "required", so this word stays visual.
-            <span aria-hidden="true" className="td-field__required">
-              Required
-            </span>
-          )}
+          ) : null}
         </UiFieldLabel>
+        {optional ? null : (
+          // Beside the label, not in it, so the control's name stays its
+          // label. Shown by CSS only when the control is required; the
+          // control itself announces "required", so this word stays visual.
+          <span aria-hidden="true" className="td-field__required">
+            Required
+          </span>
+        )}
         {info ? (
           <Popover>
             <PopoverTrigger
