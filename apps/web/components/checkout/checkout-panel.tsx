@@ -45,6 +45,15 @@ import {
 } from "@/app/(next)/(app)/app/checkout/[slug]/actions";
 import { RequestToJoin } from "@/components/player/shared/join-requests";
 import { OfflineNotice } from "@/components/player/states";
+import {
+  emptyPlace,
+  placesComplete,
+  placesToAttendees,
+  setPlaceCount,
+  type CheckoutPlace,
+  type PlacePerson,
+} from "@/lib/checkout-places";
+import { PlaceNames, PlacesStepper } from "./places-picker";
 import { WaiverSignaturePanel } from "@/components/waiver/waiver-signature-panel";
 import { DemoPaymentNote } from "./demo-payment-note";
 
@@ -204,6 +213,7 @@ export function CheckoutPanel({
   initialNotice,
   isDunaPlus,
   participants,
+  people,
   player,
   searchablePlayers,
   walletAvailableMinor,
@@ -230,6 +240,8 @@ export function CheckoutPanel({
     readonly ageBand?: "unknown" | "under-13" | "teen" | "adult";
     readonly genderCategory?: string;
   }[];
+  /** The buyer and the children they may name on a ticket. */
+  readonly people: readonly PlacePerson[];
   readonly player: PersonSummary;
   readonly searchablePlayers: readonly PersonSummary[];
   readonly walletAvailableMinor: number;
@@ -248,9 +260,15 @@ export function CheckoutPanel({
   const [selectedTicketId, setSelectedTicketId] = useState(
     initialTicket?.id ?? event.tickets?.[0]?.id,
   );
-  const [ticketQuantity, setTicketQuantity] = useState(
-    Math.max(1, Math.min(10, initialTicketQuantity ?? 1)),
+  // One row per ticket: who holds it, when the ticket asks for names.
+  const [ticketPlaces, setTicketPlaces] = useState<readonly CheckoutPlace[]>(
+    () =>
+      setPlaceCount(
+        [emptyPlace],
+        Math.max(1, Math.min(10, initialTicketQuantity ?? 1)),
+      ),
   );
+  const ticketQuantity = ticketPlaces.length;
   const [showDivisionChoices, setShowDivisionChoices] =
     useState(!initialDivisionId);
   const firstAvailableParticipant =
@@ -336,6 +354,15 @@ export function CheckoutPanel({
         : (selectedDivision?.playerPrice ??
           selectedDivision?.price ??
           event.price);
+  const ticketNames = selectedTicket?.attendeeNames ?? "off";
+  const maximumTickets = Math.max(
+    1,
+    Math.min(10, selectedTicket?.remaining ?? 10),
+  );
+  const changeTicketPlaces = (next: readonly CheckoutPlace[]) => {
+    setTicketPlaces(next);
+    idempotencyKey.current = crypto.randomUUID();
+  };
   const purchaseQuantity = purchaseKind === "ticket" ? ticketQuantity : 1;
   const pricing = useMemo(
     () =>
@@ -403,6 +430,17 @@ export function CheckoutPanel({
   // What the buyer still has to do here. The button is never silently off
   // for these: it names the first one and a tap leads to it.
   const checkoutRequirements: readonly CheckoutRequirement[] = [
+    ...(purchaseKind === "ticket" && ticketNames === "required"
+      ? [
+          {
+            id: "names",
+            name: "the ticket names",
+            kind: "choice" as const,
+            prompt: "Name each ticket to continue",
+            satisfied: placesComplete(ticketPlaces, ticketNames),
+          },
+        ]
+      : []),
     ...(organizingTeam
       ? [
           {
@@ -829,7 +867,7 @@ export function CheckoutPanel({
                         name="ticket"
                         onChange={() => {
                           setSelectedTicketId(ticketItem.id);
-                          setTicketQuantity(1);
+                          setTicketPlaces([emptyPlace]);
                           idempotencyKey.current = crypto.randomUUID();
                         }}
                         type="radio"
@@ -855,42 +893,42 @@ export function CheckoutPanel({
                     </label>
                   ))}
               </div>
-              <div className="ck-between">
-                <span className="ck-option__text">
-                  <strong>Quantity</strong>
-                  <small>Up to 10 per order</small>
-                </span>
-                <div className="ck-stepper">
-                  <IconButton
-                    disabled={ticketQuantity <= 1}
-                    label="Decrease ticket quantity"
-                    onClick={() => {
-                      setTicketQuantity((value) => Math.max(1, value - 1));
-                      idempotencyKey.current = crypto.randomUUID();
-                    }}
-                    variant="outline"
-                  >
-                    <Icon name="minus" />
-                  </IconButton>
-                  <output aria-label="Tickets" aria-live="polite">
-                    {ticketQuantity}
-                  </output>
-                  <IconButton
-                    disabled={
-                      ticketQuantity >=
-                      Math.min(10, selectedTicket?.remaining ?? 10)
-                    }
-                    label="Increase ticket quantity"
-                    onClick={() => {
-                      setTicketQuantity((value) => Math.min(10, value + 1));
-                      idempotencyKey.current = crypto.randomUUID();
-                    }}
-                    variant="outline"
-                  >
-                    <Icon name="plus" />
-                  </IconButton>
+              <PlacesStepper
+                detail="Up to 10 per order"
+                maximum={maximumTickets}
+                noun="ticket"
+                onChange={changeTicketPlaces}
+                places={ticketPlaces}
+                title="Quantity"
+              />
+              {ticketNames !== "off" ? (
+                <div
+                  className="ck-required"
+                  data-pointed={
+                    pointed === "names" && pay.target === "names"
+                      ? ""
+                      : undefined
+                  }
+                  id="ck-required-names"
+                  tabIndex={-1}
+                >
+                  <PlaceNames
+                    hint="One name for each ticket. Choose from your account or type it."
+                    label="Who are the tickets for?"
+                    maximum={maximumTickets}
+                    onChange={changeTicketPlaces}
+                    people={people}
+                    places={ticketPlaces}
+                    policy={ticketNames}
+                    rowLabel="Ticket"
+                  />
+                  {pointed === "names" && pay.target === "names" ? (
+                    <p className="ck-needed" role="alert">
+                      {pay.label}
+                    </p>
+                  ) : null}
                 </div>
-              </div>
+              ) : null}
             </>
           ) : event.divisions &&
             event.divisions.length > 0 &&
@@ -1672,6 +1710,10 @@ export function CheckoutPanel({
                   purchaseKind === "ticket" ? selectedTicket?.id : undefined,
                 ticketQuantity:
                   purchaseKind === "ticket" ? ticketQuantity : undefined,
+                ticketHolders:
+                  purchaseKind === "ticket" && ticketNames !== "off"
+                    ? placesToAttendees(ticketPlaces, people)
+                    : undefined,
                 teamPaymentMode: organizingTeam ? teamPaymentMode : undefined,
                 teamClaimToken: initialTeamClaimToken,
                 teamRoster: organizingTeam

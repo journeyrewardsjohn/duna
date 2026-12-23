@@ -54,6 +54,7 @@ import {
   loadDecision,
   queueParticipationNotices,
 } from "./services/participation/catalog";
+import { attendeesByBooking } from "./services/attendees";
 import {
   bookingSoloPrivateOffer,
   lapseSoloPrivateAnswers,
@@ -1576,6 +1577,13 @@ export interface OperatorCatalogSessionOccurrence {
     readonly displayName: string;
     readonly payerPersonId: string;
     readonly quantity: number;
+    /** Who each place is for, in order, as far as the buyer said. */
+    readonly attendees?: readonly {
+      readonly name: string;
+      readonly personId?: string;
+      readonly isMinor: boolean;
+      readonly guardianDisplayName?: string;
+    }[];
     readonly paymentMethod?: string;
     readonly confirmed: boolean;
     readonly reservedCredits: number;
@@ -1696,6 +1704,13 @@ export async function loadOperatorCatalogSessionOccurrences(input: {
     if (court) courtIds.add(court);
   }
   const fulfillmentIds = bookingRows.map((row) => row.fulfillment.id);
+  // Names first: a player named on a booking needs their person row too.
+  const named = await attendeesByBooking(fulfillmentIds);
+  for (const attendees of named.values()) {
+    for (const attendee of attendees) {
+      if (attendee.personId) personIds.add(attendee.personId);
+    }
+  }
   const [pictures, personRows, venueRows, courtRows, attendance] =
     await Promise.all([
       catalogSessionPictures({
@@ -1873,6 +1888,26 @@ export async function loadOperatorCatalogSessionOccurrences(input: {
           displayName: person?.displayName ?? "Duna member",
           payerPersonId: booking.order.buyerPersonId,
           quantity: booking.quantity,
+          attendees: (named.get(booking.fulfillment.id) ?? []).map(
+            (attendee) => {
+              const junior =
+                attendee.personId !== undefined &&
+                personById.get(attendee.personId)?.isMinor === true;
+              const speaksFor = junior
+                ? guardianFor(
+                    attendee.personId!,
+                    bookerById.get(booking.fulfillment.id) ??
+                      booking.order.buyerPersonId,
+                  )
+                : undefined;
+              return {
+                name: attendee.name,
+                ...(attendee.personId ? { personId: attendee.personId } : {}),
+                isMinor: junior,
+                ...(speaksFor ? { guardianDisplayName: speaksFor } : {}),
+              };
+            },
+          ),
           paymentMethod: booking.paymentMethod,
           confirmed: booking.confirmed,
           reservedCredits: booking.reservedCredits,

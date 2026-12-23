@@ -55,6 +55,7 @@ import type {
 import { operatorEventPaymentTreatment } from "../../event-entry-payment";
 import { canonicalPublicWebUrl } from "../../public-web-url";
 import { requiredWaiverSigners } from "../../waiver-service";
+import { bookingIncludesPerson } from "../attendees";
 import {
   CHECK_IN_DEFAULTS,
   CHECK_IN_LOOK_AHEAD_MINUTES,
@@ -297,7 +298,7 @@ export async function loadCheckInCandidates(input: {
       .where(
         and(
           eq(catalogFulfillments.organizationId, organizationId),
-          eq(catalogFulfillments.personId, personId),
+          bookingIncludesPerson([personId]),
           inArray(catalogFulfillments.status, ACTIVE_BOOKING),
           sql`${catalogSessionOccurrences.status} <> 'cancelled'`,
           gt(catalogSessionOccurrences.endsAt, from),

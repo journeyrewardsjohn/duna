@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { CheckoutPanel } from "@/components/checkout/checkout-panel";
 import { ReadFailed } from "@/components/player/states";
 import { getServerCaller } from "@/lib/api";
+import { placePeople } from "@/lib/checkout-places";
 import { settleServerRead } from "@/lib/server-read";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -221,6 +222,10 @@ export default async function CheckoutPage({
           ["active", "trialing"].includes(settings.membership.status) &&
           !settings.membership.pausedUntil,
         )}
+        people={placePeople({
+          self: settings.profile.person,
+          household: settings.household,
+        })}
         participants={[
           {
             person: settings.profile.person,

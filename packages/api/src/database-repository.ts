@@ -1216,6 +1216,7 @@ async function loadEvents(input?: {
         approvalRequired: ticketTypes.approvalRequired,
         availableOnline: ticketTypes.availableOnline,
         availableInPerson: ticketTypes.availableInPerson,
+        attendeeNames: ticketTypes.attendeeNames,
         salesStartsAt: ticketTypes.salesStartsAt,
         salesEndsAt: ticketTypes.salesEndsAt,
       })
@@ -1477,6 +1478,7 @@ async function loadEvents(input?: {
         approvalRequired: ticket.approvalRequired,
         availableOnline: ticket.availableOnline,
         availableInPerson: ticket.availableInPerson,
+        attendeeNames: ticket.attendeeNames,
         ...(ticket.salesStartsAt
           ? { salesStartsAt: ticket.salesStartsAt.toISOString() }
           : {}),

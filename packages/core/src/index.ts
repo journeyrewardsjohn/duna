@@ -37,6 +37,7 @@ export * from "./scan-capture";
 export * from "./arrival";
 export * from "./markdown";
 export * from "./audiences";
+export * from "./attendee-names";
 export * from "./participation";
 export * from "./flags";
 export * from "./providers";

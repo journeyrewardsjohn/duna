@@ -1135,6 +1135,13 @@
       "when": 1797988392910,
       "tag": "0161_club_player_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1798047217614,
+      "tag": "0162_registration_attendees",
+      "breakpoints": true
     }
   ]
 }

@@ -9931,6 +9931,11 @@ export const ticketTypes = pgTable(
     availableOnline: boolean("available_online").notNull().default(true),
     availableInPerson: boolean("available_in_person").notNull().default(false),
     waitlistEnabled: boolean("waitlist_enabled").notNull().default(false),
+    /** Whether checkout asks who each ticket is for: off, optional, required. */
+    attendeeNames: varchar("attendee_names", { length: 12 })
+      .$type<"off" | "optional" | "required">()
+      .notNull()
+      .default("off"),
     passwordHash: text("password_hash"),
     approvalRequired: boolean("approval_required").notNull().default(false),
     transferability: varchar("transferability", { length: 24 })
@@ -9941,6 +9946,10 @@ export const ticketTypes = pgTable(
     updatedAt,
   },
   (table) => [
+    check(
+      "ticket_attendee_names_valid",
+      sql`${table.attendeeNames} IN ('off', 'optional', 'required')`,
+    ),
     check(
       "ticket_hidden_password_exclusion",
       sql`NOT (${table.hidden} AND ${table.passwordHash} IS NOT NULL)`,
@@ -10190,6 +10199,12 @@ export const tickets = pgTable(
     ownerPersonId: uuid("owner_person_id")
       .notNull()
       .references(() => people.id),
+    /** Who the ticket is for, when it is not simply the owner. */
+    holderName: varchar("holder_name", { length: 120 }),
+    /** The holder's profile: the buyer, or a child they are guardian of. */
+    holderPersonId: uuid("holder_person_id").references(() => people.id, {
+      onDelete: "set null",
+    }),
     token: varchar("token", { length: 128 }).notNull().unique(),
     status: ticketStatusEnum("status").notNull(),
     scannedAt: timestamp("scanned_at", { withTimezone: true, mode: "date" }),
@@ -13638,3 +13653,5 @@ export * from "./schema/moments";
 export * from "./schema/leagues";
 // Club player profiles: a club's own page about its player, and its fields.
 export * from "./schema/club-profiles";
+// Who each place on a booking is for (docs/product/attendees.md).
+export * from "./schema/attendees";
