@@ -289,6 +289,7 @@ export function PlaceAddress({
       </div>
       <Field label="Address line 2" optional>
         <Input
+          autoComplete="address-line2"
           id={`${id}-line-two`}
           onChange={(event) =>
             commit({ ...value, addressLine2: event.currentTarget.value })
@@ -301,6 +302,7 @@ export function PlaceAddress({
         <div className="pl-grid">
           <Field label="City">
             <Input
+              autoComplete="address-level2"
               onChange={(event) =>
                 commit({
                   ...value,
@@ -313,6 +315,7 @@ export function PlaceAddress({
           </Field>
           <Field label="State or region">
             <Input
+              autoComplete="address-level1"
               onChange={(event) =>
                 commit({
                   ...value,
@@ -324,6 +327,7 @@ export function PlaceAddress({
           </Field>
           <Field label="Postal code">
             <Input
+              autoComplete="postal-code"
               onChange={(event) =>
                 commit({ ...value, postalCode: event.currentTarget.value })
               }
@@ -332,6 +336,7 @@ export function PlaceAddress({
           </Field>
           <Field hint="Two letters, like US or AU" label="Country code">
             <Input
+              autoComplete="country"
               maxLength={2}
               onChange={(event) =>
                 commit({ ...value, countryCode: event.currentTarget.value })

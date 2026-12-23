@@ -1,14 +1,17 @@
 import { phoneCountries } from "@duna/core/phone";
 import { describe, expect, it } from "vitest";
 import {
+  arrivedWhole,
   countryRank,
   draftFrom,
+  land,
   problemOf,
   settle,
   typeInto,
   valueOf,
   withCountry,
 } from "./phone-core";
+import { flagCell } from "./phone-flags";
 
 const end = { atEnd: true, deleting: false };
 
@@ -59,6 +62,56 @@ describe("PhoneInput", () => {
   it("reads back a half-written number it stored itself", () => {
     const stored = valueOf({ country: "GB", text: "020 79" });
     expect(valueOf(draftFrom(stored, "US"))).toContain("+44");
+  });
+});
+
+describe("autofill", () => {
+  const empty = { country: "US", text: "" } as const;
+
+  it("moves the code to the country, in every form browsers send", () => {
+    for (const text of [
+      "+13105550142",
+      "13105550142",
+      "3105550142",
+      "+1 310-555-0142",
+      "0013105550142",
+    ]) {
+      expect(land(empty, text)).toEqual({
+        country: "US",
+        text: "(310) 555-0142",
+      });
+    }
+    for (const text of ["+442079460958", "00442079460958"]) {
+      expect(land(empty, text)).toEqual({
+        country: "GB",
+        text: "020 7946 0958",
+      });
+    }
+  });
+
+  it("keeps the digits of a number that is not whole", () => {
+    const part = land(empty, "310555");
+    expect(part.text.replace(/\D/g, "")).toBe("310555");
+    expect(problemOf(part)).not.toBe("");
+  });
+
+  it("tells a filled number from a typed one", () => {
+    expect(arrivedWhole("", "+13105550142", undefined)).toBe(true);
+    expect(arrivedWhole("", "+13105550142", "insertReplacementText")).toBe(
+      true,
+    );
+    expect(arrivedWhole("", "3105550142", "insertText")).toBe(true);
+    expect(arrivedWhole("(310", "(310)5", "insertFromPaste")).toBe(true);
+    expect(arrivedWhole("(310", "(3105", "insertText")).toBe(false);
+    expect(arrivedWhole("(310) 555", "", "deleteContentBackward")).toBe(false);
+  });
+});
+
+describe("flags", () => {
+  it("has a drawing for every country in the list", () => {
+    expect(
+      phoneCountries.filter(({ code }) => !flagCell(code)).map((c) => c.code),
+    ).toEqual([]);
   });
 });
 

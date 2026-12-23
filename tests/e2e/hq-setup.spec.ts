@@ -336,3 +336,38 @@ test("the phone field takes its country from a searchable list", async ({
   await expect(page.getByText(/Check the phone number/)).toBeVisible();
   await expect(phone).toHaveAttribute("aria-invalid", "true");
 });
+
+test("a number the browser fills in brings its country and its check", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(hq("/setup/start?path=hand"));
+  const next = page.getByRole("button", { name: "Next" });
+  const phone = page.getByLabel("Phone");
+  await expect(async () => {
+    if (!(await phone.isVisible())) await next.click();
+    await expect(phone).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await expect(phone).toHaveAttribute("autocomplete", "tel");
+  // Autofill sets the whole value and sends an input event with no inputType.
+  await phone.evaluate((input: HTMLInputElement) => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(input, "+442079460958");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(phone).toHaveValue("020 7946 0958");
+  await expect(
+    page.getByRole("combobox", { name: /^Country code/ }),
+  ).toContainText("+44");
+  await expect(page.locator(".td-field", { has: phone })).toHaveAttribute(
+    "data-complete",
+    "",
+  );
+  // The list opens at the country in use.
+  await page.getByRole("combobox", { name: /^Country code/ }).click();
+  await expect(
+    page.getByRole("option", { name: /United Kingdom/ }),
+  ).toBeInViewport();
+});
