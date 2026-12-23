@@ -5431,6 +5431,8 @@ export const operatorSessionDetailSchema = z.object({
               status: z.enum(["captain", "selected", "invited", "claimed"]),
               deliveryStatus: z.enum(["queued", "sent", "failed"]).optional(),
               paid: z.boolean().optional(),
+              /** What they play, when the organizer said: "Setter". */
+              position: z.string().optional(),
               ratingDisplay: z.number().min(1).max(8).optional(),
             }),
           )

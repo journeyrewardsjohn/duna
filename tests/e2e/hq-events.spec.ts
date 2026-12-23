@@ -202,6 +202,83 @@ test.describe("Events", () => {
     await noOverflow(page);
   });
 
+  test("players change teams by dragging or from the Move button, with Undo", async ({
+    page,
+  }) => {
+    await as(page, "club-owner");
+    await page.goto(hq(`/events/${draftDoubles}/divisions/${coedDoubles}`));
+    const board = page.getByRole("list", {
+      name: "Coed doubles: players by team",
+    });
+    const teams = board.locator(":scope > li");
+    await expect(teams.nth(0)).toContainText("Noah Kim");
+
+    // Drag Noah by the handle onto Mateo: the two change places.
+    const grip = teams.nth(0).locator("[data-drop-player] > span").first();
+    const target = teams.nth(1).getByText("Mateo Silva");
+    await target.scrollIntoViewIfNeeded();
+    const from = (await grip.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 10, to.y + 5, { steps: 8 });
+    await page.mouse.up();
+    await expect(teams.nth(0)).toContainText("Mateo Silva");
+    await expect(teams.nth(1)).toContainText("Noah Kim");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(teams.nth(0)).toContainText("Noah Kim");
+    await expect(teams.nth(1)).toContainText("Mateo Silva");
+
+    // The same with the keyboard only.
+    await board.getByRole("button", { name: "Move Liam Torres" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Move Liam Torres" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel("To").focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("option", { name: /Nguyen \/ Silva/ }).press("Enter");
+    await expect(
+      dialog.getByRole("button", { name: "Move player" }),
+    ).toBeDisabled();
+    await dialog.getByLabel("Changes places with").focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("option", { name: "Sofia Nguyen" }).press("Enter");
+    await dialog.getByRole("button", { name: "Change places" }).press("Enter");
+    await expect(teams.nth(0)).toContainText("Sofia Nguyen");
+    await expect(teams.nth(1)).toContainText("Liam Torres");
+    await noOverflow(page);
+  });
+
+  test("a pasted team list is checked team by team before anything is added", async ({
+    page,
+  }) => {
+    await as(page, "club-owner");
+    await page.goto(hq(`/events/${draftDoubles}/divisions/${coedDoubles}`));
+    await page.getByRole("button", { name: "Paste a team list" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Your list").fill("just some words");
+    await dialog.getByRole("button", { name: "Read the list" }).click();
+    await expect(dialog).toContainText("We couldn't find teams in this list");
+    await dialog
+      .getByLabel("Your list")
+      .fill(
+        "\tTeam 1 (Twin Palms)\tTeam 2\nOpen\tRobin Vale (XL)\tRobin Vale\nSetter\tMaya Chen\tPat Quill",
+      );
+    await dialog.getByRole("button", { name: "Read the list" }).click();
+    await expect(dialog).toContainText("Robin Vale is on 2 teams");
+    await expect(dialog).toContainText("1 player matched to your club");
+    await expect(dialog).toContainText("Notes in brackets are left out: XL");
+    const next = dialog.getByRole("button", { name: "Review and add" });
+    await expect(next).toBeDisabled();
+    await dialog
+      .getByRole("radio", { name: /Different people with the same name/ })
+      .click();
+    await next.click();
+    await expect(dialog).toContainText("Add 2 teams to Coed doubles?");
+    await expect(dialog).toContainText("Nobody is messaged or charged.");
+    await noOverflow(page);
+  });
+
   test("correcting a result says it changes the standings and the bracket", async ({
     page,
   }) => {

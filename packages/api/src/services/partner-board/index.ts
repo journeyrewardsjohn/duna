@@ -1176,7 +1176,13 @@ export async function joinPartnerPost(input: {
         ],
         updatedAt: input.now,
       })
-      .where(eq(teamEntries.id, entry.id));
+      .where(
+        and(
+          eq(teamEntries.id, entry.id),
+          // The place is claimed below, on the roster as it is then.
+          sql`${teamEntries.roster} = ${JSON.stringify(entry.roster)}::jsonb`,
+        ),
+      );
   }
   const summary: TeamClaimSummary = await claimTeamEntry({
     actor: input.actor,

@@ -39,6 +39,7 @@ Since PR #467 the as-built configurations of every fixed finding (F1, F2, F3, F4
 | `PartnerBoard`       | Tournament partner posts and the team entries they feed: post with or without a team, ask to team up, the poster or a junior's guardian deciding, joining, invitations, payment, cancelling, the registration deadline, the refunding withdrawal sweep and the post sweep, opening the team page after the deadline | adults, juniors (never acting), guardians, both sweeps            | 3 players (2 adults, 1 junior) in a mixed division; 3 (1 adult, 2 juniors) in a juniors-only division; teams of two |
 | `TryoutRegistration` | Registering for a tryout with a fee and limited places: hold, pay, hold ends, a payment after the hold ended, the sweep, withdrawing, refund, closing                                                                                                                                                               | one family per player; the payment is outside our lock            | 3 players, 1 or 2 places                                                                                            |
 | `TeamInvitation`     | A published team list that asks families to accept: accept, decline with a reason, look at and take a lower team's place, the answer-by time, staff placing and removing                                                                                                                                            | families and staff; both lists locked together for a step down    | 3 players, two teams                                                                                                |
+| `TeamMoves`          | An organizer moving and swapping players between two teams of a division while the players pay and the places are given out                                                                                                                                                                                         | the organizer under a row lock; payments that read, then write    | 4 players, two teams, two moves                                                                                     |
 
 ## Properties
 
@@ -101,6 +102,9 @@ Safety (invariants) and liveness (under the fairness above). "As built" says wha
 | TeamInvitation     | `WithinLimits`, `OneTeam`: teams never overfill and a player is on one of them               | safety   | hold                                                                  |
 | TeamInvitation     | `StepDownKeepsAPlace`: asking for the lower place ends there or changes nothing              | safety   | holds                                                                 |
 | TeamInvitation     | `ClosedMeansNoAnswers`: after the answer-by time only staff change a player's place          | safety   | holds                                                                 |
+| TeamMoves          | `OnOneTeam`, `CaptainPlays`: nobody is lost or on two teams, and a captain is on their team  | safety   | fails as built (F36), holds fixed                                     |
+| TeamMoves          | `PaymentIsReal`, `PaidIsShown`: a payment follows its player and nobody else's is shown      | both     | hold fixed                                                            |
+| TeamMoves          | `PlaceKept`: a move never costs a team its place                                             | safety   | fails as built (F37), holds fixed                                     |
 
 ## Where a model was tightened
 

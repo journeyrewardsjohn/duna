@@ -46,6 +46,7 @@ import {
 } from "./event-entries";
 import { MatchCard } from "./event-match";
 import { MoveMatch, RecordResult } from "./event-schedule";
+import { TeamBoard } from "./team-board";
 import type { EventCapabilities } from "./events-capabilities";
 import type {
   DivisionView,
@@ -323,6 +324,15 @@ export function EventDivision({
             Add a team
           </Button>
         </div>
+      ) : null}
+
+      {division.teamSize > 1 ? (
+        <TeamBoard
+          detail={detail}
+          divisionName={division.name}
+          editable={editable}
+          eventId={view.id}
+        />
       ) : null}
 
       {pools.length ? (

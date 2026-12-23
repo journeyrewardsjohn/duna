@@ -10309,6 +10309,13 @@ export const teamEntries = pgTable(
         }[]
       >()
       .default([]),
+    /** The organizer's name for the team. Null: named after its players. */
+    teamName: varchar("team_name", { length: 80 }),
+    /** What each player plays, by person id: { "<uuid>": "Setter" }. */
+    positions: jsonb("positions")
+      .notNull()
+      .$type<Readonly<Record<string, string>>>()
+      .default({}),
     status: varchar("status", { length: 24 }).notNull().default("assembling"),
     claimToken: varchar("claim_token", { length: 128 }).notNull().unique(),
     claimExpiresAt: timestamp("claim_expires_at", {

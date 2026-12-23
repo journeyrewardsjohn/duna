@@ -2164,12 +2164,20 @@ export async function startEventCheckout(input: {
     hold?.result_status === "pending" &&
     hold.registration_id
   ) {
-    await attachTeamMemberOrder({
+    const attached = await attachTeamMemberOrder({
       record: joiningTeam,
       personId: subjectPersonId,
       orderId,
       now: input.now,
     });
+    if (!attached) {
+      // Nothing was charged yet: the organizer moved them meanwhile.
+      await database
+        .update(orders)
+        .set({ status: "cancelled", updatedAt: input.now })
+        .where(eq(orders.id, orderId));
+      throw teamChangedMeanwhile();
+    }
   }
   if (!event.ticketTypeId && hold?.result_status === "confirmed") {
     await database
@@ -2686,6 +2694,7 @@ async function loadTeamClaimRecord(claimToken: string) {
     await getDatabase()
       .select({
         id: teamEntries.id,
+        claimToken: teamEntries.claimToken,
         registrationId: registrations.id,
         registrationOrderId: registrations.orderId,
         payingPersonId: teamEntries.payingPersonId,
@@ -2767,11 +2776,33 @@ function captainPaymentComplete(record: TeamClaimRecord): boolean {
   });
 }
 
+/**
+ * Matches only while the team is as it was read. Every write of a roster
+ * carries it, so a payment, a claim and an organizer moving a player at the
+ * same moment never undo one another (TeamMoves.tla).
+ */
+function teamUnchanged(
+  record: Pick<TeamClaimRecord, "id" | "payingPersonId" | "roster">,
+) {
+  return and(
+    eq(teamEntries.id, record.id),
+    eq(teamEntries.payingPersonId, record.payingPersonId),
+    sql`${teamEntries.roster} = ${JSON.stringify(record.roster)}::jsonb`,
+  );
+}
+
+const teamChangedMeanwhile = () =>
+  new CheckoutError(
+    "CHECKOUT_UNAVAILABLE",
+    "This team just changed. Open the invitation again to see it as it is now.",
+  );
+
+/** False when the team changed since `record` was read: nothing is written. */
 async function refreshTeamEntryStatus(
   record: TeamClaimRecord,
   roster: TeamClaimRecord["roster"],
   now: Date,
-) {
+): Promise<boolean> {
   const claimedPlayers =
     1 + roster.filter((member) => member.status === "claimed").length;
   const paidPlayers =
@@ -2782,33 +2813,55 @@ async function refreshTeamEntryStatus(
   const ready =
     claimedPlayers >= record.expectedTeamSize &&
     paidPlayers >= record.expectedTeamSize;
-  await getDatabase()
+  // A payment never takes a complete team's place away: an organizer may have
+  // left it a player short on purpose.
+  const settled = record.status === "ready" || record.status === "confirmed";
+  const rows = await getDatabase()
     .update(teamEntries)
     .set({
       roster,
-      status: ready ? "ready" : "assembling",
-      claimedAt: ready ? now : null,
-      rosterLockedAt: ready ? now : null,
+      ...(settled
+        ? {}
+        : {
+            status: ready ? "ready" : "assembling",
+            claimedAt: ready ? now : null,
+            rosterLockedAt: ready ? now : null,
+          }),
       updatedAt: now,
     })
-    .where(eq(teamEntries.id, record.id));
+    .where(teamUnchanged(record))
+    .returning({ id: teamEntries.id });
+  return rows.length > 0;
 }
 
+/** False when the player is no longer on this team. */
 async function attachTeamMemberOrder(input: {
   readonly record: TeamClaimRecord;
   readonly personId: string;
   readonly orderId: string;
   readonly now: Date;
-}) {
-  const roster = input.record.roster.map((member) =>
-    member.personId === input.personId
-      ? { ...member, orderId: input.orderId }
-      : member,
-  );
-  await getDatabase()
-    .update(teamEntries)
-    .set({ roster, updatedAt: input.now })
-    .where(eq(teamEntries.id, input.record.id));
+}): Promise<boolean> {
+  let record: TeamClaimRecord | undefined = input.record;
+  for (let attempt = 0; attempt < 5 && record; attempt += 1) {
+    if (!record.roster.some((member) => member.personId === input.personId)) {
+      return false;
+    }
+    const rows = await getDatabase()
+      .update(teamEntries)
+      .set({
+        roster: record.roster.map((member) =>
+          member.personId === input.personId
+            ? { ...member, orderId: input.orderId }
+            : member,
+        ),
+        updatedAt: input.now,
+      })
+      .where(teamUnchanged(record))
+      .returning({ id: teamEntries.id });
+    if (rows.length > 0) return true;
+    record = await loadTeamClaimRecord(record.claimToken);
+  }
+  return false;
 }
 
 async function markTeamMemberPaid(input: {
@@ -2816,16 +2869,21 @@ async function markTeamMemberPaid(input: {
   readonly personId: string;
   readonly now: Date;
 }) {
-  const roster = input.record.roster.map((member) =>
-    member.personId === input.personId
-      ? {
-          ...member,
-          paidAt: input.now.toISOString(),
-          status: "claimed" as const,
-        }
-      : member,
-  );
-  await refreshTeamEntryStatus(input.record, roster, input.now);
+  let record: TeamClaimRecord | undefined = input.record;
+  for (let attempt = 0; attempt < 5 && record; attempt += 1) {
+    const roster = record.roster.map((member) =>
+      member.personId === input.personId
+        ? {
+            ...member,
+            paidAt: input.now.toISOString(),
+            status: "claimed" as const,
+          }
+        : member,
+    );
+    if (await refreshTeamEntryStatus(record, roster, input.now)) return;
+    record = await loadTeamClaimRecord(record.claimToken);
+  }
+  throw teamChangedMeanwhile();
 }
 
 export async function reconcileTeamEntryPayment(
@@ -2834,33 +2892,48 @@ export async function reconcileTeamEntryPayment(
 ): Promise<void> {
   if (!process.env.DATABASE_URL) return;
   const database = getDatabase();
-  const matchingEntries = await database
-    .select({
-      claimToken: teamEntries.claimToken,
-      roster: teamEntries.roster,
-    })
-    .from(teamEntries)
-    .innerJoin(registrations, eq(teamEntries.registrationId, registrations.id))
-    .where(
-      or(
-        eq(registrations.orderId, orderId),
-        sql`${teamEntries.roster} @> ${JSON.stringify([{ orderId }])}::jsonb`,
-      ),
-    );
-  for (const entry of matchingEntries) {
-    const record = await loadTeamClaimRecord(entry.claimToken);
-    if (!record) continue;
-    const roster = entry.roster.map((member) =>
-      member.orderId === orderId
-        ? {
-            ...member,
-            paidAt: occurredAt.toISOString(),
-            status: "claimed" as const,
-          }
-        : member,
-    );
-    await refreshTeamEntryStatus(record, roster, occurredAt);
+  // Read again whenever a team changed underneath: the paid player may have
+  // been moved to another team, and the order went with them.
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const matchingEntries = await database
+      .select({ claimToken: teamEntries.claimToken })
+      .from(teamEntries)
+      .innerJoin(
+        registrations,
+        eq(teamEntries.registrationId, registrations.id),
+      )
+      .where(
+        or(
+          eq(registrations.orderId, orderId),
+          sql`${teamEntries.roster} @> ${JSON.stringify([{ orderId }])}::jsonb`,
+        ),
+      );
+    let changed = false;
+    for (const entry of matchingEntries) {
+      const record = await loadTeamClaimRecord(entry.claimToken);
+      if (!record) continue;
+      const roster = record.roster.map((member) =>
+        member.orderId === orderId
+          ? {
+              ...member,
+              paidAt: member.paidAt ?? occurredAt.toISOString(),
+              status: "claimed" as const,
+            }
+          : member,
+      );
+      if (
+        record.registrationOrderId !== orderId &&
+        !record.roster.some((member) => member.orderId === orderId)
+      ) {
+        changed = true;
+      } else if (!(await refreshTeamEntryStatus(record, roster, occurredAt))) {
+        changed = true;
+      }
+    }
+    if (!changed) return;
   }
+  // The payment provider delivers the event again.
+  throw new Error("The team kept changing while a payment was recorded.");
 }
 
 function teamEntryStatus(value: string): TeamClaimSummary["status"] {
@@ -3150,35 +3223,35 @@ export async function claimTeamEntry(input: {
     const ready =
       claimedPlayers >= record.expectedTeamSize &&
       paidPlayers >= record.expectedTeamSize;
-    await database.batch([
-      database
-        .update(teamEntries)
-        .set({
-          partnerPersonId:
-            record.expectedTeamSize === 2
-              ? subjectPersonId
-              : (record.roster.find((member) => member.personId)?.personId ??
-                subjectPersonId),
-          roster,
-          status: ready ? "ready" : "assembling",
-          claimedAt: ready ? input.now : undefined,
-          rosterLockedAt: ready ? input.now : undefined,
-          updatedAt: input.now,
-        })
-        .where(eq(teamEntries.id, record.id)),
-      database.insert(auditLog).values({
-        actorPersonId: input.actor.personId,
-        actorType: "person",
-        action: "team-entry.claimed",
-        entityType: "team-entry",
-        entityId: record.id,
-        reason: ready
-          ? "The final invited player claimed the team entry."
-          : "An invited player claimed a team entry slot.",
-        traceId: input.requestId,
-        ipAddress: input.ipAddress,
-      }),
-    ]);
+    const claimed = await database
+      .update(teamEntries)
+      .set({
+        partnerPersonId:
+          record.expectedTeamSize === 2
+            ? subjectPersonId
+            : (record.roster.find((member) => member.personId)?.personId ??
+              subjectPersonId),
+        roster,
+        status: ready ? "ready" : "assembling",
+        claimedAt: ready ? input.now : undefined,
+        rosterLockedAt: ready ? input.now : undefined,
+        updatedAt: input.now,
+      })
+      .where(teamUnchanged(record))
+      .returning({ id: teamEntries.id });
+    if (!claimed.length) throw teamChangedMeanwhile();
+    await database.insert(auditLog).values({
+      actorPersonId: input.actor.personId,
+      actorType: "person",
+      action: "team-entry.claimed",
+      entityType: "team-entry",
+      entityId: record.id,
+      reason: ready
+        ? "The final invited player claimed the team entry."
+        : "An invited player claimed a team entry slot.",
+      traceId: input.requestId,
+      ipAddress: input.ipAddress,
+    });
   }
   if (record.organizationId) {
     await reconcileDivisionSelection({
@@ -3277,7 +3350,7 @@ export async function updateTeamEntryRoster(input: {
       orderId: existing?.orderId,
     };
   });
-  await database
+  const saved = await database
     .update(teamEntries)
     .set({
       roster: nextRoster,
@@ -3287,7 +3360,9 @@ export async function updateTeamEntryRoster(input: {
       rosterLockedAt: null,
       updatedAt: input.now,
     })
-    .where(eq(teamEntries.id, record.id));
+    .where(teamUnchanged(record))
+    .returning({ id: teamEntries.id });
+  if (!saved.length) throw teamChangedMeanwhile();
   await deliverTeamInvitations({
     teamEntryId: record.id,
     claimToken: input.claimToken,
