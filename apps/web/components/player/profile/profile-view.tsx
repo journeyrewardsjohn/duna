@@ -1,4 +1,8 @@
-import type { MomentsShelfOutput, RatingOnboardingSubject } from "@duna/api";
+import type {
+  ClubProfileMine,
+  MomentsShelfOutput,
+  RatingOnboardingSubject,
+} from "@duna/api";
 import {
   competitionLevelLabel,
   proTourById,
@@ -20,6 +24,7 @@ import {
 import { AppLink } from "@/components/app-shell/navigation";
 import type { AppSession } from "@/components/app-shell/session-types";
 import type { PlayerSettingsData } from "../api-types";
+import { ClubProfilesList } from "../clubs/club-profiles-list";
 import { historyModel } from "../matches/history-model";
 import { MedalShelf } from "../moments/medal-shelf";
 import { ringProps } from "../result-copy";
@@ -47,6 +52,7 @@ export function ProfileView({
   me,
   settings,
   wallets,
+  clubProfiles,
   matches,
   timeZone,
   shelf,
@@ -56,6 +62,8 @@ export function ProfileView({
   readonly me: PersonSummary;
   readonly settings: PlayerSettingsData;
   readonly wallets: readonly ProfileClubWallet[] | null;
+  /** Each club's own page about me and my juniors; null when the read failed. */
+  readonly clubProfiles: ClubProfileMine | null;
   readonly matches: readonly MatchSummary[];
   readonly timeZone: string;
   /** The person's medals; absent when the read failed. */
@@ -260,6 +268,23 @@ export function ProfileView({
           </ul>
         )}
       </section>
+
+      {clubProfiles?.length === 0 ? null : (
+        <section aria-labelledby="pp-club-profiles" className="pp-section">
+          <h2 className="pp-h2" id="pp-club-profiles">
+            Club profiles
+          </h2>
+          <p className="td-meta">
+            Each club keeps its own page about its players. Your Duna profile
+            stays yours when you change clubs.
+          </p>
+          {clubProfiles ? (
+            <ClubProfilesList items={clubProfiles} />
+          ) : (
+            <p className="td-meta">Your club profiles didn’t load.</p>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="pp-family" className="pp-section">
         <div className="pp-section__head">

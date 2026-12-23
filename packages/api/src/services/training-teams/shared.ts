@@ -335,7 +335,7 @@ export async function loadPersonFacts(
   return new Map(rows.map((row) => [row.personId, row]));
 }
 
-function safeUrl(value: string | null): string | undefined {
+export function safeUrl(value: string | null): string | undefined {
   if (!value) return undefined;
   try {
     const url = new URL(value);

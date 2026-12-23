@@ -755,8 +755,23 @@
         display: none;
       }
 
-      .td-row__actions {
+      /* A row that opens holds its actions inside; any other keeps them. */
+      .td-row--opens .td-row__actions {
         display: none;
+      }
+
+      .td-row:not(.td-row--opens):has(> .td-row__actions) {
+        flex-wrap: wrap;
+        row-gap: 0;
+
+        & > .td-row__main {
+          flex: 1 0 100%;
+        }
+
+        & > .td-row__actions {
+          flex-wrap: wrap;
+          padding: 0 var(--td-space-4) var(--td-space-3);
+        }
       }
     }
 

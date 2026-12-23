@@ -1,5 +1,5 @@
 {
-  "id": "42067630-6024-486f-9773-b63961cb2411",
+  "id": "fd6d90d1-ad52-4356-8c44-5977345262f5",
   "prevId": "2e8fea76-325f-4c72-be87-be985d4c6296",
   "version": "7",
   "dialect": "postgresql",
@@ -40420,82 +40420,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.video_guest_tags": {
-      "name": "video_guest_tags",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "video_guest_tag_video_idx": {
-          "name": "video_guest_tag_video_idx",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "video_guest_tags_video_id_videos_id_fk": {
-          "name": "video_guest_tags_video_id_videos_id_fk",
-          "tableFrom": "video_guest_tags",
-          "tableTo": "videos",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "video_guest_tag_side_valid": {
-          "name": "video_guest_tag_side_valid",
-          "value": "\"video_guest_tags\".\"side\" IN ('A', 'B')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.video_insight_feedback": {
       "name": "video_insight_feedback",
       "schema": "",
@@ -40847,12 +40771,6 @@
           "notNull": true,
           "default": "'pending'"
         },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notified_at": {
           "name": "notified_at",
           "type": "timestamp with time zone",
@@ -40957,10 +40875,6 @@
         "video_participant_profile_status_valid": {
           "name": "video_participant_profile_status_valid",
           "value": "\"video_participants\".\"profile_status\" IN ('pending', 'included', 'hidden')"
-        },
-        "video_participant_side_valid": {
-          "name": "video_participant_side_valid",
-          "value": "\"video_participants\".\"side\" IS NULL OR \"video_participants\".\"side\" IN ('A', 'B')"
         },
         "video_participant_decision_pair": {
           "name": "video_participant_decision_pair",
@@ -41535,86 +41449,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.video_sides": {
-      "name": "video_sides",
-      "schema": "",
-      "columns": {
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "varchar(80)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "video_sides_video_id_videos_id_fk": {
-          "name": "video_sides_video_id_videos_id_fk",
-          "tableFrom": "video_sides",
-          "tableTo": "videos",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "video_sides_organization_id_organizations_id_fk": {
-          "name": "video_sides_organization_id_organizations_id_fk",
-          "tableFrom": "video_sides",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "video_sides_video_id_side_pk": {
-          "name": "video_sides_video_id_side_pk",
-          "columns": ["video_id", "side"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "video_side_valid": {
-          "name": "video_side_valid",
-          "value": "\"video_sides\".\"side\" IN ('A', 'B')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.video_upload_parts": {
       "name": "video_upload_parts",
       "schema": "",
@@ -42118,13 +41952,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tagged_film": {
-          "name": "tagged_film",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "court_calibration": {
           "name": "court_calibration",
           "type": "jsonb",
@@ -42411,7 +42238,7 @@
         },
         "video_category_association": {
           "name": "video_category_association",
-          "value": "(\"videos\".\"category\" <> 'event' OR \"videos\".\"event_id\" IS NOT NULL) AND (\"videos\".\"category\" <> 'match' OR \"videos\".\"match_id\" IS NOT NULL OR \"videos\".\"tagged_film\")"
+          "value": "(\"videos\".\"category\" <> 'event' OR \"videos\".\"event_id\" IS NOT NULL) AND (\"videos\".\"category\" <> 'match' OR \"videos\".\"match_id\" IS NOT NULL)"
         },
         "video_coordinates_pair": {
           "name": "video_coordinates_pair",
@@ -74302,6 +74129,464 @@
         "league_week_phase_valid": {
           "name": "league_week_phase_valid",
           "value": "\"league_weeks\".\"phase\" IN ('regular', 'playoffs')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.club_player_profile_values": {
+      "name": "club_player_profile_values",
+      "schema": "",
+      "columns": {
+        "profile_id": {
+          "name": "profile_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "field_id": {
+          "name": "field_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "varchar(1000)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by_person_id": {
+          "name": "updated_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "club_player_profile_value_field_idx": {
+          "name": "club_player_profile_value_field_idx",
+          "columns": [
+            {
+              "expression": "field_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "club_player_profile_values_profile_id_club_player_profiles_id_fk": {
+          "name": "club_player_profile_values_profile_id_club_player_profiles_id_fk",
+          "tableFrom": "club_player_profile_values",
+          "tableTo": "club_player_profiles",
+          "columnsFrom": ["profile_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_player_profile_values_field_id_club_profile_fields_id_fk": {
+          "name": "club_player_profile_values_field_id_club_profile_fields_id_fk",
+          "tableFrom": "club_player_profile_values",
+          "tableTo": "club_profile_fields",
+          "columnsFrom": ["field_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_player_profile_values_updated_by_person_id_people_id_fk": {
+          "name": "club_player_profile_values_updated_by_person_id_people_id_fk",
+          "tableFrom": "club_player_profile_values",
+          "tableTo": "people",
+          "columnsFrom": ["updated_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "club_player_profile_values_profile_id_field_id_pk": {
+          "name": "club_player_profile_values_profile_id_field_id_pk",
+          "columns": ["profile_id", "field_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "club_player_profile_value_filled": {
+          "name": "club_player_profile_value_filled",
+          "value": "char_length(\"club_player_profile_values\".\"value\") >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.club_player_profiles": {
+      "name": "club_player_profiles",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jersey_number": {
+          "name": "jersey_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "headline": {
+          "name": "headline",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "photo_url": {
+          "name": "photo_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "film_url": {
+          "name": "film_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asked": {
+          "name": "asked",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asked_at": {
+          "name": "asked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shared": {
+          "name": "shared",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shared_at": {
+          "name": "shared_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "declined_at": {
+          "name": "declined_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answered_by_person_id": {
+          "name": "answered_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "left_at": {
+          "name": "left_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "club_player_profile_unique": {
+          "name": "club_player_profile_unique",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "club_player_profile_person_idx": {
+          "name": "club_player_profile_person_idx",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "club_player_profiles_organization_id_organizations_id_fk": {
+          "name": "club_player_profiles_organization_id_organizations_id_fk",
+          "tableFrom": "club_player_profiles",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_player_profiles_person_id_people_id_fk": {
+          "name": "club_player_profiles_person_id_people_id_fk",
+          "tableFrom": "club_player_profiles",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_player_profiles_answered_by_person_id_people_id_fk": {
+          "name": "club_player_profiles_answered_by_person_id_people_id_fk",
+          "tableFrom": "club_player_profiles",
+          "tableTo": "people",
+          "columnsFrom": ["answered_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "club_player_profile_jersey_valid": {
+          "name": "club_player_profile_jersey_valid",
+          "value": "\"club_player_profiles\".\"jersey_number\" IS NULL OR \"club_player_profiles\".\"jersey_number\" BETWEEN 0 AND 99"
+        },
+        "club_player_profile_asked_shape": {
+          "name": "club_player_profile_asked_shape",
+          "value": "(\"club_player_profiles\".\"asked\" IS NULL) = (\"club_player_profiles\".\"asked_at\" IS NULL)"
+        },
+        "club_player_profile_shared_shape": {
+          "name": "club_player_profile_shared_shape",
+          "value": "(\"club_player_profiles\".\"shared\" IS NULL) = (\"club_player_profiles\".\"shared_at\" IS NULL)"
+        },
+        "club_player_profile_left_is_private": {
+          "name": "club_player_profile_left_is_private",
+          "value": "\"club_player_profiles\".\"left_at\" IS NULL OR (\"club_player_profiles\".\"asked\" IS NULL AND \"club_player_profiles\".\"shared\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.club_profile_fields": {
+      "name": "club_profile_fields",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "help": {
+          "name": "help",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "options": {
+          "name": "options",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "unit": {
+          "name": "unit",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filled_by": {
+          "name": "filled_by",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "audience": {
+          "name": "audience",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "club_profile_field_org_idx": {
+          "name": "club_profile_field_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "club_profile_fields_organization_id_organizations_id_fk": {
+          "name": "club_profile_fields_organization_id_organizations_id_fk",
+          "tableFrom": "club_profile_fields",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "club_profile_field_label_shape": {
+          "name": "club_profile_field_label_shape",
+          "value": "char_length(\"club_profile_fields\".\"label\") BETWEEN 1 AND 60"
+        },
+        "club_profile_field_kind_valid": {
+          "name": "club_profile_field_kind_valid",
+          "value": "\"club_profile_fields\".\"kind\" IN ('short-text', 'long-text', 'number', 'choice', 'link')"
+        },
+        "club_profile_field_filled_by_valid": {
+          "name": "club_profile_field_filled_by_valid",
+          "value": "\"club_profile_fields\".\"filled_by\" IN ('player', 'staff')"
+        },
+        "club_profile_field_audience_valid": {
+          "name": "club_profile_field_audience_valid",
+          "value": "\"club_profile_fields\".\"audience\" IN ('staff', 'family', 'public')"
+        },
+        "club_profile_field_player_sees_own": {
+          "name": "club_profile_field_player_sees_own",
+          "value": "\"club_profile_fields\".\"filled_by\" = 'staff' OR \"club_profile_fields\".\"audience\" <> 'staff'"
+        },
+        "club_profile_field_options_valid": {
+          "name": "club_profile_field_options_valid",
+          "value": "(\"club_profile_fields\".\"kind\" = 'choice') = (cardinality(\"club_profile_fields\".\"options\") BETWEEN 2 AND 20)"
         }
       },
       "isRLSEnabled": false

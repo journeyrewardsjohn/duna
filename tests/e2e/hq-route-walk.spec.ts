@@ -123,6 +123,10 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   ],
   [hqRoutes.memberDocuments]: [`/people/${member}/documents`],
   [hqRoutes.memberNotes]: [`/people/${member}/notes`],
+  [hqRoutes.memberClubProfile]: [
+    `/people/${member}/club-profile`,
+    `/people/${junior}/club-profile`,
+  ],
   [hqRoutes.memberHealth]: [
     `/people/${member}/health`,
     `/people/${junior}/health`,

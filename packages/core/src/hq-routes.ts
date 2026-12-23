@@ -31,6 +31,8 @@ export const hqRoutes = {
   memberInvite: "/people/invite",
   peopleImport: "/people/import",
   peopleMerge: "/people/merge",
+  /** The fields a club adds to its player profiles. */
+  peopleFields: "/people/fields",
   member: "/people/[personId]",
   memberMemberships: "/people/[personId]/memberships",
   memberBookings: "/people/[personId]/bookings",
@@ -38,6 +40,8 @@ export const hqRoutes = {
   memberFamily: "/people/[personId]/family",
   memberDocuments: "/people/[personId]/documents",
   memberNotes: "/people/[personId]/notes",
+  /** The club's own page about this player. */
+  memberClubProfile: "/people/[personId]/club-profile",
   memberHealth: "/people/[personId]/health",
   /** Team (H-TEAM): the roster, coverage, pay, and each member as an object. */
   team: "/team",
