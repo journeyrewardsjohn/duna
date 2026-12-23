@@ -650,7 +650,7 @@ export function SandDataPanel({
             <ol>
               <li>
                 <span>1</span>
-                <div>
+                <div className="adm-row-main">
                   <strong>Maintain trusted sources</strong>
                   <small>
                     Set retrieval limits and investigate a failed source check.
@@ -660,7 +660,7 @@ export function SandDataPanel({
               </li>
               <li>
                 <span>2</span>
-                <div>
+                <div className="adm-row-main">
                   <strong>Resolve identity exceptions</strong>
                   <small>
                     Map an ambiguous source player to the correct Duna profile.
@@ -670,7 +670,7 @@ export function SandDataPanel({
               </li>
               <li>
                 <span>3</span>
-                <div>
+                <div className="adm-row-main">
                   <strong>Accept or exclude credible match evidence</strong>
                   <small>
                     Accepted evidence is allowed to update Duna Rating.
@@ -840,7 +840,7 @@ function MappingReview({
           .join("")
           .slice(0, 2)}
       </span>
-      <div>
+      <div className="adm-row-main">
         <small>{mapping.source}</small>
         <strong>{mapping.displayName}</strong>
         <span>
@@ -1041,7 +1041,7 @@ function LinkedMappingEditor({
     : undefined;
   return (
     <article>
-      <div>
+      <div className="adm-row-main">
         <small>{mapping.source}</small>
         <strong>{mapping.displayName}</strong>
         <span>
@@ -1278,13 +1278,13 @@ function ProfileClaimReview({
         </time>
       </header>
       <div>
-        <span>
+        <span className="adm-row-main">
           <small>Signed-in identity</small>
           <strong>{claim.subject.displayName}</strong>
           <em>@{claim.subject.handle}</em>
         </span>
 
-        <span>
+        <span className="adm-row-main">
           <small>Public profile requested</small>
           <strong>{claim.target.displayName}</strong>
           <em>@{claim.target.handle}</em>
@@ -1325,7 +1325,7 @@ function ProfileClaimReview({
             rel="noreferrer"
             target="_blank"
           >
-            <span>
+            <span className="adm-row-main">
               <strong>{source.sourceName}</strong>
               <small>{source.displayName}</small>
             </span>
@@ -1418,7 +1418,7 @@ function MergeFieldControl({
 }) {
   return (
     <article>
-      <div>
+      <div className="adm-row-main">
         <small>{field.group}</small>
         <strong>{field.label}</strong>
       </div>
@@ -1769,13 +1769,13 @@ export function PlayerMappingPanel({
                     player.initials
                   )}
                 </span>
-                <div>
+                <div className="adm-row-main">
                   <strong>{player.displayName}</strong>
                   <small>
                     @{player.handle} · {player.homeMarket}
                   </small>
                 </div>
-                <span>
+                <span className="adm-row-main">
                   <strong>{player.rating.display.toFixed(2)}</strong>
                   <small>{player.rating.confidence}</small>
                 </span>
@@ -1863,7 +1863,7 @@ export function PlayerMappingPanel({
                       rel="noreferrer"
                       target="_blank"
                     >
-                      <span>
+                      <span className="adm-row-main">
                         <strong>{mapping.source}</strong>
                         <small>{mapping.displayName}</small>
                       </span>
@@ -2103,7 +2103,7 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
         <div>
           {data.truVolleyBenchmark.players.map((player) => (
             <article key={player.personId}>
-              <span>
+              <span className="adm-row-main">
                 <strong>{player.playerName}</strong>
                 <small>{player.matches ?? 0} source matches</small>
               </span>
@@ -2158,7 +2158,7 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
                 }
                 key={model.modelId}
               >
-                <span>
+                <span className="adm-row-main">
                   <strong>{model.label}</strong>
                   <small>{model.family}</small>
                 </span>
@@ -2227,7 +2227,7 @@ export function RatingsLabPanel({ data }: { readonly data: SandDataOverview }) {
         </header>
         {data.configurations.map((configuration) => (
           <article key={configuration.id}>
-            <span>
+            <span className="adm-row-main">
               <strong>
                 {configuration.name} v{configuration.version}
               </strong>

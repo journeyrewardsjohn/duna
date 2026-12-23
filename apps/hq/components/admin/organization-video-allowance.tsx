@@ -52,28 +52,25 @@ function AllowanceGrantRow({
     initialState,
   );
   return (
-    <article>
-      <div>
-        <span>{grant.targetType === "organization" ? null : null}</span>
-        <div>
-          <strong>{grant.targetName}</strong>
-          <small>
-            {hours(grant.uploadSeconds)} upload hours ·{" "}
-            {hours(grant.liveSeconds)} live hours
-          </small>
-          <small>
-            {grant.cadence === "recurring"
-              ? "Every month until revoked"
-              : `Through ${date(grant.endsAt!)}`}{" "}
-            · {grant.reason}
-          </small>
-        </div>
-      </div>
-      <Chip tone={grant.active ? "positive" : "neutral"}>
+    <li>
+      <span className="adm-row-main">
+        <span>{grant.targetName}</span>
+        <span className="td-meta">
+          {hours(grant.uploadSeconds)} upload hours · {hours(grant.liveSeconds)}{" "}
+          live hours
+        </span>
+        <span className="td-meta">
+          {grant.cadence === "recurring"
+            ? "Every month until revoked"
+            : `Through ${date(grant.endsAt!)}`}{" "}
+          · {grant.reason}
+        </span>
+      </span>
+      <Chip kind="status" tone={grant.active ? "positive" : "neutral"}>
         {grant.active ? "Active" : grant.revokedAt ? "Revoked" : "Expired"}
       </Chip>
       {grant.active && canManage && (
-        <form action={action}>
+        <form action={action} className="adm-fields adm-wide">
           <input
             name="scopeOrganizationId"
             type="hidden"
@@ -94,7 +91,7 @@ function AllowanceGrantRow({
           <ActionNotice state={state} />
         </form>
       )}
-    </article>
+    </li>
   );
 }
 export function OrganizationVideoAllowanceControls({
@@ -109,64 +106,57 @@ export function OrganizationVideoAllowanceControls({
   const allowance = detail.videoAllowance;
   const canManage = detail.canManageCommission;
   return (
-    <section className="adm-card">
+    <section className="adm-card" aria-labelledby="org-video-title">
       <header className="adm-card__head">
         <div>
           <span className="td-meta">Video allowances</span>
-          <h2>Upload + live-stream hours</h2>
-          <p>
+          <h2 id="org-video-title">Upload + live-stream hours</h2>
+          <p className="adm-quiet">
             Add temporary or recurring hours to the shared organization pool or
             to an individual member&apos;s personal studio.
           </p>
         </div>
-        <Chip tone={allowance.payAsYouGo ? "positive" : "neutral"}>
+        <Chip
+          kind="status"
+          tone={allowance.payAsYouGo ? "positive" : "neutral"}
+        >
           {allowance.payAsYouGo
             ? "Pay as you go enabled"
             : "Monthly limits enforced"}
         </Chip>
       </header>
 
-      <div>
+      <dl aria-label="This month's video hours" className="adm-facts">
         <div>
-          <strong>Usage follows the workspace where capture starts.</strong>
-          <p>
-            A member uploading or streaming inside {detail.organization.name}{" "}
-            uses the organization&apos;s shared pool. The same person using
-            their Personal Studio uses their individual allowance. Membership
-            alone never charges both pools.
-          </p>
-        </div>
-      </div>
-
-      <div>
-        <article>
-          <span>
-            <small>Upload allowance this month</small>
-            <strong>{hours(allowance.totalUploadSeconds)} hours</strong>
-          </span>
-          <small>
+          <dt className="td-meta">Upload hours this month</dt>
+          <dd className="adm-figure">{hours(allowance.totalUploadSeconds)}</dd>
+          <dd className="td-meta">
             {hours(allowance.baseUploadSeconds)} plan +{" "}
             {hours(allowance.paidUploadSeconds)} paid +{" "}
             {hours(allowance.earnedUploadSeconds)} earned +{" "}
             {hours(allowance.grantedUploadSeconds)} granted
-          </small>
-        </article>
-        <article>
-          <span>
-            <small>Live-stream allowance this month</small>
-            <strong>{hours(allowance.totalLiveSeconds)} hours</strong>
-          </span>
-          <small>
+          </dd>
+        </div>
+        <div>
+          <dt className="td-meta">Live hours this month</dt>
+          <dd className="adm-figure">{hours(allowance.totalLiveSeconds)}</dd>
+          <dd className="td-meta">
             {hours(allowance.baseLiveSeconds)} plan +{" "}
             {hours(allowance.paidLiveSeconds)} paid +{" "}
             {hours(allowance.earnedLiveSeconds)} earned +{" "}
             {hours(allowance.grantedLiveSeconds)} granted
-          </small>
-        </article>
-      </div>
+          </dd>
+        </div>
+      </dl>
+      <p className="adm-quiet">
+        Hours come from wherever recording starts: inside{" "}
+        {detail.organization.name} they use the club&apos;s shared pool; in a
+        member&apos;s Personal Studio they use that person&apos;s own hours.
+        Nobody is charged twice.
+      </p>
 
       {canManage ? (
-        <form action={action}>
+        <form action={action} className="adm-form">
           <input
             name="scopeOrganizationId"
             type="hidden"
@@ -225,7 +215,7 @@ export function OrganizationVideoAllowanceControls({
                 ]}
               />
             </Field>
-            <Field label="Audit reason">
+            <Field className="adm-wide" label="Reason for the audit log">
               <Textarea
                 maxLength={500}
                 minLength={10}
@@ -247,40 +237,45 @@ export function OrganizationVideoAllowanceControls({
               </>
             }
           />
-          <footer>
+          <div className="adm-actions">
             <ActionNotice state={state} />
             <Button disabled={pending} type="submit" variant="primary">
               {pending ? "Adding hours…" : "Add video hours"}
             </Button>
-          </footer>
+          </div>
         </form>
       ) : (
-        <p>Super Admin access is required to add or revoke video hours.</p>
+        <p className="adm-quiet">
+          Super Admin access is required to add or revoke video hours.
+        </p>
       )}
 
-      <section>
-        <header>
-          <div>
-            <span className="td-meta">Allowance register</span>
-            <h3>Granted hours</h3>
-          </div>
-          <Chip>{allowance.grants.length}</Chip>
+      <div className="adm-stack">
+        <header className="adm-card__head">
+          <h3>Extra hours granted</h3>
+          <Chip kind="metric" value={allowance.grants.length}>
+            grants
+          </Chip>
         </header>
-        {allowance.grants.map((grant) => (
-          <AllowanceGrantRow
-            canManage={canManage}
-            grant={grant}
-            key={grant.id}
-            organizationId={detail.organization.id}
-          />
-        ))}
+        {allowance.grants.length > 0 ? (
+          <ul className="adm-list">
+            {allowance.grants.map((grant) => (
+              <AllowanceGrantRow
+                canManage={canManage}
+                grant={grant}
+                key={grant.id}
+                organizationId={detail.organization.id}
+              />
+            ))}
+          </ul>
+        ) : null}
         {allowance.grants.length === 0 && (
           <p className="adm-quiet adm-empty">
             No Super Admin video-hour grants have been recorded for this
             organization.
           </p>
         )}
-      </section>
+      </div>
     </section>
   );
 }

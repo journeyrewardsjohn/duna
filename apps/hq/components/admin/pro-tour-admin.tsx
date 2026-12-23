@@ -233,7 +233,7 @@ function ProfessionalSyncControls({
       <div>
         <article>
           <span>VW</span>
-          <div>
+          <div className="adm-row-main">
             <strong>Volleyball World Beach Pro Tour</strong>
             <small>
               {fivbSource?.latestImportedAt
@@ -245,7 +245,7 @@ function ProfessionalSyncControls({
         </article>
         <article>
           <span>AVP</span>
-          <div>
+          <div className="adm-row-main">
             <strong>AVP League</strong>
             <small>
               {avpSource?.latestImportedAt
@@ -257,7 +257,7 @@ function ProfessionalSyncControls({
         </article>
         <article>
           <span>AVP</span>
-          <div>
+          <div className="adm-row-main">
             <strong>AVP Tournaments</strong>
             <small>
               {avpTournamentSource?.latestImportedAt
@@ -369,7 +369,7 @@ function SyncedEventCard({
         </dl>
       </div>
       <div>
-        <span>
+        <span className="adm-row-main">
           <strong>
             {coverage.defaults} event default
             {coverage.defaults === 1 ? "" : "s"}
@@ -752,7 +752,7 @@ function ProfessionalMediaForm({
               type="radio"
               value={value}
             />
-            <span>
+            <span className="adm-row-main">
               <strong>{label}</strong>
               <small>{helper}</small>
             </span>
@@ -1107,7 +1107,7 @@ function ResearchProposalReview({
 
       <section>
         <header>
-          <div>
+          <div className="adm-row-main">
             <strong>Proposed How to Watch</strong>
             <small>Only options supported by a cited source are shown.</small>
           </div>
@@ -1117,7 +1117,7 @@ function ResearchProposalReview({
           <div>
             {proposal.watchOptions.map((option, index) => (
               <article key={`${option.kind}-${option.url ?? index}`}>
-                <span>
+                <span className="adm-row-main">
                   <strong>{option.channelName ?? option.label}</strong>
                   <small>{option.label}</small>
                 </span>
@@ -1139,7 +1139,7 @@ function ResearchProposalReview({
 
       <section>
         <header>
-          <div>
+          <div className="adm-row-main">
             <strong>Sources to review</strong>
             <small>
               Official tour, venue, broadcaster, and reputable ticketing pages
@@ -1156,7 +1156,7 @@ function ResearchProposalReview({
               rel="noreferrer"
               target="_blank"
             >
-              <span>
+              <span className="adm-row-main">
                 <strong>{source.title}</strong>
                 <small>
                   {new URL(source.url).hostname.replace(/^www\./, "")}
@@ -1595,7 +1595,7 @@ function WatchOptionRow({
   return (
     <article>
       <span></span>
-      <span>
+      <span className="adm-row-main">
         <strong>{option.label}</strong>
         <small>{option.channelName ?? option.kind}</small>
       </span>
@@ -1807,7 +1807,7 @@ function BroadcastWorkspace({
                 .map((match) => (
                   <section key={match.id}>
                     <header>
-                      <span>
+                      <span className="adm-row-main">
                         <small>Match override</small>
                         <strong>{match.roundLabel ?? match.label}</strong>
                       </span>
@@ -1888,7 +1888,7 @@ function AvpRosterEditor({
             onClick={() => chooseRosterPlayer(player.externalPersonId)}
             type="button"
           >
-            <span>
+            <span className="adm-row-main">
               <strong>{player.displayName}</strong>
               <small>
                 {player.mappedPlayer
@@ -2216,7 +2216,7 @@ function AvpIdentityForm({
   );
   return (
     <article>
-      <span>
+      <span className="adm-row-main">
         <strong>{mapping.displayName}</strong>
         <small>
           {mapping.sourceContext.season ?? "Season pending"} ·{" "}

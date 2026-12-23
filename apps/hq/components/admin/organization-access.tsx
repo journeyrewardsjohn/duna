@@ -1,5 +1,5 @@
 "use client";
-import { Button, Chip, Field, Input, Select } from "@duna/ui/tideline";
+import { Button, Field, Input, Select } from "@duna/ui/tideline";
 import type { AdminOrganizationDetail } from "@duna/api";
 import { useActionState, useState } from "react";
 import {
@@ -25,13 +25,13 @@ export function OrganizationAccessControls({
   const [copied, setCopied] = useState(false);
   if (!canManage) {
     return (
-      <section className="adm-card adm-actions">
+      <section className="adm-card">
         <header className="adm-card__head">
           <div>
             <span className="td-meta">Super Admin only</span>
             <h2>Organization access</h2>
-            <p>
-              Only the Duna Super Admin can grant cross-organization access.
+            <p className="adm-quiet">
+              Only a Super Admin can add people to another organization.
             </p>
           </div>
         </header>
@@ -39,19 +39,18 @@ export function OrganizationAccessControls({
     );
   }
   return (
-    <section className="adm-card adm-actions">
+    <section className="adm-card">
       <header className="adm-card__head">
         <div>
-          <span className="td-meta">Super Admin · organization access</span>
-          <h2>Add an existing user or create a secure invitation.</h2>
-          <p>
-            Existing Duna users are added immediately. Linked WorkOS users are
-            given a synchronized organization membership while Duna keeps the
-            selected staff role; new people receive a private claim link.
+          <span className="td-meta">Organization access</span>
+          <h2>Add a staff member</h2>
+          <p className="adm-quiet">
+            Someone who already has a Duna account joins straight away with this
+            role. Someone new gets a private invitation link.
           </p>
         </div>
       </header>
-      <form action={action}>
+      <form action={action} className="adm-form">
         <input name="organizationId" type="hidden" value={organizationId} />
         <div className="adm-fields">
           <Field label="Email">
@@ -102,21 +101,18 @@ export function OrganizationAccessControls({
             />
           </Field>
         </div>
-        <div>
-          <p>
-            Director adds organization leadership without creating another
-            Owner. Ownership stays with the original Director until they
-            transfer it to an active Director in HQ.
-          </p>
-        </div>
+        <p className="adm-quiet">
+          A Director joins the club&apos;s leadership but doesn&apos;t become
+          the owner. Ownership stays with the original Director until they hand
+          it over in HQ.
+        </p>
         {state.privateClaimLink && (
-          <div role="status">
-            <div>
-              <span className="td-meta">Private claim link</span>
-              <strong>Ready to share</strong>
-              <p>This role-specific link expires after 7 days.</p>
+          <div className="adm-stack" role="status">
+            <div className="adm-row-main">
+              <span className="td-meta">Private invitation link</span>
+              <span>Ready to share. It expires after 7 days.</span>
             </div>
-            <div>
+            <div className="adm-inline">
               <Input
                 readOnly
                 aria-label="Private claim link"
@@ -139,9 +135,9 @@ export function OrganizationAccessControls({
         )}
         <FormNotice state={state} />
         <div className="adm-actions">
-          <Chip tone="warning">Audited role change</Chip>
-          <Button disabled={pending} type="submit" variant="secondary">
-            {pending ? "Saving access…" : "Grant organization access"}
+          <span className="td-meta">Recorded in the audit log</span>
+          <Button disabled={pending} type="submit" variant="primary">
+            {pending ? "Adding…" : "Add to organization"}
           </Button>
         </div>
       </form>
