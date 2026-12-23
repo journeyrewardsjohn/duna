@@ -18,11 +18,13 @@
  * created `pending` with consent "not recorded"; no message is sent to
  * anyone. Logs carry ids and counts only.
  */
+import { type PhoneCountry, phoneCountryFor, toE164 } from "@duna/core/phone";
 import {
   getDatabase,
   getTransactionalDatabase,
   guardianships,
   organizationParticipants,
+  organizations,
   people,
   peopleImportBatches,
   personTags,
@@ -99,7 +101,6 @@ interface StoredPlan {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE = /^\+[1-9]\d{7,14}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function cell(
@@ -113,12 +114,6 @@ function cell(
   return trimmed ? trimmed : undefined;
 }
 
-function phoneOf(value: string | undefined): string | undefined {
-  if (!value) return undefined;
-  const compact = value.replace(/[\s().-]/g, "");
-  return compact;
-}
-
 function truthy(value: string | undefined): boolean {
   return Boolean(value && /^(y|yes|true|1|junior|minor)$/i.test(value));
 }
@@ -128,6 +123,8 @@ export function normalizeImportRow(
   mapping: Partial<Record<Field, string>>,
   row: number,
   now: Date,
+  /** The club's country, for numbers written without a country code. */
+  phoneCountry: PhoneCountry = "US",
 ): NormalizedRow {
   const problems: { field: string; message: string }[] = [];
   const givenName = cell(raw, mapping, "givenName");
@@ -143,12 +140,13 @@ export function normalizeImportRow(
   if (emailRaw && !email) {
     problems.push({ field: "email", message: "This email is not valid." });
   }
-  const phoneRaw = phoneOf(cell(raw, mapping, "phoneE164"));
-  const phoneE164 = phoneRaw && PHONE.test(phoneRaw) ? phoneRaw : undefined;
+  const phoneRaw = cell(raw, mapping, "phoneE164");
+  const phoneE164 = phoneRaw ? toE164(phoneRaw, phoneCountry) : undefined;
   if (phoneRaw && !phoneE164) {
     problems.push({
       field: "phoneE164",
-      message: "Use the international format, for example +1 415 555 0100.",
+      message:
+        "This phone number is not complete. Numbers from another country need their code, like +44.",
     });
   }
   const birthRaw = cell(raw, mapping, "birthDate");
@@ -184,11 +182,10 @@ export function normalizeImportRow(
     guardianEmailRaw && EMAIL.test(guardianEmailRaw)
       ? guardianEmailRaw
       : undefined;
-  const guardianPhoneRaw = phoneOf(cell(raw, mapping, "guardianPhoneE164"));
-  const guardianPhoneE164 =
-    guardianPhoneRaw && PHONE.test(guardianPhoneRaw)
-      ? guardianPhoneRaw
-      : undefined;
+  const guardianPhoneRaw = cell(raw, mapping, "guardianPhoneE164");
+  const guardianPhoneE164 = guardianPhoneRaw
+    ? toE164(guardianPhoneRaw, phoneCountry)
+    : undefined;
   if (isMinor) {
     if (!guardianName || guardianName.length < 2) {
       problems.push({
@@ -447,8 +444,20 @@ export async function previewPeopleImport(
       "Choose the column that holds each person's name.",
     );
   }
+  const [club] = await getDatabase()
+    .select({ countryCode: organizations.countryCode })
+    .from(organizations)
+    .where(eq(organizations.id, context.organizationId))
+    .limit(1);
+  const phoneCountry = phoneCountryFor(club?.countryCode);
   const normalized = input.rows.map((raw, index) =>
-    normalizeImportRow(raw, input.mapping, index + 1, context.now),
+    normalizeImportRow(
+      raw,
+      input.mapping,
+      index + 1,
+      context.now,
+      phoneCountry,
+    ),
   );
   const plan = await buildPlan(context, normalized);
   const counts = countsOf(plan.rows);

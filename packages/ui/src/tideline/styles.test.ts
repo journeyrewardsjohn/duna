@@ -201,6 +201,12 @@ describe("Tideline stylesheet rules", () => {
         "td-outcome-fade",
         "td-outcome-fall",
         // The celebrations (once each; reduced motion is the finished state).
+        // The data family (once each): a changed row warms, a sparkline
+        // draws, the bulk bar arrives.
+        "td-row-warm",
+        "td-spark-draw",
+        "td-spark-fade",
+        "td-bulk-in",
         "td-celebrate-rise",
         "td-celebrate-land",
         "td-celebrate-draw",

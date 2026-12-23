@@ -24,13 +24,13 @@ import { sanitisePageText } from "./sanitize";
 import {
   brandingFacts,
   parseWrittenPrice,
-  toE164,
   validatePageExtraction,
   type SetupFact,
 } from "./validate";
+import { toE164 } from "@duna/core/phone";
 import { validateDecisionPayload } from "./decision-rules";
 
-const usd = { currency: "USD", callingCode: "1" };
+const usd = { currency: "USD", phoneCountry: "US" as const };
 
 function factsFor(path: string): SetupFact[] {
   const page = harborPages[`${harborOrigin}${path === "/" ? "/" : path}`]!;
@@ -152,11 +152,12 @@ describe("validation: the model proposes, code verifies against the page", () =>
   });
 
   it("normalises phone numbers and written prices", () => {
-    expect(toE164("(310) 555-0142", "1")).toBe("+13105550142");
-    expect(toE164("+44 20 7946 0000", "1")).toBe("+442079460000");
-    expect(toE164("0044 20 7946 0000", "")).toBe("+442079460000");
-    expect(toE164("020 7946 0000", "")).toBeUndefined();
-    expect(toE164("555-0142", "1")).toBeUndefined();
+    expect(toE164("(310) 555-0142", "US")).toBe("+13105550142");
+    expect(toE164("+44 20 7946 0000", "US")).toBe("+442079460000");
+    expect(toE164("0044 20 7946 0000", "US")).toBe("+442079460000");
+    expect(toE164("020 7946 0000", "US")).toBeUndefined();
+    expect(toE164("020 7946 0000", "GB")).toBe("+442079460000");
+    expect(toE164("555-0142", "US")).toBeUndefined();
     expect(
       parseWrittenPrice({
         priceText: "€12,50 per hour",
@@ -361,33 +362,33 @@ describe("decision rules: Keep and Edit pass the same checks", () => {
       validateDecisionPayload(
         "contact.phone",
         { value: "(310) 555-0199" },
-        "1",
+        "US",
       ),
     ).toEqual({
       value: "+13105550199",
     });
     expect(() =>
-      validateDecisionPayload("contact.phone", { value: "555" }, "1"),
-    ).toThrow(/full phone number/);
+      validateDecisionPayload("contact.phone", { value: "555" }, "US"),
+    ).toThrow(/Check the phone number/);
     expect(() =>
-      validateDecisionPayload("contact.email", { value: "not an email" }, "1"),
+      validateDecisionPayload("contact.email", { value: "not an email" }, "US"),
     ).toThrow(/email/);
     expect(() =>
       validateDecisionPayload(
         "places.hours",
         { weekly: [{ weekday: 1, opens: "21:00", closes: "08:00" }] },
-        "1",
+        "US",
       ),
     ).toThrow(/after opening/);
     expect(() =>
       validateDecisionPayload(
         "contact.social",
         { network: "instagram", url: "http://127.0.0.1/x" },
-        "1",
+        "US",
       ),
     ).toThrow();
     expect(
-      validateDecisionPayload("identity.colors", { primary: "#abc" }, "1"),
+      validateDecisionPayload("identity.colors", { primary: "#abc" }, "US"),
     ).toMatchObject({ primary: "#AABBCC", contrast: { passesGraphics: true } });
     expect(() =>
       validateDecisionPayload(
@@ -397,7 +398,7 @@ describe("decision rules: Keep and Edit pass the same checks", () => {
           kind: "event/clinic",
           price: { amountMinor: 12.5, currency: "USD" },
         },
-        "1",
+        "US",
       ),
     ).toThrow();
     expect(
@@ -409,7 +410,7 @@ describe("decision rules: Keep and Edit pass the same checks", () => {
           price: { amountMinor: 1250, currency: "USD" },
           quotes: [],
         },
-        "1",
+        "US",
       ),
     ).toEqual({
       title: "Clinic",

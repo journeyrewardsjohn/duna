@@ -3,10 +3,10 @@
  * add-score names: letters, spaces, apostrophes, hyphens and a full stop,
  * at most 40 characters, never a web address. Pure; tested.
  */
+import { deviceCountry, toE164 } from "@duna/core/phone";
 import type { LivePerson } from "./scoring-machine";
 
 const NAME_RULE = /^[\p{L}][\p{L} .'’-]{0,39}$/u;
-const PHONE_RULE = /^\+[1-9]\d{7,14}$/;
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Checks a person added by name. Pure; tested. */
@@ -48,14 +48,15 @@ export function checkAddedPerson(input: {
         };
       email = contact.toLowerCase();
     } else {
-      const digits = contact.replace(/[\s()-]/g, "");
-      if (!PHONE_RULE.test(digits))
+      const number = toE164(contact, deviceCountry());
+      if (!number)
         return {
           ok: false,
           field: "contact",
-          problem: "Use an international mobile number beginning with +.",
+          problem:
+            "Check the mobile number. One from another country needs its code, like +44.",
         };
-      phoneE164 = digits;
+      phoneE164 = number;
     }
   }
   return {

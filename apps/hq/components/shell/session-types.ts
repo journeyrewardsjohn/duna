@@ -24,7 +24,7 @@ export interface ShellSession {
   readonly access: "operator" | "denied" | "none";
   readonly organization?: Pick<
     OrganizationSummary,
-    "id" | "name" | "plan" | "timezone" | "stripeStatus"
+    "id" | "name" | "plan" | "timezone" | "stripeStatus" | "countryCode"
   >;
   /**
    * The club's colour and logos, for the sidebar (absent until it has any).

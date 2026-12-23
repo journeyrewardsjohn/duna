@@ -19,6 +19,20 @@
     --td-ink-2: var(--td-text-2);
     --td-ink-3: var(--td-text-3);
     --td-focus-color: var(--td-focus);
+
+    /*
+     * Soft focus for controls (owner, 22 December): no hard ring inside or
+     * offset outside, but the control's own edge takes the focus colour, a
+     * wide translucent halo carries it, and a soft shadow lifts the control.
+     * The transparent outline is what forced-colors mode paints instead.
+     */
+    --td-focus-halo: 0 0 0 4px
+      color-mix(in oklab, var(--td-focus-color) 22%, transparent);
+    --td-focus-lift: 0 10px 24px -12px
+      color-mix(in oklab, var(--td-focus-color) 55%, transparent);
+    --td-focus-soft:
+      inset 0 0 0 1px var(--td-focus-color), var(--td-focus-halo),
+      var(--td-focus-lift);
     color: var(--td-ink);
     font: var(--td-type-body);
     letter-spacing: var(--td-type-body-tracking);

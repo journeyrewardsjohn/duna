@@ -6,6 +6,7 @@ import {
   Checkbox,
   Chip,
   Input,
+  PhoneInput,
   Select,
   Textarea,
   useAction,
@@ -312,12 +313,9 @@ export function IdentityProfile({
           onConfirm={confirmable("phoneE164")}
           source={source("phoneE164")}
         >
-          <Input
-            autoComplete="tel"
+          <PhoneInput
             id="identity-phone"
-            inputMode="tel"
-            onChange={(event) => set("phoneE164", event.currentTarget.value)}
-            placeholder="+1 310 555 0142"
+            onValueChange={(value) => set("phoneE164", value)}
             value={draft.phoneE164}
           />
         </Sentence>

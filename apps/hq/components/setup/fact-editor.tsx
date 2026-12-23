@@ -8,6 +8,7 @@ import {
   IconButton,
   Input,
   MoneyInput,
+  PhoneInput,
   Select,
   Textarea,
 } from "@duna/ui/tideline";
@@ -129,6 +130,15 @@ function FieldControl({
           id={id}
           onChange={(event) => onChange(event.currentTarget.value)}
           rows={4}
+          value={text}
+        />
+      );
+    case "tel":
+      return (
+        <PhoneInput
+          autoComplete="off"
+          id={id}
+          onValueChange={onChange}
           value={text}
         />
       );

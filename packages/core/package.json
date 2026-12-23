@@ -9,6 +9,7 @@
     "./demo/*": "./src/demo/*.ts",
     "./eligibility": "./src/eligibility.ts",
     "./flags": "./src/flags.ts",
+    "./phone": "./src/phone.ts",
     "./providers": "./src/providers.ts",
     "./hq-routes": "./src/hq-routes.ts",
     "./stream-links": "./src/stream-links.ts",
@@ -24,5 +25,8 @@
   },
   "devDependencies": {
     "vitest": "^4.1.10"
+  },
+  "dependencies": {
+    "libphonenumber-js": "1.13.19"
   }
 }

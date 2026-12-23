@@ -502,31 +502,20 @@ export function IncludesForm({
   );
 }
 
-/** Settings › Options (sizes, colours): every combination becomes a variant. */
-export function OptionsForm({
+/** Settings › Stock: whether it is sold, counted, and how it is costed. */
+export function StockSettingsForm({
   itemId,
   title,
   live,
-  options,
   configuration,
   canWrite,
 }: {
   readonly itemId: string;
   readonly title: string;
   readonly live: boolean;
-  readonly options: readonly {
-    readonly name: string;
-    readonly values: readonly string[];
-  }[];
   readonly configuration: Record<string, unknown>;
   readonly canWrite: boolean;
 }) {
-  const [rows, setRows] = useState(
-    options.map((option) => ({
-      name: option.name,
-      values: option.values.join(", "),
-    })),
-  );
   const [selling, setSelling] = useState(configuration.saleEnabled !== false);
   const [tracking, setTracking] = useState(
     configuration.inventoryTracked !== false,
@@ -537,34 +526,14 @@ export function OptionsForm({
   const [purpose, setPurpose] = useState(
     String(configuration.inventoryPurpose ?? "operations"),
   );
-  const parsed = rows
-    .map((row) => ({
-      name: row.name.trim(),
-      values: [
-        ...new Set(
-          row.values
-            .split(",")
-            .map((value) => value.trim())
-            .filter(Boolean),
-        ),
-      ],
-    }))
-    .filter((row) => row.name && row.values.length > 0);
-  const combinations = parsed.reduce(
-    (total, row) => total * row.values.length,
-    1,
-  );
-  const state = JSON.stringify({ parsed, selling, tracking, costing, purpose });
+  const state = JSON.stringify({ selling, tracking, costing, purpose });
   const [initial] = useState(state);
   const dirty = state !== initial;
   const problems = [
-    ...(combinations > 500
-      ? ["That makes more than 500 variants. Split it into smaller products."]
-      : []),
     ...(!selling && !tracking ? ["Sell it, track it, or both."] : []),
   ];
   const { button, online, dialog } = useSectionSave({
-    what: "Options and stock settings",
+    what: "Stock settings",
     dirty: dirty && problems.length === 0,
     live,
     title,
@@ -573,13 +542,11 @@ export function OptionsForm({
       savePriceAction({
         itemId,
         change: {
-          options: parsed,
           configuration: {
             saleEnabled: selling,
             inventoryTracked: tracking,
             inventoryCostingMethod: costing,
             ...(tracking && !selling ? { inventoryPurpose: purpose } : {}),
-            variantCount: combinations,
           },
         },
         idempotencyKey,
@@ -588,59 +555,6 @@ export function OptionsForm({
   const disabled = !canWrite;
   return (
     <form className="of-form" onSubmit={(event) => event.preventDefault()}>
-      {rows.map((row, index) => (
-        <div className="of-pair" key={index}>
-          <Input
-            aria-label={`Option ${index + 1} name`}
-            disabled={disabled}
-            onValueChange={(value) =>
-              setRows((list) =>
-                list.map((entry, at) =>
-                  at === index
-                    ? { ...entry, name: String(value ?? "") }
-                    : entry,
-                ),
-              )
-            }
-            placeholder="Size"
-            value={row.name}
-          />
-          <Input
-            aria-label={`Option ${index + 1} values, separated by commas`}
-            disabled={disabled}
-            onValueChange={(value) =>
-              setRows((list) =>
-                list.map((entry, at) =>
-                  at === index
-                    ? { ...entry, values: String(value ?? "") }
-                    : entry,
-                ),
-              )
-            }
-            placeholder="S, M, L"
-            value={row.values}
-          />
-          <Button
-            disabled={disabled}
-            onClick={() =>
-              setRows((list) => list.filter((_, at) => at !== index))
-            }
-            size="sm"
-            variant="ghost"
-          >
-            Remove
-          </Button>
-        </div>
-      ))}
-      <Button
-        disabled={disabled || rows.length >= 12}
-        onClick={() => setRows((list) => [...list, { name: "", values: "" }])}
-        size="sm"
-        variant="secondary"
-      >
-        Add an option
-      </Button>
-      <p className="pt-quiet">{`${combinations} variant${combinations === 1 ? "" : "s"}.`}</p>
       <Switch
         checked={selling}
         disabled={disabled}
@@ -688,7 +602,9 @@ export function OptionsForm({
         </ul>
       ) : null}
       {canWrite ? (
-        <SectionFooter online={online}>{button("Save options")}</SectionFooter>
+        <SectionFooter online={online}>
+          {button("Save stock settings")}
+        </SectionFooter>
       ) : null}
       {dialog}
     </form>

@@ -7,6 +7,7 @@
  * payment sheet as before.
  */
 import { StyleSheet, View } from "react-native";
+import { variantChoiceGroups } from "@duna/core";
 import { Numerals, StatusChip, Text, useTheme } from "@duna/ui/native";
 import { Card } from "../../../app/ui";
 import { Button } from "../../messages/parts";
@@ -86,19 +87,33 @@ export function PurchaseCard({
         ) : null}
       </View>
 
-      {item.variants.length > 1 ? (
-        <View accessibilityRole="radiogroup" style={group}>
-          <GroupLabel>Choose an option</GroupLabel>
-          {item.variants.map((variant) => (
-            <Choice
-              checked={facts.variant?.id === variant.id}
-              key={variant.id}
-              onPress={() => product.setVariantId(variant.id)}
-              title={variantLabel(variant.title)}
-            />
-          ))}
-        </View>
-      ) : null}
+      {variantChoiceGroups(item.options, item.variants, facts.variant?.id).map(
+        (choices) => (
+          <View
+            accessibilityLabel={choices.name}
+            accessibilityRole="radiogroup"
+            key={choices.code}
+            style={group}
+          >
+            <GroupLabel>{choices.name}</GroupLabel>
+            {choices.choices.map((choice) => (
+              <Choice
+                checked={choice.selected}
+                disabled={choice.soldOut}
+                key={choice.value}
+                onPress={() => {
+                  if (choice.variant) product.setVariantId(choice.variant.id);
+                }}
+                title={
+                  choice.soldOut
+                    ? `${variantLabel(choice.value)} · Sold out`
+                    : variantLabel(choice.value)
+                }
+              />
+            ))}
+          </View>
+        ),
+      )}
 
       {paymentKind === "card" && facts.cardPrices.length > 1 ? (
         <View accessibilityRole="radiogroup" style={group}>

@@ -12,6 +12,7 @@ import { DemoPaymentNote } from "./demo-payment-note";
 import type { PublicCatalogItem, WaiverRequirement } from "@duna/api";
 import {
   DUNA_SERVICE_FEE_BPS,
+  firstVariant,
   membershipSubscriptionDisclosure,
   membershipSubscriptionPolicy,
 } from "@duna/core";
@@ -26,6 +27,7 @@ import {
   Notice,
   NotConfigured,
   Progress,
+  Select,
 } from "@duna/ui/tideline";
 import {
   payButton,
@@ -61,6 +63,7 @@ import {
   PurchaseConfirmation,
   type ConfirmationCredits,
 } from "./purchase-confirmation";
+import { VariantPicker } from "./variant-picker";
 
 /** The balance before a purchase, kept across the trip to the payment page. */
 const creditsBeforeKey = (organizationId: string) =>
@@ -210,7 +213,9 @@ export function CatalogCheckoutPanel({
   readonly itemWaiverRequirements: readonly WaiverRequirement[];
   readonly membershipWaiverRequirements?: readonly WaiverRequirement[];
 }) {
-  const [variantId, setVariantId] = useState(item.variants[0]?.id ?? "");
+  const [variantId, setVariantId] = useState(
+    firstVariant(item.variants)?.id ?? "",
+  );
   const [paymentMethod, setPaymentMethod] = useState<
     "card" | "cash" | "credit"
   >(item.allowCard ? "card" : item.allowCredits ? "credit" : "cash");
@@ -256,7 +261,6 @@ export function CatalogCheckoutPanel({
   }>();
   const [credits, setCredits] = useState<ConfirmationCredits>();
   const [isPending, startTransition] = useTransition();
-  const variantSelectId = useId();
   const sessionSelectId = useId();
   const idempotencyKey = useRef(crypto.randomUUID());
   const membershipIdempotencyKey = useRef(crypto.randomUUID());
@@ -1051,62 +1055,44 @@ export function CatalogCheckoutPanel({
               }
             />
           )}
-        {item.variants.length > 1 && (
-          <div className="td-field">
-            <label className="td-field__label" htmlFor={variantSelectId}>
-              Choose an option
-            </label>
-            <select
-              className="ck-select"
-              id={variantSelectId}
-              onChange={(event) => {
-                setVariantId(event.target.value);
-                setSelectedPriceId("");
-              }}
-              value={variant?.id}
-            >
-              {item.variants.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.title}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <VariantPicker
+          item={item}
+          onSelect={(next) => {
+            setVariantId(next.id);
+            setSelectedPriceId("");
+          }}
+          selectedId={variant?.id}
+        />
         {fixedSession && (
           <div className="td-field ck-required" {...required("session")}>
             <label className="td-field__label" htmlFor={sessionSelectId}>
               Choose your session
             </label>
-            <select
-              aria-describedby={`${sessionSelectId}-hint`}
-              className="ck-select"
-              disabled={item.upcomingOccurrences.length === 0}
-              id={sessionSelectId}
-              onChange={(event) => setOccurrenceId(event.target.value)}
-              value={occurrenceId}
-            >
-              {item.upcomingOccurrences.length === 0 ? (
-                <option value="">No coach-supported times available</option>
-              ) : (
-                item.upcomingOccurrences.map((occurrence) => (
-                  <option key={occurrence.key} value={occurrence.key}>
-                    {new Intl.DateTimeFormat("en-US", {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                      timeZone: occurrence.timezone,
-                      timeZoneName: "short",
-                    }).format(new Date(occurrence.startsAt))}
-                    {occurrence.availableCoaches.length === 1
+            {item.upcomingOccurrences.length === 0 ? (
+              <p className="ck-fact">No coach-supported times available</p>
+            ) : (
+              <Select
+                id={sessionSelectId}
+                onValueChange={(next) => setOccurrenceId(next ?? "")}
+                options={item.upcomingOccurrences.map((occurrence) => ({
+                  value: occurrence.key,
+                  label: `${new Intl.DateTimeFormat("en-US", {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                    timeZone: occurrence.timezone,
+                    timeZoneName: "short",
+                  }).format(new Date(occurrence.startsAt))}${
+                    occurrence.availableCoaches.length === 1
                       ? ` · ${occurrence.availableCoaches[0]?.displayName}`
-                      : ""}
-                  </option>
-                ))
-              )}
-            </select>
+                      : ""
+                  }`,
+                }))}
+                value={occurrenceId}
+              />
+            )}
             <p className="td-field__hint" id={`${sessionSelectId}-hint`}>
               Times only appear when the required coaching team is available.
             </p>

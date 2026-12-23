@@ -6,14 +6,15 @@
  * confirmation; then what to pay, if anything. The captain can change who is
  * invited (the new people are sent the link only when the captain confirms).
  */
+import { isWholeContact } from "@duna/core/phone";
 import { report } from "@duna/observability";
 import {
   Button,
   Card,
   Checkbox,
   Chip,
+  ContactInput,
   Field,
-  Input,
   Notice,
   Rise,
   useConfirm,
@@ -341,14 +342,11 @@ export function TeamClaimView({
           {roster.length < claim.expectedTeamSize - 1 ? (
             <div className="pp-fieldrow">
               <Field label="Email or mobile number">
-                <Input
-                  onValueChange={(value) => setInvite(String(value ?? ""))}
-                  value={invite}
-                />
+                <ContactInput onValueChange={setInvite} value={invite} />
               </Field>
               <div className="pp-row-actions pp-row-actions--end">
                 <Button
-                  disabled={invite.trim().length < 3}
+                  disabled={!isWholeContact(invite)}
                   onClick={() => {
                     const value = invite.trim();
                     setRoster((current) => [

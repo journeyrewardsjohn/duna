@@ -3,6 +3,7 @@
 import type { AddScoreClaimPlayer, AddScoreDraftView } from "@duna/api";
 import {
   Button,
+  ContactInput,
   Field,
   Input,
   NetScore,
@@ -220,18 +221,13 @@ export function ClaimForm({
                   </Field>
                   <Field
                     error={errors[`${key}.contact`]}
-                    hint="For the confirm link only. A phone needs its country code (+1 …)."
+                    hint="For the confirm link only."
                     label="Phone or email"
                     optional
                   >
-                    <Input
-                      autoComplete="off"
-                      inputMode="email"
+                    <ContactInput
                       maxLength={320}
-                      onValueChange={(value) =>
-                        update({ contact: String(value ?? "") })
-                      }
-                      placeholder="name@example.com"
+                      onValueChange={(value) => update({ contact: value })}
                       value={row.contact}
                     />
                   </Field>

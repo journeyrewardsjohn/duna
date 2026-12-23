@@ -183,7 +183,7 @@ test("at-risk actions go through their confirmations; a double click cancels onc
   await panel.getByRole("button", { name: "Review the new time" }).click();
   await expect(panel.getByText(/booked player will be told/)).toBeVisible();
   await panel.getByRole("button", { name: /^Move decision to / }).click();
-  await expect(page.getByText(/^Decision moved to /)).toBeVisible();
+  await expect(page.getByText(/^Decision moved to /).first()).toBeVisible();
 
   await panel.getByRole("button", { name: "Cancel and refund" }).click();
   await expect(
@@ -297,4 +297,28 @@ test("every offerings screen fits a phone and loads no legacy stylesheet", async
       /globals|design-v3|work-focus|forms\.css|legacy/.test(url),
     ),
   ).toEqual([]);
+});
+
+test("a product with age groups gets a price for each, shown as players see it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(hq("/offerings/create"));
+  await page.locator("label", { hasText: "Products" }).first().click();
+  await expect(page.getByRole("radio", { name: "Products" })).toBeChecked();
+  await page.getByRole("textbox", { name: /^Name/ }).fill("Club dues");
+  await page.getByRole("button", { name: "Age groups" }).click();
+  await page.getByRole("button", { name: "U14" }).click();
+  await page.getByRole("button", { name: "U16" }).click();
+  await page.getByText("A price for each", { exact: true }).click();
+  const prices = page
+    .getByRole("list", { name: "Price for each choice" })
+    .getByRole("textbox");
+  await expect(prices).toHaveCount(2);
+  await prices.nth(0).fill("2100");
+  await prices.nth(1).fill("2400");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page).toHaveURL(/\/offerings\/[0-9a-f-]{36}/);
+  await expect(page.getByText("$2,100.00 to $2,400.00").first()).toBeVisible();
+  await noSidewaysScroll(page);
 });

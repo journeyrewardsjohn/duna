@@ -13,6 +13,7 @@ import {
   Field,
   Input,
   Notice,
+  PhoneInput,
   Segmented,
   Select,
   Switch,
@@ -238,15 +239,9 @@ export function ProfileSection({
               value={form.email}
             />
           </Field>
-          <Field
-            hint="With the country code, like +15551234567"
-            label="Phone"
-            optional
-          >
-            <Input
-              autoComplete="tel"
+          <Field label="Phone" optional>
+            <PhoneInput
               onValueChange={set("phoneE164")}
-              type="tel"
               value={form.phoneE164}
             />
           </Field>
