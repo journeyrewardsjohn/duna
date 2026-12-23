@@ -158,8 +158,15 @@ export function demoClubProfile(input: {
               !field.retired &&
               (input.reader === "staff" || field.audience !== "staff"),
           )
-          .map(({ answers: _answers, retired: _retired, ...field }) => ({
-            ...field,
+          .map((field) => ({
+            id: field.id,
+            label: field.label,
+            ...(field.help ? { help: field.help } : {}),
+            kind: field.kind,
+            options: field.options,
+            ...(field.unit ? { unit: field.unit } : {}),
+            filledBy: field.filledBy,
+            audience: field.audience,
             ...(values[field.id] ? { value: values[field.id] } : {}),
           })),
     sharing: past

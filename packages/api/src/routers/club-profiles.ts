@@ -127,12 +127,13 @@ function demoSharing(
   answer: "yes" | "no" | "stop",
   now: Date,
 ): ClubProfile {
-  const { asked, askedAt: _askedAt, ...sharing } = page.sharing;
+  const { asked, newer, canAnswer } = page.sharing;
   const shared = answer === "yes" ? asked : undefined;
   return {
     ...page,
     sharing: {
-      ...sharing,
+      newer,
+      canAnswer,
       state: clubSharingState({
         asked: false,
         shared: Boolean(shared),
