@@ -38,3 +38,34 @@ export const asksBeforeClosing = (
   reason: string,
 ): boolean =>
   state.dismissible && holdsUnsavedInput(state) && reason !== "swipe";
+
+/** The events that tell a drag from a tap. */
+export const DRAG_EVENTS = [
+  "touchstart",
+  "pointerdown",
+  "touchmove",
+  "pointermove",
+  "wheel",
+] as const;
+
+/**
+ * Whether the latest press moved. A phone sheet reports a "swipe" whenever it
+ * leaves its host, and a sheet whose content grows (an error line appears)
+ * can be scrolled out by the browser with nobody dragging it. A press starts
+ * clean, so a tap that makes the content grow is not a swipe; the drag is
+ * remembered after the finger lifts, while a flicked sheet is still moving.
+ */
+export function createDragWatch() {
+  let dragged = false;
+  return {
+    see(event: { readonly type: string; readonly buttons?: number }) {
+      if (event.type === "touchstart" || event.type === "pointerdown") {
+        dragged = false;
+      } else if (event.type !== "pointermove" || event.buttons) {
+        dragged = true;
+      }
+    },
+    /** Whether a dismissal is a sheet that left on its own. */
+    leftByItself: (reason: string) => reason === "swipe" && !dragged,
+  };
+}
