@@ -79,7 +79,7 @@ const places = (orderId: string) =>
     [orderId],
   );
 
-const names = (setting: string, id = item) =>
+const names = (setting: string, id: string = item) =>
   pg.query(
     `update catalog_items set configuration = configuration || jsonb_build_object('attendeeNames', $1::text) where id = $2`,
     [setting, id],

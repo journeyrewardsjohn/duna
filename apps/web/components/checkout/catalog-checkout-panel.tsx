@@ -24,7 +24,6 @@ import {
   Checkbox,
   Chip,
   Field,
-  IconButton,
   Input,
   Notice,
   NotConfigured,
