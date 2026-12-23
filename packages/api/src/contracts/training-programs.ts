@@ -284,6 +284,13 @@ export const trainingProgramsSessionSchema = z.object({
   /** An open coverage request exists (team-availability). */
   needsCover: z.boolean(),
   athleteCount: z.number().int().nonnegative(),
+  /** Staff reads only: how many said they are in, or can't make it. */
+  answers: z
+    .object({
+      in: z.number().int().nonnegative(),
+      out: z.number().int().nonnegative(),
+    })
+    .optional(),
   cancellation: trainingProgramsCancellationSchema.optional(),
   /** B7: on cancel with `notifyAthletes`, the Concierge thread and Send review a person confirms. */
   conciergeDraft: trainingProgramsConciergeDraftSchema.optional(),
@@ -339,6 +346,94 @@ export const trainingProgramsSetSessionPlanInputSchema = z.object({
     }),
     z.object({ mode: z.literal("none") }),
   ]),
+});
+
+// ----------------------------------------------------------------- answers
+
+/** "I'm in" or "Can't make it" (`training_event_answers`). */
+export const trainingProgramsAnswerKinds = ["in", "out"] as const;
+export const trainingProgramsOutReasons = [
+  "ill",
+  "injured",
+  "school",
+  "family",
+  "travel",
+  "other",
+] as const;
+
+/**
+ * `ask-again`: they answered, then the session moved to another time, so
+ * the old answer no longer counts.
+ */
+export const trainingProgramsAnswerStates = [
+  "in",
+  "out",
+  "waiting",
+  "ask-again",
+] as const;
+
+const sessionAnswerFields = {
+  state: z.enum(trainingProgramsAnswerStates),
+  reason: z.enum(trainingProgramsOutReasons).optional(),
+  note: z.string().max(300).optional(),
+  answeredAt: w3DateTimeSchema.optional(),
+  /** Set when someone answered for them: the guardian's name. */
+  answeredByName: z.string().optional(),
+};
+
+/** One coming session, with the caller's answer and their juniors'. */
+export const trainingProgramsComingSessionSchema = z.object({
+  id: w3IdSchema,
+  programId: w3IdSchema,
+  programTitle: z.string(),
+  organizationName: z.string(),
+  kind: trainingProgramsSessionKindSchema,
+  title: z.string().min(1),
+  startsAt: w3DateTimeSchema,
+  endsAt: w3DateTimeSchema,
+  timezone: z.string().min(1),
+  venueName: z.string().optional(),
+  courtName: z.string().optional(),
+  /** Set when it is cancelled: the club's reason. */
+  cancelledReason: z.string().optional(),
+  people: z
+    .array(
+      w3PersonRefSchema.extend({ self: z.boolean(), ...sessionAnswerFields }),
+    )
+    .min(1),
+});
+export const trainingProgramsComingInputSchema = z.object({
+  programId: w3IdSchema.optional(),
+  /** How far ahead to look, in days. */
+  days: z.number().int().min(1).max(60).default(21),
+});
+export const trainingProgramsComingSchema = z.object({
+  items: z.array(trainingProgramsComingSessionSchema),
+});
+export const trainingProgramsAnswerInputSchema = z
+  .object({
+    sessionId: w3IdSchema,
+    personId: w3IdSchema.optional(),
+    /** The start they were shown; refused when it has moved since. */
+    startsAt: w3DateTimeSchema,
+    answer: z.enum(trainingProgramsAnswerKinds),
+    reason: z.enum(trainingProgramsOutReasons).optional(),
+    note: z.string().trim().max(300).optional(),
+  })
+  .refine((input) => input.answer === "in" || input.reason, {
+    message: "Say why they can't make it.",
+    path: ["reason"],
+  });
+
+/** Who is coming, for staff. Reasons and notes are for coaches only. */
+export const trainingProgramsSessionAnswersSchema = z.object({
+  sessionId: w3IdSchema,
+  counts: z.object({
+    in: z.number().int().nonnegative(),
+    out: z.number().int().nonnegative(),
+    waiting: z.number().int().nonnegative(),
+  }),
+  people: z.array(w3PersonRefSchema.extend(sessionAnswerFields)),
 });
 
 // --------------------------------------------------------------- conflicts
@@ -543,4 +638,10 @@ export type TrainingProgramsPracticePlan = z.infer<
 >;
 export type TrainingProgramsConflict = z.infer<
   typeof trainingProgramsConflictSchema
+>;
+export type TrainingProgramsComingSession = z.infer<
+  typeof trainingProgramsComingSessionSchema
+>;
+export type TrainingProgramsSessionAnswers = z.infer<
+  typeof trainingProgramsSessionAnswersSchema
 >;

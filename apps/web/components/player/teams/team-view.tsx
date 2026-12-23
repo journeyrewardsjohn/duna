@@ -7,7 +7,9 @@
 import { Avatar, Button, Card, Icon } from "@duna/ui/tideline";
 import type { CSSProperties } from "react";
 import { AppLink } from "@/components/app-shell/navigation";
+import { ComingList } from "./coming-list";
 import {
+  type ComingSession,
   dayLabel,
   nameHasDigits,
   type Notice,
@@ -22,6 +24,7 @@ export function TeamView({
   team,
   replayHref,
   notices,
+  coming = [],
   viewerTimeZone,
   whose,
 }: {
@@ -29,6 +32,8 @@ export function TeamView({
   /** "Replay the reveal": the result that put this person on the team. */
   readonly replayHref?: string;
   readonly notices: readonly Notice[];
+  /** Sessions to answer; when there are none, the plain practice list. */
+  readonly coming?: readonly ComingSession[];
   readonly viewerTimeZone: string;
   /** "Remy’s team" when it is a junior's; undefined for the person's own. */
   readonly whose?: string;
@@ -119,9 +124,11 @@ export function TeamView({
 
         <section aria-labelledby="tm-team-practices" className="tm-section">
           <h2 className="td-heading" id="tm-team-practices">
-            Next practices
+            {coming.length ? "Coming up" : "Next practices"}
           </h2>
-          {team.nextPractices.length ? (
+          {coming.length ? (
+            <ComingList label="Coming up" sessions={coming} />
+          ) : team.nextPractices.length ? (
             <ul className="tm-practices">
               {team.nextPractices.map((practice) => (
                 <li key={practice.id}>

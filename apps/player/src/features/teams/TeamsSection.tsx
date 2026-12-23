@@ -6,7 +6,7 @@
  * Withdraw per person. `TeamNoticesHome` puts the unread notices on Home.
  */
 import * as WebBrowser from "expo-web-browser";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   EmptyState,
@@ -21,11 +21,13 @@ import { usePlayerRuntime } from "../../../runtime";
 import { useShell } from "../../app/ShellContext";
 import { Card, Row, SectionHead, StatusChip } from "../../app/ui";
 import { Button } from "../messages/parts";
+import { ComingSessions } from "./ComingSessions";
 import { FailureState } from "./parts";
 import {
   actorInput,
   answerByLine,
   needsAnswer,
+  nextToAnswer,
   noticeTarget,
   orderedNotices,
   placeLine,
@@ -313,6 +315,25 @@ export function TeamsSection() {
           })}
         </View>
       ) : null}
+      {teams.comingFailure ? (
+        <View style={{ gap: tokens.space["3"] }}>
+          <SectionHead title="Coming up" />
+          <FailureState
+            failure={teams.comingFailure}
+            missing={{
+              title: "Nothing coming up",
+              text: "Your practices and matches show up here.",
+            }}
+            onRetry={() => void teams.refresh()}
+            what="your practices"
+          />
+        </View>
+      ) : teams.coming.length ? (
+        <View style={{ gap: tokens.space["3"] }} testID="teams-coming">
+          <SectionHead title="Coming up" />
+          <ComingSessions sessions={teams.coming} />
+        </View>
+      ) : null}
       {news.length ? (
         <View style={{ gap: tokens.space["2"] }} testID="teams-news">
           <SectionHead title="Team news" />
@@ -370,6 +391,27 @@ export function TeamNoticesHome() {
           title={notice.title}
         />
       ))}
+    </View>
+  );
+}
+
+/** Home: the next practice or match that still waits for an answer. */
+export function NextSessionHome() {
+  const teams = useTeams();
+  const { tokens } = useTheme();
+  // Kept while Home is open, so the answer shows where it was given.
+  const [asked, setAsked] = useState<string>();
+  const next = nextToAnswer(teams.coming);
+  const id = asked ?? next?.id;
+  const session = teams.coming.find((item) => item.id === id);
+  useEffect(() => {
+    if (!asked && next) setAsked(next.id);
+  }, [asked, next]);
+  if (!session) return null;
+  return (
+    <View style={{ gap: tokens.space["2"] }} testID="home-next-session">
+      <SectionHead title="Are you coming?" />
+      <ComingSessions sessions={[session]} />
     </View>
   );
 }

@@ -15,8 +15,11 @@
  * the program's coaches. See docs/product/training.md.
  */
 import {
+  trainingProgramsComingOutput,
+  trainingProgramsComingSessionOutput,
   trainingProgramsPracticePlanOutput,
   trainingProgramsProgramOutput,
+  trainingProgramsSessionAnswersOutput,
   trainingProgramsSessionOutput,
   trainingProgramsSessionsOutput,
 } from "../router-outputs";
@@ -24,14 +27,20 @@ import {
   trainingProgramsDemo,
   trainingProgramsDemoIds,
 } from "@duna/core/demo/training-programs";
+import {
+  trainingDemoAnswers,
+  trainingDemoComing,
+} from "@duna/core/demo/training-answers";
 import { TRPCError } from "@trpc/server";
 import { organizationProcedure, protectedProcedure, router } from "../auth";
 import type { ApiActor } from "../context";
 import {
   trainingProgramsAddSessionInputSchema,
+  trainingProgramsAnswerInputSchema,
   trainingProgramsAssignCoachesInputSchema,
   trainingProgramsCancelInputSchema,
   trainingProgramsCancelSessionInputSchema,
+  trainingProgramsComingInputSchema,
   trainingProgramsConflictSchema,
   trainingProgramsConflictsSchema,
   trainingProgramsCreateInputSchema,
@@ -354,6 +363,15 @@ export const trainingProgramsOperatorRouter = router({
       return service.sessionOutcome(trainingContext(ctx), input.sessionId);
     }),
 
+  /** Who is coming: answers, and for coaches the reasons. */
+  sessionAnswers: read
+    .input(sessionInput)
+    .output(trainingProgramsSessionAnswersOutput)
+    .query(async ({ input, ctx }) => {
+      if (usesDemoData()) return trainingDemoAnswers(input.sessionId);
+      return service.sessionAnswers(trainingContext(ctx), input.sessionId);
+    }),
+
   recordSessionOutcome: write
     .input(trainingProgramsRecordOutcomeInputSchema)
     .output(trainingProgramsOutcomeSchema)
@@ -453,5 +471,43 @@ export const trainingProgramsPlayerRouter = router({
         };
       }
       return service.mySchedule(requireActor(ctx.actor), input);
+    }),
+
+  /** Practices and matches coming up, with who has answered what. */
+  coming: protectedProcedure
+    .input(trainingProgramsComingInputSchema)
+    .output(trainingProgramsComingOutput)
+    .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        return { items: trainingDemoComing(ctx.now, input.programId) };
+      }
+      return service.comingSessions(requireActor(ctx.actor), input, ctx.now);
+    }),
+
+  /** "I'm in" or "Can't make it", for yourself or your junior. */
+  answerSession: protectedProcedure
+    .input(trainingProgramsAnswerInputSchema)
+    .output(trainingProgramsComingSessionOutput)
+    .mutation(async ({ input, ctx }) => {
+      const actor = requireActor(ctx.actor);
+      if (usesDemoData()) {
+        const session = [
+          ...trainingDemoComing(ctx.now),
+          ...trainingDemoComing(ctx.now, trainingProgramsDemoIds.activeProgram),
+        ].find((item) => item.id === input.sessionId);
+        if (!session) throw new TRPCError({ code: "NOT_FOUND" });
+        return {
+          ...session,
+          people: session.people.map((person) => ({
+            ...person,
+            state: input.answer,
+            ...(input.answer === "out"
+              ? { reason: input.reason, note: input.note || undefined }
+              : {}),
+            answeredAt: ctx.now.toISOString(),
+          })),
+        };
+      }
+      return service.answerSession(actor, input, ctx.now);
     }),
 });

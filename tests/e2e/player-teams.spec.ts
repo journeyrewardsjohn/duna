@@ -97,9 +97,7 @@ test("the sealed card opens to the reveal, and the reveal leads to the team page
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Coaches" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Teammates/ })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Next practices" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Replay the reveal" }),
   ).toHaveAttribute("href", /\/app\/teams\/results\/.+\?replay=1$/);
@@ -238,4 +236,50 @@ test("declining for travel offers the lower team with room; a clash of dates doe
     page.getByRole("heading", { level: 1, name: "You turned down Tide." }),
   ).toBeVisible();
   await expect(page.getByText("You’re on Swell instead.")).toBeVisible();
+});
+
+test("“I’m in” goes at once, and “Can’t make it” asks why", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/app/teams");
+  const coming = page.getByRole("list", { name: "Coming up", exact: true });
+  await expect(coming.getByRole("article")).toHaveCount(4);
+  // A cancelled practice says why and asks nothing.
+  const cancelled = coming
+    .getByRole("article")
+    .filter({ hasText: "Cancelled: The courts are closed that day" });
+  await expect(cancelled).toHaveCount(1);
+  await expect(cancelled.getByRole("button")).toHaveCount(0);
+  // The match moved after the answer, so it asks again.
+  await expect(
+    coming.getByText("The time changed, answer again"),
+  ).toBeVisible();
+  await expectNoSideScroll(page);
+
+  const next = coming.getByRole("article").filter({
+    hasText: "Not answered yet",
+  });
+  const first = coming.getByRole("article").first();
+  await expect(next).toHaveCount(1);
+  await first.getByRole("button", { name: /^I’m in/ }).click();
+  await expect(first.getByText("You’re in")).toBeVisible();
+
+  await first.getByRole("button", { name: /^Can’t make it/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Can’t make it?" });
+  await expect(dialog).toContainText("Only the coaches see why.");
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Tell the coaches" }).click();
+  await expect(dialog.getByText("Choose a reason to continue.")).toBeVisible();
+  await dialog.getByRole("radio", { name: "School or homework" }).click();
+  await dialog
+    .getByLabel("Anything the coach should know?")
+    .fill("Exam week, back on Thursday.");
+  await dialog.getByRole("button", { name: "Tell the coaches" }).click();
+  await expect(first.getByText("You can’t make it")).toBeVisible();
+  await expect(first).toContainText(
+    "School or homework · Exam week, back on Thursday.",
+  );
+  // Minds change until it starts.
+  await expect(first.getByRole("button", { name: /^I’m in/ })).toBeVisible();
 });

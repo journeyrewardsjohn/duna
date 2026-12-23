@@ -140,6 +140,33 @@ counts it as "left for review", and if an exception now covers it the
 conflicts read shows it. Untouched future practices that no longer fit are
 removed; cancelled ones keep their slot. Running it twice changes nothing.
 
+## Who's coming (migration `0160_session_answers`)
+
+John's ask, 2026-12-22: "I'm in" and "Can't make it" really work.
+
+- **Who answers**: everyone on the program, for themselves, and a verified
+  guardian for their junior. On the web under Tryouts and teams and on the
+  team page; in the Player app on Home (the next one without an answer),
+  Training and the team page.
+- **"I'm in"** is saved at once. **"Can't make it"** asks for a reason (not
+  feeling well, injured, school, family, travel, something else) and takes a
+  short note. Both can change until the session starts.
+- **A session that moves asks again.** An answer is about the time it was
+  given for; after a move it no longer counts, and an answer sent from a page
+  that still shows the old time is refused with a sentence saying so.
+- **Cancelled and started sessions** take no answers.
+- **Coaches** see the counts, then who can't make it and why, on the practice
+  page in HQ. The front desk sees the counts and the answers, never the
+  reasons. Teammates see nothing of each other's answers.
+- **After practice**, those who said they're in are proposed as present; the
+  coach still confirms the record.
+- A team's sessions stay hidden from a player until they open their result.
+
+Procedures: `player.trainingPrograms.coming`, `.answerSession`,
+`operator.trainingPrograms.sessionAnswers`. The shared words are in
+`packages/core/src/session-answers.ts`. Model: `SessionAnswers.tla`. Not
+built: reminders to people who have not answered, and answers in the Pro app.
+
 ## Conflicts
 
 Computed on every read, never stored: a practice on an exception date, a

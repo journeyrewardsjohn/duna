@@ -21,6 +21,7 @@ import {
   staffCoverageRequests,
   staffTimeOff,
   trainingAthleteResponses,
+  trainingEventAnswers,
   trainingEventCoaches,
   trainingEvents,
   trainingPracticeOutcomes,
@@ -67,6 +68,7 @@ import type {
   trainingProgramsSetSessionPlanInputSchema,
 } from "../../contracts/training-programs";
 import { executeIdempotent } from "../../idempotency";
+import { answerCounts, answerState } from "./answers-service";
 import { effectiveStructure } from "./legacy";
 import { planTotals, type TimelineBlock } from "./plan-timeline";
 import { loadProgramRow, programStatus } from "./programs-service";
@@ -390,7 +392,16 @@ export async function listSessions(
     )
     .orderBy(asc(trainingEvents.startsAt))
     .limit(SESSION_LIST_LIMIT);
-  return { items: await buildSessions(rows) };
+  const [items, answers] = await Promise.all([
+    buildSessions(rows),
+    answerCounts(rows.map((row) => row.id)),
+  ]);
+  return {
+    items: items.map((item) => {
+      const counts = answers.get(item.id);
+      return counts ? { ...item, answers: counts } : item;
+    }),
+  };
 }
 
 // ------------------------------------------------------------------ writes
@@ -1208,7 +1219,7 @@ export async function sessionOutcome(
   assertContentReader(context);
   const row = await loadEvent(context.organizationId, sessionId);
   const database = getDatabase();
-  const [[outcome], athletes, responses, blocks] = await Promise.all([
+  const [[outcome], athletes, responses, answers, blocks] = await Promise.all([
     database
       .select()
       .from(trainingPracticeOutcomes)
@@ -1222,6 +1233,10 @@ export async function sessionOutcome(
       .from(trainingAthleteResponses)
       .where(eq(trainingAthleteResponses.trainingEventId, row.id))
       .limit(400),
+    database
+      .select()
+      .from(trainingEventAnswers)
+      .where(eq(trainingEventAnswers.trainingEventId, row.id)),
     row.practicePlanVersionId
       ? database
           .select()
@@ -1245,6 +1260,14 @@ export async function sessionOutcome(
   const statusByPerson = new Map(
     responses.map((response) => [response.personId, response.attendanceStatus]),
   );
+  // Until a coach records it, whoever said they were in is proposed present.
+  const saidIn = new Set(
+    outcome
+      ? []
+      : answers
+          .filter((answer) => answerState(answer, row.startsAt) === "in")
+          .map((answer) => answer.personId),
+  );
   const recorded = (outcome?.blockOutcomes ?? []) as readonly Record<
     string,
     unknown
@@ -1263,7 +1286,10 @@ export async function sessionOutcome(
       return [
         {
           ...person,
-          present: status === "attended" || status === "partial",
+          present:
+            status && status !== "planned"
+              ? status === "attended" || status === "partial"
+              : saidIn.has(personId),
           proposed: !outcome,
         },
       ];

@@ -30,13 +30,23 @@ import {
   trainingPrograms,
   venues,
 } from "../schema";
-import { createdAtColumn, oneOf, updatedAtColumn } from "./_columns";
+import { at, createdAtColumn, oneOf, updatedAtColumn } from "./_columns";
 
 export const trainingProgramCoachRoles = ["lead", "assistant"] as const;
 export const trainingEventCoachRoles = [
   "lead",
   "assistant",
   "substitute",
+] as const;
+export const trainingSessionAnswers = ["in", "out"] as const;
+/** Why someone can't come. Staff who coach see it; other families never do. */
+export const trainingSessionOutReasons = [
+  "ill",
+  "injured",
+  "school",
+  "family",
+  "travel",
+  "other",
 ] as const;
 export const trainingProgramExceptionKinds = [
   "blackout",
@@ -225,6 +235,47 @@ export const trainingEventCoaches = pgTable(
     check(
       "training_event_coach_role_valid",
       oneOf(table.role, trainingEventCoachRoles),
+    ),
+  ],
+);
+
+/**
+ * "I'm in" or "Can't make it" for one session, by the athlete or their
+ * verified guardian. `answeredForStartsAt` is the time they said it about:
+ * when the session moves, the answer stops counting and they are asked again.
+ */
+export const trainingEventAnswers = pgTable(
+  "training_event_answers",
+  {
+    trainingEventId: uuid("training_event_id")
+      .notNull()
+      .references(() => trainingEvents.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    answer: varchar("answer", { length: 8 }).notNull(),
+    reason: varchar("reason", { length: 12 }),
+    note: varchar("note", { length: 300 }),
+    answeredForStartsAt: at("answered_for_starts_at").notNull(),
+    answeredByPersonId: uuid("answered_by_person_id").references(
+      () => people.id,
+      { onDelete: "set null" },
+    ),
+    answeredAt: at("answered_at").notNull(),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.trainingEventId, table.personId] }),
+    index("training_event_answer_person_idx").on(table.personId),
+    check(
+      "training_event_answer_valid",
+      oneOf(table.answer, trainingSessionAnswers),
+    ),
+    // Coming needs no reason; not coming always has one.
+    check(
+      "training_event_answer_reason_valid",
+      sql`(${table.answer} = 'in' AND ${table.reason} IS NULL AND ${table.note} IS NULL) OR (${table.answer} = 'out' AND ${table.reason} IS NOT NULL AND ${oneOf(table.reason, trainingSessionOutReasons)})`,
     ),
   ],
 );

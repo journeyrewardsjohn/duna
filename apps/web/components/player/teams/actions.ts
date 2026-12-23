@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache";
 import { getServerCaller } from "@/lib/api";
 import type { ActionResult } from "../action-result";
 import { runAction } from "../server-action";
+import type { SessionOutReason } from "@duna/core";
 import type {
   TrainingTeamsRegistration,
   TrainingTeamsStepDown,
@@ -18,6 +19,7 @@ import type {
 import { headers } from "next/headers";
 import { openResult } from "./teams-data";
 import {
+  type ComingSession,
   type DeclineReason,
   type OpenTryout,
   registerPath,
@@ -148,6 +150,23 @@ export async function openResultAction(input: {
     const reveal = await openResult(input);
     revalidatePath(TEAMS_PATH);
     return reveal;
+  });
+}
+
+/** "I'm in" or "Can't make it" for a practice or a match. */
+export async function answerSessionAction(input: {
+  readonly sessionId: string;
+  readonly personId: string;
+  readonly startsAt: string;
+  readonly answer: "in" | "out";
+  readonly reason?: SessionOutReason;
+  readonly note?: string;
+}): Promise<ActionResult<ComingSession>> {
+  return runAction("web.teams.answer_session_failed", async () => {
+    const caller = await getServerCaller();
+    const session = await caller.player.trainingPrograms.answerSession(input);
+    revalidatePath(TEAMS_PATH);
+    return session;
   });
 }
 

@@ -17,6 +17,7 @@ import {
   useTheme,
 } from "@duna/ui/native";
 import { teamColour } from "@duna/ui/native/identity";
+import { usePlayerRuntime } from "../../../runtime";
 import { RouteEntryContext, useShell } from "../../app/ShellContext";
 import { Card, usePaneEdges } from "../../app/ui";
 import { PersonAvatar } from "../../shared/PersonAvatar";
@@ -30,8 +31,9 @@ import {
   TeamTitle,
   coachLines,
 } from "./parts";
-import { rosterLine } from "./teams-model";
-import { useTeamPage } from "./use-teams";
+import { ComingSessions } from "./ComingSessions";
+import { rosterLine, teamSessions } from "./teams-model";
+import { useTeamPage, useTeams } from "./use-teams";
 
 export function TeamPageScreen() {
   const entry = useContext(RouteEntryContext);
@@ -42,6 +44,11 @@ export function TeamPageScreen() {
   const teamId = entry?.targetId;
   const personId = entry?.personId;
   const { page, loading, failure, reload } = useTeamPage(teamId, personId);
+  const { coming } = useTeams();
+  const { dashboard } = usePlayerRuntime();
+  const sessions = page
+    ? teamSessions(coming, page.programId, personId ?? dashboard?.player.id)
+    : [];
   // The result that put this person on the team, named by `teamPage`.
   const resultId = page?.resultId;
   const side = {
@@ -156,8 +163,13 @@ export function TeamPageScreen() {
             ))}
           </Card>
         </Block>
-        <Block title="Next practices" testID="team-practices">
-          {page.nextPractices.length ? (
+        <Block
+          title={sessions.length ? "Coming up" : "Next practices"}
+          testID="team-practices"
+        >
+          {sessions.length ? (
+            <ComingSessions sessions={sessions} />
+          ) : page.nextPractices.length ? (
             <Card style={{ gap: 0 }}>
               {page.nextPractices.map((practice) => (
                 <PracticeRow key={practice.id} practice={practice} />
