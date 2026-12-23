@@ -213,7 +213,16 @@
       }
     }
 
-    /* A phone number: the country's code, a hairline, then the number. */
+    /* Autofill keeps the field's own colours: the browser's tint would show as
+       a block beside a group's icon or country. The green check says it is
+       filled in. Browsers ignore a background here, but honour a transition
+       that never gets around to it. */
+    :is(.td-input, .td-inputgroup__input, .td-number__control):autofill {
+      -webkit-text-fill-color: currentcolor;
+      transition: background-color 99999s step-end;
+    }
+
+    /* A phone number: the country's flag and code, a hairline, the number. */
 
     .td-phone {
       gap: 0;
@@ -227,7 +236,7 @@
     .td-phone__country {
       display: inline-flex;
       flex: none;
-      gap: var(--td-space-1);
+      gap: var(--td-space-2);
       align-items: center;
       height: calc(var(--td-control) - var(--td-space-2));
       margin: 0;
@@ -269,14 +278,35 @@
       animation: td-rise var(--td-duration-rise) var(--td-ease-rise) backwards;
     }
 
-    .td-phone__iso {
-      color: var(--td-text-2);
+    /* One cell of phone-flags.webp: 21 by 14 with a pixel of gutter around.
+       The ring keeps white flags (Japan, Poland) from melting into the field. */
+    .td-phone__flag {
+      position: relative;
+      flex: none;
+      overflow: hidden;
+      width: 21px;
+      height: 14px;
+      border-radius: 3px;
+      background-color: var(--td-surface-sunken);
+      background-image: url("./phone-flags.webp");
+      background-position: calc(var(--td-flag-x) * -23px - 1px)
+        calc(var(--td-flag-y) * -16px - 1px);
+      background-size: 368px auto;
+
+      &::after {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow: inset 0 0 0 1px
+          color-mix(in oklab, var(--td-ink) 14%, transparent);
+        content: "";
+      }
     }
 
     /* Two classes, so it wins over the plain input in a group below. */
     .td-phone .td-phone__number {
       margin-inline-start: var(--td-space-1);
-      padding-inline: var(--td-space-3) var(--td-space-2);
+      padding-inline: var(--td-space-4) var(--td-space-2);
       border-inline-start: 1px solid var(--td-line);
       font-variant-numeric: tabular-nums;
     }
