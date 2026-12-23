@@ -755,8 +755,17 @@
         display: none;
       }
 
-      .td-row__actions {
+      /* A row that opens holds its actions inside; any other keeps them. */
+      .td-row--opens .td-row__actions {
         display: none;
+      }
+
+      .td-row:not(.td-row--opens):has(> .td-row__actions) {
+        flex-wrap: wrap;
+
+        & > .td-row__main {
+          flex: 1 0 100%;
+        }
       }
     }
 

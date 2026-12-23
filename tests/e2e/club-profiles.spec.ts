@@ -50,7 +50,9 @@ test("a player finds the club's page, fills it in and decides about the website"
 
   await page.getByLabel(/Walk-out song/).fill("Island in the Sun");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved. The club can see it")).toBeVisible();
+  await expect(
+    page.getByText("Saved. The club can see it").first(),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Yes, show it" }).click();
   await page
@@ -81,14 +83,14 @@ test("a manager fills in the page, asks the family and shapes the fields", async
 }) => {
   await signIn(page, "club-owner", hqBaseUrl);
   await page.goto(hq(`/people/${member}/club-profile`));
-  const ask = page.getByRole("button", { name: /^Ask/ });
+  const ask = page.getByRole("button", { name: /^Ask (again|the|to)/ });
   await page
     .getByLabel(/Introduction(?! film)/)
     .fill("Calm in the big points.");
   // The family is asked about what is saved, never about a draft.
   await expect(ask).toBeDisabled();
   await page.getByRole("button", { name: "Save the page" }).click();
-  await expect(page.getByText("Club profile saved")).toBeVisible();
+  await expect(page.getByText("Club profile saved").first()).toBeVisible();
   await expectNoSideScroll(page);
   await expectAccessible(page);
 

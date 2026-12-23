@@ -188,8 +188,8 @@
 
     .people-shared {
       display: grid;
-      gap: var(--td-space-1);
-      padding: var(--td-space-3) var(--td-space-4);
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
       border: 1px solid var(--td-line);
       border-radius: var(--td-radius-md);
 
@@ -215,6 +215,10 @@
         margin: var(--td-space-1) 0 0;
         white-space: pre-line;
       }
+    }
+
+    .people-answers--grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
     }
 
     .people-flip {

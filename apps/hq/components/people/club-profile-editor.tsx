@@ -244,8 +244,8 @@ export function ClubProfileEditor({
         <PageSection id="page" title="Their page at your club">
           <p className="people-body">
             {profile.person.height
-              ? `Name, height (${profile.person.height}) and rating come from ${firstName}'s own Duna profile and stay up to date.`
-              : `Name and rating come from ${firstName}'s own Duna profile and stay up to date.`}
+              ? `Name and height (${profile.person.height}) come from ${firstName}'s own Duna profile and stay up to date.`
+              : `The name comes from ${firstName}'s own Duna profile and stays up to date.`}
           </p>
           <div className="people-form people-form--grid">
             <Field label="Number" optional>
@@ -433,20 +433,28 @@ function SharedFacts({
   readonly content: Shared;
   readonly title: string;
 }) {
-  const facts = [
-    content.jerseyNumber === undefined
-      ? undefined
-      : `Number ${content.jerseyNumber}`,
-    content.position,
-    content.photoUrl ? "Club photo" : undefined,
+  const media = [
+    content.photoUrl ? "Photo" : undefined,
     content.filmUrl ? "Introduction film" : undefined,
-    content.headline,
-    ...content.values.map((item) => `${item.label}: ${item.value}`),
   ].filter(Boolean);
+  const facts = [
+    { label: "Number", value: content.jerseyNumber?.toString() },
+    { label: "Position", value: content.position },
+    { label: "Introduction", value: content.headline },
+    { label: "Media", value: media.join(" and ") },
+    ...content.values,
+  ].filter((fact) => fact.value);
   return (
     <div className="people-shared">
       <h3>{title}</h3>
-      <p className="people-body">{facts.join(" · ")}</p>
+      <dl className="people-answers people-answers--grid">
+        {facts.map((fact) => (
+          <div key={fact.label}>
+            <dt>{fact.label}</dt>
+            <dd>{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

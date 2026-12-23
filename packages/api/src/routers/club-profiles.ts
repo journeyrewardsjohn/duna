@@ -51,6 +51,7 @@ import {
 import * as service from "../services/club-profiles";
 import { usesDemoData } from "../services/data-source";
 import type { TrainingContext } from "../services/training-programs";
+import { isTrainingManager } from "../services/training-programs/shared";
 import { toPeopleTrpcError } from "./people";
 
 const read = organizationProcedure("members:read");
@@ -156,7 +157,9 @@ export const clubProfilesOperatorRouter = router({
   fields: read
     .output(clubProfileFieldsOutput)
     .query(({ ctx }) =>
-      usesDemoData() ? demoFields() : service.listFields(context(ctx)),
+      usesDemoData()
+        ? { ...demoFields(), canEdit: isTrainingManager(ctx.actor!) }
+        : service.listFields(context(ctx)),
     ),
   saveField: manage
     .use(writes)

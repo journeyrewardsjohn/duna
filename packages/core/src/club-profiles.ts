@@ -122,7 +122,7 @@ export function isFilmFile(value: string): boolean {
   return /\.(mp4|webm|mov)$/i.test(new URL(value).pathname);
 }
 
-/** "private": never asked or stopped; "changed": shared, and a newer version waits. */
+/** "declined": said no, or took it down; "changed": shared, and a newer version waits. */
 export type ClubSharingState =
   "private" | "asked" | "shared" | "changed" | "declined";
 
