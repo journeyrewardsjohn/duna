@@ -227,7 +227,8 @@
     .tm-stage {
       position: relative;
       display: grid;
-      overflow: hidden;
+      /* Not `hidden`: focus could scroll the sand's room into view. */
+      overflow: clip;
       min-height: min(44rem, calc(100dvh - 12rem));
       padding: var(--td-space-8) var(--td-space-5);
       isolation: isolate;
@@ -462,6 +463,234 @@
     .tm-ui-face {
       font-family: var(--td-font-ui);
       letter-spacing: 0;
+    }
+
+    /* ------------------------------------------------- the answer */
+
+    .tm-answer {
+      display: grid;
+      width: 100%;
+      justify-items: center;
+      margin-top: var(--td-space-4);
+      gap: var(--td-space-3);
+
+      & .tm-stage__actions {
+        margin-top: 0;
+      }
+
+      /* The quiet second action on the dark stage. */
+      & > .tm-stage__actions .td-btn--ghost {
+        color: var(--td-on-sf);
+
+        &:hover {
+          background: var(--td-glass-edge);
+        }
+      }
+    }
+
+    .tm-answer__line {
+      display: inline-flex;
+      align-items: center;
+      margin: 0;
+      color: var(--td-on-sf);
+      font: var(--td-type-label);
+      gap: var(--td-space-2);
+
+      & > svg {
+        flex: none;
+      }
+    }
+
+    .tm-answer__link {
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      padding-inline: var(--td-space-3);
+      border-radius: var(--td-radius-pill);
+      color: var(--td-on-sf);
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: var(--td-focus-ring);
+      }
+    }
+
+    /* A dialog opened from the stage reads like any other. */
+    .tm-stage [role="dialog"],
+    .tm-stage [role="alertdialog"] {
+      text-align: start;
+    }
+
+    .tm-decline {
+      display: grid;
+      gap: var(--td-space-5);
+    }
+
+    .tm-offer {
+      display: grid;
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-subtle);
+      gap: var(--td-space-2);
+    }
+
+    .tm-offer__lead {
+      margin: 0;
+      color: var(--td-text-2);
+    }
+
+    .tm-offer__team {
+      display: flex;
+      align-items: center;
+      margin: 0;
+      font: var(--td-type-heading-20);
+      gap: var(--td-space-2);
+    }
+
+    .tm-offer__swatch {
+      width: 20px;
+      height: 20px;
+      flex: none;
+      border-radius: var(--td-radius-pill);
+      background: var(--tm-team);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+    }
+
+    .tm-offer__facts {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      gap: var(--td-space-1);
+      list-style: none;
+    }
+
+    /* ------------------------------------------- tryout registration */
+
+    .tm-reg {
+      display: grid;
+      align-items: start;
+      gap: var(--td-space-6);
+
+      @media (min-width: 1024px) {
+        grid-template-columns: minmax(0, 1fr) 20rem;
+      }
+    }
+
+    .tm-reg__steps {
+      display: grid;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      gap: var(--td-space-6);
+      list-style: none;
+    }
+
+    .tm-reg__step {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+      grid-template-columns: 32px minmax(0, 1fr);
+    }
+
+    .tm-reg__mark {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-pill);
+      font-family: var(--td-font-numeric);
+      font-weight: 600;
+      place-items: center;
+
+      .tm-reg__step[data-done] & {
+        border-color: transparent;
+        background: var(--td-positive);
+        color: var(--td-surface);
+      }
+    }
+
+    .tm-reg__body {
+      display: grid;
+      min-width: 0;
+      gap: var(--td-space-3);
+
+      & > h2 {
+        display: flex;
+        min-height: 32px;
+        align-items: center;
+        margin: 0;
+      }
+
+      & > p {
+        margin: 0;
+      }
+
+      /* A phone gives the waiver the whole width to read in. */
+      & > .wv {
+        @media (max-width: 767px) {
+          margin-inline-start: -44px;
+        }
+      }
+    }
+
+    .tm-reg__waiting {
+      color: var(--td-text-2);
+    }
+
+    .tm-reg__signed {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+
+      & > svg {
+        flex: none;
+        color: var(--td-positive);
+      }
+    }
+
+    .tm-reg__summary {
+      display: grid;
+      gap: var(--td-space-4);
+
+      & h2,
+      & p {
+        margin: 0;
+      }
+
+      @media (min-width: 1024px) {
+        position: sticky;
+        top: var(--td-space-6);
+      }
+    }
+
+    .tm-reg__total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-top: var(--td-space-3);
+      border-top: 1px solid var(--td-line);
+      font: var(--td-type-heading-20);
+      gap: var(--td-space-3);
+    }
+
+    .tm-reg__done {
+      display: grid;
+      overflow: clip;
+      justify-items: center;
+      padding: var(--td-space-8) var(--td-space-5);
+      gap: var(--td-space-3);
+      text-align: center;
+
+      & h1,
+      & p {
+        margin: 0;
+      }
+
+      & .tm-facts {
+        justify-items: start;
+        text-align: start;
+      }
     }
 
     /* ---------------------------------------------------- not placed */

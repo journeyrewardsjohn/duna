@@ -88,6 +88,7 @@ test("tryout to published teams: attendance, place, move, check, publish", async
     .filter({ hasText: "Mara Lewis" })
     .locator(".tt-grip");
   const target = page.locator("#team-d0250000-0000-4000-8000-000000000011");
+  await grip.scrollIntoViewIfNeeded();
   const from = await grip.boundingBox();
   const to = await target.locator(".tt-column__head").boundingBox();
   if (!from || !to) throw new Error("The board did not lay out");
@@ -146,6 +147,44 @@ test("tryout to published teams: attendance, place, move, check, publish", async
       .first(),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish…" })).toHaveCount(0);
+});
+
+test("a tryout's fee, places and programs, and asking families to accept", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(hq(tryouts));
+  await page.getByRole("button", { name: "New tryout" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("button", { name: /date/i }).first().click();
+  await page.getByRole("gridcell").last().click();
+  // The programs a family can choose from are the club's own.
+  await form.getByRole("checkbox", { name: "Spring juniors" }).click();
+  await form.getByLabel(/^Places/).fill("0");
+  const add = form.getByRole("button", { name: /^Add/ });
+  await add.click();
+  await expect(form.getByRole("alert").first()).toContainText(
+    "Places is a whole number",
+  );
+  await form.getByLabel(/^Places/).fill("24");
+  await form.getByLabel(/^Fee/).fill("45.00");
+  await add.click();
+  await toast(page, /added/);
+
+  await page.goto(hq(teams));
+  await expect(page.getByText("Players are placed directly")).toBeVisible();
+  await page
+    .getByRole("region", { name: "How families answer" })
+    .getByRole("button", { name: "Change" })
+    .click();
+  const answers = page.getByRole("dialog");
+  await answers
+    .getByRole("switch", { name: "Ask families to accept their place" })
+    .click();
+  await answers.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByRole("region", { name: "How families answer" }),
+  ).toContainText("Families accept or decline their place");
 });
 
 test("tryouts and teams fit a phone with no horizontal scroll", async ({

@@ -10,11 +10,14 @@
  * them, and tRPC parses every output, so an extra field could never leave.
  */
 import {
+  trainingTeamAnswers,
   trainingTeamCoachRoles,
   trainingTeamColourKeys,
+  trainingTeamDeclineReasons,
   trainingTeamResultOutcomes,
   trainingTeamSetStatuses,
   trainingTryoutAttendanceStates,
+  trainingTryoutRegistrationStatuses,
   trainingTryoutSignupSources,
 } from "@duna/db/schema";
 import { z } from "zod";
@@ -40,6 +43,40 @@ export const trainingTeamsScoreSchema = z
   .refine((value) => Number.isInteger(value * 2), "Use half steps.");
 
 const textField = (max: number) => z.string().trim().min(1).max(max);
+const birthDateSchema = z.iso.date();
+const currencySchema = z.string().regex(/^[A-Z]{3}$/);
+/** The largest tryout fee a club can set, in minor units. */
+export const TRYOUT_FEE_MAX_MINOR = 1_000_000;
+/** Programs a family can choose from besides the tryout's own. */
+export const TRYOUT_PROGRAM_LIMIT = 12;
+
+/** A family's answer to a team that asks for one. */
+export const trainingTeamsAnswerSchema = z.enum(trainingTeamAnswers);
+export const trainingTeamsDeclineReasonSchema = z.enum(
+  trainingTeamDeclineReasons,
+);
+export const trainingTeamsRegistrationStatusSchema = z.enum(
+  trainingTryoutRegistrationStatuses,
+);
+
+/** A program by its name, as families see it. */
+export const trainingTeamsProgramRefSchema = z.object({
+  programId: w3IdSchema,
+  title: z.string(),
+});
+
+/** What a tryout asks of a family besides turning up. */
+const tryoutTermsInput = {
+  /** 0 is free. The currency is the club's. */
+  feeMinor: z.number().int().min(0).max(TRYOUT_FEE_MAX_MINOR).optional(),
+  capacity: z.number().int().min(1).max(2_000).nullable().optional(),
+  /** Birth dates this date is for, both ends included. */
+  bornFrom: birthDateSchema.nullable().optional(),
+  bornTo: birthDateSchema.nullable().optional(),
+  waiverDocumentId: w3IdSchema.nullable().optional(),
+  /** Other programs a family can choose as their interest, in order. */
+  programIds: z.array(w3IdSchema).max(TRYOUT_PROGRAM_LIMIT).optional(),
+};
 
 // ------------------------------------------------------------------ tryouts
 
@@ -57,7 +94,17 @@ export const trainingTeamsTryoutSchema = z.object({
   signupOpen: z.boolean(),
   status: z.enum(["scheduled", "cancelled"]),
   cancellationReason: z.string().optional(),
+  feeMinor: z.number().int().min(0),
+  currency: currencySchema,
+  capacity: z.number().int().min(1).optional(),
+  bornFrom: birthDateSchema.optional(),
+  bornTo: birthDateSchema.optional(),
+  waiver: z.object({ documentId: w3IdSchema, title: z.string() }).optional(),
+  /** The other programs a family can choose; the tryout's own is implied. */
+  programs: z.array(trainingTeamsProgramRefSchema),
   counts: z.object({
+    /** Places held while a family pays; not on the attendee list. */
+    paying: z.number().int().min(0),
     signedUp: z.number().int().min(0),
     attended: z.number().int().min(0),
     absent: z.number().int().min(0),
@@ -88,11 +135,20 @@ export const trainingTeamsCreateTryoutInputSchema = z
     placeNote: textField(240).optional(),
     note: textField(2_000).optional(),
     signupOpen: z.boolean().default(true),
+    ...tryoutTermsInput,
   })
   .refine((value) => new Date(value.endsAt) > new Date(value.startsAt), {
     message: "A tryout ends after it starts.",
     path: ["endsAt"],
-  });
+  })
+  .refine(
+    (value) =>
+      !value.bornFrom || !value.bornTo || value.bornFrom <= value.bornTo,
+    {
+      message: "The first birth date comes before the last.",
+      path: ["bornTo"],
+    },
+  );
 
 export const trainingTeamsUpdateTryoutInputSchema = z.object({
   tryoutId: w3IdSchema,
@@ -103,6 +159,7 @@ export const trainingTeamsUpdateTryoutInputSchema = z.object({
   placeNote: textField(240).nullable().optional(),
   note: textField(2_000).nullable().optional(),
   signupOpen: z.boolean().optional(),
+  ...tryoutTermsInput,
 });
 
 export const trainingTeamsCancelTryoutInputSchema = z.object({
@@ -118,6 +175,16 @@ export const trainingTeamsAttendeeSchema = z.object({
   attendance: trainingTeamsAttendanceSchema,
   score: z.number().min(1).max(5).optional(),
   note: z.string().optional(),
+  /** The program the family hopes for. */
+  interest: trainingTeamsProgramRefSchema.optional(),
+  /** What they paid to register, when the tryout has a fee. */
+  payment: z
+    .object({
+      amountMinor: z.number().int().min(0),
+      currency: currencySchema,
+      state: z.enum(["paid", "refunded"]),
+    })
+    .optional(),
   signedUpAt: w3DateTimeSchema,
 });
 
@@ -159,6 +226,29 @@ export const trainingTeamsDraftPlayerSchema = z.object({
   attended: z.boolean(),
   /** Staff-only: the average coach score across the program's tryouts. */
   averageScore: z.number().min(1).max(5).optional(),
+  interest: trainingTeamsProgramRefSchema.optional(),
+  /** After publishing a list that asks families to accept. */
+  answer: trainingTeamsAnswerSchema.optional(),
+  answeredAt: w3DateTimeSchema.optional(),
+});
+
+/** Staff only: a family that said no, and why. */
+export const trainingTeamsDeclinedSchema = z.object({
+  person: trainingTeamsPersonSchema,
+  teamId: w3IdSchema,
+  reason: trainingTeamsDeclineReasonSchema,
+  note: z.string().optional(),
+  answeredAt: w3DateTimeSchema,
+  /** The lower team they took instead. */
+  steppedTo: z.object({ teamId: w3IdSchema, name: z.string() }).optional(),
+});
+
+/** A team as the choice of where to send a family that says no. */
+export const trainingTeamsTeamChoiceSchema = z.object({
+  teamId: w3IdSchema,
+  name: z.string(),
+  programId: w3IdSchema,
+  programTitle: z.string(),
 });
 
 export const trainingTeamsDraftTeamSchema = z.object({
@@ -170,6 +260,8 @@ export const trainingTeamsDraftTeamSchema = z.object({
   status: z.enum(["draft", "active"]),
   coaches: z.array(trainingTeamsTeamCoachSchema),
   players: z.array(trainingTeamsDraftPlayerSchema),
+  /** Offered to a family that declines over cost or travel. */
+  stepDownTeam: trainingTeamsTeamChoiceSchema.optional(),
 });
 
 export const trainingTeamsNotPlacedSchema = z.discriminatedUnion("mode", [
@@ -201,6 +293,12 @@ export const trainingTeamsDraftSchema = z.object({
   teams: z.array(trainingTeamsDraftTeamSchema),
   /** Everyone on a tryout list who is on no team, "did not attend" included. */
   unplaced: z.array(trainingTeamsDraftPlayerSchema),
+  /** Families accept or decline their place instead of being placed. */
+  asksToAccept: z.boolean(),
+  answerBy: w3DateTimeSchema.optional(),
+  declined: z.array(trainingTeamsDeclinedSchema),
+  /** The club's other teams a "lower team" can be chosen from. */
+  teamChoices: z.array(trainingTeamsTeamChoiceSchema),
 });
 
 /** A draft write: saved, or refused as stale with the draft as it is now. */
@@ -231,6 +329,18 @@ export const trainingTeamsSetTeamLimitInputSchema = z.object({
   ...versioned,
   teamId: w3IdSchema,
   playerLimit: z.number().int().min(1).max(60).nullable(),
+});
+/** `null` offers nothing. */
+export const trainingTeamsSetStepDownInputSchema = z.object({
+  ...versioned,
+  teamId: w3IdSchema,
+  stepDownTeamId: w3IdSchema.nullable(),
+});
+/** Published lists too: a later time opens answering again. */
+export const trainingTeamsSetInvitationInputSchema = z.object({
+  ...versioned,
+  asksToAccept: z.boolean(),
+  answerBy: w3DateTimeSchema.nullable(),
 });
 export const trainingTeamsTeamInputSchema = z.object({
   ...versioned,
@@ -324,6 +434,8 @@ export const trainingTeamsChangeSchema = z.object({
     "coach-removed",
     "renamed",
     "recoloured",
+    "accepted",
+    "declined",
   ]),
   teamId: w3IdSchema.optional(),
   fromTeamId: w3IdSchema.optional(),
@@ -409,6 +521,21 @@ export const trainingTeamsOpenTryoutSchema = z.object({
   placeNote: z.string().optional(),
   note: z.string().optional(),
   signupOpen: z.boolean(),
+  organizationId: w3IdSchema,
+  feeMinor: z.number().int().min(0),
+  currency: currencySchema,
+  /** Places left, when the club set a limit. */
+  placesLeft: z.number().int().min(0).optional(),
+  bornFrom: birthDateSchema.optional(),
+  bornTo: birthDateSchema.optional(),
+  waiverDocumentId: w3IdSchema.optional(),
+  /** What a family can choose as their interest, the tryout's own first. */
+  programs: z.array(trainingTeamsProgramRefSchema),
+  /**
+   * True when signing up takes the registration (a fee, a waiver, a choice
+   * of program, a birth date range or a limit), not one tap.
+   */
+  needsRegistration: z.boolean(),
   /** The caller and each junior they act for: signed up or not. */
   people: z.array(
     z.object({
@@ -416,6 +543,19 @@ export const trainingTeamsOpenTryoutSchema = z.object({
       displayName: z.string(),
       self: z.boolean(),
       signedUp: z.boolean(),
+      /**
+       * Whether this date is for them by birth date; `unknown` when their
+       * profile has no birth date.
+       */
+      fits: z.enum(["yes", "too-young", "too-old", "unknown"]),
+      /** An open registration: paying, or done. */
+      registration: z
+        .object({
+          status: z.enum(["pending-payment", "confirmed"]),
+          heldUntil: w3DateTimeSchema.optional(),
+          interestProgramId: w3IdSchema.optional(),
+        })
+        .optional(),
     }),
   ),
 });
@@ -426,6 +566,29 @@ export const trainingTeamsOpenTryoutsSchema = z.object({
 export const trainingTeamsSignUpInputSchema = z.object({
   tryoutId: w3IdSchema,
   personId: w3IdSchema.optional(),
+});
+
+export const trainingTeamsRegisterInputSchema = z.object({
+  tryoutId: w3IdSchema,
+  personId: w3IdSchema.optional(),
+  interestProgramId: w3IdSchema.optional(),
+  successUrl: z.url(),
+  cancelUrl: z.url(),
+  idempotencyKey: z.string().min(8).max(128),
+});
+/** Confirmed, or a held place and the page that takes the payment. */
+export const trainingTeamsRegistrationSchema = z.object({
+  registrationId: w3IdSchema,
+  status: z.enum(["pending-payment", "confirmed"]),
+  heldUntil: w3DateTimeSchema.optional(),
+  tryout: trainingTeamsOpenTryoutSchema,
+  checkout: z
+    .object({
+      orderId: w3IdSchema,
+      checkoutUrl: z.url().optional(),
+      demoPaymentSimulated: z.boolean(),
+    })
+    .optional(),
 });
 
 /** One result card: sealed until opened; never a team name while sealed. */
@@ -443,6 +606,9 @@ export const trainingTeamsResultCardSchema = z.object({
   timezone: z.string().min(1).optional(),
   /** Present once opened, for the "replay" link. */
   teamId: w3IdSchema.optional(),
+  /** Once opened: the family's answer, when the club asks for one. */
+  answer: trainingTeamsAnswerSchema.optional(),
+  answerBy: w3DateTimeSchema.optional(),
 });
 export const trainingTeamsMyResultsSchema = z.object({
   items: z.array(trainingTeamsResultCardSchema),
@@ -452,6 +618,35 @@ export const trainingTeamsResultInputSchema = z.object({
   resultId: w3IdSchema,
 });
 
+/** What joining costs, and the club page that takes it. */
+export const trainingTeamsOfferingSchema = z.object({
+  title: z.string(),
+  href: z.string().regex(/^\/clubs\/[^/]+\/products\/[^/]+$/),
+  /** The lowest card price on it. */
+  fromMinor: z.number().int().min(0).optional(),
+  currency: currencySchema.optional(),
+  recurringInterval: z.enum(["week", "month", "year"]).optional(),
+});
+
+/** The place on a team, waiting for the family or answered. */
+export const trainingTeamsInvitationSchema = z.object({
+  answer: trainingTeamsAnswerSchema,
+  answerBy: w3DateTimeSchema.optional(),
+  /** True when the time has passed: only the club can change it now. */
+  closed: z.boolean(),
+  declineReason: trainingTeamsDeclineReasonSchema.optional(),
+  /** The lower team they took instead, and its own result. */
+  steppedTo: z
+    .object({
+      teamId: w3IdSchema,
+      name: z.string(),
+      programTitle: z.string(),
+      resultId: w3IdSchema.optional(),
+    })
+    .optional(),
+  offering: trainingTeamsOfferingSchema.optional(),
+});
+
 export const trainingTeamsRevealSchema = z.discriminatedUnion("outcome", [
   z.object({
     outcome: z.literal("made"),
@@ -459,6 +654,8 @@ export const trainingTeamsRevealSchema = z.discriminatedUnion("outcome", [
     person: z.object({ personId: w3IdSchema, displayName: z.string() }),
     team: trainingTeamsTeamPageSchema,
     firstPractice: trainingTeamsPracticeSchema.optional(),
+    /** Present when the club asks the family to accept. */
+    invitation: trainingTeamsInvitationSchema.optional(),
   }),
   z.object({
     outcome: z.literal("not-placed"),
@@ -489,6 +686,29 @@ export const trainingTeamsRevealSchema = z.discriminatedUnion("outcome", [
     club: z.object({ slug: z.string().min(1), name: z.string() }).optional(),
   }),
 ]);
+
+/** Cost or travel: the team to offer instead, if it has room right now. */
+export const trainingTeamsStepDownInputSchema = z.object({
+  resultId: w3IdSchema,
+  reason: trainingTeamsDeclineReasonSchema,
+});
+export const trainingTeamsStepDownSchema = z.object({
+  offer: z
+    .object({
+      team: trainingTeamsTeamPageSchema,
+      /** Absent when the team has no limit. */
+      placesLeft: z.number().int().min(1).optional(),
+      offering: trainingTeamsOfferingSchema.optional(),
+    })
+    .optional(),
+});
+export const trainingTeamsDeclineInputSchema = z.object({
+  resultId: w3IdSchema,
+  reason: trainingTeamsDeclineReasonSchema,
+  note: textField(1_000).optional(),
+  /** Take this lower team's place in the same step; all or nothing. */
+  takeTeamId: w3IdSchema.optional(),
+});
 
 /** Staff only: what one placed player would see from the current draft. */
 export const trainingTeamsRevealPreviewInputSchema = z.object({
@@ -573,6 +793,12 @@ export interface TrainingTeamsTeamPage extends z.infer<
 export interface TrainingTeamsNotices extends z.infer<
   typeof trainingTeamsNoticesSchema
 > {}
+export interface TrainingTeamsRegistration extends z.infer<
+  typeof trainingTeamsRegistrationSchema
+> {}
+export interface TrainingTeamsStepDown extends z.infer<
+  typeof trainingTeamsStepDownSchema
+> {}
 export type TrainingTeamsReveal = z.infer<typeof trainingTeamsRevealSchema>;
 export interface TrainingTeamsRevealPreview extends z.infer<
   typeof trainingTeamsRevealPreviewSchema
@@ -642,3 +868,11 @@ export const trainingTeamsRevealPreviewOutput: z.ZodType<
   TrainingTeamsRevealPreview,
   z.input<typeof trainingTeamsRevealPreviewSchema>
 > = trainingTeamsRevealPreviewSchema;
+export const trainingTeamsRegistrationOutput: z.ZodType<
+  TrainingTeamsRegistration,
+  z.input<typeof trainingTeamsRegistrationSchema>
+> = trainingTeamsRegistrationSchema;
+export const trainingTeamsStepDownOutput: z.ZodType<
+  TrainingTeamsStepDown,
+  z.input<typeof trainingTeamsStepDownSchema>
+> = trainingTeamsStepDownSchema;

@@ -5,6 +5,7 @@ import { Icon } from "@duna/ui/icons";
 import {
   Avatar,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogClose,
@@ -49,19 +50,23 @@ import {
 } from "@/app/(next)/(hq)/training/teams-actions";
 import { unwrap } from "../money/money-action-result";
 import { reportFailure } from "../team/team-report";
+import { InvitationRow } from "./team-invitation";
 import { type FixTarget, PublishDialog } from "./team-publish";
 import {
+  answerLabels,
   applyOp,
   type Change,
   changeWords,
   colourOf,
   type ColourKey,
+  declineReasonLabels,
   type Draft,
   type DraftOp,
   type DraftPlayer,
   type DraftTeam,
   headCoachOf,
   isFull,
+  isQuiet,
   MAX_TEAMS,
   nextColour,
   noticeWords,
@@ -338,12 +343,7 @@ export function TeamBuilder({
   /** A change: at once in a draft; confirmed (saying who is told) once published. */
   const change = useCallback(
     async (op: DraftOp, confirmTitle?: string, verb?: string) => {
-      if (
-        !published ||
-        op.kind === "rename" ||
-        op.kind === "recolour" ||
-        op.kind === "limit"
-      ) {
+      if (!published || isQuiet(op)) {
         const result = await write(op);
         if (published && result === "saved") void refreshChanges();
         return result;
@@ -529,6 +529,10 @@ export function TeamBuilder({
 
       {firstUse ? <HowItWorks /> : null}
 
+      {draft.teams.length > 0 ? (
+        <InvitationRow draft={draft} frozen={frozen} write={write} />
+      ) : null}
+
       <div className="tt-board">
         <section
           aria-labelledby="unplaced-title"
@@ -618,6 +622,7 @@ export function TeamBuilder({
               })
             }
             onEdit={() => setTeamDialog({ mode: "edit", team })}
+            programId={draft.programId}
             published={published}
             team={team}
           />
@@ -641,6 +646,47 @@ export function TeamBuilder({
           </div>
         ) : null}
       </div>
+
+      {draft.declined.length > 0 ? (
+        <section aria-labelledby="declined-title" className="hqs-section">
+          <header className="tt-section-head">
+            <h2 className="tr-h2" id="declined-title">
+              Declined
+            </h2>
+            <span className="tr-quiet">Staff only</span>
+          </header>
+          <ul aria-label="Declined" className="tr-rows">
+            {draft.declined.map((item) => {
+              const team = draft.teams.find((t) => t.id === item.teamId);
+              return (
+                <li
+                  className="tr-row"
+                  key={`${item.person.personId}-${item.teamId}`}
+                >
+                  <div className="tr-row__main">
+                    <span className="tr-row__name">
+                      {item.person.displayName}
+                    </span>
+                    <span className="tr-quiet tt-num-line">
+                      {[
+                        team ? `Said no to ${team.name}` : "Said no",
+                        declineReasonLabels[item.reason],
+                        whenWords(item.answeredAt, draft.timezone),
+                      ].join(" · ")}
+                    </span>
+                    {item.note ? (
+                      <span className="tt-note-line">{item.note}</span>
+                    ) : null}
+                  </div>
+                  {item.steppedTo ? (
+                    <Chip tone="positive">{`Took ${item.steppedTo.name}`}</Chip>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       {published ? (
         <section aria-labelledby="changes-title" className="hqs-section">
@@ -835,6 +881,15 @@ function PlayerRow({
         {!player.attended ? (
           <span className="tr-quiet">Did not attend</span>
         ) : null}
+        {player.interest ? (
+          <span className="tr-quiet">{`Hopes for ${player.interest.title}`}</span>
+        ) : null}
+        {player.answer ? (
+          <span className="tt-answer" data-answer={player.answer}>
+            <Icon name={player.answer === "accepted" ? "check" : "clock"} />
+            {answerLabels[player.answer]}
+          </span>
+        ) : null}
         {note ? <span className="tr-quiet">{note}</span> : null}
       </span>
       {player.attended && score ? (
@@ -908,6 +963,7 @@ function MoveMenu({
 }
 
 function TeamColumn({
+  programId,
   team,
   coaches,
   published,
@@ -920,6 +976,7 @@ function TeamColumn({
   onEdit,
   onDelete,
 }: {
+  readonly programId: string;
   readonly team: DraftTeam;
   readonly coaches: readonly CoachOption[];
   readonly published: boolean;
@@ -978,13 +1035,19 @@ function TeamColumn({
             <Icon name="more" />
           </MenuTrigger>
           <MenuContent>
-            <MenuItem value="edit">Name, colour and limit…</MenuItem>
+            <MenuItem value="edit">Edit team…</MenuItem>
             {!published ? (
               <MenuItem value="delete">Delete team…</MenuItem>
             ) : null}
           </MenuContent>
         </Menu>
       </header>
+
+      {team.stepDownTeam ? (
+        <p className="tr-quiet tt-step-down">
+          {`If cost or travel is the problem, Duna offers ${team.stepDownTeam.name}${team.stepDownTeam.programId === programId ? "" : ` (${team.stepDownTeam.programTitle})`} when it has room.`}
+        </p>
+      ) : null}
 
       <div className="tt-team__group">
         <h3 className="tt-group-label">Coaches</h3>
@@ -1238,6 +1301,12 @@ function TeamFields({
   const [limit, setLimit] = useState(
     team?.playerLimit ? String(team.playerLimit) : "",
   );
+  const [stepDown, setStepDown] = useState(
+    team?.stepDownTeam?.teamId ?? "none",
+  );
+  const lowerTeams = draft.teamChoices.filter(
+    (choice) => choice.teamId !== team?.id,
+  );
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const submit = async () => {
@@ -1279,6 +1348,14 @@ function TeamFields({
             kind: "limit",
             teamId: team.id,
             playerLimit: parsed ?? null,
+          });
+        }
+        const lower = stepDown === "none" ? null : stepDown;
+        if (lower !== (team.stepDownTeam?.teamId ?? null)) {
+          await write({
+            kind: "step-down",
+            teamId: team.id,
+            stepDownTeamId: lower,
           });
         }
       }
@@ -1339,6 +1416,29 @@ function TeamFields({
           value={limit}
         />
       </Field>
+      {team && lowerTeams.length > 0 ? (
+        <Field
+          hint="Offered when a family declines over cost or travel, and only while that team has room."
+          info="Used when families accept or decline their place. They see the other team, what it costs and how many places are left, and can take it in one step."
+          label="Team to offer instead"
+          optional
+        >
+          <Select
+            onValueChange={(value) => setStepDown(value ?? "none")}
+            options={[
+              { value: "none", label: "Offer nothing" },
+              ...lowerTeams.map((choice) => ({
+                value: choice.teamId,
+                label:
+                  choice.programId === draft.programId
+                    ? choice.name
+                    : `${choice.name} (${choice.programTitle})`,
+              })),
+            ]}
+            value={stepDown}
+          />
+        </Field>
+      ) : null}
       <DialogActions>
         <DialogClose>Cancel</DialogClose>
         <Button loading={busy} type="submit" variant="primary">

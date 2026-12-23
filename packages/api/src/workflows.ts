@@ -33,6 +33,7 @@ import {
   registrations,
   tickets,
   webhookEvents,
+  trainingTryoutRegistrations,
   workflowJobs,
 } from "@duna/db";
 import {
@@ -2214,6 +2215,20 @@ export async function releaseUnpaidOrder(input: {
       .update(catalogFulfillments)
       .set({ status: "cancelled", updatedAt: failedAt })
       .where(eq(catalogFulfillments.orderId, orderId)),
+    // A tryout place held for this payment is free again.
+    database
+      .update(trainingTryoutRegistrations)
+      .set({
+        status: "cancelled",
+        cancelledAt: failedAt,
+        updatedAt: failedAt,
+      })
+      .where(
+        and(
+          eq(trainingTryoutRegistrations.orderId, orderId),
+          eq(trainingTryoutRegistrations.status, "pending-payment"),
+        ),
+      ),
     database.insert(auditLog).values({
       actorType: "system",
       action,

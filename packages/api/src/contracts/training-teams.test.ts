@@ -65,6 +65,7 @@ describe("training-teams demo fixtures", () => {
       signedUp: 27,
       attended: 24,
       absent: 3,
+      paying: 0,
     });
     expect(demo.attendees.items).toHaveLength(27);
     expect(

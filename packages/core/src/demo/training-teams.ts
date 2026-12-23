@@ -51,6 +51,9 @@ export const trainingTeamsDemoIds = {
   tryout: id(2),
   secondLookTryout: id(3),
   set: id(4),
+  /** Next season's tryout: a fee, a waiver and a choice of program. */
+  seasonTryout: id(5),
+  seasonWaiver: id(6),
   tide: id(10),
   swell: id(11),
   maya: id(20),
@@ -153,7 +156,10 @@ const tryout = {
   note: "Bring water, sunscreen and a light layer.",
   signupOpen: false,
   status: "scheduled" as const,
-  counts: { signedUp: 27, attended: 24, absent: 3 },
+  feeMinor: 0,
+  currency: "USD",
+  programs: [],
+  counts: { signedUp: 27, attended: 24, absent: 3, paying: 0 },
 };
 
 const attendees = athletes.map((athlete, index) => ({
@@ -212,6 +218,14 @@ const draft = {
         a.displayName.localeCompare(b.displayName),
     )
     .map(draftPlayer),
+  asksToAccept: false,
+  declined: [],
+  teamChoices: draftTeams.map((team) => ({
+    teamId: team.id,
+    name: team.name,
+    programId: trainingTeamsDemoIds.program,
+    programTitle,
+  })),
 };
 
 const publishedAt = "2026-11-28T02:00:00.000Z";
@@ -282,9 +296,116 @@ export function trainingTeamsDemoPreview(personId: string) {
   };
 }
 
+/** An upcoming second look that anyone can join with one tap. */
+const openTryout = {
+  id: trainingTeamsDemoIds.secondLookTryout,
+  programId: trainingTeamsDemoIds.program,
+  programTitle,
+  organizationName: demoOrganization.name,
+  organizationId: demoOrganization.id,
+  title: `${programTitle} second look`,
+  startsAt: "2026-12-13T17:00:00.000Z",
+  endsAt: "2026-12-13T19:00:00.000Z",
+  timezone,
+  venueName: venue.name,
+  placeNote: "Courts 1–4, north of the pier",
+  signupOpen: true,
+  feeMinor: 0,
+  currency: "USD",
+  programs: [{ programId: trainingTeamsDemoIds.program, title: programTitle }],
+  needsRegistration: false,
+  people: [
+    {
+      personId: demoPlayer.id,
+      displayName: demoPlayer.displayName,
+      self: true,
+      signedUp: false,
+      fits: "yes" as const,
+    },
+  ],
+};
+
+/** Next season's tryout: families register, sign, choose a program and pay. */
+const seasonTryout = {
+  ...openTryout,
+  id: trainingTeamsDemoIds.seasonTryout,
+  title: "Spring season tryout",
+  startsAt: "2027-01-16T17:00:00.000Z",
+  endsAt: "2027-01-16T20:00:00.000Z",
+  note: "Arrive 20 minutes early to check in.",
+  feeMinor: 45_00,
+  placesLeft: 14,
+  waiverDocumentId: trainingTeamsDemoIds.seasonWaiver,
+  programs: [
+    { programId: trainingTeamsDemoIds.program, title: programTitle },
+    {
+      programId: trainingTeamsDemoIds.nextProgram,
+      title: programTitleOf(trainingTeamsDemoIds.nextProgram),
+    },
+  ],
+  needsRegistration: true,
+};
+
+const signedUp = <T extends { readonly people: readonly object[] }>(
+  item: T,
+) => ({
+  ...item,
+  people: item.people.map((person) => ({
+    ...person,
+    signedUp: true,
+    registration: { status: "confirmed" as const },
+  })),
+});
+
+/** The demo tryout with this id, for the player's writes. */
+export function trainingTeamsDemoTryout(
+  tryoutId: string,
+  answer: "open" | "signed-up",
+) {
+  const item = tryoutId === seasonTryout.id ? seasonTryout : openTryout;
+  return (answer === "signed-up" ? signedUp(item) : item) as typeof openTryout;
+}
+
+/** The season tryout's waiver, as the signing screens read it. */
+export const trainingTeamsDemoWaiver = {
+  documentId: trainingTeamsDemoIds.seasonWaiver,
+  title: "Tryout participation waiver",
+  markdown: [
+    "## What this covers",
+    "This sample waiver is for the demo club's tryout. Volleyball is a sport with a risk of falls, contact and overuse.",
+    "## Your agreement",
+    "You confirm the player is fit to take part, and that the club may arrange first aid if a guardian cannot be reached.",
+    "## Photos",
+    "The club may take photos of play. Tell the desk if you would rather not be in them.",
+  ].join("\n\n"),
+  versionId: id(62),
+  contentHash: "demo-season-waiver",
+  requiresSignature: true,
+  signatureValidityDays: 365,
+  keySections: [
+    {
+      id: "agreement",
+      title: "Your agreement",
+      markdown:
+        "You confirm the player is fit to take part, and that the club may arrange first aid if a guardian cannot be reached.",
+      acknowledgementRequired: true,
+    },
+  ],
+  requiredSigners: ["adult-player" as const],
+  completedSigners: [] as never[],
+  complete: false,
+};
+
 const summerTitle = programTitleOf(trainingTeamsDemoIds.summerProgram);
 const notPlacedNote =
   "Thank you for trying out. We'd love to see you in Spring juniors in March.";
+
+/** What a list that asks families to accept adds to the reveal. */
+const invitation = {
+  answer: "pending" as const,
+  answerBy: "2027-01-09T04:00:00.000Z",
+  closed: false,
+};
 
 export const trainingTeamsDemo = {
   programId: trainingTeamsDemoIds.program,
@@ -340,30 +461,24 @@ export const trainingTeamsDemo = {
       },
     ],
   },
-  openTryouts: {
-    items: [
-      {
-        id: trainingTeamsDemoIds.secondLookTryout,
-        programId: trainingTeamsDemoIds.program,
-        programTitle,
-        organizationName: demoOrganization.name,
-        title: `${programTitle} second look`,
-        startsAt: "2026-12-13T17:00:00.000Z",
-        endsAt: "2026-12-13T19:00:00.000Z",
-        timezone,
-        venueName: venue.name,
-        placeNote: "Courts 1–4, north of the pier",
-        signupOpen: true,
-        people: [
-          {
-            personId: demoPlayer.id,
-            displayName: demoPlayer.displayName,
-            self: true,
-            signedUp: false,
-          },
-        ],
-      },
-    ],
+  openTryouts: { items: [openTryout, seasonTryout] },
+  registration: {
+    registrationId: id(60),
+    status: "confirmed" as const,
+    tryout: signedUp(seasonTryout),
+    checkout: { orderId: id(61), demoPaymentSimulated: true },
+  },
+  invitation,
+  steppedTo: {
+    teamId: trainingTeamsDemoIds.swell,
+    name: "Swell",
+    programTitle,
+  },
+  stepDown: {
+    offer: {
+      team: { ...pageOf(draftTeams[1]!), players: [] },
+      placesLeft: 3,
+    },
   },
   myResults: {
     items: [
@@ -417,6 +532,7 @@ export const trainingTeamsDemo = {
     person: { personId: demoPlayer.id, displayName: demoPlayer.displayName },
     team: tidePage,
     firstPractice,
+    invitation,
   },
   teamPage: { ...tidePage, resultId: trainingTeamsDemoIds.result },
   notices: {

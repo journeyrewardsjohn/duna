@@ -139,7 +139,7 @@ import {
 } from "./services/team-availability";
 import { lessonCoaches, loadCoachingStaff } from "./coaching-staff";
 import { resolveCatalogTaxCode } from "./tax-policy";
-import { notLeagueOffer } from "./services/leagues/offer";
+import { notHiddenOffer } from "./services/hidden-offers";
 
 type CatalogItemType = OperatorWorkspace["catalog"][number]["type"];
 type CatalogItemSubtype = string;
@@ -560,7 +560,7 @@ export async function loadOperatorCommerceWorkspace(
       .select()
       .from(catalogItems)
       .where(
-        and(eq(catalogItems.organizationId, organizationId), notLeagueOffer()),
+        and(eq(catalogItems.organizationId, organizationId), notHiddenOffer()),
       )
       .orderBy(asc(catalogItems.type), asc(catalogItems.title))
       .limit(1_000),
@@ -1990,7 +1990,7 @@ export async function loadPublicOrganizationStorefront(
           eq(catalogItems.organizationId, organization.id),
           eq(catalogItems.status, "active"),
           inArray(catalogItems.visibility, ["public", "members"]),
-          notLeagueOffer(),
+          notHiddenOffer(),
         ),
       )
       .orderBy(asc(catalogItems.type), asc(catalogItems.title)),
@@ -5489,6 +5489,57 @@ async function ensureCatalogStripeResources(input: {
       }
     }
   }
+}
+
+/**
+ * Makes a hidden offer (a league season's, a tryout's) payable by card: its
+ * product and price at the payment processor, as publishing a product does.
+ * Repeating it does nothing; a demo club's payments are simulated.
+ */
+export async function provisionHiddenOffer(input: {
+  readonly organizationId: string;
+  readonly catalogItemId: string;
+  readonly now: Date;
+}): Promise<boolean> {
+  const database = getDatabase();
+  const [[item], variants, prices] = await Promise.all([
+    database
+      .select()
+      .from(catalogItems)
+      .where(
+        and(
+          eq(catalogItems.id, input.catalogItemId),
+          eq(catalogItems.organizationId, input.organizationId),
+        ),
+      ),
+    database
+      .select()
+      .from(catalogVariants)
+      .where(eq(catalogVariants.catalogItemId, input.catalogItemId)),
+    database
+      .select()
+      .from(catalogPrices)
+      .where(eq(catalogPrices.catalogItemId, input.catalogItemId)),
+  ]);
+  if (!item) throw new Error("The offer for this registration is missing.");
+  const organization = await database.query.organizations.findFirst({
+    where: eq(organizations.id, input.organizationId),
+  });
+  if (
+    !organization ||
+    !clubTakesCards(organization) ||
+    (!organization.demoKind && !isStripeConfigured())
+  ) {
+    return false;
+  }
+  await ensureCatalogStripeResources({
+    organizationId: input.organizationId,
+    item,
+    variants,
+    prices,
+    now: input.now,
+  });
+  return true;
 }
 
 /** Card payments can be taken (a demo club's card checkouts are simulated). */

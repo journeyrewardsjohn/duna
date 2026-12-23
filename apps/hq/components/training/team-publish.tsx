@@ -30,6 +30,7 @@ import { unwrap } from "../money/money-action-result";
 import { reportFailure } from "../team/team-report";
 import {
   type Draft,
+  invitationWords,
   publishAudience,
   publishTimeProblem,
   whenWords,
@@ -294,10 +295,12 @@ function PublishSteps({
         : "Publish the teams now?",
       description: publishAt
         ? "The teams are frozen until then. Unschedule to make changes."
-        : "The teams become final: placed players join the program and the team coaches become program coaches.",
+        : draft.asksToAccept
+          ? "The teams become final. A player joins the program when the family accepts; the team coaches become program coaches now."
+          : "The teams become final: placed players join the program and the team coaches become program coaches.",
       scope: `${data.counts.teams} ${data.counts.teams === 1 ? "team" : "teams"}, ${data.counts.placed} placed ${data.counts.placed === 1 ? "player" : "players"}`,
       recipients: `${audience.players} ${audience.players === 1 ? "player" : "players"}: ${audience.sentence}`,
-      consequence: `Each person gets one notification, "Tryout results are in", ${publishAt ? `at ${whenText}` : "now"}. Notifications cannot be taken back; after publishing, changes are confirmed one at a time.`,
+      consequence: `Each person gets one notification, "Tryout results are in", ${publishAt ? `at ${whenText}` : "now"}. ${draft.asksToAccept ? `${invitationWords(draft)} ` : ""}Notifications cannot be taken back; after publishing, changes are confirmed one at a time.`,
       verb: publishAt
         ? `Schedule for ${whenText}`
         : `Publish and notify ${audience.players} ${audience.players === 1 ? "player" : "players"}`,

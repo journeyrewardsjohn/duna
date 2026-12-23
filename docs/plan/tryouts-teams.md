@@ -266,15 +266,47 @@ player schemas and every player output to prove it.
   and an older "Summer elite" result `…031` where they were not placed (the
   club's note, the next step "Spring juniors", the club to message).
 
-Sign-up limits: `training_tryouts` has no sign-up limit, so there is no
-"full" state (TEAMS-FIX left it; a limit needs a column and a decision).
+## Registration and invitations (migration `0159_tryout_invitations`)
+
+Owner's ask, 2026-12-22: a family registers an athlete, signs the waiver as
+parent or guardian, says which program they hope for, pays the fee and gets
+the date; then accepts or declines the team, and over cost or travel is
+offered a lower team when it has room.
+
+**A tryout's terms**, all optional: a fee, a number of places, a birth date
+range, one of the club's waivers, and further programs a family can choose as
+their interest. With any of them `OpenTryout.needsRegistration` is true and
+`signUp` gives way to `player.trainingTeams.register`.
+
+- **Register** checks, in words the family can act on: sign-up open, the birth
+  date, places, the waiver signed for this player, and that a verified
+  guardian acts for a junior (a junior can't register themself). Without a
+  fee it confirms at once. With one it holds the place for 35 minutes and
+  returns the page that takes the payment.
+- **A paid place is never lost**: money that lands after the hold still
+  registers the player, over the limit if it must. A lapsed hold frees its
+  place on its own, with no sweep. Model: `TryoutRegistration.tla`.
+- **Refunds are the club's**: withdrawing, removing a player and cancelling a
+  tryout don't move money. Staff refund the order in Money.
+- **Asking to accept** is a choice on the team set, made before publishing,
+  with an optional last day to answer. After publishing only the last day can
+  change. A player who has not answered keeps their place on the team.
+- **Declining** takes a reason. For `cost` and `travel`, `stepDown` answers
+  with the team staff named as "Team to offer instead", only while that team
+  has room; `declineInvitation` with `takeTeamId` checks the room again and
+  moves the player in one step. Model: `TeamInvitation.tla`.
+- **Screens**: HQ's tryout form and builder; the web page
+  `/app/teams/tryouts/[tryoutId]`; the answer at the end of the reveal on the
+  web and in the Player app. The Player app opens the web page to register.
+- **Demo**: a second tryout `…005` with a fee, a waiver and two programs; the
+  sealed result asks for an answer and offers Swell. Nothing is charged.
 
 ### Not built in this package
 
 - Screens (HQ tryouts and builder, Player sign-up / notices / sealed card /
   reveal / not placed / moved notice / team page, Pro My teams): the UI
   packages.
-- Paid tryouts, "Suggest teams" from scores, a team message thread,
+- "Suggest teams" from scores, a team message thread,
   alternates / waitlist, uniform numbers, public rosters, sharing a "Made the
   team" card (comes with the share system).
 - A people search for "add a player by hand": the UI uses the existing club
@@ -283,7 +315,7 @@ Sign-up limits: `training_tryouts` has no sign-up limit, so there is no
 ## Decisions taken (owner's open decisions, defaults applied)
 
 1. Not placed: the club's note or "do not notify", chosen at publish.
-2. Tryout fee: none in v1.
+2. Tryout fee: optional, per tryout (none in v1; added 2026-12-22).
 3. Team colours: a fixed palette of eight, no Solar.
 4. A player is on at most one team in a program (database constraint).
 5. Publishing does not open a team message thread.

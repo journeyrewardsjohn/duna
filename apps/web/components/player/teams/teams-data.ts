@@ -55,6 +55,28 @@ export async function loadTeamsHub(programId?: string): Promise<TeamsHubData> {
   return { session, tryouts, results, notices };
 }
 
+export interface TryoutData {
+  readonly session: AppSession;
+  /** Undefined when it ended, was cancelled, or is not open to them. */
+  readonly tryout?: OpenTryout;
+}
+
+/** One tryout to register for, found through its program (`?program=`). */
+export async function loadTryout(
+  tryoutId: string,
+  programId: string | undefined,
+): Promise<ServerRead<TryoutData>> {
+  const session = await getAppSession();
+  return settleServerRead(async () => {
+    const caller = await getServerCaller();
+    const { items } = await caller.player.trainingTeams.openTryouts(
+      programId ? { programId } : {},
+    );
+    const tryout = items.find((item) => item.id === tryoutId);
+    return { session, ...(tryout ? { tryout } : {}) };
+  }, "web.teams.tryout_failed");
+}
+
 export type ResultData =
   | { readonly kind: "missing"; readonly session: AppSession }
   | {

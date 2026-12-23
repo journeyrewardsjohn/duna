@@ -108,3 +108,12 @@ PoolCut	poolcut-asbuilt-adv1	violates:NeverOutOnPoints	-	As built: a tie at the 
 PoolCut	poolcut-asbuilt-adv2	violates:NeverOutOnPoints	-	As built, two advancing: same
 PoolCut	poolcut-nostale-adv1	pass	-	Without voiding a stale play-off: no trace in this bound (with wins and head to head, one correction cannot move a pool of four from one tie to another); the guard stays in the design
 PoolCut	poolcut-nostale-adv2	pass	-	Same, two advancing
+TryoutRegistration	tryoutreg-one-place	pass	-	Tryout registration, one place, three players: holds, payment, late payment, withdrawal and refund
+TryoutRegistration	tryoutreg-two-places	pass	-	Same, two places
+TryoutRegistration	tryoutreg-control-late-lost	violates:PaidMeansPlace	-	Control: dropping a payment that lands after the hold ended leaves a family who paid without a place
+TryoutRegistration	tryoutreg-control-wait-for-sweep	violates:FreePlaceIsUsable	-	Control: counting an ended hold until the sweep runs turns families away from a free place
+TeamInvitation	teaminvite-one-one	pass	-	Team invitations, one place on each team: accept, decline, step down, answer-by, staff changes
+TeamInvitation	teaminvite-two-one	pass	-	Same, two places on the upper team
+TeamInvitation	teaminvite-control-no-recheck	violates:WithinLimits	-	Control: taking the lower place without counting again overfills the lower team
+TeamInvitation	teaminvite-control-half-done	violates:StepDownKeepsAPlace	-	Control: declining first and then failing to get the lower place leaves the player with no team
+TeamInvitation	teaminvite-witness-step-down	violates:WitnessStepDown	-	Witness: a player can end on the lower team

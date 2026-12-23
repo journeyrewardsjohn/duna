@@ -10,7 +10,7 @@
 import type { WaiverRequirement } from "@duna/api";
 import { Icon } from "@duna/ui/icons";
 import { Button, Field, FilterChip, Input, Notice } from "@duna/ui/tideline";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { executeWaiverAction } from "@/app/(next)/(site)/clubs/[slug]/products/[productSlug]/checkout/actions";
 import { MarkdownContent } from "./markdown-content";
 
@@ -29,10 +29,20 @@ export function WaiverSignaturePanel({
   organizationId,
   requirements,
   onSigned,
+  onRecorded,
+  title = "Complete the participation waiver",
+  lead = "Required before participation. Your purchase is confirmed. Complete this before the player arrives or takes part in the activity.",
+  signedMessage = "Signature recorded. This participant is cleared to take part.",
 }: {
   readonly organizationId: string;
   readonly requirements: readonly WaiverRequirement[];
   readonly onSigned?: () => void;
+  /** After any signature, with who still has to sign. */
+  readonly onRecorded?: (remaining: readonly SignerRole[]) => void;
+  /** The panel's own words, when it is signed before anything is paid. */
+  readonly title?: string;
+  readonly lead?: string;
+  readonly signedMessage?: string;
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [scrolledToEnd, setScrolledToEnd] = useState(false);
@@ -46,6 +56,13 @@ export function WaiverSignaturePanel({
   const [pending, startTransition] = useTransition();
   const readerRef = useRef<HTMLDivElement>(null);
   const requirement = requirements[currentIndex];
+  const documentId = requirement?.documentId;
+  // A document that fits the reader has nothing to scroll: it is all in view.
+  useEffect(() => {
+    const reader = readerRef.current;
+    if (documentId && reader && reader.scrollHeight - reader.clientHeight < 8)
+      setScrolledToEnd(true);
+  }, [documentId]);
   if (!requirement) return null;
   const requiredSections = requirement.keySections.filter(
     (section) => section.acknowledgementRequired,
@@ -121,8 +138,9 @@ export function WaiverSignaturePanel({
       setMessage(
         response.result.remainingSignerRoles.length
           ? "Your signature is recorded. Another required signer can complete their part from the link below."
-          : "Signature recorded. This participant is cleared to take part.",
+          : signedMessage,
       );
+      onRecorded?.(response.result.remainingSignerRoles);
       if (response.result.remainingSignerRoles.length === 0) onSigned?.();
     });
   };
@@ -132,11 +150,8 @@ export function WaiverSignaturePanel({
       <header className="wv__head">
         <Icon name="waiver" />
         <div>
-          <h2>Complete the participation waiver</h2>
-          <p>
-            Required before participation. Your purchase is confirmed. Complete
-            this before the player arrives or takes part in the activity.
-          </p>
+          <h2>{title}</h2>
+          <p>{lead}</p>
         </div>
       </header>
       {requirements.length > 1 && (

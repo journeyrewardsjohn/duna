@@ -2,6 +2,12 @@ import { trainingTeamsDemo } from "@duna/core/demo/training-teams";
 import { describe, expect, it } from "vitest";
 import {
   actorInput,
+  answerByLine,
+  mayStepDown,
+  needsAnswer,
+  offeringPrice,
+  registerPath,
+  termsLine,
   firstPracticeLines,
   guardianLine,
   madeTitle,
@@ -175,6 +181,7 @@ describe("tryout sign-up", () => {
           displayName: "Ada L.",
           self: false,
           signedUp: false,
+          fits: "yes",
         },
       ],
     };
@@ -206,5 +213,75 @@ describe("the sealed card", () => {
       trainingTeamsDemo.myResults.items.map((card) => card.state),
     ).toContain("not-placed");
     expect(trainingTeamsDemo.notPlacedReveal.club.slug).toBeTruthy();
+  });
+});
+
+describe("a tryout with a fee, a waiver or a choice of program", () => {
+  const season = trainingTeamsDemo.openTryouts.items[1] as OpenTryout;
+  const as = (over: Partial<OpenTryout["people"][number]>): OpenTryout => ({
+    ...season,
+    people: season.people.map((person) => ({ ...person, ...over })),
+  });
+
+  it("opens the registration, and says why when it can't", () => {
+    expect(signUpRows(season)[0]).toMatchObject({ action: "register" });
+    expect(signUpRows(as({ fits: "unknown" }))[0]).toMatchObject({
+      action: "register",
+      state: "Needs a birth date",
+    });
+    expect(signUpRows(as({ fits: "too-old" }))[0]).toMatchObject({
+      action: null,
+      state: "This date is for younger players",
+    });
+    expect(signUpRows({ ...season, placesLeft: 0 })[0]).toMatchObject({
+      action: null,
+      state: "This date is full",
+    });
+  });
+
+  it("lets a held place finish paying, even when the date is full", () => {
+    const paying = as({
+      registration: {
+        status: "pending-payment",
+        heldUntil: "2027-01-02T01:35:00.000Z",
+      },
+    });
+    expect(signUpRows({ ...paying, placesLeft: 0 })[0]).toMatchObject({
+      action: "finish-paying",
+      state: "Place held until 5:35 PM",
+    });
+  });
+
+  it("names the fee and the places, and links to the page for the person", () => {
+    expect(termsLine(season)).toBe("$45.00 to register · 14 places left");
+    expect(termsLine(tryout)).toBeUndefined();
+    expect(registerPath(season, "p1")).toBe(
+      `/app/teams/tryouts/${season.id}?program=${season.programId}&for=p1`,
+    );
+  });
+});
+
+describe("answering a place", () => {
+  it("waits for an answer only once opened", () => {
+    expect(needsAnswer({ state: "sealed" })).toBe(false);
+    expect(needsAnswer({ state: "opened", answer: "pending" })).toBe(true);
+    expect(needsAnswer({ state: "opened", answer: "accepted" })).toBe(false);
+  });
+
+  it("says the last moment in the program's zone, and prices joining", () => {
+    expect(
+      answerByLine("2027-01-09T04:00:00.000Z", "America/Los_Angeles"),
+    ).toBe("Answer by Fri, Jan 8, 8:00 PM PST");
+    expect(
+      offeringPrice({
+        title: "Dues",
+        href: "/x",
+        fromMinor: 25000,
+        currency: "USD",
+        recurringInterval: "month",
+      }),
+    ).toBe("From $250.00 a month");
+    expect(mayStepDown("cost")).toBe(true);
+    expect(mayStepDown("other-team")).toBe(false);
   });
 });

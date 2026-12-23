@@ -5,6 +5,7 @@
  * any junior they are the verified guardian of, each with Sign up or
  * Withdraw per person. `TeamNoticesHome` puts the unread notices on Home.
  */
+import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -15,6 +16,7 @@ import {
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
+import { dunaWebUrl } from "../../../mobile-api";
 import { usePlayerRuntime } from "../../../runtime";
 import { useShell } from "../../app/ShellContext";
 import { Card, Row, SectionHead, StatusChip } from "../../app/ui";
@@ -22,11 +24,15 @@ import { Button } from "../messages/parts";
 import { FailureState } from "./parts";
 import {
   actorInput,
+  answerByLine,
+  needsAnswer,
   noticeTarget,
   orderedNotices,
   placeLine,
+  registerPath,
   sessionWhen,
   signUpRows,
+  termsLine,
   type OpenTryout,
   type ResultCard,
   type SignUpRow,
@@ -61,6 +67,20 @@ function resultRow(card: ResultCard): {
       title: "Tryout results are in",
       summary: `${who}${card.programTitle} · Open it when you're ready`,
     };
+  if (needsAnswer(card))
+    return {
+      title: "Answer the club",
+      summary: `${who}${card.programTitle}${
+        card.answerBy && card.timezone
+          ? ` · ${answerByLine(card.answerBy, card.timezone)}`
+          : ""
+      }`,
+    };
+  if (card.state === "opened" && card.answer === "declined")
+    return {
+      title: "You turned this place down",
+      summary: `${who}${card.programTitle}`,
+    };
   if (card.state === "opened")
     return { title: "Your team", summary: `${who}${card.programTitle}` };
   return {
@@ -86,6 +106,15 @@ function PersonSignUp({
     setBusy(true);
     setFailure(undefined);
     try {
+      if (row.action === "register" || row.action === "finish-paying") {
+        // The waiver and the fee are signed and paid on Duna's own page;
+        // whatever happened there, read it again on the way back.
+        await WebBrowser.openBrowserAsync(
+          `${dunaWebUrl}${registerPath(tryout, row.personId)}`,
+        );
+        await teams.refresh();
+        return;
+      }
       const who = actorInput(row, tryout).personId;
       if (row.action === "withdraw") await teams.withdraw(tryout, who);
       else await teams.signUp(tryout, who);
@@ -119,17 +148,23 @@ function PersonSignUp({
           busy={busy}
           kind={row.action === "withdraw" ? "quiet" : "primary"}
           label={
-            row.action === "withdraw"
-              ? busy
-                ? "Withdrawing…"
-                : row.label === "You"
-                  ? "Withdraw"
-                  : `Withdraw ${row.label}`
-              : busy
-                ? "Signing up…"
-                : row.label === "You"
-                  ? "Sign up"
-                  : `Sign up ${row.label}`
+            row.action === "finish-paying"
+              ? "Finish paying"
+              : row.action === "register"
+                ? row.label === "You"
+                  ? "Register"
+                  : `Register ${row.label}`
+                : row.action === "withdraw"
+                  ? busy
+                    ? "Withdrawing…"
+                    : row.label === "You"
+                      ? "Withdraw"
+                      : `Withdraw ${row.label}`
+                  : busy
+                    ? "Signing up…"
+                    : row.label === "You"
+                      ? "Sign up"
+                      : `Sign up ${row.label}`
           }
           onPress={() => void act()}
           testID={`tryout-${row.action}-${row.personId}`}
@@ -177,6 +212,14 @@ function TryoutCard({ tryout }: { readonly tryout: OpenTryout }) {
           </Text>
         </View>
       ) : null}
+      {termsLine(tryout) ? (
+        <View style={[styles.row, { gap: tokens.space["2"] }]}>
+          <Icon name="info" size="inline" tone="text-2" />
+          <Text style={styles.flex} tabular variant="phone-meta">
+            {termsLine(tryout)}
+          </Text>
+        </View>
+      ) : null}
       {tryout.note ? (
         <Text tone="text-2" variant="phone-meta">
           {tryout.note}
@@ -209,7 +252,13 @@ export function TeamsSection() {
   const openResult = (card: ResultCard) => {
     for (const notice of teams.notices)
       if (notice.resultId === card.resultId) teams.readNotice(notice);
-    if (card.state === "opened" && card.teamId)
+    // An unanswered or turned-down place opens the result, not the team.
+    if (
+      card.state === "opened" &&
+      card.teamId &&
+      !needsAnswer(card) &&
+      card.answer !== "declined"
+    )
       shell.open("team", {
         targetId: card.teamId,
         ...(card.actingAsGuardian ? { personId: card.person.personId } : {}),
