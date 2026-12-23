@@ -20,6 +20,7 @@ import { Field as UiField } from "@ui-sdk/react/field";
 import { Input as UiInput } from "@ui-sdk/react/input";
 import {
   createContext,
+  type CSSProperties,
   type ReactNode,
   useContext,
   useEffect,
@@ -30,10 +31,12 @@ import { cx } from "../base/cx";
 import { Icon } from "../base/icons";
 import type { InputProps } from "./field";
 import {
+  arrivedWhole,
   contactKind,
   contactProblem,
   countryRank,
   draftFrom,
+  land,
   type PhoneDraft,
   problemOf,
   settle,
@@ -41,6 +44,7 @@ import {
   valueOf,
   withCountry,
 } from "./phone-core";
+import { flagCell } from "./phone-flags";
 
 const CountryContext = createContext<string | null | undefined>(undefined);
 
@@ -70,6 +74,36 @@ const countries = phoneCountries.map((country) => ({
 }));
 type CountryItem = (typeof countries)[number];
 
+/** A country's flag. Decoration: the country's name is always beside it. */
+function Flag({ country }: { readonly country: string }) {
+  const cell = flagCell(country);
+  return (
+    <span
+      aria-hidden="true"
+      className="td-phone__flag"
+      style={
+        cell
+          ? ({ "--td-flag-x": cell.x, "--td-flag-y": cell.y } as CSSProperties)
+          : undefined
+      }
+    >
+      {cell ? null : country}
+    </span>
+  );
+}
+
+/** Opens the list with the chosen country in the middle, once it has its size. */
+function showChosen(list: HTMLElement | null) {
+  if (!list) return;
+  requestAnimationFrame(() => {
+    const chosen = list.querySelector('[aria-selected="true"]');
+    if (!chosen) return;
+    const row = chosen.getBoundingClientRect();
+    const box = list.getBoundingClientRect();
+    list.scrollTop += row.top - box.top - (box.height - row.height) / 2;
+  });
+}
+
 function CountrySelect({
   value,
   onValueChange,
@@ -98,9 +132,7 @@ function CountrySelect({
           aria-label={`Country code, ${name} ${code}`}
           className="td-phone__country"
         >
-          <span aria-hidden="true" className="td-phone__iso">
-            {value}
-          </span>
+          <Flag country={value} />
           <span className="td-phone__code">{code}</span>
           <Icon className="td-select__chevron" name="chevron-down" />
         </UiSelectTrigger>
@@ -110,10 +142,16 @@ function CountrySelect({
         >
           <UiSelectInput
             aria-label="Search countries"
+            // A search, not a question about the person: a browser filling
+            // the form's address must leave it alone.
+            autoComplete="off"
             className="td-input td-phone__search"
             placeholder="Country or code"
           />
-          <UiSelectList className="td-listbox__list td-phone__list">
+          <UiSelectList
+            className="td-listbox__list td-phone__list"
+            ref={showChosen}
+          >
             {(state) =>
               (state.items as CountryItem[]).map((item) => (
                 <UiSelectItem
@@ -122,6 +160,7 @@ function CountrySelect({
                   label={item.label}
                   value={item.value}
                 >
+                  <Flag country={item.value} />
                   <span className="td-option__label">{item.name}</span>
                   <span className="td-phone__optioncode">
                     {item.callingCode}
@@ -172,6 +211,7 @@ function useDraft(
   read: (value: string, fallback: PhoneCountry) => PhoneDraft,
   store: (draft: PhoneDraft) => string,
   problem: (draft: PhoneDraft) => string,
+  arrive: (draft: PhoneDraft, text: string) => PhoneDraft,
   defaultCountry: string | null | undefined,
 ) {
   const club = useContext(CountryContext);
@@ -197,27 +237,40 @@ function useDraft(
     setSent(stored);
     onValueChange(stored);
   };
+  // Filled in before the page was ready: the browser kept it in the box but
+  // no event reached the form, so read it once.
+  const early = useRef(() => {
+    const text = input.current?.value ?? "";
+    if (text && text !== draft.text) commit(arrive(draft, text));
+  });
+  useEffect(() => early.current(), []);
   return { draft, commit, input };
 }
 
-const edit = (event: {
-  readonly currentTarget: HTMLInputElement;
-  readonly nativeEvent: Event;
-}) => {
+const edit = (
+  event: {
+    readonly currentTarget: HTMLInputElement;
+    readonly nativeEvent: Event;
+  },
+  before: string,
+) => {
   const box = event.currentTarget;
-  const kind = (event.nativeEvent as InputEvent).inputType ?? "";
+  const kind = (event.nativeEvent as InputEvent).inputType || undefined;
   return {
     text: box.value,
+    whole: arrivedWhole(before, box.value, kind),
     how: {
       atEnd: box.selectionStart === box.value.length,
-      deleting: kind.startsWith("delete"),
+      deleting: Boolean(kind?.startsWith("delete")),
     },
   };
 };
 
 /**
  * A phone number: the country's code from a searchable list, then the number
- * as people write it there. Pasting "+44 …" changes the country by itself.
+ * as people write it there. Pasting "+44 …" changes the country by itself,
+ * and so does autofill (`autoComplete="tel"`, on by default). Pass
+ * `autoComplete="off"` when the number is somebody else's.
  * Goes inside a `Field`, like `Input`.
  */
 export function PhoneInput({
@@ -235,6 +288,7 @@ export function PhoneInput({
     draftFrom,
     valueOf,
     problemOf,
+    land,
     defaultCountry,
   );
   return (
@@ -261,8 +315,8 @@ export function PhoneInput({
           commit(settle(draft));
         }}
         onChange={(event) => {
-          const { text, how } = edit(event);
-          commit(typeInto(draft, text, how));
+          const { text, whole, how } = edit(event, draft.text);
+          commit(whole ? land(draft, text) : typeInto(draft, text, how));
         }}
         ref={input}
         type="tel"
@@ -297,6 +351,10 @@ export function ContactInput({
         : { country: fallback, text: stored },
     (next) => (contactKind(next.text) === "phone" ? valueOf(next) : next.text),
     contactProblem,
+    (current, text) =>
+      contactKind(text) === "phone"
+        ? land(current, text)
+        : { ...current, text },
     defaultCountry,
   );
   const phone = contactKind(draft.text) === "phone";
@@ -330,11 +388,13 @@ export function ContactInput({
           if (phone) commit(settle(draft));
         }}
         onChange={(event) => {
-          const { text, how } = edit(event);
+          const { text, whole, how } = edit(event, draft.text);
           commit(
-            contactKind(text) === "phone"
-              ? typeInto(draft, text, how)
-              : { ...draft, text },
+            contactKind(text) !== "phone"
+              ? { ...draft, text }
+              : whole
+                ? land(draft, text)
+                : typeInto(draft, text, how),
           );
         }}
         ref={input}

@@ -336,6 +336,15 @@ They already exist here; using them is required, not optional:
   country writes it, and pasting "+44 …" moves the country by itself. The
   form's value is E.164. It starts in the club's country:
   `PhoneCountryProvider` in the HQ shell, or `defaultCountry`.
+  Every country shows its flag, from one picture sheet drawn by
+  `scripts/generate-phone-flags.mjs`. Never emoji flags: Windows has none.
+- **Autofill** is part of every form. Give each field about the person its
+  `autoComplete` token (`given-name`, `family-name`, `email`, `tel`, `bday`,
+  `street-address`, `postal-code`), and `off` when the field is about someone
+  else. A field the browser fills gets its check at once, without a visit. A
+  filled number may come as "+1 310…", "001 310…" or "310…"; `PhoneInput`
+  reads them all and moves the country. Never move the cursor because a
+  browser filled a field.
 - **`ContactInput`** where an email or a phone will do. The country slides in
   once a number is started. Never ask people to write "+1".
 - Read and store numbers with `@duna/core/phone` (`toE164`, `readPhone`,

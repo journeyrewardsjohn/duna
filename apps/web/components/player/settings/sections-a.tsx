@@ -249,6 +249,7 @@ export function ProfileSection({
         <div className="pp-fieldrow">
           <Field label="Home area" optional>
             <Input
+              autoComplete="address-level2"
               maxLength={120}
               onValueChange={set("homeMarket")}
               value={form.homeMarket}
@@ -323,6 +324,7 @@ export function ProfileSection({
             label="Birth date"
           >
             <Input
+              autoComplete="bday"
               max={new Date().toISOString().slice(0, 10)}
               onValueChange={(value) => setBirthDate(String(value ?? ""))}
               required

@@ -117,7 +117,7 @@ export function InviteForm({
         >
           <Field error={touched ? nameProblem : undefined} label="Name">
             <Input
-              autoComplete="name"
+              autoComplete="off"
               maxLength={120}
               name="name"
               onChange={(event) => setName(event.currentTarget.value)}
