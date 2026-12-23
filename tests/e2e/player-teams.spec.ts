@@ -97,9 +97,7 @@ test("the sealed card opens to the reveal, and the reveal leads to the team page
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Coaches" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Teammates/ })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Next practices" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Replay the reveal" }),
   ).toHaveAttribute("href", /\/app\/teams\/results\/.+\?replay=1$/);

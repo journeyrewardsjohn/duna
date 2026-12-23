@@ -414,17 +414,16 @@ export function useTeams(): TeamsData {
           })
         : {
             ...session,
-            people: session.people.map(
-              ({ reason: _reason, note: _note, ...person }) =>
-                person.personId === personId
-                  ? {
-                      ...person,
-                      state: answer.answer,
-                      ...(answer.reason ? { reason: answer.reason } : {}),
-                      ...(answer.note ? { note: answer.note } : {}),
-                      answeredAt: new Date().toISOString(),
-                    }
-                  : person,
+            people: session.people.map((person) =>
+              person.personId === personId
+                ? {
+                    ...person,
+                    state: answer.answer,
+                    reason: answer.reason,
+                    note: answer.note,
+                    answeredAt: new Date().toISOString(),
+                  }
+                : person,
             ),
           };
       set({ coming: withAnswers(snapshot.coming, next) });

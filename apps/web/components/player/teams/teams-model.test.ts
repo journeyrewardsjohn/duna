@@ -333,13 +333,13 @@ describe("answering an invitation", () => {
 
 describe("coming up", () => {
   it("notices a changed answer, not the same page read again", () => {
-    const session = {
+    const session: Parameters<typeof answersKey>[0] = {
       startsAt: "2026-12-15T02:00:00.000Z",
       people: [
         { personId: me, displayName: "Mara Lewis", self: true, state: "in" },
       ],
-    } as const;
-    const read = { ...session, people: [{ ...session.people[0] }] };
+    };
+    const read = { ...session, people: [{ ...session.people[0]! }] };
     expect(answersKey(read)).toBe(answersKey(session));
     expect(
       answersKey({
