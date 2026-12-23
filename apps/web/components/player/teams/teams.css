@@ -218,6 +218,100 @@
       gap: var(--td-space-2);
     }
 
+    /* ------------------------------------------- coming up: who's in */
+
+    .tm-coming {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      list-style: none;
+
+      & > li + li {
+        border-top: 1px solid var(--td-line);
+      }
+    }
+
+    .tm-coming__row {
+      display: grid;
+      align-items: start;
+      padding: var(--td-space-4);
+      gap: var(--td-space-3) var(--td-space-4);
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .tm-coming__date {
+      display: grid;
+      width: 52px;
+      height: 56px;
+      align-content: center;
+      justify-items: center;
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-subtle);
+      font: var(--td-type-meta);
+
+      & > strong {
+        font: var(--td-type-heading-20);
+      }
+    }
+
+    .tm-coming__text {
+      display: grid;
+      min-width: 0;
+      gap: 2px;
+
+      & > h3,
+      & > p {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .tm-coming__people {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      gap: var(--td-space-3);
+      grid-column: 2;
+      list-style: none;
+
+      @media (max-width: 767px) {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .tm-coming__person {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2) var(--td-space-4);
+
+      @media (max-width: 767px) {
+        & .tm-person__actions {
+          width: 100%;
+
+          & > .td-btn {
+            flex: 1 1 0;
+          }
+        }
+      }
+    }
+
+    .tm-coming__reason {
+      flex-basis: 100%;
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      overflow-wrap: anywhere;
+    }
+
+    .tm-coming__row[data-cancelled] .tm-coming__text > h3 {
+      text-decoration: line-through;
+    }
+
     /* ---------------------------------------------- the result stage */
 
     .tm-result-page {

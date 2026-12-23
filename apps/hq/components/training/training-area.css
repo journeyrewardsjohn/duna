@@ -224,6 +224,14 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* Who's coming: a reason is read in full, on a phone too. */
+    .tr-coming .td-row__title,
+    .tr-coming .td-row__meta {
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
     /* Object rows */
     .tr-rows {
       display: grid;

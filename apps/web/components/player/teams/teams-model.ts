@@ -5,6 +5,7 @@
  */
 import { formatMoney } from "@duna/core";
 import type {
+  TrainingProgramsComingSession,
   TrainingTeamsMyResults,
   TrainingTeamsNotices,
   TrainingTeamsOpenTryout,
@@ -27,6 +28,8 @@ export type StepDownOffer = NonNullable<TrainingTeamsStepDown["offer"]>;
 export type DeclineReason = NonNullable<Invitation["declineReason"]>;
 export type ColourKey = TeamPage["colourKey"];
 export type Practice = TeamPage["nextPractices"][number];
+export type ComingSession = TrainingProgramsComingSession;
+export type ComingPerson = ComingSession["people"][number];
 
 export const TEAMS_PATH = "/app/teams";
 export const resultPath = (resultId: string) =>
@@ -91,6 +94,34 @@ export function dayLabel(iso: string, timeZone?: string): string {
     day: "numeric",
     timeZone: safeZone(timeZone),
   }).format(new Date(iso));
+}
+
+/** What a session's answers say, to notice when they really changed. */
+export function answersKey(
+  session: Pick<ComingSession, "startsAt" | "people">,
+): string {
+  return [
+    session.startsAt,
+    ...session.people.map((person) =>
+      [person.personId, person.state, person.reason, person.note].join("|"),
+    ),
+  ].join("\n");
+}
+
+/** "Mon" and "14", for the date tile of a session. */
+export function dateParts(
+  iso: string,
+  timeZone?: string,
+): { readonly weekday: string; readonly day: string } {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-US", {
+      ...options,
+      timeZone: safeZone(timeZone),
+    }).format(new Date(iso));
+  return {
+    weekday: part({ weekday: "short" }),
+    day: part({ day: "numeric" }),
+  };
 }
 
 /** "9:00 AM" in the place's own timezone. */

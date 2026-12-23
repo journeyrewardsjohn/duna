@@ -1,4 +1,5 @@
 import { trainingTeamsDemo } from "@duna/core/demo/training-teams";
+import { trainingDemoComing } from "@duna/core/demo/training-answers";
 import { describe, expect, it } from "vitest";
 import {
   actorInput,
@@ -20,6 +21,10 @@ import {
   revealPlan,
   sessionWhen,
   signUpRows,
+  type ComingSession,
+  nextToAnswer,
+  teamSessions,
+  withAnswers,
   type OpenTryout,
   type Reveal,
   type TeamNotice,
@@ -283,5 +288,41 @@ describe("answering a place", () => {
     ).toBe("From $250.00 a month");
     expect(mayStepDown("cost")).toBe(true);
     expect(mayStepDown("other-team")).toBe(false);
+  });
+});
+
+describe("coming up", () => {
+  const sessions = trainingDemoComing(
+    new Date("2026-12-22T18:00:00.000Z"),
+  ) as ComingSession[];
+  const [first] = sessions;
+
+  it("asks on Home about the next one without an answer", () => {
+    expect(nextToAnswer(sessions)?.id).toBe(first!.id);
+    const answered = withAnswers(sessions, {
+      ...first!,
+      people: [{ ...first!.people[0]!, state: "in" }],
+    });
+    expect(answered[0]!.people[0]!.state).toBe("in");
+    // The second is already "in"; the moved match asks again.
+    expect(nextToAnswer(answered)?.people[0]!.state).toBe("ask-again");
+    // A cancelled practice never asks.
+    expect(
+      nextToAnswer(answered.filter((item) => item.cancelledReason)),
+    ).toBeUndefined();
+  });
+
+  it("shows a team page its own program and its one person", () => {
+    const me = first!.people[0]!;
+    const family = [
+      {
+        ...first!,
+        people: [me, { ...me, personId: "junior", self: false }],
+      },
+    ];
+    expect(teamSessions(family, first!.programId, "junior")).toEqual([
+      { ...first!, people: [{ ...me, personId: "junior", self: false }] },
+    ]);
+    expect(teamSessions(family, "another-program", me.personId)).toEqual([]);
   });
 });

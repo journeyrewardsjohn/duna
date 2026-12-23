@@ -10,6 +10,8 @@
  * the opened result on the device. A failure carries its
  * reference; offline says offline. Logs carry no names.
  */
+import type { SessionOutReason } from "@duna/core";
+import { trainingDemoComing } from "@duna/core/demo/training-answers";
 import { trainingTeamsDemo } from "@duna/core/demo/training-teams";
 import { report } from "@duna/observability";
 import {
@@ -20,8 +22,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { usePlayerRuntime, type PlayerRuntime } from "../../../runtime";
-import { mayStepDown } from "./teams-model";
+import { mayStepDown, withAnswers } from "./teams-model";
 import type {
+  ComingSession,
   DeclineReason,
   Invitation,
   OpenTryout,
@@ -42,6 +45,10 @@ interface Snapshot {
   readonly tryouts: readonly OpenTryout[];
   readonly results: readonly ResultCard[];
   readonly notices: readonly TeamNotice[];
+  /** Practices and matches coming up, to say "I'm in" or "Can't make it". */
+  readonly coming: readonly ComingSession[];
+  /** The coming sessions alone could not be read. */
+  readonly comingFailure?: Failure;
   readonly failure?: Failure;
   readonly fetchedAt?: number;
   /** Which source this is ("preview" or the signed-in client). */
@@ -53,6 +60,7 @@ let snapshot: Snapshot = {
   tryouts: [],
   results: [],
   notices: [],
+  coming: [],
 };
 const listeners = new Set<() => void>();
 const pages = new Map<string, TeamPage>();
@@ -123,6 +131,7 @@ async function load(runtime: PlayerRuntime) {
       tryouts: demo.openTryouts.items,
       results: demo.myResults.items,
       notices: demo.notices.items,
+      coming: trainingDemoComing(new Date()),
       fetchedAt: Date.now(),
       failure: undefined,
     });
@@ -132,16 +141,28 @@ async function load(runtime: PlayerRuntime) {
   set({ phase: snapshot.phase === "ready" ? "ready" : "loading", source });
   try {
     const teams = client.player.trainingTeams;
-    const [tryouts, results, notices] = await Promise.all([
+    const [tryouts, results, notices, coming] = await Promise.all([
       teams.openTryouts.query({}),
       teams.myResults.query(),
       teams.notices.query(),
+      // Alone in failing: tryouts and results still show without it.
+      client.player.trainingPrograms.coming.query({}).then(
+        (answer) => ({ coming: answer.items, comingFailure: undefined }),
+        (error: unknown) => ({
+          comingFailure: failureOf(
+            error,
+            "player.teams.coming_failed",
+            runtime.isOffline,
+          ),
+        }),
+      ),
     ]);
     set({
       phase: "ready",
       tryouts: tryouts.items,
       results: results.items,
       notices: notices.items,
+      ...coming,
       fetchedAt: Date.now(),
       failure: undefined,
     });
@@ -198,7 +219,20 @@ function markOpened(reveal: Reveal) {
         : card,
     ),
   });
-  if (reveal.outcome === "made") pages.set(reveal.team.teamId, reveal.team);
+  if (reveal.outcome !== "made") return;
+  pages.set(reveal.team.teamId, reveal.team);
+  // The API lists a team's sessions once its result is open; so does the demo.
+  const { programId } = reveal.team;
+  if (
+    snapshot.source === "preview" &&
+    !snapshot.coming.some((session) => session.programId === programId)
+  )
+    set({
+      coming: [
+        ...snapshot.coming,
+        ...trainingDemoComing(new Date(), programId),
+      ].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    });
 }
 
 /** The demo reveal for a result id (a preview build), or NOT_FOUND. */
@@ -241,6 +275,16 @@ export interface TeamsData extends Snapshot {
     readonly note?: string;
     readonly takeTeamId?: string;
   }) => Promise<Reveal>;
+  /** "I'm in" or "Can't make it"; can be changed until the start. */
+  readonly answerSession: (
+    session: ComingSession,
+    personId: string,
+    answer: {
+      readonly answer: "in" | "out";
+      readonly reason?: SessionOutReason;
+      readonly note?: string;
+    },
+  ) => Promise<ComingSession>;
   readonly readNotice: (notice: TeamNotice) => void;
   /**
    * A first message to a club (`messaging.contactClub`, by its public slug):
@@ -358,6 +402,37 @@ export function useTeams(): TeamsData {
     [runtime],
   );
 
+  const answerSession = useCallback<TeamsData["answerSession"]>(
+    async (session, personId, answer) => {
+      const client = live(runtime);
+      const next: ComingSession = client
+        ? await client.player.trainingPrograms.answerSession.mutate({
+            sessionId: session.id,
+            personId,
+            startsAt: session.startsAt,
+            ...answer,
+          })
+        : {
+            ...session,
+            people: session.people.map(
+              ({ reason: _reason, note: _note, ...person }) =>
+                person.personId === personId
+                  ? {
+                      ...person,
+                      state: answer.answer,
+                      ...(answer.reason ? { reason: answer.reason } : {}),
+                      ...(answer.note ? { note: answer.note } : {}),
+                      answeredAt: new Date().toISOString(),
+                    }
+                  : person,
+            ),
+          };
+      set({ coming: withAnswers(snapshot.coming, next) });
+      return next;
+    },
+    [runtime],
+  );
+
   const readNotice = useCallback(
     (notice: TeamNotice) => {
       if (notice.readAt) return;
@@ -404,11 +479,13 @@ export function useTeams(): TeamsData {
       accept,
       stepDown,
       decline,
+      answerSession,
       readNotice,
       messageClub,
     }),
     [
       accept,
+      answerSession,
       decline,
       messageClub,
       openResult,

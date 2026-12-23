@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   answerByWords,
+  answersKey,
   bornLine,
+  dateParts,
   mayStepDown,
   offeringPrice,
   registerPath,
@@ -326,5 +328,31 @@ describe("answering an invitation", () => {
         recurringInterval: "month",
       }),
     ).toBe("From $250.00 a month");
+  });
+});
+
+describe("coming up", () => {
+  it("notices a changed answer, not the same page read again", () => {
+    const session = {
+      startsAt: "2026-12-15T02:00:00.000Z",
+      people: [
+        { personId: me, displayName: "Mara Lewis", self: true, state: "in" },
+      ],
+    } as const;
+    const read = { ...session, people: [{ ...session.people[0] }] };
+    expect(answersKey(read)).toBe(answersKey(session));
+    expect(
+      answersKey({
+        ...read,
+        people: [{ ...read.people[0]!, state: "out", reason: "ill" }],
+      }),
+    ).not.toBe(answersKey(session));
+  });
+
+  it("dates a session where it is played, not where it is read", () => {
+    // Tuesday in UTC is still Monday evening in California.
+    expect(
+      dateParts("2026-12-15T02:00:00.000Z", "America/Los_Angeles"),
+    ).toEqual({ weekday: "Mon", day: "14" });
   });
 });
