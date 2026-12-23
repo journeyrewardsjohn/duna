@@ -133,7 +133,17 @@ export function Field({
       }}
       onInput={(event: InputEvent<HTMLDivElement>) => {
         onInput?.(event);
-        if (touched.current) measure(event.currentTarget);
+        // Autofill never leaves the field, so it counts as having left it.
+        const { inputType } = event.nativeEvent as globalThis.InputEvent;
+        if (!inputType || inputType === "insertReplacementText") {
+          touched.current = true;
+        }
+        if (!touched.current) return;
+        const root = event.currentTarget;
+        measure(root);
+        // Again once the control has settled: a phone number moves its code
+        // to the country and only then knows it is whole.
+        requestAnimationFrame(() => measure(root));
       }}
       {...props}
     >

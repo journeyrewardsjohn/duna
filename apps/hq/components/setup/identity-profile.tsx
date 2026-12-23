@@ -239,6 +239,7 @@ export function IdentityProfile({
         <Sentence htmlFor="identity-name" label="Your club is called">
           <Input
             aria-invalid={problem?.field === "name" || undefined}
+            autoComplete="organization"
             id="identity-name"
             onChange={(event) => set("name", event.currentTarget.value)}
             value={draft.name}
