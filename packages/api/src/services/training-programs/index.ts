@@ -7,6 +7,12 @@
  * on first write. See docs/product/training.md.
  */
 export {
+  answerSession,
+  answerState,
+  comingSessions,
+  sessionAnswers,
+} from "./answers-service";
+export {
   copyLegacyProgramStructure,
   effectiveStructure,
   LEGACY_PROGRAM_COPIED,

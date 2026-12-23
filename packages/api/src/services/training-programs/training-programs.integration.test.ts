@@ -31,17 +31,22 @@ import {
 } from "../../catalog-booking.test-support";
 import type { ApiActor } from "../../context";
 import {
+  trainingProgramsComingSchema,
   trainingProgramsConflictSchema,
   trainingProgramsOutcomeSchema,
   trainingProgramsPracticePlanSchema,
   trainingProgramsProgramSchema,
   trainingProgramsProgramSummarySchema,
+  trainingProgramsSessionAnswersSchema,
   trainingProgramsSessionSchema,
 } from "../../contracts/training-programs";
 import {
   activateProgram,
   addSession,
+  answerSession,
   cancelProgram,
+  cancelSession,
+  comingSessions,
   createProgram,
   LEGACY_PROGRAM_COPIED,
   listConflicts,
@@ -57,6 +62,7 @@ import {
   recordSessionOutcome,
   resolveConflict,
   savePracticePlan,
+  sessionAnswers,
   sessionOutcome,
   setSessionPlan,
   updateProgram,
@@ -1001,5 +1007,213 @@ describe("the athlete's own view", () => {
         })
       ).items,
     ).toHaveLength(0);
+  });
+});
+
+describe("I'm in, can't make it", () => {
+  const player = (personId: string) => actor(personId, [], ["player"]);
+  const days = 14;
+
+  async function nextPractice(personId: string) {
+    const program = await createProgram(owner, draft());
+    await activateProgram(owner, program.id);
+    const { items } = await comingSessions(player(personId), { days }, now);
+    return { program, items, practice: items[0]! };
+  }
+
+  beforeEach(async () => {
+    await pg.exec(
+      `UPDATE guardianships SET review_status = 'verified' WHERE guardian_id = '${ids.guardian}'`,
+    );
+  });
+
+  it("an athlete answers, changes their mind, and the coach sees who is coming", async () => {
+    const { items, practice } = await nextPractice(athletes[0]!);
+    trainingProgramsComingSchema.parse({ items });
+    expect(items).toHaveLength(4);
+    expect(practice.people).toMatchObject([
+      { personId: athletes[0], self: true, state: "waiting" },
+    ]);
+    const input = { sessionId: practice.id, startsAt: practice.startsAt };
+    const said = await answerSession(
+      player(athletes[0]!),
+      { ...input, answer: "in" },
+      now,
+    );
+    expect(said.people[0]).toMatchObject({ state: "in" });
+    expect((await sessionAnswers(coach, practice.id)).counts).toEqual({
+      in: 1,
+      out: 0,
+      waiting: 2,
+    });
+    await answerSession(
+      player(athletes[0]!),
+      { ...input, answer: "out", reason: "ill", note: "Fever" },
+      now,
+    );
+    const seen = await sessionAnswers(coach, practice.id);
+    trainingProgramsSessionAnswersSchema.parse(seen);
+    expect(seen.counts).toEqual({ in: 0, out: 1, waiting: 2 });
+    expect(seen.people[0]).toMatchObject({
+      personId: athletes[0],
+      state: "out",
+      reason: "ill",
+      note: "Fever",
+    });
+    // Front desk sees who, never why.
+    const atDesk = (await sessionAnswers(desk, practice.id)).people[0]!;
+    expect(atDesk.state).toBe("out");
+    expect(atDesk).not.toHaveProperty("reason");
+    expect(atDesk).not.toHaveProperty("note");
+    const listed = (
+      await listSessions(coach, {
+        from: "2026-12-01T00:00:00Z",
+        to: "2026-12-15T00:00:00Z",
+      })
+    ).items.find((item) => item.id === practice.id);
+    expect(listed?.answers).toEqual({ in: 0, out: 1 });
+    // Back in: the reason goes with the old answer.
+    const back = await answerSession(
+      player(athletes[0]!),
+      { ...input, answer: "in" },
+      now,
+    );
+    expect(back.people[0]).not.toHaveProperty("reason");
+    expect(back.people[0]).not.toHaveProperty("note");
+  });
+
+  it("only a reviewed guardian answers for a junior, and the coach sees who did", async () => {
+    const { practice } = await nextPractice(ids.guardian);
+    expect(practice.people).toMatchObject([
+      { personId: athletes[1], self: false, state: "waiting" },
+    ]);
+    const input = {
+      sessionId: practice.id,
+      startsAt: practice.startsAt,
+      personId: athletes[1]!,
+      answer: "in" as const,
+    };
+    await answerSession(player(ids.guardian), input, now);
+    expect((await sessionAnswers(coach, practice.id)).people[0]).toMatchObject({
+      personId: athletes[1],
+      answeredByName: "Parent",
+    });
+    await expect(
+      answerSession(player(academy.players[7]!), input, now),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await pg.exec(
+      `UPDATE guardianships SET review_status = 'pending' WHERE guardian_id = '${ids.guardian}'`,
+    );
+    await expect(
+      answerSession(player(ids.guardian), input, now),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(
+      (await comingSessions(player(ids.guardian), { days }, now)).items,
+    ).toHaveLength(0);
+  });
+
+  it("a moved practice refuses an answer from the old page and asks again", async () => {
+    const { practice } = await nextPractice(athletes[0]!);
+    const input = {
+      sessionId: practice.id,
+      startsAt: practice.startsAt,
+      answer: "in" as const,
+    };
+    await answerSession(player(athletes[0]!), input, now);
+    await pg.exec(
+      `UPDATE training_events SET starts_at = starts_at + interval '1 day', ends_at = ends_at + interval '1 day' WHERE id = '${practice.id}'`,
+    );
+    expect(await sessionAnswers(coach, practice.id)).toMatchObject({
+      counts: { in: 0, out: 0, waiting: 3 },
+      people: [{ personId: athletes[0], state: "ask-again" }, {}, {}],
+    });
+    await expect(
+      answerSession(player(athletes[2]!), input, now),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringContaining("moved"),
+    });
+    const { items } = await comingSessions(player(athletes[0]!), { days }, now);
+    const moved = items.find((item) => item.id === practice.id)!;
+    expect(moved.people[0]!.state).toBe("ask-again");
+    await answerSession(
+      player(athletes[0]!),
+      { ...input, startsAt: moved.startsAt },
+      now,
+    );
+    expect((await sessionAnswers(coach, practice.id)).counts.in).toBe(1);
+  });
+
+  it("closes when it starts or is cancelled, and forgets people who left", async () => {
+    const { program, items, practice } = await nextPractice(athletes[0]!);
+    const input = {
+      sessionId: practice.id,
+      startsAt: practice.startsAt,
+      answer: "in" as const,
+    };
+    await answerSession(player(athletes[0]!), input, now);
+    await answerSession(player(athletes[2]!), input, now);
+    await expect(
+      answerSession(player(athletes[0]!), input, new Date(practice.startsAt)),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    // The record after practice proposes whoever said they were in.
+    expect(
+      (await sessionOutcome(coach, practice.id)).attendance
+        .filter((entry) => entry.present && entry.proposed)
+        .map((entry) => entry.personId)
+        .sort(),
+    ).toEqual([athletes[0]!, athletes[2]!].sort());
+    await pg.exec(
+      `UPDATE training_program_participants SET status = 'removed' WHERE program_id = '${program.id}' AND person_id = '${athletes[2]}'`,
+    );
+    expect((await sessionAnswers(coach, practice.id)).counts).toEqual({
+      in: 1,
+      out: 0,
+      waiting: 1,
+    });
+    await expect(
+      answerSession(player(athletes[2]!), input, now),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const second = items[1]!;
+    await cancelSession(coach, {
+      sessionId: second.id,
+      reason: "Rain",
+      notifyAthletes: false,
+    });
+    await expect(
+      answerSession(
+        player(athletes[0]!),
+        { ...input, sessionId: second.id, startsAt: second.startsAt },
+        now,
+      ),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    const shown = await comingSessions(player(athletes[0]!), { days }, now);
+    expect(
+      shown.items.find((item) => item.id === second.id)?.cancelledReason,
+    ).toBe("Rain");
+  });
+
+  it("another club's session answers NOT_FOUND to staff", async () => {
+    const { practice } = await nextPractice(athletes[0]!);
+    await expect(
+      sessionAnswers({ ...coach, organizationId: ids.otherOrg }, practice.id),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("a sealed team result hides the program's sessions until it is opened", async () => {
+    const { program } = await nextPractice(athletes[0]!);
+    const set = "80000000-0000-4000-8000-0000000000a1";
+    await pg.exec(`
+      INSERT INTO training_team_sets (id, organization_id, program_id, status, published_at)
+        VALUES ('${set}', '${academy.org}', '${program.id}', 'published', now());
+      INSERT INTO training_team_results (set_id, organization_id, person_id, outcome, visible)
+        VALUES ('${set}', '${academy.org}', '${athletes[0]}', 'not-placed', true);
+    `);
+    const coming = () => comingSessions(player(athletes[0]!), { days }, now);
+    expect((await coming()).items).toHaveLength(0);
+    await pg.exec(
+      `UPDATE training_team_results SET opened_at = now() WHERE set_id = '${set}'`,
+    );
+    expect((await coming()).items).toHaveLength(4);
   });
 });
