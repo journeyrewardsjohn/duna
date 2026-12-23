@@ -507,6 +507,21 @@ notes 60 (30 a minute). Nothing here sends a message.
 `operator.memberProfile.sessions[].groupState` carries the shared
 `participationDisplay` words (additive).
 
+## Club player profiles (`operator.clubProfiles`, `player.clubProfiles`, `public.clubProfiles`)
+
+A club's own page about its player, under the Duna profile. Rules:
+[`docs/product/club-profiles.md`](product/club-profiles.md).
+
+| Procedure                                                                 | Who                                              | Notes                                                                                                         |
+| ------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `operator.clubProfiles.fields`, `saveField`, `retireField`, `orderFields` | owners and managers                              | The club's fields; a kind never changes, and a staff-only field with answers can't be widened                 |
+| `operator.clubProfiles.person`, `save`                                    | owners, managers, coaches of that player         | One page: number, position, introduction, photo, film and the staff's fields                                  |
+| `operator.clubProfiles.askToShare`, `setLeft`                             | owners and managers                              | `confirmed: true`; asking stores the copy the family sees and notifies nobody; leaving clears the public copy |
+| `player.clubProfiles.mine`, `get`, `fill`                                 | the player, or a junior's verified guardian      | Past clubs are read only                                                                                      |
+| `player.clubProfiles.answerSharing`                                       | an adult player, or a junior's verified guardian | Names the ask on screen (`askedAt`); an older one is `CONFLICT`                                               |
+| `player.clubProfiles.stopSharing`                                         | anyone the page is about                         | Takes it off the website now                                                                                  |
+| `public.clubProfiles.list`                                                | anyone                                           | Only what a family said yes to; juniors as first name and last initial                                        |
+
 ## Training programs and practice plans (`operator.trainingPrograms`, `player.trainingPrograms`, owner B4)
 
 Shapes are frozen in `packages/api/src/contracts/training-programs.ts`; the

@@ -5,6 +5,7 @@ import {
   assertBrandMediaPath,
   assertCourtMediaPath,
   assertEventMediaPath,
+  assertPlayerMediaPath,
   assertProductMediaPath,
   assertVenueMediaPath,
   validateEventMediaInput,
@@ -15,7 +16,8 @@ interface MediaClientPayload {
   readonly fileName: string;
   readonly contentType: string;
   readonly size: number;
-  readonly purpose?: "brand" | "court" | "event" | "product" | "venue";
+  readonly purpose?:
+    "brand" | "court" | "event" | "player" | "product" | "venue";
 }
 
 function parseClientPayload(value: string | null): MediaClientPayload {
@@ -37,8 +39,8 @@ function parseClientPayload(value: string | null): MediaClientPayload {
     purpose:
       parsed.purpose === "brand"
         ? "brand"
-        : parsed.purpose === "product"
-          ? "product"
+        : parsed.purpose === "product" || parsed.purpose === "player"
+          ? parsed.purpose
           : parsed.purpose === "venue"
             ? "venue"
             : parsed.purpose === "court"
@@ -69,6 +71,12 @@ export async function POST(request: Request) {
           );
         } else if (payload.purpose === "product") {
           assertProductMediaPath(
+            pathname,
+            context.organizationId,
+            media.extension,
+          );
+        } else if (payload.purpose === "player") {
+          assertPlayerMediaPath(
             pathname,
             context.organizationId,
             media.extension,

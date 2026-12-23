@@ -5,6 +5,8 @@ import { log } from "@duna/observability";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import {
+  type ClubProfile,
+  type ClubProfileFields,
   PEOPLE_BULK_TAG_MAX_PEOPLE,
   PEOPLE_IMPORT_MAX_ROWS,
   PEOPLE_NOTE_MAX_LENGTH,
@@ -811,4 +813,80 @@ export async function addToSessionAction(input: {
       idempotencyKey: uuid(input.idempotencyKey),
     });
   });
+}
+
+// ------------------------------------------------------ club profiles
+
+type SaveFieldInput = Parameters<
+  Awaited<
+    ReturnType<typeof getServerCaller>
+  >["operator"]["clubProfiles"]["saveField"]
+>[0];
+
+export async function saveProfileFieldAction(
+  input: SaveFieldInput,
+): Promise<PeopleActionResult<ClubProfileFields>> {
+  return run("club-profile-field-save", async () =>
+    (await getServerCaller()).operator.clubProfiles.saveField(input),
+  );
+}
+
+export async function retireProfileFieldAction(input: {
+  readonly id: string;
+  readonly retired: boolean;
+  readonly idempotencyKey: string;
+}): Promise<PeopleActionResult<ClubProfileFields>> {
+  return run("club-profile-field-retire", async () =>
+    (await getServerCaller()).operator.clubProfiles.retireField(input),
+  );
+}
+
+export async function orderProfileFieldsAction(input: {
+  readonly ids: string[];
+  readonly idempotencyKey: string;
+}): Promise<PeopleActionResult<ClubProfileFields>> {
+  return run("club-profile-field-order", async () =>
+    (await getServerCaller()).operator.clubProfiles.orderFields(input),
+  );
+}
+
+export async function saveClubProfileAction(input: {
+  readonly personId: string;
+  readonly jerseyNumber: number | null;
+  readonly position: string;
+  readonly headline: string;
+  readonly photoUrl: string | null;
+  readonly filmUrl: string | null;
+  readonly answers: { fieldId: string; value: string }[];
+  readonly idempotencyKey: string;
+}): Promise<PeopleActionResult<ClubProfile>> {
+  return run("club-profile-save", async () =>
+    (await getServerCaller()).operator.clubProfiles.save(input),
+  );
+}
+
+/** Puts the page in front of the family to say yes or no; sends nothing. */
+export async function askToShareProfileAction(input: {
+  readonly personId: string;
+  readonly idempotencyKey: string;
+}): Promise<PeopleActionResult<ClubProfile>> {
+  return run("club-profile-ask", async () =>
+    (await getServerCaller()).operator.clubProfiles.askToShare({
+      ...input,
+      confirmed: true,
+    }),
+  );
+}
+
+export async function setLeftClubAction(input: {
+  readonly personId: string;
+  readonly left: boolean;
+  readonly idempotencyKey: string;
+}): Promise<PeopleActionResult<ClubProfile>> {
+  return run("club-profile-left", async () =>
+    (await getServerCaller()).operator.clubProfiles.setLeft({
+      ...input,
+      confirmed: true,
+    }),
+  );
 }

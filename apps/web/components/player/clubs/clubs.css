@@ -1,0 +1,118 @@
+/*
+ * Club profiles on the Player web (`cp-*`): a club's own page about a
+ * player. Imported after player.css. Tokens only, in the `app` layer.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .cp-linkrow {
+      align-items: center;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--td-space-3);
+
+      & > span:first-child {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+      }
+    }
+
+    .cp-hero {
+      display: grid;
+      align-items: center;
+      gap: var(--td-space-5);
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-xl);
+
+      & p,
+      & h1 {
+        margin: 0;
+      }
+
+      & a {
+        color: inherit;
+      }
+
+      @media (min-width: 768px) {
+        grid-template-columns: auto minmax(0, 1fr);
+        padding: var(--td-space-6);
+      }
+
+      &:has(video) {
+        @media (min-width: 768px) {
+          grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        }
+      }
+    }
+
+    .cp-hero__media video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--td-radius-lg);
+      object-fit: cover;
+    }
+
+    .cp-hero__text {
+      display: grid;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .cp-hero__facts {
+      font: var(--td-type-label);
+    }
+
+    .cp-facts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+      gap: var(--td-space-4);
+      margin: 0;
+
+      & dt {
+        color: var(--td-text-3);
+        font: var(--td-type-meta);
+      }
+
+      & dd {
+        margin: var(--td-space-1) 0 0;
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+      }
+    }
+
+    .cp-preview {
+      display: grid;
+      gap: var(--td-space-4);
+      padding: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+
+      & h3 {
+        margin: 0;
+      }
+    }
+
+    .cp-preview__media {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+
+      & img,
+      & video {
+        height: 120px;
+        max-width: 100%;
+        border-radius: var(--td-radius-md);
+        object-fit: cover;
+      }
+    }
+
+    .cp-form {
+      display: grid;
+      max-width: 560px;
+      gap: var(--td-space-4);
+    }
+  }
+}
