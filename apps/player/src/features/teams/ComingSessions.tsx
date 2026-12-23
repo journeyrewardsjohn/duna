@@ -208,7 +208,6 @@ function OutSheet({
     setNote(given?.note ?? "");
     setProblem(undefined);
     // Only when it opens: an answer arriving must not clear what is typed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
   const title = name ? `${name} can't make it?` : "Can't make it?";
