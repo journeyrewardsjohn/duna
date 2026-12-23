@@ -8,8 +8,9 @@
  * first, then the coaches, then teammates one by one, then the first
  * practice, then "Meet your team".
  */
-import { formatMoney } from "@duna/core";
+import { formatMoney, sessionsFor, sessionsWaiting } from "@duna/core";
 import type {
+  TrainingProgramsComingSession,
   TrainingTeamsMyResults,
   TrainingTeamsNotices,
   TrainingTeamsOpenTryout,
@@ -29,6 +30,8 @@ export type Invitation = NonNullable<
 export type DeclineReason = NonNullable<Invitation["declineReason"]>;
 export type StepDownOffer = NonNullable<TrainingTeamsStepDown["offer"]>;
 export type Practice = TeamPage["nextPractices"][number];
+export type ComingSession = TrainingProgramsComingSession;
+export type ComingPerson = ComingSession["people"][number];
 
 function formatIn(
   iso: string,
@@ -147,7 +150,7 @@ export function publishedLine(
     : line;
 }
 
-function firstName(displayName: string): string {
+export function firstName(displayName: string): string {
   return displayName.trim().split(/\s+/)[0] ?? displayName;
 }
 
@@ -416,4 +419,44 @@ export function answerByLine(iso: string, timeZone: string): string {
 /** Whether a result still waits for the family's yes or no. */
 export function needsAnswer(card: Pick<ResultCard, "state" | "answer">) {
   return card.state === "opened" && card.answer === "pending";
+}
+
+// -------------------------------------------------------------- coming up
+
+/** A team page's sessions: its program's, answered as the one person. */
+export function teamSessions(
+  sessions: readonly ComingSession[],
+  programId: string,
+  personId: string | undefined,
+): readonly ComingSession[] {
+  return sessionsFor(
+    sessions.filter((session) => session.programId === programId),
+    personId,
+  );
+}
+
+/** The next session that still waits for an answer, for Home. */
+export function nextToAnswer(
+  sessions: readonly ComingSession[],
+): ComingSession | undefined {
+  return sessions.find((session) => sessionsWaiting([session]) > 0);
+}
+
+/** The session with fresh answers in it, in the same place in the list. */
+export function withAnswers(
+  sessions: readonly ComingSession[],
+  next: ComingSession,
+): readonly ComingSession[] {
+  return sessions.map((session) =>
+    session.id === next.id
+      ? {
+          ...session,
+          people: session.people.map(
+            (person) =>
+              next.people.find((item) => item.personId === person.personId) ??
+              person,
+          ),
+        }
+      : session,
+  );
 }

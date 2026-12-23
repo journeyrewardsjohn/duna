@@ -120,3 +120,7 @@ TeamInvitation	teaminvite-two-one	pass	-	Same, two places on the upper team
 TeamInvitation	teaminvite-control-no-recheck	violates:WithinLimits	-	Control: taking the lower place without counting again overfills the lower team
 TeamInvitation	teaminvite-control-half-done	violates:StepDownKeepsAPlace	-	Control: declining first and then failing to get the lower place leaves the player with no team
 TeamInvitation	teaminvite-witness-step-down	violates:WitnessStepDown	-	Witness: a player can end on the lower team
+SessionAnswers	answers-two	pass	-	Practice answers, two players: answer, change, move, cancel, start, on and off the program
+SessionAnswers	answers-control-stale-page	violates:CountedMeantThisTime	-	Control: accepting an answer from a page opened before the move counts a family for a time they never saw
+SessionAnswers	answers-control-keep-old	violates:CountedMeantThisTime	-	Control: keeping answers after a move counts people for the old time
+SessionAnswers	answers-witness-ask-again	violates:WitnessAskAgain	-	Witness: a moved practice asks again

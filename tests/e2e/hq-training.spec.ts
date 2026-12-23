@@ -133,6 +133,25 @@ test("changing the pattern shows exactly what is added, removed or kept", async 
   await toast(page, "Changes saved");
 });
 
+test("a coach sees who's coming, and why someone can't make it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(hq(`/training/practices/${readyPractice}`));
+  const section = page.getByRole("region", { name: "Who’s coming" });
+  await expect(section).toContainText("7 in");
+  await expect(section).toContainText("2 can’t make it");
+  await expect(section).toContainText("3 not answered");
+  const rows = section.getByRole("listitem");
+  await expect(rows).toHaveCount(12);
+  // Who can't make it comes first, with the reason and the note.
+  await expect(rows.first()).toContainText("Lena Brooks");
+  await expect(rows.first()).toContainText(
+    "School or homework · Band concert that evening.",
+  );
+  await expect(rows.last()).toContainText("Zoe Whitfield");
+});
+
 test("cancelling a practice says plainly that athletes are not told yet", async ({
   page,
 }) => {

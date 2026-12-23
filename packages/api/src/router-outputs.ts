@@ -93,8 +93,11 @@ import {
   trainingDrillsStoreSchema,
 } from "./contracts/training-drills";
 import {
+  trainingProgramsComingSchema,
+  trainingProgramsComingSessionSchema,
   trainingProgramsPracticePlanSchema,
   trainingProgramsProgramSchema,
+  trainingProgramsSessionAnswersSchema,
   trainingProgramsSessionSchema,
   trainingProgramsSessionsSchema,
 } from "./contracts/training-programs";
@@ -691,6 +694,30 @@ export const trainingProgramsSessionOutput: z.ZodType<
   TrainingProgramsSessionOutput,
   z.input<typeof trainingProgramsSessionSchema>
 > = trainingProgramsSessionSchema;
+
+export interface TrainingProgramsComingSessionOutput extends z.infer<
+  typeof trainingProgramsComingSessionSchema
+> {}
+export const trainingProgramsComingSessionOutput: z.ZodType<
+  TrainingProgramsComingSessionOutput,
+  z.input<typeof trainingProgramsComingSessionSchema>
+> = trainingProgramsComingSessionSchema;
+
+export interface TrainingProgramsComingOutput extends z.infer<
+  typeof trainingProgramsComingSchema
+> {}
+export const trainingProgramsComingOutput: z.ZodType<
+  TrainingProgramsComingOutput,
+  z.input<typeof trainingProgramsComingSchema>
+> = trainingProgramsComingSchema;
+
+export interface TrainingProgramsSessionAnswersOutput extends z.infer<
+  typeof trainingProgramsSessionAnswersSchema
+> {}
+export const trainingProgramsSessionAnswersOutput: z.ZodType<
+  TrainingProgramsSessionAnswersOutput,
+  z.input<typeof trainingProgramsSessionAnswersSchema>
+> = trainingProgramsSessionAnswersSchema;
 
 export interface TrainingProgramsSessionsOutput extends z.infer<
   typeof trainingProgramsSessionsSchema

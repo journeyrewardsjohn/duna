@@ -36,12 +36,16 @@ import { failureOf, refusalOf, useTeams } from "./use-teams";
 
 type Made = Extract<Reveal, { outcome: "made" }>;
 
-function useAnswer(onAnswered: (reveal: Reveal) => void) {
+/** Sends one answer: busy while it goes, and why not when it didn't. */
+export function useAnswer<Answer>(
+  onAnswered: (answer: Answer) => void,
+  missing = "This place isn't available any more. Your club can tell you more.",
+) {
   const haptics = useHaptics();
   const { isOffline } = usePlayerRuntime();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const run = async (answer: () => Promise<Reveal>) => {
+  const run = async (answer: () => Promise<Answer>) => {
     if (busy) return;
     setBusy(true);
     setProblem(undefined);
@@ -58,7 +62,7 @@ function useAnswer(onAnswered: (reveal: Reveal) => void) {
         failure.kind === "offline"
           ? "You're offline. The club has no answer yet; try again when you're back."
           : failure.kind === "missing"
-            ? "This place isn't available any more. Your club can tell you more."
+            ? missing
             : `Your answer didn't go through. Try again. Reference ${failure.reference}.`,
       );
     } finally {
@@ -200,7 +204,7 @@ export function InvitationAnswer({
   );
 }
 
-function SheetHead({
+export function SheetHead({
   title,
   onClose,
 }: {
@@ -222,7 +226,7 @@ function SheetHead({
   );
 }
 
-function Problem({ text }: { readonly text?: string }) {
+export function Problem({ text }: { readonly text?: string }) {
   return text ? (
     <Text accessibilityLiveRegion="polite" tone="danger" variant="phone-meta">
       {text}
