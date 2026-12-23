@@ -762,9 +762,15 @@
 
       .td-row:not(.td-row--opens):has(> .td-row__actions) {
         flex-wrap: wrap;
+        row-gap: 0;
 
         & > .td-row__main {
           flex: 1 0 100%;
+        }
+
+        & > .td-row__actions {
+          flex-wrap: wrap;
+          padding: 0 var(--td-space-4) var(--td-space-3);
         }
       }
     }
