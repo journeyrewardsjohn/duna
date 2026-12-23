@@ -121,3 +121,9 @@ SessionAnswers	answers-two	pass	-	Practice answers, two players: answer, change,
 SessionAnswers	answers-control-stale-page	violates:CountedMeantThisTime	-	Control: accepting an answer from a page opened before the move counts a family for a time they never saw
 SessionAnswers	answers-control-keep-old	violates:CountedMeantThisTime	-	Control: keeping answers after a move counts people for the old time
 SessionAnswers	answers-witness-ask-again	violates:WitnessAskAgain	-	Witness: a moved practice asks again
+ClubProfileConsent	clubprofile-consent	pass	-	Club profiles on a website: edit, ask, read, answer, stop, field goes private, leave, return
+ClubProfileConsent	clubprofile-control-stale-ask	violates:OnlyWhatTheyRead	-	Control: a yes from a page opened before a newer ask shows what the family never read
+ClubProfileConsent	clubprofile-control-keep-field	violates:FieldOnlyWhenAgreed	-	Control: a field made private stays on the website
+ClubProfileConsent	clubprofile-control-left-stays	violates:OnlyWhatTheyRead	-	Control: a player who left stays on the club's website
+ClubProfileConsent	clubprofile-control-junior-yes	violates:GuardianDecides	-	Control: a junior puts themself on the website
+ClubProfileConsent	clubprofile-witness-old-stays	violates:WitnessOldStaysUp	-	Witness: the approved copy stays up while a newer version waits

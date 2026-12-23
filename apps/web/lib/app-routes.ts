@@ -306,6 +306,14 @@ export const APP_ROUTES = {
     "Your details, artwork and privacy",
     { rebuilt: true },
   ),
+  clubProfile: route(
+    "/app/profile/clubs/[organizationId]",
+    "improve",
+    "Club profile",
+    "player",
+    "A club's own page about you, and what its website may show",
+    { listed: false, rebuilt: true },
+  ),
 
   // Connect: messages, wallet and the account.
   messages: route(
