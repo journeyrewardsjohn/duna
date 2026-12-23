@@ -104,6 +104,10 @@ import {
   isCapturePointVisible,
   moveAntennaAnchor,
   moveCourtCorner,
+  anchorScreenPoint,
+  draggedAnchorPoint,
+  nearLineStep,
+  shiftNearLine,
   moveNetTopAnchor,
   moveNetTopLine,
   toggleAntennas,
@@ -3627,13 +3631,6 @@ function CourtOverlay({
   );
 }
 
-function clampedScreenPoint(point: CapturePoint): CapturePoint {
-  return {
-    x: Math.max(0.035, Math.min(0.965, point.x)),
-    y: Math.max(0.09, Math.min(0.94, point.y)),
-  };
-}
-
 function CalibrationAnchor({
   label,
   onMove,
@@ -3667,22 +3664,20 @@ function CalibrationAnchor({
         onPanResponderMove: (_event, gesture) => {
           const currentSize = sizeRef.current;
           if (currentSize.width <= 0 || currentSize.height <= 0) return;
-          onMoveRef.current({
-            x: Math.max(
-              -1.5,
-              Math.min(2.5, start.current.x + gesture.dx / currentSize.width),
+          // Beyond the frame a short drag carries the point much further.
+          onMoveRef.current(
+            draggedAnchorPoint(
+              start.current,
+              gesture.dx / currentSize.width,
+              gesture.dy / currentSize.height,
             ),
-            y: Math.max(
-              -1.5,
-              Math.min(2.5, start.current.y + gesture.dy / currentSize.height),
-            ),
-          });
+          );
         },
         onPanResponderTerminationRequest: () => false,
       }),
     [],
   );
-  const display = clampedScreenPoint(point);
+  const display = anchorScreenPoint(point);
   const offscreen = !isCapturePointVisible(point);
   const ring =
     tone === "net"
@@ -3762,6 +3757,14 @@ function CourtCalibrationEditor({
     {
       label: "Near line off-screen",
       apply: () => onChange(withNearLineOffscreen(geometry)),
+    },
+    {
+      label: "Near line further",
+      apply: () => onChange(shiftNearLine(geometry, nearLineStep)),
+    },
+    {
+      label: "Near line closer",
+      apply: () => onChange(shiftNearLine(geometry, -nearLineStep)),
     },
     {
       label: "All lines visible",
@@ -3916,8 +3919,10 @@ function CourtCalibrationEditor({
               style={{ color: night["on-sf-muted"] }}
               variant="phone-meta"
             >
-              Drag the court corners, net tape and antenna tips. A line can sit
-              beyond the screen; Duna keeps it without blocking recording.
+              Drag the court corners, net tape and antenna tips. Past the edge
+              of the screen a corner moves faster, so a short drag pushes it
+              well beyond the frame. "Near line further" slides the near line
+              out along the sidelines.
             </TideText>
             <ScrollView
               contentContainerStyle={captureStyles.presets}

@@ -223,6 +223,14 @@ export const APP_ROUTES = {
     "Open your result when you're ready",
     { listed: false, rebuilt: true },
   ),
+  tryoutRegister: route(
+    "/app/teams/tryouts/[tryoutId]",
+    "play",
+    "Register for a tryout",
+    "schedule",
+    "Choose the player, sign the waiver and pay the fee",
+    { listed: false, rebuilt: true },
+  ),
   teamPage: route(
     "/app/teams/[teamId]",
     "play",

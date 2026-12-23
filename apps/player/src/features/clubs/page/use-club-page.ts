@@ -7,6 +7,7 @@
  * with their own name.
  */
 import {
+  firstVariant,
   BILLING_ADDRESS_REQUIRED_MESSAGE,
   isBillingAddressRequiredMessage,
 } from "@duna/core";
@@ -197,7 +198,7 @@ export function useClubPage(slug: string | undefined) {
 
   useEffect(() => {
     const item = selectedItem;
-    setSelectedVariantId(item?.variants[0]?.id);
+    setSelectedVariantId(item ? firstVariant(item.variants)?.id : undefined);
     setSelectedPriceId(undefined);
     setPromoCode("");
     setMembershipTermsAccepted(false);

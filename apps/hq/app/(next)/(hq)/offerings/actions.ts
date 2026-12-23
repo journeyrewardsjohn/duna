@@ -28,7 +28,11 @@ import {
   loadWorkspace,
 } from "@/components/offerings/offerings-data";
 import { offeringValidationMessage } from "@/components/offerings/save-problem";
-import { participationPreset, validateParticipationRuleV2 } from "@duna/core";
+import {
+  participationPreset,
+  validateParticipationRuleV2,
+  type VariantPriceInput,
+} from "@duna/core";
 import { storedRule } from "@/components/participation/rule-model";
 
 /**
@@ -157,6 +161,12 @@ export async function createOfferingAction(input: {
   readonly templateId: string;
   readonly title: string;
   readonly priceMinor: number;
+  readonly shortSummary?: string;
+  readonly options?: readonly {
+    readonly name: string;
+    readonly values: readonly string[];
+  }[];
+  readonly variantPrices?: readonly VariantPriceInput[];
   readonly idempotencyKey: string;
 }) {
   return run("create", async () => {
@@ -164,6 +174,15 @@ export async function createOfferingAction(input: {
     if (!template) throw new Error("Choose what kind of offering this is.");
     const title = input.title.trim();
     if (title.length < 2) throw new Error("Give it a name players recognise.");
+    const shortSummary = input.shortSummary?.trim() || undefined;
+    const options = (input.options ?? []).map(({ name, values }) => ({
+      name,
+      values: [...values],
+    }));
+    const variantPrices = (input.variantPrices ?? []).map((entry) => ({
+      optionCoordinates: { ...entry.optionCoordinates },
+      priceMinor: entry.priceMinor,
+    }));
     if (usesDemoData()) {
       let id = "";
       await writeDemoStore((store) => {
@@ -177,6 +196,8 @@ export async function createOfferingAction(input: {
               templateId: template.id,
               title,
               priceMinor: input.priceMinor,
+              ...(shortSummary ? { shortSummary } : {}),
+              ...(options.length > 0 ? { options, variantPrices } : {}),
             },
           ],
         };
@@ -210,6 +231,7 @@ export async function createOfferingAction(input: {
       type: template.type,
       subtype: template.subtype,
       title,
+      shortSummary,
       visibility: "public",
       taxable: template.type === "good",
       allowCard: true,
@@ -220,7 +242,8 @@ export async function createOfferingAction(input: {
       ...(template.recurring
         ? { recurringInterval: template.recurring, recurringIntervalCount: 1 }
         : {}),
-      options: [],
+      options,
+      variantPrices,
       media: cover ? [cover] : [],
       configuration,
       confirmed: true,
@@ -261,6 +284,7 @@ export async function duplicateOfferingAction(input: {
         name: option.name,
         values: [...option.values],
       })),
+      variantPrices: [...(saveInputFromItem(item).variantPrices ?? [])],
       media: [...saveInputFromItem(item).media],
       confirmed: true,
       idempotencyKey: uuid(input.idempotencyKey),
@@ -417,6 +441,8 @@ export interface PriceChange {
     readonly name: string;
     readonly values: readonly string[];
   }[];
+  /** With `options`: the combinations that don't cost `priceMinor`. */
+  readonly variantPrices?: readonly VariantPriceInput[];
   readonly media?: readonly {
     readonly kind: "image" | "video";
     readonly url: string;
@@ -459,6 +485,12 @@ export async function savePriceAction(input: {
           : {}),
         ...(input.change.creditCost !== undefined
           ? { creditCost: input.change.creditCost }
+          : {}),
+        ...(input.change.options
+          ? {
+              options: input.change.options,
+              variantPrices: input.change.variantPrices ?? [],
+            }
           : {}),
         ...(input.change.configuration
           ? { configuration: input.change.configuration }
@@ -503,6 +535,15 @@ export async function savePriceAction(input: {
       options: (input.change.options ?? current.options).map((option) => ({
         name: option.name,
         values: [...option.values],
+      })),
+      variantPrices: (
+        input.change.variantPrices ??
+        // Saved prices belong to the saved options: new options without
+        // prices of their own all cost the offering's price.
+        (input.change.options ? [] : (current.variantPrices ?? []))
+      ).map((entry) => ({
+        optionCoordinates: { ...entry.optionCoordinates },
+        priceMinor: entry.priceMinor,
       })),
       media: [...(input.change.media ?? current.media)],
       configuration: {

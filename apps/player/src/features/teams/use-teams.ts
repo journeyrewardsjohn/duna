@@ -20,10 +20,14 @@ import {
   useSyncExternalStore,
 } from "react";
 import { usePlayerRuntime, type PlayerRuntime } from "../../../runtime";
+import { mayStepDown } from "./teams-model";
 import type {
+  DeclineReason,
+  Invitation,
   OpenTryout,
   ResultCard,
   Reveal,
+  StepDownOffer,
   TeamNotice,
   TeamPage,
 } from "./teams-model";
@@ -82,6 +86,18 @@ export function failureOf(
   if (offline || isNetworkFailure(error)) return { kind: "offline" };
   if (errorCode(error) === "NOT_FOUND") return { kind: "missing" };
   return { kind: "error", reference: report(error, { event }) };
+}
+
+/** Why the API refused, in its own words for the person; else undefined. */
+export function refusalOf(error: unknown): string | undefined {
+  const code = errorCode(error);
+  return code === "BAD_REQUEST" ||
+    code === "CONFLICT" ||
+    code === "PRECONDITION_FAILED"
+    ? error instanceof Error
+      ? error.message
+      : undefined
+    : undefined;
 }
 
 /** A clone of the demo fixtures, so local changes never touch the module. */
@@ -166,7 +182,19 @@ function markOpened(reveal: Reveal) {
   set({
     results: snapshot.results.map((card) =>
       card.resultId === reveal.resultId && reveal.outcome === "made"
-        ? { ...card, state: "opened" as const, teamId: reveal.team.teamId }
+        ? {
+            ...card,
+            state: "opened" as const,
+            teamId: reveal.team.teamId,
+            ...(reveal.invitation
+              ? {
+                  answer: reveal.invitation.answer,
+                  ...(reveal.invitation.answerBy
+                    ? { answerBy: reveal.invitation.answerBy }
+                    : {}),
+                }
+              : {}),
+          }
         : card,
     ),
   });
@@ -184,12 +212,35 @@ function previewReveal(resultId: string): Reveal {
   });
 }
 
+/** The demo reveal, answered on the device. */
+function previewAnswer(answer: Partial<Invitation>): Reveal {
+  const { reveal, invitation } = previewData();
+  return {
+    ...(reveal as Extract<Reveal, { outcome: "made" }>),
+    invitation: { ...invitation, ...answer },
+  };
+}
+
 export interface TeamsData extends Snapshot {
   readonly preview: boolean;
   readonly refresh: () => Promise<void>;
   readonly signUp: (tryout: OpenTryout, personId?: string) => Promise<void>;
   readonly withdraw: (tryout: OpenTryout, personId?: string) => Promise<void>;
   readonly openResult: (resultId: string) => Promise<Reveal>;
+  /** Says yes to a place on a team; only the club can undo it. */
+  readonly accept: (resultId: string) => Promise<Reveal>;
+  /** The lower team the club offers for this reason, while it has room. */
+  readonly stepDown: (
+    resultId: string,
+    reason: DeclineReason,
+  ) => Promise<StepDownOffer | undefined>;
+  /** Says no, and takes the lower team's place when one is chosen. */
+  readonly decline: (input: {
+    readonly resultId: string;
+    readonly reason: DeclineReason;
+    readonly note?: string;
+    readonly takeTeamId?: string;
+  }) => Promise<Reveal>;
   readonly readNotice: (notice: TeamNotice) => void;
   /**
    * A first message to a club (`messaging.contactClub`, by its public slug):
@@ -259,6 +310,54 @@ export function useTeams(): TeamsData {
     [runtime],
   );
 
+  const accept = useCallback(
+    async (resultId: string) => {
+      const client = live(runtime);
+      const reveal: Reveal = client
+        ? await client.player.trainingTeams.acceptInvitation.mutate({
+            resultId,
+          })
+        : previewAnswer({ answer: "accepted" });
+      markOpened(reveal);
+      return reveal;
+    },
+    [runtime],
+  );
+
+  const stepDown = useCallback(
+    async (resultId: string, reason: DeclineReason) => {
+      const client = live(runtime);
+      if (!client)
+        return mayStepDown(reason)
+          ? (previewData().stepDown.offer as StepDownOffer)
+          : undefined;
+      const { offer } = await client.player.trainingTeams.stepDown.query({
+        resultId,
+        reason,
+      });
+      return offer;
+    },
+    [runtime],
+  );
+
+  const decline = useCallback(
+    async (input: Parameters<TeamsData["decline"]>[0]) => {
+      const client = live(runtime);
+      const reveal: Reveal = client
+        ? await client.player.trainingTeams.declineInvitation.mutate(input)
+        : previewAnswer({
+            answer: "declined",
+            declineReason: input.reason,
+            ...(input.takeTeamId ? { steppedTo: previewData().steppedTo } : {}),
+          });
+      markOpened(reveal);
+      // Another team brings another result card.
+      if (input.takeTeamId && client) void load(runtime);
+      return reveal;
+    },
+    [runtime],
+  );
+
   const readNotice = useCallback(
     (notice: TeamNotice) => {
       if (notice.readAt) return;
@@ -302,10 +401,15 @@ export function useTeams(): TeamsData {
       signUp,
       withdraw,
       openResult,
+      accept,
+      stepDown,
+      decline,
       readNotice,
       messageClub,
     }),
     [
+      accept,
+      decline,
       messageClub,
       openResult,
       preview,
@@ -313,6 +417,7 @@ export function useTeams(): TeamsData {
       refresh,
       signUp,
       state,
+      stepDown,
       withdraw,
     ],
   );

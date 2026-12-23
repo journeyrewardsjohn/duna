@@ -5,6 +5,7 @@
  * normalised by type. What cannot be verified is flagged (`checks`), never
  * silently accepted; what is not on the page is dropped, never invented.
  */
+import { type PhoneCountry, toE164 } from "@duna/core/phone";
 import { foregroundFor, parseHexColor } from "@duna/tideline-core/club-mark";
 import type { setupProposalCategories } from "@duna/db/schema";
 import type {
@@ -46,8 +47,8 @@ export interface SetupValidationContext {
   readonly text: string;
   /** The club's currency, used only when the page shows a bare "$". */
   readonly currency: string;
-  /** Calling code for numbers written without one (NANP clubs: "1"). */
-  readonly callingCode: string;
+  /** The club's country, for numbers written without a country code. */
+  readonly phoneCountry: PhoneCountry;
 }
 
 export interface SetupValidationResult {
@@ -81,23 +82,6 @@ function shortQuote(text: string): string {
   return flat.length > setupLimits.maxQuoteChars
     ? `${flat.slice(0, setupLimits.maxQuoteChars - 1)}…`
     : flat;
-}
-
-/** E.164 from a written number, or undefined when it cannot be certain. */
-export function toE164(raw: string, callingCode: string): string | undefined {
-  const trimmed = raw.trim();
-  const digits = trimmed.replace(/\D/g, "");
-  let e164: string | undefined;
-  if (trimmed.startsWith("+")) e164 = `+${digits}`;
-  else if (digits.startsWith("00")) e164 = `+${digits.slice(2)}`;
-  else if (callingCode === "1" && digits.length === 10) e164 = `+1${digits}`;
-  else if (
-    callingCode === "1" &&
-    digits.length === 11 &&
-    digits.startsWith("1")
-  )
-    e164 = `+${digits}`;
-  return e164 && /^\+[1-9]\d{6,14}$/.test(e164) ? e164 : undefined;
 }
 
 export const emailPattern =
@@ -385,7 +369,7 @@ export function validatePageExtraction(
       reject();
       continue;
     }
-    const e164 = toE164(phone.value, context.callingCode);
+    const e164 = toE164(phone.value, context.phoneCountry);
     add(
       {
         category: "contact",

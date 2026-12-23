@@ -5,6 +5,7 @@ import {
   Field,
   Input,
   Notice,
+  PhoneInput,
   Select,
   Textarea,
   useAction,
@@ -117,17 +118,10 @@ export function EditDetails({
               value={draft.email}
             />
           </Field>
-          <Field
-            hint="With the country code, like +1 310 555 0121."
-            label="Mobile"
-            optional
-          >
-            <Input
+          <Field label="Mobile" optional>
+            <PhoneInput
               autoComplete="off"
-              inputMode="tel"
-              onChange={(event) =>
-                setDraft({ ...draft, phone: event.currentTarget.value })
-              }
+              onValueChange={(value) => setDraft({ ...draft, phone: value })}
               value={draft.phone}
             />
           </Field>

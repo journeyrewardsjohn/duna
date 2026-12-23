@@ -123,6 +123,7 @@ export const getHqSession = cache(async (): Promise<ShellSession> => {
           plan: organization.plan,
           timezone: organization.timezone,
           stripeStatus: organization.stripeStatus,
+          countryCode: organization.countryCode,
         }
       : undefined,
     workspaces: [],

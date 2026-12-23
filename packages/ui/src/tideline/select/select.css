@@ -59,6 +59,11 @@
       padding: var(--td-space-3);
       color: var(--td-text-2);
       font: var(--td-type-body);
+
+      /* Empty until nothing matches: it stays for screen readers, not as a gap. */
+      &:empty {
+        padding: 0;
+      }
     }
 
     .td-select {

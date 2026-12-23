@@ -1,8 +1,10 @@
 "use client";
 
+import { formatPhone } from "@duna/core/phone";
 import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
+  ContactInput,
   ErrorState,
   Field,
   Input,
@@ -69,7 +71,7 @@ export function InviteForm({
     contact.kind === "email"
       ? `by email to ${contact.email}`
       : contact.kind === "phone"
-        ? `by text message to ${contact.phoneE164}`
+        ? `by text message to ${formatPhone(contact.phoneE164)}`
         : "as a private link you share yourself";
 
   const send = useAction(
@@ -129,12 +131,10 @@ export function InviteForm({
             label="Email or mobile"
             optional
           >
-            <Input
-              autoComplete="email"
-              inputMode="email"
+            <ContactInput
               name="contact"
-              onChange={(event) => setContactText(event.currentTarget.value)}
-              placeholder="jordan@example.com or +1 704 555 0123"
+              onValueChange={setContactText}
+              placeholder="jordan@example.com or a mobile number"
               value={contactText}
             />
           </Field>

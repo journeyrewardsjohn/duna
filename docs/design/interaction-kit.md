@@ -249,6 +249,32 @@ callback: pass `report` from `@duna/observability`.
 
 ## Forms
 
+Every `Field` does three things by default, on every Duna surface and every
+Duna Site (owner decision, 22 December):
+
+- **Required says so.** A field whose control is `required` shows "Required"
+  beside its label with no prop needed; the control itself announces it.
+  `optional` shows "Optional" instead.
+- **A green check when complete.** Once the person leaves a field that holds a
+  valid answer, a green check Rises in at the end of the label row and the
+  outline turns green. Every edit after that updates it; an empty field, a
+  failed browser rule or an `error` never shows it (`isFieldComplete`). Pass
+  `confirm={false}` for search boxes and filters.
+- **Info help.** `info` puts an info button beside the label that opens the
+  explanation in a popover on press (never on hover): what the field is for,
+  where to find the answer, why Duna asks. `hint` stays for one short line
+  under the control.
+
+```tsx
+<Field
+  hint="We send your receipt here."
+  info="Duna sends receipts and schedule changes to this address. Other players never see it."
+  label="Email"
+>
+  <Input name="email" required type="email" />
+</Field>
+```
+
 `useFormBehaviour({ validate, submit })` on the existing `Field`/`Input`:
 validation on blur and on submit (typing only clears a fixed error), server
 errors mapped to fields, focus on the first invalid field and a polite "2
@@ -286,6 +312,37 @@ dismissed when it has a reference or retry), `undoToast(title, { onUndo,
 windowMs })` (countdown line; a failed Undo can be retried). `Toaster` shows
 at most three (`TOAST_MAX_VISIBLE`); the rest wait with their timers paused.
 
+## Feedback defaults
+
+Buttons follow [`buttons.md`](buttons.md) (kinds, colour, icons, hover,
+press, soft focus, loading and done).
+
+The owner asked for these in every design system Duna builds on (22
+December): better animation, debounce on anything loading or working,
+detailed skeletons, celebrations on success and beautiful error messages.
+They already exist here; using them is required, not optional:
+
+| Ask                      | Use                                                                                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Debounce while working   | `useDelayedLoading` (nothing under 250 ms, at least 400 ms once shown), `useSubmit` single flight, `useDebouncedCallback` and `useAsyncSearch` for typing |
+| Detailed skeletons       | `LoadingState layout` and the `Skeleton*` parts with the real layout's geometry, never a bare spinner for content                                         |
+| Celebrations on success  | Everyday: `SubmitBar` and `successToast` say it with a check that Rises once. Big moments: `OutcomeMoment` and the list in `celebrations.md`              |
+| Beautiful error messages | `ErrorState` and `errorToast`: what happened, what to do, Try again, and a reference to copy. Field errors sit under their field with an icon             |
+
+## Phone numbers and choices
+
+- **`PhoneInput`** wherever Duna asks for a phone. The country's code is a
+  searchable list (name, "+44" or "44"); the number is written the way that
+  country writes it, and pasting "+44 …" moves the country by itself. The
+  form's value is E.164. It starts in the club's country:
+  `PhoneCountryProvider` in the HQ shell, or `defaultCountry`.
+- **`ContactInput`** where an email or a phone will do. The country slides in
+  once a number is started. Never ask people to write "+1".
+- Read and store numbers with `@duna/core/phone` (`toE164`, `readPhone`,
+  `formatPhone`), in the apps too. No regular expressions for phones.
+- **`TokenInput`** for a short list the person makes up (ages, sizes, levels),
+  with suggestions one press away.
+
 ## Checklist for every screen
 
 1. Every load goes through `AsyncBoundary` (or `LoadingBoundary` + a
@@ -307,4 +364,6 @@ at most three (`TOAST_MAX_VISIBLE`); the rest wait with their timers paused.
    `PartialData` ("Pending", never zero); offline `OfflineBanner`.
 9. Page and pane changes Cross (`PageTransition`, `PaneTransition`); scores
    use `NumberChange`; confirmations Rise.
-10. Check light, dark, live, reduced motion (`page.emulateMedia({ reducedMotion: "reduce" })`) and the keyboard path in your e2e.
+10. Every form field uses `Field`: required fields say so, complete fields get
+    their check, and anything a person might not understand has `info`.
+11. Check light, dark, live, reduced motion (`page.emulateMedia({ reducedMotion: "reduce" })`) and the keyboard path in your e2e.

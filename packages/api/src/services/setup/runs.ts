@@ -17,6 +17,7 @@ import {
   setupRunPages,
   setupRuns,
 } from "@duna/db";
+import { phoneCountryFor } from "@duna/core/phone";
 import { log, report } from "@duna/observability";
 import { TRPCError } from "@trpc/server";
 import { waitUntil } from "@vercel/functions";
@@ -453,8 +454,6 @@ export async function failSetupRun(
   log.warn("setup.run.failed", { runId, reason });
 }
 
-const nanpCountries = new Set(["US", "CA", "PR", "GU", "VI", "AS", "MP"]);
-
 async function validationContext(organizationId: string) {
   const [organization] = await setupDatabase()
     .select({
@@ -466,9 +465,7 @@ async function validationContext(organizationId: string) {
     .limit(1);
   return {
     currency: organization?.currency ?? "USD",
-    callingCode: nanpCountries.has(organization?.countryCode ?? "US")
-      ? "1"
-      : "",
+    phoneCountry: phoneCountryFor(organization?.countryCode),
   };
 }
 

@@ -1874,6 +1874,7 @@ async function loadOrganizations(
       venueCount: venueRows.filter((venue) => venue.organizationId === row.id)
         .length,
       timezone: row.timezone,
+      countryCode: row.countryCode,
       stripeStatus: row.stripeChargesEnabled
         ? "connected"
         : row.stripeAccountId

@@ -1,3 +1,5 @@
+import { readContact } from "@duna/core/phone";
+
 /** Pure helpers for the claim form. */
 
 export interface ClaimRow {
@@ -7,25 +9,25 @@ export interface ClaimRow {
   readonly contact: string;
 }
 
-/**
- * One box for a phone or an email. An email is anything with an @; a phone
- * must carry its country code (+1 …): we never guess a country.
- */
+/** One box for a phone or an email, as `ContactInput` fills it. */
 export function contactFrom(value: string): {
   readonly email?: string;
   readonly phoneE164?: string;
   readonly error?: string;
 } {
-  const trimmed = value.trim();
-  if (!trimmed) return {};
-  if (trimmed.includes("@")) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)
-      ? { email: trimmed.toLowerCase() }
-      : { error: "That email doesn’t look right." };
+  const contact = readContact(value);
+  switch (contact.kind) {
+    case "none":
+      return {};
+    case "email":
+      return { email: contact.email };
+    case "phone":
+      // The field stores a number with its country. One without it came from
+      // somewhere else, and this form texts people: ask, never guess.
+      return value.trim().startsWith("+")
+        ? { phoneE164: contact.phoneE164 }
+        : { error: "Choose the country code for this number." };
+    case "invalid":
+      return { error: contact.problem };
   }
-  const digits = trimmed.replace(/[\s().-]/g, "");
-  if (/^\+[1-9]\d{7,14}$/.test(digits)) return { phoneE164: digits };
-  return {
-    error: "Use the full number with its country code, like +1 310 555 0100.",
-  };
 }

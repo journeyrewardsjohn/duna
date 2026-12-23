@@ -56,7 +56,7 @@ export const setupProfileSchema = z.object({
   name: z.string().min(1),
   phoneE164: z
     .string()
-    .regex(/^\+[1-9]\d{6,14}$/)
+    .regex(/^\+[1-9]\d{6,14}$/, "Check the phone number and its country.")
     .optional(),
   email: z.email().optional(),
   websiteUrl: z.url().optional(),

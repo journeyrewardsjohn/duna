@@ -1,10 +1,13 @@
 import { hqHref } from "@duna/core/hq-routes";
 import type { Metadata } from "next";
+import { OptionsForm } from "@/components/offerings/options-form";
 import { PriceForm } from "@/components/offerings/price-form";
 import {
   annualPrice,
   creditPrice,
   moneyPrice,
+  optionsFromVariants,
+  variantPrices,
 } from "@/components/offerings/offering-model";
 import { loadPlatformFees } from "@/components/offerings/offerings-data";
 import {
@@ -38,6 +41,11 @@ export default async function OfferingPricePage({
   const fees = await loadPlatformFees();
   const money = moneyPrice(item);
   const annual = annualPrice(item);
+  const ownPrices = variantPrices(item);
+  const options = optionsFromVariants(item).map(({ name, values }) => ({
+    name,
+    values: [...values],
+  }));
   return (
     <OfferingScreen page={result.page} tab="price">
       <div className="of-split">
@@ -49,6 +57,7 @@ export default async function OfferingPricePage({
               hasLadder={(rule.rule?.tiers.length ?? 0) > 0}
               itemId={item.id}
               live={item.status === "active"}
+              pricedByOption={ownPrices.length > 0}
               title={item.title}
               values={{
                 type: item.type as "service" | "plan" | "good",
@@ -68,6 +77,29 @@ export default async function OfferingPricePage({
                   : {}),
                 configuration: item.configuration,
               }}
+            />
+          </PageSection>
+          <PageSection id="options" title="Options">
+            <OptionsForm
+              canWrite={context.access.write}
+              currency={context.currency}
+              itemId={item.id}
+              // Prices saved in the form above start this one again.
+              key={`${money?.amountMinor}:${JSON.stringify([options, ownPrices])}`}
+              live={item.status === "active"}
+              options={options}
+              saved={ownPrices}
+              stockOnHand={item.inventoryOnHand}
+              takesMoney={item.allowCard || item.allowCash}
+              title={item.title}
+              tracksStock={
+                item.type === "good" &&
+                item.configuration.inventoryTracked !== false
+              }
+              yearlyPrice={annual !== undefined}
+              {...(money?.amountMinor !== undefined
+                ? { priceMinor: money.amountMinor }
+                : {})}
             />
           </PageSection>
         </div>

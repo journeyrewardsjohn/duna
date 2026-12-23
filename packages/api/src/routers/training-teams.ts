@@ -19,10 +19,16 @@ import {
   trainingTeamsDemo as demo,
   trainingTeamsDemoIds,
   trainingTeamsDemoPreview,
+  trainingTeamsDemoTryout,
 } from "@duna/core/demo/training-teams";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { organizationProcedure, protectedProcedure, router } from "../auth";
+import {
+  organizationProcedure,
+  protectedProcedure,
+  rateLimitMiddleware,
+  router,
+} from "../auth";
 import type { ApiActor } from "../context";
 import {
   trainingTeamsAttendeeInputSchema,
@@ -32,6 +38,7 @@ import {
   trainingTeamsChangesOutput,
   trainingTeamsCreateTeamInputSchema,
   trainingTeamsCreateTryoutInputSchema,
+  trainingTeamsDeclineInputSchema,
   trainingTeamsDraftOutput,
   trainingTeamsDraftWriteOutput,
   trainingTeamsMarkAttendanceInputSchema,
@@ -48,6 +55,8 @@ import {
   trainingTeamsPublishCheckOutput,
   trainingTeamsPublishNowInputSchema,
   trainingTeamsRecolourTeamInputSchema,
+  trainingTeamsRegisterInputSchema,
+  trainingTeamsRegistrationOutput,
   trainingTeamsRemoveCoachInputSchema,
   trainingTeamsRenameTeamInputSchema,
   trainingTeamsResultInputSchema,
@@ -57,8 +66,12 @@ import {
   trainingTeamsSchedulePublishInputSchema,
   trainingTeamsScoreAttendeeInputSchema,
   trainingTeamsSetCoachInputSchema,
+  trainingTeamsSetInvitationInputSchema,
+  trainingTeamsSetStepDownInputSchema,
   trainingTeamsSetTeamLimitInputSchema,
   trainingTeamsSignUpInputSchema,
+  trainingTeamsStepDownInputSchema,
+  trainingTeamsStepDownOutput,
   trainingTeamsTeamInputSchema,
   trainingTeamsTeamPageInputSchema,
   trainingTeamsTeamPageOutput,
@@ -74,6 +87,11 @@ import * as service from "../services/training-teams";
 
 const manage = organizationProcedure("training:write");
 const coachRead = organizationProcedure("training:read");
+const familyWrites = rateLimitMiddleware({
+  id: "training-teams-family-write",
+  capacity: 30,
+  refillPerMinute: 15,
+});
 const NOW = "2026-12-02T18:00:00.000Z";
 
 function context(ctx: {
@@ -97,6 +115,20 @@ function requireActor(actor: ApiActor | undefined): ApiActor {
   return actor;
 }
 
+function familyContext(ctx: {
+  readonly actor: ApiActor | undefined;
+  readonly requestId: string;
+  readonly now: Date;
+  readonly ipAddress?: string;
+}) {
+  return {
+    actor: requireActor(ctx.actor),
+    requestId: ctx.requestId,
+    now: ctx.now,
+    ...(ctx.ipAddress ? { ipAddress: ctx.ipAddress } : {}),
+  };
+}
+
 function demoProgram(programId: string) {
   if (programId !== trainingTeamsDemoIds.program) {
     throw new TRPCError({ code: "NOT_FOUND" });
@@ -117,6 +149,21 @@ function demoWrite(input: { programId: string; version: number }) {
         draft: { ...demo.draft, version: input.version + 1 },
       }
     : { outcome: "stale" as const, draft: demo.draft };
+}
+
+/** The terms a demo write sent, as the saved tryout shows them. */
+function demoTerms(input: {
+  readonly feeMinor?: number | undefined;
+  readonly capacity?: number | null | undefined;
+  readonly bornFrom?: string | null | undefined;
+  readonly bornTo?: string | null | undefined;
+}) {
+  return {
+    ...(input.feeMinor !== undefined ? { feeMinor: input.feeMinor } : {}),
+    ...(input.capacity ? { capacity: input.capacity } : {}),
+    ...(input.bornFrom ? { bornFrom: input.bornFrom } : {}),
+    ...(input.bornTo ? { bornTo: input.bornTo } : {}),
+  };
 }
 
 const removedSchema = z.object({ removed: z.boolean() });
@@ -147,7 +194,8 @@ export const trainingTeamsOperatorRouter = router({
           startsAt: input.startsAt,
           endsAt: input.endsAt,
           signupOpen: input.signupOpen,
-          counts: { signedUp: 0, attended: 0, absent: 0 },
+          ...demoTerms(input),
+          counts: { signedUp: 0, attended: 0, absent: 0, paying: 0 },
         };
       }
       return service.createTryout(context(ctx), input);
@@ -164,6 +212,7 @@ export const trainingTeamsOperatorRouter = router({
           ...(input.signupOpen !== undefined
             ? { signupOpen: input.signupOpen }
             : {}),
+          ...demoTerms(input),
         };
       }
       return service.updateTryout(context(ctx), input);
@@ -310,6 +359,31 @@ export const trainingTeamsOperatorRouter = router({
         ? demoWrite(input)
         : service.setTeamLimit(context(ctx), input),
     ),
+
+  /** The team offered to a family that declines over cost or travel. */
+  setStepDownTeam: manage
+    .input(trainingTeamsSetStepDownInputSchema)
+    .output(trainingTeamsDraftWriteOutput)
+    .mutation(async ({ input, ctx }) =>
+      usesDemoData()
+        ? demoWrite(input)
+        : service.setStepDownTeam(context(ctx), input),
+    ),
+
+  /** Whether families accept their place, and until when. */
+  setInvitation: manage
+    .input(trainingTeamsSetInvitationInputSchema)
+    .output(trainingTeamsDraftWriteOutput)
+    .mutation(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        const write = demoWrite(input);
+        return {
+          ...write,
+          draft: { ...write.draft, asksToAccept: input.asksToAccept },
+        };
+      }
+      return service.setInvitation(context(ctx), input);
+    }),
 
   /** Draft only. */
   deleteTeam: manage
@@ -478,23 +552,31 @@ export const trainingTeamsPlayerRouter = router({
     .output(trainingTeamsOpenTryoutOutput)
     .mutation(async ({ input, ctx }) => {
       if (usesDemoData()) {
-        const tryout = demo.openTryouts.items[0]!;
-        return {
-          ...tryout,
-          people: tryout.people.map((person) => ({
-            ...person,
-            signedUp: true,
-          })),
-        };
+        return trainingTeamsDemoTryout(input.tryoutId, "signed-up");
       }
       return service.signUp(requireActor(ctx.actor), input, ctx.now);
+    }),
+
+  /**
+   * Registers for a tryout with a fee, a waiver, a choice of program, a
+   * birth date range or limited places. With a fee the place is held and the
+   * answer carries the page that takes the payment.
+   */
+  register: protectedProcedure
+    .use(familyWrites)
+    .input(trainingTeamsRegisterInputSchema)
+    .output(trainingTeamsRegistrationOutput)
+    .mutation(async ({ input, ctx }) => {
+      if (usesDemoData()) return demo.registration;
+      return service.registerForTryout(familyContext(ctx), input);
     }),
 
   withdraw: protectedProcedure
     .input(trainingTeamsSignUpInputSchema)
     .output(trainingTeamsOpenTryoutOutput)
     .mutation(async ({ input, ctx }) => {
-      if (usesDemoData()) return demo.openTryouts.items[0]!;
+      if (usesDemoData())
+        return trainingTeamsDemoTryout(input.tryoutId, "open");
       return service.withdraw(requireActor(ctx.actor), input, ctx.now);
     }),
 
@@ -523,6 +605,54 @@ export const trainingTeamsPlayerRouter = router({
         input.resultId,
         ctx.now,
       );
+    }),
+
+  /** Says yes to a place on a published list that asks. */
+  acceptInvitation: protectedProcedure
+    .use(familyWrites)
+    .input(trainingTeamsResultInputSchema)
+    .output(trainingTeamsRevealOutput)
+    .mutation(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        return {
+          ...demo.reveal,
+          invitation: { ...demo.invitation, answer: "accepted" as const },
+        };
+      }
+      return service.acceptInvitation(familyContext(ctx), input.resultId);
+    }),
+
+  /** Cost or travel: the lower team to offer, while it has room. */
+  stepDown: protectedProcedure
+    .input(trainingTeamsStepDownInputSchema)
+    .output(trainingTeamsStepDownOutput)
+    .query(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        return input.reason === "cost" || input.reason === "travel"
+          ? demo.stepDown
+          : {};
+      }
+      return service.readStepDown(requireActor(ctx.actor), input, ctx.now);
+    }),
+
+  /** Says no, with the reason, and can take the lower place in one step. */
+  declineInvitation: protectedProcedure
+    .use(familyWrites)
+    .input(trainingTeamsDeclineInputSchema)
+    .output(trainingTeamsRevealOutput)
+    .mutation(async ({ input, ctx }) => {
+      if (usesDemoData()) {
+        return {
+          ...demo.reveal,
+          invitation: {
+            ...demo.invitation,
+            answer: "declined" as const,
+            declineReason: input.reason,
+            ...(input.takeTeamId ? { steppedTo: demo.steppedTo } : {}),
+          },
+        };
+      }
+      return service.declineInvitation(familyContext(ctx), input);
     }),
 
   teamPage: protectedProcedure

@@ -37,6 +37,7 @@ import type {
 import {
   activateParticipants,
   addProgramCoaches,
+  inviteParticipants,
   programAttendees,
   setOfProgram,
   writeSet,
@@ -160,7 +161,7 @@ async function runChecks(
   const placed = new Set(placedIds);
   const attendees = await programAttendees(program.id, database);
   const attendedNotPlacedIds = [...attendees]
-    .filter(([personId, value]) => value.attended && !placed.has(personId))
+    .filter(([personId, value]) => value.awaitsResult && !placed.has(personId))
     .map(([personId]) => personId);
   if (attendedNotPlacedIds.length > 0 && !notPlaced) {
     problems.push({
@@ -257,6 +258,13 @@ async function assertNextProgram(
   if (!row) badRequest("The next-step program was not found.");
 }
 
+/** Families need some time between hearing and answering. */
+function assertTimeToAnswer(set: SetRow, publishAt: Date) {
+  if (set.asksToAccept && set.answerBy && set.answerBy <= publishAt) {
+    conflict("The time to answer by comes before the teams are published.");
+  }
+}
+
 function notPlacedColumns(notPlaced: NotPlaced | undefined) {
   if (!notPlaced) return {};
   return notPlaced.mode === "note"
@@ -310,7 +318,8 @@ async function finalize(
     })
     .from(trainingTeamPlayers)
     .where(eq(trainingTeamPlayers.setId, set.id));
-  await activateParticipants(
+  const join = set.asksToAccept ? inviteParticipants : activateParticipants;
+  await join(
     tx,
     program.id,
     placements.map((row) => row.personId),
@@ -336,12 +345,14 @@ async function finalize(
       outcome: "made",
       teamId: row.teamId as string | null,
       visible: true,
+      answer: set.asksToAccept ? "pending" : null,
     })),
     ...checks.attendedNotPlacedIds.map((personId) => ({
       personId,
       outcome: "not-placed",
       teamId: null,
       visible: tell,
+      answer: null,
     })),
   ];
   if (resultRows.length === 0) return 0;
@@ -355,6 +366,7 @@ async function finalize(
         outcome: row.outcome,
         teamId: row.teamId,
         visible: row.visible,
+        answer: row.answer,
         notifiedAt: row.visible ? now : null,
         createdAt: now,
         updatedAt: now,
@@ -397,6 +409,7 @@ export async function publishNow(
       reason: "Teams published",
     },
     async (write) => {
+      assertTimeToAnswer(write.set, context.now);
       const notPlaced = input.notPlaced ?? storedNotPlaced(write.set);
       const checks = await runChecks(write.tx, program, write.set, notPlaced);
       if (checks.problems.length > 0) refuse(checks.problems);
@@ -440,6 +453,7 @@ export async function schedulePublish(
       reason: "Publishing scheduled",
     },
     async (write) => {
+      assertTimeToAnswer(write.set, publishAt);
       const notPlaced = input.notPlaced ?? storedNotPlaced(write.set);
       const checks = await runChecks(write.tx, program, write.set, notPlaced);
       if (checks.problems.length > 0) refuse(checks.problems);

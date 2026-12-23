@@ -1,5 +1,5 @@
 {
-  "id": "1b965a62-4ebb-4da5-9f20-f8bc8f8f8aed",
+  "id": "0a34de03-50e7-441d-90a1-1c9ba31772f6",
   "prevId": "0fc7cc4d-6ee3-4ed9-8d2e-69382f4016fd",
   "version": "7",
   "dialect": "postgresql",
@@ -40420,82 +40420,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.video_guest_tags": {
-      "name": "video_guest_tags",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "video_guest_tag_video_idx": {
-          "name": "video_guest_tag_video_idx",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "video_guest_tags_video_id_videos_id_fk": {
-          "name": "video_guest_tags_video_id_videos_id_fk",
-          "tableFrom": "video_guest_tags",
-          "tableTo": "videos",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "video_guest_tag_side_valid": {
-          "name": "video_guest_tag_side_valid",
-          "value": "\"video_guest_tags\".\"side\" IN ('A', 'B')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.video_insight_feedback": {
       "name": "video_insight_feedback",
       "schema": "",
@@ -40847,12 +40771,6 @@
           "notNull": true,
           "default": "'pending'"
         },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notified_at": {
           "name": "notified_at",
           "type": "timestamp with time zone",
@@ -40957,10 +40875,6 @@
         "video_participant_profile_status_valid": {
           "name": "video_participant_profile_status_valid",
           "value": "\"video_participants\".\"profile_status\" IN ('pending', 'included', 'hidden')"
-        },
-        "video_participant_side_valid": {
-          "name": "video_participant_side_valid",
-          "value": "\"video_participants\".\"side\" IS NULL OR \"video_participants\".\"side\" IN ('A', 'B')"
         },
         "video_participant_decision_pair": {
           "name": "video_participant_decision_pair",
@@ -41535,86 +41449,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.video_sides": {
-      "name": "video_sides",
-      "schema": "",
-      "columns": {
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "varchar(80)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "video_sides_video_id_videos_id_fk": {
-          "name": "video_sides_video_id_videos_id_fk",
-          "tableFrom": "video_sides",
-          "tableTo": "videos",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "video_sides_organization_id_organizations_id_fk": {
-          "name": "video_sides_organization_id_organizations_id_fk",
-          "tableFrom": "video_sides",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "video_sides_video_id_side_pk": {
-          "name": "video_sides_video_id_side_pk",
-          "columns": ["video_id", "side"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "video_side_valid": {
-          "name": "video_side_valid",
-          "value": "\"video_sides\".\"side\" IN ('A', 'B')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.video_upload_parts": {
       "name": "video_upload_parts",
       "schema": "",
@@ -42118,13 +41952,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tagged_film": {
-          "name": "tagged_film",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "court_calibration": {
           "name": "court_calibration",
           "type": "jsonb",
@@ -42411,7 +42238,7 @@
         },
         "video_category_association": {
           "name": "video_category_association",
-          "value": "(\"videos\".\"category\" <> 'event' OR \"videos\".\"event_id\" IS NOT NULL) AND (\"videos\".\"category\" <> 'match' OR \"videos\".\"match_id\" IS NOT NULL OR \"videos\".\"tagged_film\")"
+          "value": "(\"videos\".\"category\" <> 'event' OR \"videos\".\"event_id\" IS NOT NULL) AND (\"videos\".\"category\" <> 'match' OR \"videos\".\"match_id\" IS NOT NULL)"
         },
         "video_coordinates_pair": {
           "name": "video_coordinates_pair",
@@ -68473,7 +68300,7 @@
       "checkConstraints": {
         "training_team_change_kind_valid": {
           "name": "training_team_change_kind_valid",
-          "value": "\"training_team_changes\".\"kind\" IN ('added', 'moved', 'removed', 'coach-set', 'coach-removed', 'renamed', 'recoloured')"
+          "value": "\"training_team_changes\".\"kind\" IN ('added', 'moved', 'removed', 'coach-set', 'coach-removed', 'renamed', 'recoloured', 'accepted', 'declined')"
         },
         "training_team_change_coach_role_valid": {
           "name": "training_team_change_coach_role_valid",
@@ -69026,6 +68853,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "answer": {
+          "name": "answer",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answered_by_person_id": {
+          "name": "answered_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decline_reason": {
+          "name": "decline_reason",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decline_note": {
+          "name": "decline_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stepped_to_team_id": {
+          "name": "stepped_to_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -69115,6 +68978,24 @@
           "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
+        },
+        "training_team_results_answered_by_person_id_people_id_fk": {
+          "name": "training_team_results_answered_by_person_id_people_id_fk",
+          "tableFrom": "training_team_results",
+          "tableTo": "people",
+          "columnsFrom": ["answered_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "training_team_results_stepped_to_team_id_training_teams_id_fk": {
+          "name": "training_team_results_stepped_to_team_id_training_teams_id_fk",
+          "tableFrom": "training_team_results",
+          "tableTo": "training_teams",
+          "columnsFrom": ["stepped_to_team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -69128,6 +69009,26 @@
         "training_team_result_team_shape": {
           "name": "training_team_result_team_shape",
           "value": "(\"training_team_results\".\"outcome\" = 'made') = (\"training_team_results\".\"team_id\" IS NOT NULL)"
+        },
+        "training_team_result_answer_valid": {
+          "name": "training_team_result_answer_valid",
+          "value": "\"training_team_results\".\"answer\" IS NULL OR \"training_team_results\".\"answer\" IN ('pending', 'accepted', 'declined')"
+        },
+        "training_team_result_answer_made_only": {
+          "name": "training_team_result_answer_made_only",
+          "value": "\"training_team_results\".\"answer\" IS NULL OR \"training_team_results\".\"outcome\" = 'made'"
+        },
+        "training_team_result_answered_shape": {
+          "name": "training_team_result_answered_shape",
+          "value": "(coalesce(\"training_team_results\".\"answer\", 'pending') <> 'pending') = (\"training_team_results\".\"answered_at\" IS NOT NULL)"
+        },
+        "training_team_result_decline_reason_valid": {
+          "name": "training_team_result_decline_reason_valid",
+          "value": "\"training_team_results\".\"decline_reason\" IS NULL OR \"training_team_results\".\"decline_reason\" IN ('cost', 'travel', 'schedule', 'other-team', 'other')"
+        },
+        "training_team_result_decline_shape": {
+          "name": "training_team_result_decline_shape",
+          "value": "(coalesce(\"training_team_results\".\"answer\", '') = 'declined') = (\"training_team_results\".\"decline_reason\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -69208,6 +69109,19 @@
         "not_placed_next_program_id": {
           "name": "not_placed_next_program_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asks_to_accept": {
+          "name": "asks_to_accept",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "answer_by": {
+          "name": "answer_by",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -69378,6 +69292,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "step_down_team_id": {
+          "name": "step_down_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sort_order": {
           "name": "sort_order",
           "type": "integer",
@@ -69448,6 +69368,15 @@
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "training_teams_step_down_team_id_training_teams_id_fk": {
+          "name": "training_teams_step_down_team_id_training_teams_id_fk",
+          "tableFrom": "training_teams",
+          "tableTo": "training_teams",
+          "columnsFrom": ["step_down_team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -69475,6 +69404,10 @@
         "training_team_limit_valid": {
           "name": "training_team_limit_valid",
           "value": "\"training_teams\".\"player_limit\" IS NULL OR \"training_teams\".\"player_limit\" BETWEEN 1 AND 60"
+        },
+        "training_team_step_down_not_itself": {
+          "name": "training_team_step_down_not_itself",
+          "value": "\"training_teams\".\"step_down_team_id\" IS DISTINCT FROM \"training_teams\".\"id\""
         }
       },
       "isRLSEnabled": false
@@ -69509,6 +69442,12 @@
         },
         "added_by_person_id": {
           "name": "added_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interest_program_id": {
+          "name": "interest_program_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -69607,6 +69546,15 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "training_tryout_attendees_interest_program_id_training_programs_id_fk": {
+          "name": "training_tryout_attendees_interest_program_id_training_programs_id_fk",
+          "tableFrom": "training_tryout_attendees",
+          "tableTo": "training_programs",
+          "columnsFrom": ["interest_program_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "training_tryout_attendees_scored_by_person_id_people_id_fk": {
           "name": "training_tryout_attendees_scored_by_person_id_people_id_fk",
           "tableFrom": "training_tryout_attendees",
@@ -69637,6 +69585,325 @@
         "training_tryout_attendee_score_valid": {
           "name": "training_tryout_attendee_score_valid",
           "value": "\"training_tryout_attendees\".\"score_half_points\" IS NULL OR \"training_tryout_attendees\".\"score_half_points\" BETWEEN 2 AND 10"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.training_tryout_programs": {
+      "name": "training_tryout_programs",
+      "schema": "",
+      "columns": {
+        "tryout_id": {
+          "name": "tryout_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program_id": {
+          "name": "program_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "training_tryout_program_link_idx": {
+          "name": "training_tryout_program_link_idx",
+          "columns": [
+            {
+              "expression": "program_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "training_tryout_programs_tryout_id_training_tryouts_id_fk": {
+          "name": "training_tryout_programs_tryout_id_training_tryouts_id_fk",
+          "tableFrom": "training_tryout_programs",
+          "tableTo": "training_tryouts",
+          "columnsFrom": ["tryout_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "training_tryout_programs_program_id_training_programs_id_fk": {
+          "name": "training_tryout_programs_program_id_training_programs_id_fk",
+          "tableFrom": "training_tryout_programs",
+          "tableTo": "training_programs",
+          "columnsFrom": ["program_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "training_tryout_programs_tryout_id_program_id_pk": {
+          "name": "training_tryout_programs_tryout_id_program_id_pk",
+          "columns": ["tryout_id", "program_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.training_tryout_registrations": {
+      "name": "training_tryout_registrations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tryout_id": {
+          "name": "tryout_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "registered_by_person_id": {
+          "name": "registered_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interest_program_id": {
+          "name": "interest_program_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_minor": {
+          "name": "amount_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'USD'"
+        },
+        "held_until": {
+          "name": "held_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "order_id": {
+          "name": "order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "training_tryout_registration_one_open": {
+          "name": "training_tryout_registration_one_open",
+          "columns": [
+            {
+              "expression": "tryout_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"training_tryout_registrations\".\"status\" <> 'cancelled'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "training_tryout_registration_person_idx": {
+          "name": "training_tryout_registration_person_idx",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "training_tryout_registration_order_idx": {
+          "name": "training_tryout_registration_order_idx",
+          "columns": [
+            {
+              "expression": "order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "training_tryout_registrations_tryout_id_training_tryouts_id_fk": {
+          "name": "training_tryout_registrations_tryout_id_training_tryouts_id_fk",
+          "tableFrom": "training_tryout_registrations",
+          "tableTo": "training_tryouts",
+          "columnsFrom": ["tryout_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "training_tryout_registrations_organization_id_organizations_id_fk": {
+          "name": "training_tryout_registrations_organization_id_organizations_id_fk",
+          "tableFrom": "training_tryout_registrations",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "training_tryout_registrations_person_id_people_id_fk": {
+          "name": "training_tryout_registrations_person_id_people_id_fk",
+          "tableFrom": "training_tryout_registrations",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "training_tryout_registrations_registered_by_person_id_people_id_fk": {
+          "name": "training_tryout_registrations_registered_by_person_id_people_id_fk",
+          "tableFrom": "training_tryout_registrations",
+          "tableTo": "people",
+          "columnsFrom": ["registered_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "training_tryout_registrations_interest_program_id_training_programs_id_fk": {
+          "name": "training_tryout_registrations_interest_program_id_training_programs_id_fk",
+          "tableFrom": "training_tryout_registrations",
+          "tableTo": "training_programs",
+          "columnsFrom": ["interest_program_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "training_tryout_registrations_order_id_orders_id_fk": {
+          "name": "training_tryout_registrations_order_id_orders_id_fk",
+          "tableFrom": "training_tryout_registrations",
+          "tableTo": "orders",
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "training_tryout_registration_status_valid": {
+          "name": "training_tryout_registration_status_valid",
+          "value": "\"training_tryout_registrations\".\"status\" IN ('pending-payment', 'confirmed', 'cancelled')"
+        },
+        "training_tryout_registration_amount_valid": {
+          "name": "training_tryout_registration_amount_valid",
+          "value": "\"training_tryout_registrations\".\"amount_minor\" >= 0"
+        },
+        "training_tryout_registration_currency_valid": {
+          "name": "training_tryout_registration_currency_valid",
+          "value": "\"training_tryout_registrations\".\"currency\" ~ '^[A-Z]{3}$'"
+        },
+        "training_tryout_registration_hold_shape": {
+          "name": "training_tryout_registration_hold_shape",
+          "value": "\"training_tryout_registrations\".\"status\" <> 'pending-payment' OR \"training_tryout_registrations\".\"held_until\" IS NOT NULL"
+        },
+        "training_tryout_registration_confirmed_shape": {
+          "name": "training_tryout_registration_confirmed_shape",
+          "value": "\"training_tryout_registrations\".\"status\" <> 'confirmed' OR \"training_tryout_registrations\".\"confirmed_at\" IS NOT NULL"
+        },
+        "training_tryout_registration_cancelled_shape": {
+          "name": "training_tryout_registration_cancelled_shape",
+          "value": "(\"training_tryout_registrations\".\"status\" = 'cancelled') = (\"training_tryout_registrations\".\"cancelled_at\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -69706,6 +69973,56 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "fee_minor": {
+          "name": "fee_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "currency": {
+          "name": "currency",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'USD'"
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "born_from": {
+          "name": "born_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "born_to": {
+          "name": "born_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "waiver_document_id": {
+          "name": "waiver_document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catalog_item_id": {
+          "name": "catalog_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catalog_variant_id": {
+          "name": "catalog_variant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "status": {
           "name": "status",
@@ -69819,6 +70136,33 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "training_tryouts_waiver_document_id_waiver_documents_id_fk": {
+          "name": "training_tryouts_waiver_document_id_waiver_documents_id_fk",
+          "tableFrom": "training_tryouts",
+          "tableTo": "waiver_documents",
+          "columnsFrom": ["waiver_document_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "training_tryouts_catalog_item_id_catalog_items_id_fk": {
+          "name": "training_tryouts_catalog_item_id_catalog_items_id_fk",
+          "tableFrom": "training_tryouts",
+          "tableTo": "catalog_items",
+          "columnsFrom": ["catalog_item_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "training_tryouts_catalog_variant_id_catalog_variants_id_fk": {
+          "name": "training_tryouts_catalog_variant_id_catalog_variants_id_fk",
+          "tableFrom": "training_tryouts",
+          "tableTo": "catalog_variants",
+          "columnsFrom": ["catalog_variant_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "training_tryouts_created_by_person_id_people_id_fk": {
           "name": "training_tryouts_created_by_person_id_people_id_fk",
           "tableFrom": "training_tryouts",
@@ -69844,6 +70188,22 @@
         "training_tryout_cancelled_shape": {
           "name": "training_tryout_cancelled_shape",
           "value": "(\"training_tryouts\".\"status\" = 'cancelled') = (\"training_tryouts\".\"cancelled_at\" IS NOT NULL)"
+        },
+        "training_tryout_fee_valid": {
+          "name": "training_tryout_fee_valid",
+          "value": "\"training_tryouts\".\"fee_minor\" >= 0"
+        },
+        "training_tryout_currency_valid": {
+          "name": "training_tryout_currency_valid",
+          "value": "\"training_tryouts\".\"currency\" ~ '^[A-Z]{3}$'"
+        },
+        "training_tryout_capacity_valid": {
+          "name": "training_tryout_capacity_valid",
+          "value": "\"training_tryouts\".\"capacity\" IS NULL OR \"training_tryouts\".\"capacity\" BETWEEN 1 AND 2000"
+        },
+        "training_tryout_born_valid": {
+          "name": "training_tryout_born_valid",
+          "value": "\"training_tryouts\".\"born_from\" IS NULL OR \"training_tryouts\".\"born_to\" IS NULL OR \"training_tryouts\".\"born_from\" <= \"training_tryouts\".\"born_to\""
         }
       },
       "isRLSEnabled": false

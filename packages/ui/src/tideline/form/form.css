@@ -56,6 +56,15 @@
         }
       }
 
+      /* An everyday success says so with a small Rise, once. The big
+         moments (a match won, a booking confirmed) are OutcomeMoment's. */
+      &[data-status="success"] > * {
+        --td-rise-x: 0px;
+        --td-rise-y: calc(var(--td-space-1) * var(--td-motion));
+        --td-rise-clip: inset(0 0 0 0);
+        animation: td-rise var(--td-duration-rise) var(--td-ease-rise) backwards;
+      }
+
       &[data-status="error"] {
         color: var(--td-text);
 
@@ -89,6 +98,12 @@
       flex-wrap: wrap;
       gap: var(--td-space-2);
       margin-inline-start: auto;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .td-autosave[data-status="success"] > * {
+        animation-duration: var(--td-duration-fade-reduced);
+      }
     }
   }
 }

@@ -14,8 +14,9 @@
       margin: 0;
       padding: 0 var(--td-space-6);
       border: 0;
-      border-radius: var(--td-radius-md);
+      border-radius: var(--td-radius-pill);
       background: transparent;
+      box-shadow: var(--td-btn-shadow);
       color: var(--td-ink);
       font: var(--td-type-label);
       text-align: center;
@@ -24,16 +25,57 @@
       cursor: pointer;
       user-select: none;
       transition:
-        background-color var(--td-duration-quick) var(--td-ease-ui),
-        box-shadow var(--td-duration-quick) var(--td-ease-ui),
+        background-color var(--td-duration-hover) var(--td-ease-ui),
+        background-position var(--td-duration-rise) var(--td-ease-rise),
+        box-shadow var(--td-duration-base) var(--td-ease-ui),
         color var(--td-duration-quick) var(--td-ease-ui),
+        translate var(--td-duration-base) var(--td-ease-ui),
         scale var(--td-duration-instant) var(--td-ease-ui);
       flex: none;
-      padding-inline: var(--td-space-4);
+      padding-inline: var(--td-space-5);
       letter-spacing: var(--td-type-label-tracking);
+      --td-btn-shadow: none;
+      --td-btn-shadow-hover: var(--td-btn-shadow);
+
+      /*
+       * Alive, never bouncy (see docs/design/buttons.md): a raised button
+       * lifts a pixel and its shadow widens on hover, settles on press, and
+       * a trailing arrow travels two pixels the way it points. Nothing
+       * scales on hover; under reduced motion --td-motion is 0, so nothing
+       * moves and only colour and shadow change.
+       */
+      &:is(:hover, [data-hover]):not(
+          :disabled,
+          [data-disabled],
+          [data-pending],
+          [data-spinning]
+        ) {
+        box-shadow: var(--td-btn-shadow-hover);
+
+        &:not(.td-btn--ghost) {
+          translate: 0 calc(-1px * var(--td-motion));
+        }
+
+        .td-btn__icon:not(.td-btn__icon--start) {
+          translate: calc(2px * var(--td-motion)) 0;
+        }
+      }
 
       &:active {
+        translate: 0 0;
         scale: calc(1 - 0.02 * var(--td-motion));
+        box-shadow: var(--td-btn-shadow);
+      }
+
+      /* Soft focus: the button's own shadow, a halo and a lift. */
+      &:focus-visible {
+        outline: 2px solid transparent;
+        box-shadow:
+          var(--td-btn-shadow), var(--td-focus-halo), var(--td-focus-lift);
+      }
+
+      .td-btn__icon:not(.td-btn__icon--start) {
+        transition: translate var(--td-duration-base) var(--td-ease-ui);
       }
 
       .td-btn__icon,
@@ -106,32 +148,53 @@
      * `-webkit-text-fill-color` back to these rules.
      */
 
+    /*
+     * The one dark button. On hover a warm Dune light crosses the fill once
+     * (background-position, so it never loops) and the shadow deepens.
+     */
     .td-btn--primary,
     a.td-btn--primary:is(:link, :visited, :hover, :active, :focus) {
-      background: var(--td-action);
+      /* Shadows are Night Court, never the fill's colour: no glow. */
+      --td-btn-shadow: 0 6px 16px -8px
+        color-mix(in oklab, var(--td-brand-night-court) 55%, transparent);
+      --td-btn-shadow-hover: 0 12px 24px -10px
+        color-mix(in oklab, var(--td-brand-night-court) 60%, transparent);
+      background-color: var(--td-action);
+      background-image: linear-gradient(
+        105deg,
+        transparent 35%,
+        color-mix(in oklab, var(--td-brand-dune) 30%, transparent) 50%,
+        transparent 65%
+      );
+      background-repeat: no-repeat;
+      background-position: 130% 0;
+      background-size: 250% 100%;
       color: var(--td-on-action);
       -webkit-text-fill-color: var(--td-on-action);
-      box-shadow: none;
 
       &:hover {
-        background: var(--td-action-hover);
+        background-color: var(--td-action-hover);
+        background-position: -30% 0;
       }
     }
 
     .td-btn--secondary,
     a.td-btn--secondary:is(:link, :visited, :hover, :active) {
-      background: var(--td-surface);
-      box-shadow:
+      --td-btn-shadow:
         inset 0 0 0 1px var(--td-line-strong),
         0 1px 2px color-mix(in srgb, var(--td-text) 4%, transparent);
+      --td-btn-shadow-hover:
+        inset 0 0 0 1px var(--td-border-control), var(--td-shadow-sm);
+      background: var(--td-surface);
       color: var(--td-text);
       -webkit-text-fill-color: var(--td-text);
 
-      &:hover {
-        background: var(--td-surface-subtle);
+      /* Its own edge takes the focus colour, under the halo. */
+      &:focus-visible {
         box-shadow:
-          inset 0 0 0 1px var(--td-line-strong),
-          0 1px 2px color-mix(in srgb, var(--td-text) 4%, transparent);
+          inset 0 0 0 1px var(--td-focus-color),
+          var(--td-focus-halo),
+          var(--td-focus-lift);
       }
 
       &:active {
@@ -153,24 +216,25 @@
 
     .td-btn--danger,
     a.td-btn--danger:is(:link, :visited, :hover, :active) {
+      --td-btn-shadow-hover:
+        inset 0 0 0 999px
+          color-mix(in srgb, var(--td-on-danger) 10%, transparent),
+        0 10px 22px -12px
+          color-mix(in oklab, var(--td-brand-night-court) 55%, transparent);
       background: var(--td-danger);
       color: var(--td-on-danger);
       -webkit-text-fill-color: var(--td-on-danger);
-
-      &:hover {
-        box-shadow: inset 0 0 0 999px
-          color-mix(in srgb, var(--td-on-danger) 10%, transparent);
-      }
     }
 
     /* The one main action on a dark mesh, where Night Court would vanish. */
 
     .td-btn--light,
     a.td-btn--light:is(:link, :visited, :hover, :active) {
+      --td-btn-shadow-hover: 0 12px 28px -12px
+        color-mix(in oklab, var(--td-brand-night-court) 55%, transparent);
       background: var(--td-on-mesh);
       color: var(--td-brand-night-court);
       -webkit-text-fill-color: var(--td-brand-night-court);
-      box-shadow: none;
 
       &:hover {
         background: color-mix(
@@ -195,8 +259,7 @@
     .td-btn--sm {
       min-width: var(--td-control-sm);
       min-height: var(--td-control-sm);
-      padding-inline: var(--td-space-3);
-      border-radius: var(--td-radius-sm);
+      padding-inline: var(--td-space-4);
     }
 
     .td-btn--lg {
@@ -217,8 +280,10 @@
       background: var(--td-surface-sunken);
       color: var(--td-text-disabled);
       -webkit-text-fill-color: var(--td-text-disabled);
+      background-image: none;
       cursor: not-allowed;
       scale: 1;
+      translate: 0 0;
       box-shadow: none;
     }
 
@@ -234,13 +299,19 @@
       margin: 0;
       padding: 0;
       border: 0;
-      border-radius: var(--td-radius-md);
+      border-radius: var(--td-radius-pill);
       background: transparent;
       color: var(--td-ink);
       cursor: pointer;
       transition:
         background-color var(--td-duration-quick) var(--td-ease-ui),
+        box-shadow var(--td-duration-base) var(--td-ease-ui),
         scale var(--td-duration-instant) var(--td-ease-ui);
+
+      &:focus-visible {
+        outline: 2px solid transparent;
+        box-shadow: var(--td-focus-halo);
+      }
 
       &:hover {
         background: color-mix(in srgb, currentColor 8%, transparent);
@@ -291,6 +362,12 @@
     .td-iconbtn--outline {
       background: var(--td-surface);
       box-shadow: inset 0 0 0 1px var(--td-line-strong);
+
+      &:focus-visible {
+        box-shadow:
+          inset 0 0 0 1px var(--td-line-strong),
+          var(--td-focus-halo);
+      }
     }
 
     .td-iconbtn--sm {
@@ -310,6 +387,44 @@
       background: var(--td-action-disabled);
       color: var(--td-text-3);
       -webkit-text-fill-color: var(--td-text-3);
+    }
+
+    /*
+     * Done: a press that worked says so where it happened. The icon slot
+     * (or the label's start) shows a check that Rises once and holds for
+     * SUCCESS_HOLD_MS; the screen then returns the button to rest.
+     */
+    .td-btn__done {
+      display: none;
+    }
+
+    .td-btn[data-done] {
+      .td-btn__done {
+        display: inline-flex;
+        --td-rise-x: 0px;
+        --td-rise-y: calc(var(--td-space-1) * var(--td-motion));
+        --td-rise-clip: inset(0 0 0 0);
+        animation: td-rise var(--td-duration-rise) var(--td-ease-rise) backwards;
+      }
+
+      .td-btn__icon--start > :not(.td-btn__busy, .td-btn__done) {
+        display: none;
+      }
+    }
+
+    .td-btn:is(.td-btn--secondary, .td-btn--ghost)[data-done] .td-btn__done {
+      color: var(--td-positive);
+      -webkit-text-fill-color: var(--td-positive);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .td-btn--primary {
+        background-image: none;
+      }
+
+      .td-btn[data-done] .td-btn__done {
+        animation-duration: var(--td-duration-fade-reduced);
+      }
     }
   }
 }

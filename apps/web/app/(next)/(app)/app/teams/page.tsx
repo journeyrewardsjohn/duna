@@ -194,12 +194,21 @@ function ResultRow({
           </Button>
         ) : card.state === "opened" && card.teamId ? (
           <>
-            <Button
-              href={teamPath(card.teamId, card.person.personId)}
-              variant="secondary"
-            >
-              See the team
-            </Button>
+            {card.answer === "pending" ? (
+              <Button
+                href={resultPath(card.resultId)}
+                variant={primary ? "primary" : "secondary"}
+              >
+                Answer the club
+              </Button>
+            ) : (
+              <Button
+                href={teamPath(card.teamId, card.person.personId)}
+                variant="secondary"
+              >
+                See the team
+              </Button>
+            )}
             <Button
               href={`${resultPath(card.resultId)}?replay=1`}
               variant="ghost"
