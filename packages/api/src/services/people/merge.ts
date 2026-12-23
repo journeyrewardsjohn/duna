@@ -11,7 +11,7 @@
  * - Everything the club holds moves to the kept record: bookings,
  *   attendance, memberships, the credit wallet (with its ledger account,
  *   balances untouched), payments (orders are re-pointed, never deleted),
- *   waiver signatures, family links, notes and tags. Each moved row id is
+ *   waiver signatures, family links, notes, tags and the club profile. Each moved row id is
  *   kept in `people_merges.moved`. The merged record is marked `merged`.
  * - One transaction; a preview that changed since is refused.
  */
@@ -47,6 +47,7 @@ import type {
   PeopleMergePreview,
   PeopleMergeResult,
 } from "../../contracts/people";
+import { mergeClubProfiles } from "../club-profiles/merge";
 import {
   PeopleError,
   adultBand,
@@ -703,6 +704,12 @@ export async function runPeopleMerge(
         .delete(personTags)
         .where(inArray(personTags.id, plan.duplicateTagIds));
     }
+    await mergeClubProfiles(transaction, {
+      organizationId: context.organizationId,
+      keepId,
+      mergeId,
+      now: context.now,
+    });
     // The kept record joins the club with the merged record's relationship.
     const participants = await transaction
       .select()
