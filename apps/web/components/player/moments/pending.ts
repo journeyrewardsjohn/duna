@@ -1,6 +1,7 @@
 import type { MomentsMoment } from "@duna/api";
 import { report } from "@duna/observability";
 import { getServerCaller } from "@/lib/api";
+import { type RingLevelUp, ringLevelUp } from "./moments-model";
 
 /**
  * The signed-in person's unseen moment about one thing: the page that is
@@ -19,5 +20,27 @@ export async function pendingMomentsFor(subject: {
   } catch (error) {
     report(error, { event: "web.moments.pending_failed" });
     return [];
+  }
+}
+
+/**
+ * The level-up the person's RatingRing celebrates: the highest whole level
+ * crossed that they have not seen (the server's once-only ledger). Null for
+ * none, while acting for someone else, or on any failure.
+ */
+export async function pendingLevelUp(
+  personId: string | null | undefined,
+): Promise<RingLevelUp | null> {
+  if (!personId) return null;
+  try {
+    const caller = await getServerCaller();
+    const { moments } = await caller.player.moments.pending({
+      subject: { type: "rating", id: personId },
+      surface: "web",
+    });
+    return ringLevelUp(moments);
+  } catch (error) {
+    report(error, { event: "web.moments.level_up_failed" });
+    return null;
   }
 }

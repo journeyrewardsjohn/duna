@@ -12,11 +12,12 @@
  * confirmed result: share it, or flag it to Duna if it is wrong. The film,
  * private notes and comments stay in the match details sheet.
  */
+import { LevelUpRing } from "../rating/LevelUpRing";
 import { Alert, ScrollView, Share, StyleSheet, View } from "react-native";
 import type { MatchSummary } from "@duna/core";
 import { demoMatches } from "@duna/core/demo";
 import { report } from "@duna/observability";
-import { formatSetList } from "@duna/tideline-core";
+import { formatSetList, ratingLevelCrossed } from "@duna/tideline-core";
 import {
   AdaptiveSheet,
   EmptyState,
@@ -28,7 +29,6 @@ import {
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
-import { RatingRing } from "@duna/ui/native/score";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { dunaWebUrl } from "../../../mobile-api";
@@ -411,8 +411,17 @@ export function ResultScreen() {
         <Rise mode="lift">
           <Card>
             <View style={styles.ratingRow}>
-              <RatingRing
-                animate
+              <LevelUpRing
+                // Only the level this result crossed celebrates here.
+                onlyLevel={
+                  model.rating.after === undefined
+                    ? null
+                    : ratingLevelCrossed(
+                        model.rating.after - model.rating.delta,
+                        model.rating.after,
+                      )
+                }
+                rise="change"
                 size={120}
                 {...ratingRingProps({
                   rating: myRating,
@@ -728,7 +737,13 @@ export function ResultScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 4 },
-  ratingRow: { flexDirection: "row", alignItems: "center", gap: 16 },
+  // The level-up powder stays inside the card.
+  ratingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    overflow: "hidden",
+  },
   sheetHead: {
     flexDirection: "row",
     alignItems: "center",

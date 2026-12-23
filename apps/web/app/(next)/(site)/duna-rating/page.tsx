@@ -378,7 +378,6 @@ export default async function DunaRatingPage() {
         <div className="site-rings sr-rings">
           <figure>
             <RatingRing
-              animate={false}
               matchesLeft={3}
               reliability={1}
               size={200}
@@ -393,18 +392,13 @@ export default async function DunaRatingPage() {
             </figcaption>
           </figure>
           <figure>
-            <RatingRing
-              animate={false}
-              delta={0.08}
-              reliability={3}
-              size={200}
-              value={3.2}
-            />
+            <RatingRing delta={0.08} reliability={3} size={200} value={3.2} />
             <figcaption>
               <b>Established</b>
               <span>
-                The number, its last change, and a three-part band for how sure
-                it is.
+                The outer arc is how far you are through your level, with what
+                is left to the next one. The inner band is how accurate the
+                number is, in three parts.
               </span>
             </figcaption>
           </figure>

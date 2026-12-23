@@ -186,9 +186,14 @@ describe("Tideline stylesheet rules", () => {
         "td-crest-rise",
         "td-draw",
         "td-page-turn",
-        // The rating ring's Rise (once) and the Duna window's drift (once).
+        // The rating ring (once each): the arc's Rise, the accuracy band
+        // filling, the chip and badge Rising in, the level-up's Rally halo and
+        // the completed level Crossing out. The Duna window's drift (once).
         "td-ring-arc",
-        "td-ring-fade",
+        "td-ring-draw",
+        "td-ring-chip",
+        "td-ring-halo",
+        "td-ring-leave",
         "td-window-drift",
         // Tideline 5: the updating line (a loop with a resting state) and
         // the pool row's warm (once).

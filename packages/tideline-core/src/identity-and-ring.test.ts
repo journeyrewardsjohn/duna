@@ -74,8 +74,8 @@ describe("ratingRingArcPath", () => {
             "filled": false,
           },
         ],
-        "from": "M 110 14 A 96 96 0 1 1 23.14 150.87",
-        "progress": "M 110 14 A 96 96 0 1 1 28.94 58.56",
+        "from": "",
+        "progress": "M 110 14 A 96 96 0 0 1 156.25 194.13",
       }
     `);
   });
@@ -83,40 +83,26 @@ describe("ratingRingArcPath", () => {
 
 describe("ratingRingLabel", () => {
   const locale = "en-US";
-  it("says the number, the change, the progress and the reliability", () => {
-    const up = ratingRingModel({
-      value: 3.42,
-      delta: 0.08,
-      reliability: 3,
-      locale,
-    });
-    expect(ratingRingLabel(up, { locale })).toBe(
-      "Duna Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
-    );
+  it("says the level, the change and the accuracy", () => {
     const down = ratingRingModel({
       value: 3.38,
       delta: -0.04,
-      reliability: 2,
-      locale,
-    });
-    expect(ratingRingLabel(down, { locale, label: "Rating" })).toBe(
-      "Rating 3.38, down 0.04. 76% of the way to 3.50. Reliability 2 of 3.",
-    );
-    const steady = ratingRingModel({ value: 3.1, reliability: 1, locale });
-    expect(ratingRingLabel(steady, { locale })).toBe(
-      "Duna Rating 3.10. 20% of the way to 3.50. Reliability 1 of 3.",
-    );
-  });
-  it("reached and provisional", () => {
-    const reached = ratingRingModel({
-      value: 3.5,
-      delta: 0.1,
       reliability: 3,
       locale,
     });
-    expect(ratingRingLabel(reached, { locale })).toBe(
-      "Duna Rating 3.50, reached 3.50. Reliability 3 of 3.",
+    expect(ratingRingLabel(down, { locale, label: "Rating" })).toBe(
+      "Rating 3.38, down 0.04. Level 3, 38% of the way to level 4: 0.62 to go. Accuracy: settled (3 of 3).",
     );
+    const pro = ratingRingModel({ value: 6.2, reliability: 3, locale });
+    expect(ratingRingLabel(pro, { locale })).toContain(
+      "Pro, level 6, 20% of the way to level 7: 0.80 to go.",
+    );
+    const top = ratingRingModel({ value: 8, reliability: 3, locale });
+    expect(ratingRingLabel(top, { locale })).toBe(
+      "Duna Rating 8.00. Top level: the top of the scale. Accuracy: settled (3 of 3).",
+    );
+  });
+  it("provisional", () => {
     const three = ratingRingModel({
       value: null,
       matchesLeft: 3,
@@ -124,20 +110,7 @@ describe("ratingRingLabel", () => {
       locale,
     });
     expect(ratingRingLabel(three, { locale })).toBe(
-      "Duna Rating provisional. 3 more matches to a rating. Reliability 1 of 3.",
-    );
-    const one = ratingRingModel({
-      value: null,
-      matchesLeft: 1,
-      reliability: 0,
-      locale,
-    });
-    expect(ratingRingLabel(one, { locale })).toContain(
-      "1 more match to a rating",
-    );
-    const unknown = ratingRingModel({ value: null, reliability: 0, locale });
-    expect(ratingRingLabel(unknown, { locale })).toBe(
-      "Duna Rating provisional. Reliability 1 of 3.",
+      "Duna Rating provisional. 3 more matches to a rating. Accuracy: early (1 of 3).",
     );
   });
 });

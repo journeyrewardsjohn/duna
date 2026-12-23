@@ -24,8 +24,12 @@ counts.
 
 **Rating ring.** Geometry constants from brand book section 4 (r 96 track,
 r 84 three-segment band with an 8-unit gap, tick y 2 to 20). The arc is
-progress through the half point that ends at the goal (default: next half
-point). Returns end values; the 900 ms Rise is the renderer's.
+progress through the current whole level toward the next one (default goal:
+the next whole number; 8.0 is the top, a full arc). The band is accuracy.
+`ratingLevelCrossed` says which level a change crossed upward;
+`ratingRingMotion` gives the beats (Rise; a level-up's fill, Rally and Cross)
+and the reduced-motion end state. Returns end values; drawing is the
+renderer's. Owner direction 2026-12-08, `docs/product/duna-rating.md`.
 
 **Time slots.** Wall-clock minutes after the venue's midnight; a start is
 offered only if start + duration fits before closing and misses every block.

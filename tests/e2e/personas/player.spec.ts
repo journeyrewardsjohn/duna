@@ -235,7 +235,7 @@ test.describe("PL-4 Record a result and see the rating", () => {
     await expectPageReady(page, "Your results");
     await expect(page.getByText("+0.08").first()).toBeVisible();
   });
-  test("PL-4.4 The rating ring shows the new rating and progress to the next half point [P8, C1]", async ({
+  test("PL-4.4 The rating ring shows the new rating and progress to the next level [P8, C1]", async ({
     page,
     context,
   }) => {
@@ -253,7 +253,14 @@ test.describe("PL-4 Record a result and see the rating", () => {
     await context.clearCookies({ name: "duna-demo-side" });
     await page.goto(matchUrl);
     await expect(page.getByText("4.62 → 4.68")).toBeVisible();
-    await expect(page.getByText(/Reached|more match|▲/).first()).toBeVisible();
+    // The chip counts to the next whole level (or says one was reached).
+    await expect(
+      page
+        .getByText(
+          /to level \d|Level \d reached|You're a Pro|Top level|more match/,
+        )
+        .first(),
+    ).toBeVisible();
   });
 });
 

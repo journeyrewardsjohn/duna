@@ -13,15 +13,16 @@ import {
 describe("native RatingRing", () => {
   it("speaks everything the drawing says", () => {
     const { accessibilityLabel, model } = ratingRingView({
-      value: 3.42,
+      value: 4.62,
       delta: 0.08,
-      reliability: 3,
+      reliability: 2,
+      confirmedResults: 12,
       px: 96,
       locale: "en-US",
     });
     expect(model.state).toBe("up");
     expect(accessibilityLabel).toBe(
-      "Duna Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
+      "Duna Rating 4.62, up 0.08. Level 4, 62% of the way to level 5: 0.38 to go. Accuracy: settling (2 of 3), 12 confirmed results.",
     );
   });
 
@@ -36,16 +37,17 @@ describe("native RatingRing", () => {
     );
     const image = renderer.root.findByProps({ accessibilityRole: "image" });
     expect(image.props.accessible).toBe(true);
-    expect(image.props.accessibilityLabel).toContain("Reliability 2 of 3");
+    expect(image.props.accessibilityLabel).toContain("Accuracy: settling");
     const texts = renderer.root
       .findAll((node) => (node.type as unknown) === "Text")
       .map((node) => node.props.children);
     expect(texts).toContain("3.42");
-    expect(texts).toContain("▲ +0.08");
-    // Three band segments and the tick at 120 pt.
+    // The chip keeps the distance to the next level, under the dial at 120.
+    expect(texts).toContain("0.58 to level 4");
+    // Three band segments (two filled over them) and the tick at 120 pt.
     expect(
       renderer.root.findAll((node) => (node.type as unknown) === "Path"),
-    ).toHaveLength(3);
+    ).toHaveLength(5);
     expect(
       renderer.root.findAll((node) => (node.type as unknown) === "Line"),
     ).toHaveLength(1);
@@ -94,19 +96,48 @@ describe("native RatingRing", () => {
   });
 
   it("chip words match the web ring", () => {
-    expect(
-      ratingChipText({
-        kind: "delta",
-        direction: "down",
-        text: "−0.04",
-        amount: "0.04",
-      }),
-    ).toBe("▼ −0.04");
-    expect(ratingChipText({ kind: "reached", goalText: "3.50" })).toBe(
-      "Reached 3.50",
+    expect(ratingChipText({ kind: "to-level", amount: "0.38", level: 5 })).toBe(
+      "0.38 to level 5",
     );
     expect(ratingChipText({ kind: "matches-left", count: 1 })).toBe(
       "1 more match",
     );
+  });
+
+  it("a Pro ring shows the badge above the label", () => {
+    const renderer = render(
+      createElement(RatingRing, { value: 6.2, reliability: 3, size: "hero" }),
+    );
+    const texts = renderer.root
+      .findAll((node) => (node.type as unknown) === "Text")
+      .map((node) => node.props.children);
+    expect(texts).toContain("Duna Rating · Pro");
+    expect(texts).toContain("0.80 to level 7");
+  });
+
+  it("a level-up shows its end state at once under reduced motion, and is recorded", () => {
+    testAnimations.length = 0;
+    let shown = 0;
+    const renderer = render(
+      createElement(
+        MotionPreference,
+        { reduceMotion: true },
+        createElement(RatingRing, {
+          value: 5.03,
+          delta: 0.09,
+          reliability: 3,
+          size: "hero",
+          levelUp: 5,
+          onLevelUpShown: () => (shown += 1),
+        }),
+      ),
+    );
+    const texts = renderer.root
+      .findAll((node) => (node.type as unknown) === "Text")
+      .map((node) => node.props.children);
+    expect(texts).toContain("5.03");
+    expect(texts).toContain("Level 5 reached");
+    expect(shown).toBe(1);
+    expect(testAnimations.filter((a) => a.kind === "timing")).toHaveLength(0);
   });
 });

@@ -1,3 +1,4 @@
+import { pendingLevelUp } from "@/components/player/moments/pending";
 import "@/components/player/player.css";
 
 import type { Metadata } from "next";
@@ -20,22 +21,27 @@ export const metadata: Metadata = { title: "Profile" };
 export default async function ProfilePage() {
   const session = await getAppSession();
   const caller = await getServerCaller();
-  const [settings, matches, wallets, shelf, answers] = await Promise.all([
-    loadSettingsPage(),
-    loadMatches(),
-    settleServerRead(
-      () => caller.player.organizationWallets(),
-      "web.profile.wallets_failed",
-    ),
-    settleServerRead(
-      () => caller.player.moments.shelf(),
-      "web.profile.medal_shelf_failed",
-    ),
-    settleServerRead(
-      () => caller.player.ratingOnboarding.state(),
-      "web.profile.rating_answers_failed",
-    ),
-  ]);
+  const [settings, matches, wallets, shelf, answers, levelUp] =
+    await Promise.all([
+      loadSettingsPage(),
+      loadMatches(),
+      settleServerRead(
+        () => caller.player.organizationWallets(),
+        "web.profile.wallets_failed",
+      ),
+      settleServerRead(
+        () => caller.player.moments.shelf(),
+        "web.profile.medal_shelf_failed",
+      ),
+      settleServerRead(
+        () => caller.player.ratingOnboarding.state(),
+        "web.profile.rating_answers_failed",
+      ),
+      // Their own level-ups only: never while acting for a junior.
+      session.actingFor
+        ? Promise.resolve(null)
+        : pendingLevelUp(session.person?.id),
+    ]);
   if (!settings.ok || !matches.ok) {
     const failed = !settings.ok ? settings : !matches.ok ? matches : null;
     return (
@@ -57,6 +63,7 @@ export default async function ProfilePage() {
     <div className="pp">
       <ProfileView
         matches={matches.value.matches}
+        levelUp={levelUp}
         me={matches.value.me}
         ratingAnswers={
           answers.ok

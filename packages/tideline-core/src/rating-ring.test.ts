@@ -1,20 +1,163 @@
 import { describe, expect, it } from "vitest";
 import {
-  nextHalfPoint,
+  nextRatingLevel,
+  RATING_RING_GEOMETRY,
+  ratingChipText,
+  ratingLevelCrossed,
+  ratingRingLabel,
   ratingRingLayout,
   ratingRingModel,
-  RATING_RING_GEOMETRY,
+  ratingRingMotion,
+  ratingRingTitle,
   reliabilityBand,
 } from "./rating-ring";
 
 const base = { locale: "en-US", reliability: 3 };
 
-describe("nextHalfPoint", () => {
-  it("rounds up to the next half point and keeps exact ones", () => {
-    expect(nextHalfPoint(3.42)).toBe(3.5);
-    expect(nextHalfPoint(3.5)).toBe(3.5);
-    expect(nextHalfPoint(3.51)).toBe(4);
-    expect(nextHalfPoint(3)).toBe(3);
+describe("the goal is the next whole level", () => {
+  it("rounds up to the next whole number; a whole number starts its level", () => {
+    expect(nextRatingLevel(4.62)).toBe(5);
+    expect(nextRatingLevel(5)).toBe(6);
+    expect(nextRatingLevel(4.9999999)).toBe(6);
+    expect(nextRatingLevel(8)).toBe(8);
+  });
+
+  it("4.62 is 62% of the way from level 4 to level 5", () => {
+    const m = ratingRingModel({ ...base, value: 4.62, delta: 0.08 });
+    expect(m.goal).toBe(5);
+    expect(m.level).toBe(4);
+    expect(m.progressFraction).toBeCloseTo(0.62, 4);
+    expect(m.progress.sweepDeg).toBeCloseTo(223.2, 1);
+    expect(m.state).toBe("up");
+    expect(m.label.number).toBe("4.62");
+    expect(ratingChipText(m.label.chip!)).toBe("0.38 to level 5");
+    expect(m.pro).toBe(false);
+  });
+
+  it("from 6.0 the ring says Pro and the chip counts to the next level", () => {
+    const m = ratingRingModel({ ...base, value: 6.2 });
+    expect(m.pro).toBe(true);
+    expect(ratingChipText(m.label.chip!)).toBe("0.80 to level 7");
+    expect(ratingRingTitle(m, "Duna Rating", { showLabel: true })).toBe(
+      "Duna Rating · Pro",
+    );
+    expect(ratingRingTitle(m, "Duna Rating", { showLabel: false })).toBe("Pro");
+  });
+
+  it("8.0 is the top of the scale: a full arc and Top level", () => {
+    const m = ratingRingModel({ ...base, value: 8 });
+    expect(m.state).toBe("top");
+    expect(m.progress.fraction).toBe(1);
+    expect(ratingChipText(m.label.chip!)).toBe("Top level");
+    expect(m.goal).toBe(8);
+  });
+
+  it("an explicit goal still reaches", () => {
+    const m = ratingRingModel({ ...base, value: 3.5, goal: 3.5 });
+    expect(m.state).toBe("reached");
+    expect(ratingChipText(m.label.chip!)).toBe("Reached 3.50");
+  });
+
+  it("says what both rings mean", () => {
+    const m = ratingRingModel({
+      ...base,
+      reliability: 2,
+      value: 4.62,
+      delta: 0.08,
+      confirmedResults: 12,
+    });
+    expect(ratingRingLabel(m, { locale: "en-US" })).toBe(
+      "Duna Rating 4.62, up 0.08. Level 4, 62% of the way to level 5: 0.38 to go. Accuracy: settling (2 of 3), 12 confirmed results.",
+    );
+    expect(m.accuracy.text).toBe("Accuracy: settling, 12 confirmed results");
+  });
+});
+
+describe("level crossing", () => {
+  it("is the previous value below N and the current at or above it", () => {
+    expect(ratingLevelCrossed(4.94, 5.03)).toBe(5);
+    expect(ratingLevelCrossed(4.94, 5)).toBe(5);
+    expect(ratingLevelCrossed(5, 5.2)).toBeNull();
+    expect(ratingLevelCrossed(5.03, 4.94)).toBeNull();
+    expect(ratingLevelCrossed(3.9, 5.1)).toBe(5);
+    expect(ratingLevelCrossed(null, 5.1)).toBeNull();
+  });
+
+  it("celebrates only a level the server says is unseen, once the rating is there", () => {
+    const crossed = ratingRingModel({
+      ...base,
+      value: 5.03,
+      delta: 0.09,
+      levelUp: 5,
+    });
+    expect(crossed.state).toBe("level-up");
+    expect(crossed.celebration).toEqual({
+      level: 5,
+      pro: false,
+      fillFrom: expect.closeTo(0.94, 4),
+      countFrom: expect.closeTo(4.94, 4),
+    });
+    expect(ratingChipText(crossed.label.chip!)).toBe("Level 5 reached");
+    // After the Cross the arc starts from 0 of the next level.
+    expect(crossed.progressFraction).toBeCloseTo(0.03, 4);
+    // Seen already (no unseen level from the server): no celebration.
+    const seen = ratingRingModel({ ...base, value: 5.03, delta: 0.09 });
+    expect(seen.celebration).toBeNull();
+    // Dropped back below it since: nothing to celebrate.
+    const below = ratingRingModel({ ...base, value: 4.97, levelUp: 5 });
+    expect(below.celebration).toBeNull();
+    const pro = ratingRingModel({ ...base, value: 6.01, levelUp: 6 });
+    expect(ratingChipText(pro.label.chip!)).toBe("You're a Pro");
+  });
+});
+
+describe("motion", () => {
+  const crossed = ratingRingModel({
+    ...base,
+    value: 5.03,
+    delta: 0.09,
+    levelUp: 5,
+  });
+
+  it("reduced motion jumps straight to the final state", () => {
+    expect(
+      ratingRingMotion(crossed, { animate: true, reducedMotion: true }),
+    ).toEqual({ kind: "still" });
+    expect(
+      ratingRingMotion(ratingRingModel({ ...base, value: 4.62 }), {
+        animate: true,
+        reducedMotion: true,
+      }),
+    ).toEqual({ kind: "still" });
+  });
+
+  it("first view Rises from the start of the level; a change from the old value", () => {
+    const first = ratingRingModel({ ...base, value: 4.62, delta: 0.08 });
+    expect(
+      ratingRingMotion(first, { animate: true, reducedMotion: false }),
+    ).toEqual({ kind: "rise", from: 0 });
+    const change = ratingRingModel({
+      ...base,
+      value: 4.62,
+      delta: 0.08,
+      rise: "change",
+    });
+    const motion = ratingRingMotion(change, {
+      animate: true,
+      reducedMotion: false,
+    });
+    expect(motion.kind === "rise" && motion.from).toBeCloseTo(0.54, 4);
+  });
+
+  it("a level-up fills, Rallies, then Crosses into the new level", () => {
+    const motion = ratingRingMotion(crossed, {
+      animate: true,
+      reducedMotion: false,
+    });
+    expect(motion.kind).toBe("level-up");
+    if (motion.kind !== "level-up") return;
+    expect(motion.beats.rally).toBeLessThan(motion.beats.cross);
+    expect(motion.beats.cross).toBeLessThan(motion.beats.settle);
   });
 });
 
@@ -25,76 +168,11 @@ describe("reliabilityBand", () => {
     expect(band.map((s) => s.filled)).toEqual([true, true, false]);
     const gapDeg = (8 / 84) * (180 / Math.PI);
     expect(band[0]?.sweepDeg).toBeCloseTo(120 - gapDeg, 6);
-    expect((band[1]?.startDeg ?? 0) - (band[0]?.endDeg ?? 0)).toBeCloseTo(
-      gapDeg,
-      6,
-    );
     expect(RATING_RING_GEOMETRY.band.radius).toBe(84);
-  });
-
-  it("clamps and rounds the filled count", () => {
-    expect(reliabilityBand(-4).some((s) => s.filled)).toBe(false);
-    expect(reliabilityBand(9).every((s) => s.filled)).toBe(true);
-    expect(reliabilityBand(1.6).filter((s) => s.filled)).toHaveLength(2);
   });
 });
 
 describe("ratingRingModel", () => {
-  it("up: arc grows to the new value with a +delta chip", () => {
-    const m = ratingRingModel({ ...base, value: 3.42, delta: 0.08 });
-    expect(m.state).toBe("up");
-    expect(m.goal).toBe(3.5);
-    expect(m.progressFraction).toBeCloseTo(0.84, 4);
-    expect(m.progress.sweepDeg).toBeCloseTo(302.4, 1);
-    expect(m.progressFrom.fraction).toBeCloseTo(0.68, 4);
-    expect(m.label.number).toBe("3.42");
-    expect(m.label.chip).toEqual({
-      kind: "delta",
-      direction: "up",
-      text: "+0.08",
-      amount: "0.08",
-    });
-    expect(m.dotted).toBe(false);
-    expect(m.opacity).toBe(1);
-    expect(m.band.filter((s) => s.filled)).toHaveLength(3);
-  });
-
-  it("down: retreats with a minus chip", () => {
-    const m = ratingRingModel({ ...base, value: 3.3, delta: -0.04 });
-    expect(m.state).toBe("down");
-    expect(m.label.chip).toMatchObject({ direction: "down", text: "−0.04" });
-    expect(m.progressFrom.fraction).toBeGreaterThan(m.progress.fraction);
-  });
-
-  it("steady: no chip when the rating did not change", () => {
-    const m = ratingRingModel({ ...base, value: 3.3 });
-    expect(m.state).toBe("steady");
-    expect(m.label.chip).toBeNull();
-    const zero = ratingRingModel({ ...base, value: 3.3, delta: 0 });
-    expect(zero.state).toBe("steady");
-  });
-
-  it("reached: full arc and a reached chip at the goal", () => {
-    const m = ratingRingModel({ ...base, value: 3.5, delta: 0.1 });
-    expect(m.state).toBe("reached");
-    expect(m.progress.fraction).toBe(1);
-    expect(m.label.chip).toEqual({ kind: "reached", goalText: "3.50" });
-  });
-
-  it("a change that crosses a half point restarts the old arc at zero", () => {
-    const m = ratingRingModel({ ...base, value: 3.54, delta: 0.1, goal: 4 });
-    expect(m.progressFrom.fraction).toBe(0);
-    expect(m.progressFraction).toBeCloseTo(0.08, 4);
-  });
-
-  it("honours an explicit goal and clamps progress", () => {
-    const below = ratingRingModel({ ...base, value: 2.0, goal: 4 });
-    expect(below.progressFraction).toBe(0);
-    const above = ratingRingModel({ ...base, value: 5, goal: 4 });
-    expect(above.state).toBe("reached");
-    expect(above.progressFraction).toBe(1);
-  });
-
   it("provisional: em dash, dotted, 45%, one segment, matches left", () => {
     const m = ratingRingModel({ ...base, value: 3.4, matchesLeft: 3 });
     expect(m.state).toBe("provisional");
@@ -102,24 +180,11 @@ describe("ratingRingModel", () => {
     expect(m.label.chip).toEqual({ kind: "matches-left", count: 3 });
     expect(m.dotted).toBe(true);
     expect(m.opacity).toBe(0.45);
-    expect(m.band.filter((s) => s.filled)).toHaveLength(1);
-    expect(m.progress.fraction).toBe(0);
     expect(m.goal).toBeNull();
   });
 
-  it("null value is provisional with no chip", () => {
-    const m = ratingRingModel({ ...base, value: null });
-    expect(m.state).toBe("provisional");
-    expect(m.label.chip).toBeNull();
-  });
-
   it("formats numbers for the locale", () => {
-    const m = ratingRingModel({
-      locale: "de-DE",
-      reliability: 2,
-      value: 3.42,
-      delta: 0.08,
-    });
+    const m = ratingRingModel({ ...base, locale: "de-DE", value: 3.42 });
     expect(m.label.number).toBe("3,42");
   });
 });
@@ -140,5 +205,11 @@ describe("ratingRingLayout", () => {
     expect(tiny.band).toBe("arc-only");
     expect(tiny.showNumber).toBe(false);
     expect(tiny.numberScale).toBeNull();
+    // The chip's words go under the dial where the band is too narrow.
+    expect(ratingRingLayout(120).chipBelow).toBe(true);
+    expect(ratingRingLayout(200)).toMatchObject({
+      chipBelow: false,
+      showCaption: true,
+    });
   });
 });

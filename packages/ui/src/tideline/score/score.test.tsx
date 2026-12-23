@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { NET_SCORE_STATUSES, MATCH_STATUSES } from "@duna/tideline-core";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NET_SCORE_LOOK, netScoreModel } from "./net-score-model";
 import { NetScore, type NetScoreProps } from "./net-score";
 import { RatingRing } from "./rating-ring";
@@ -10,6 +10,15 @@ import { RatingRing } from "./rating-ring";
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
+
+function stubMotion(reduce: boolean) {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: reduce,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+stubMotion(false);
 
 const teams = ["Williams / Lewis", "Park / Stone"] as const;
 const three: NetScoreProps["sets"] = [
@@ -233,11 +242,11 @@ describe("NetScore states", () => {
 describe("RatingRing", () => {
   it("has a text alternative and draws no Solar by default", () => {
     const renderer = render(
-      <RatingRing delta={0.08} reliability={3} size="hero" value={3.42} />,
+      <RatingRing delta={0.08} reliability={3} size="hero" value={4.62} />,
     );
     const img = renderer.root.find((node) => node.props.role === "img");
     expect(img.props["aria-label"]).toBe(
-      "Duna Rating 3.42, up 0.08. 84% of the way to 3.50. Reliability 3 of 3.",
+      "Duna Rating 4.62, up 0.08. Level 4, 62% of the way to level 5: 0.38 to go. Accuracy: settled (3 of 3).",
     );
     const classes = classesOf(renderer);
     expect(classes).toContain("td-ring__tick");
@@ -255,6 +264,57 @@ describe("RatingRing", () => {
     );
     expect(inline).toContain("td-ring__beside");
     expect(inline).not.toContain("td-ring__band");
+  });
+
+  it("Pro: the badge sits above the label; the chip keeps the distance", () => {
+    const renderer = render(
+      <RatingRing reliability={3} size="hero" value={6.2} />,
+    );
+    const inside = renderer.root.find(
+      (node) => node.props.className === "td-ring__inside",
+    );
+    const order = inside.children.flatMap((child) =>
+      typeof child === "string" ? [] : [child.props.className as string],
+    );
+    expect(order.slice(0, 2)).toEqual(["td-ring__badge", "td-ring__label"]);
+    const chip = renderer.root.find(
+      (node) =>
+        typeof node.props.className === "string" &&
+        node.props.className.startsWith("td-ring__chip"),
+    );
+    expect(chip.children.join("")).toBe("0.80 to level 7");
+  });
+
+  it("reduced motion: a level-up is its end state at once, and is recorded once", () => {
+    stubMotion(true);
+    let shown = 0;
+    const renderer = render(
+      <RatingRing
+        delta={0.09}
+        levelUp={5}
+        onLevelUpShown={() => (shown += 1)}
+        reliability={3}
+        size="hero"
+        value={5.03}
+      />,
+    );
+    stubMotion(false);
+    const classes = classesOf(renderer);
+    expect(classes).not.toContain("td-ring--animate");
+    const number = renderer.root.find(
+      (node) => node.props.className === "td-ring__number",
+    );
+    expect(number.children.join("")).toBe("5.03");
+    expect(
+      renderer.root
+        .findAll(
+          (node) =>
+            typeof node.props.className === "string" &&
+            node.props.className.startsWith("td-ring__chip"),
+        )
+        .map((node) => node.children.join("")),
+    ).toContain("Level 5 reached");
+    expect(shown).toBe(1);
   });
 
   it("provisional: an em dash, a dotted track and what is still needed", () => {
