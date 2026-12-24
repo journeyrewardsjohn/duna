@@ -3,6 +3,7 @@ import { planPages, readablePages } from "./discovery";
 import { cssColors, readHtml } from "./html";
 import { createOwnSetupReader } from "./own-reader";
 import type { PublicFile } from "./public-fetch";
+import { hostedBranding } from "./reader";
 
 const site = "https://harbor.example.com";
 const home = `<!doctype html><html><head>
@@ -118,6 +119,20 @@ describe("Duna's own reader", () => {
     expect(found.pictures[0]!.url).toBe(
       `${media}/ab_1~mv2.jpg/v1/fit/w_1600,h_1600,q_85/file.jpg`,
     );
+  });
+
+  it("asks for the whole picture where the hosted reader names a thumbnail", () => {
+    const media = "https://static.wixstatic.com/media/ab_1~mv2.png";
+    expect(
+      hostedBranding({
+        logo: `${media}/v1/fill/w_103,h_99,al_c,q_85,enc_avif/Logo%20one.png`,
+        images: { ogImage: `${site}/share.jpg`, favicon: `${site}/icon.png` },
+      }),
+    ).toMatchObject({
+      logo: `${media}/v1/fit/w_1600,h_1600,q_85/file.png`,
+      photo: `${site}/share.jpg`,
+      icon: `${site}/icon.png`,
+    });
   });
 
   it("tells the club's mark from a sponsor's and the site host's", () => {
