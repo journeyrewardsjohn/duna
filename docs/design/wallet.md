@@ -71,6 +71,8 @@ module for module against the `qrcode` package).
   dropped ones.
 - **Derived palette hue shifts are 18° and 29°** (the approved prototype's
   0.05 / 0.08 of a turn); the "5° / 8°" above was a unit slip.
+  Orange to yellow clubs (hue 15° to 70°) stop at gold: turned the full way,
+  Utah Hive's honey card came out lime (24 December 2026).
 - **No text under 12 px** (the library floor): chips, the mono member line
   and the fact are 12 px, not 10.5–11.
 - **Paused cards keep their code** on the back (§4) even though the older

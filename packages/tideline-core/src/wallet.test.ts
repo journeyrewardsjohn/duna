@@ -74,6 +74,17 @@ describe("art set", () => {
     expect(rgbToHsl(parseHexColor("#808080")!).s).toBe(0);
   });
 
+  it("keeps a gold or orange club's card gold, never lime", () => {
+    const hues = (color: string) =>
+      derivedArtPalette(color).map((tone) => rgbToHsl(parseHexColor(tone)!).h);
+    for (const color of ["#E8AE17", "#F28C28", "#D9A441"])
+      for (const hue of hues(color)) expect(hue).toBeLessThan(50);
+    // Other colours still turn the approved 18° and 29°.
+    const blue = hues("#1E5AA8");
+    expect(blue[2]! - blue[1]!).toBeCloseTo(18, -1);
+    expect(blue[3]! - blue[1]!).toBeCloseTo(29, -1);
+  });
+
   it("tints by hue only and keeps lightness", () => {
     const base = DUNA_ART_SET[3].palette;
     const tinted = tintPalette(base, "#D04040");
