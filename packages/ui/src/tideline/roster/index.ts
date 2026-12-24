@@ -11,6 +11,7 @@ export {
   type RosterPersonDialogProps,
 } from "./person-dialog";
 export {
+  RosterPersonRow,
   RosterReview,
   type RosterPlace,
   type RosterReviewProps,

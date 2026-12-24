@@ -525,7 +525,7 @@ function TeamCard({
           </div>
           <ul aria-label={`${team.name} roster`} className="td-rosterlist">
             {inRosterOrder(team.people).map((person) => (
-              <PersonRow
+              <RosterPersonRow
                 key={person.id}
                 onDuna={onDuna.has(person.id)}
                 onOpen={() => onOpenPerson(person)}
@@ -581,18 +581,20 @@ function TeamNameInput({
   );
 }
 
-function PersonRow({
+/** One person on a team's list; opens them. */
+export function RosterPersonRow({
   person,
   email,
-  problems,
+  problems = [],
   onDuna,
   onOpen,
 }: {
   person: RosterPersonValue;
   email?: string;
-  problems: readonly RosterProblem[];
+  problems?: readonly RosterProblem[];
   onDuna: boolean;
-  onOpen: () => void;
+  /** Absent: shown only. */
+  onOpen?: () => void;
 }) {
   const facts = [
     person.role === "player" ? person.position : roleWords(person.role),
@@ -604,7 +606,12 @@ function PersonRow({
   const quiet = problems.filter((problem) => !isBlocking(problem));
   return (
     <li>
-      <button className="td-rosterrow" onClick={onOpen} type="button">
+      <button
+        className="td-rosterrow"
+        disabled={!onOpen}
+        onClick={onOpen}
+        type="button"
+      >
         <span className="td-rosterrow__no">
           {person.jerseyNumber ?? (person.role === "player" ? "–" : "")}
         </span>
@@ -630,11 +637,13 @@ function PersonRow({
             </span>
           ))}
         </span>
-        <Icon
-          className="td-rosterrow__chev"
-          name="chevron-right"
-          size="inline"
-        />
+        {onOpen ? (
+          <Icon
+            className="td-rosterrow__chev"
+            name="chevron-right"
+            size="inline"
+          />
+        ) : null}
       </button>
     </li>
   );

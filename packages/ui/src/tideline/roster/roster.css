@@ -278,6 +278,10 @@
       cursor: pointer;
       transition: background var(--td-duration-hover) var(--td-ease-ui);
 
+      &:disabled {
+        cursor: default;
+      }
+
       @media (hover: hover) {
         &:hover {
           background: var(--td-surface-sunken);

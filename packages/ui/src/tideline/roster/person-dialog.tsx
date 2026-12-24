@@ -36,6 +36,8 @@ export interface RosterPersonDialogProps {
   junior: boolean;
   /** Email is asked for somewhere else, such as in an invitation. */
   hideContact?: boolean;
+  /** Someone the club already has: their name is theirs to change. */
+  lockName?: boolean;
   newId: () => string;
   /** May return a promise: the dialog closes once it settles. */
   onSave: (person: RosterPersonValue) => unknown;
@@ -77,6 +79,7 @@ function PersonFormContent({
   teamName,
   junior,
   hideContact = false,
+  lockName = false,
   newId,
   onSave,
   onRemove,
@@ -122,13 +125,15 @@ function PersonFormContent({
     >
       <form className="td-rosterform" noValidate onSubmit={submit}>
         <div className="td-rosterform__grid">
-          <Field
-            className="td-rosterform__wide"
-            error={errors.name}
-            label="Name"
-          >
-            <Input required {...text("name")} />
-          </Field>
+          {lockName ? null : (
+            <Field
+              className="td-rosterform__wide"
+              error={errors.name}
+              label="Name"
+            >
+              <Input required {...text("name")} />
+            </Field>
+          )}
           <Field label="Role">
             <Select
               onValueChange={(role) =>

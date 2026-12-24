@@ -1,0 +1,78 @@
+/* The club's teams (CLUB-TEAMS). Tokens only, in the `hq` layer; rows and
+   sections come from Training's sheet and the shared roster family. */
+@layer hq {
+  .td {
+    .ct-form {
+      display: grid;
+      gap: var(--td-space-5);
+      margin-block-start: var(--td-space-4);
+    }
+
+    .ct-form__grid {
+      display: grid;
+      align-items: start;
+      gap: var(--td-space-4);
+
+      @media (min-width: 640px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .ct-tools {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .ct-tools__find {
+      max-width: 22rem;
+    }
+
+    .ct-onduna {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+    }
+
+    .ct-count {
+      font: var(--td-type-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ct-found {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      & button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: 48px;
+        padding: var(--td-space-2) var(--td-space-3);
+        border: 0;
+        border-radius: var(--td-radius-md);
+        background: none;
+        color: var(--td-text);
+        font: var(--td-type-label);
+        text-align: start;
+        cursor: pointer;
+
+        &:hover:not(:disabled) {
+          background: var(--td-surface-sunken);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--td-focus);
+          outline-offset: -2px;
+        }
+
+        &:disabled {
+          color: var(--td-text-3);
+          cursor: default;
+        }
+      }
+    }
+  }
+}
