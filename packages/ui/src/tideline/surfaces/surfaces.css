@@ -405,11 +405,20 @@
       &[data-pressed] {
         background: var(--td-action);
         color: var(--td-on-action);
+
+        .td-chip__count {
+          color: inherit;
+        }
       }
 
       &:active {
         scale: calc(1 - 0.02 * var(--td-motion));
       }
+    }
+
+    .td-chip__count {
+      color: var(--td-text-2);
+      font-variant-numeric: tabular-nums;
     }
 
     .td-chip--identity {

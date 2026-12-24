@@ -1,0 +1,36 @@
+/* Duna's faces, from the package. The apps load them through next/font. */
+@font-face {
+  font-family: "Geist";
+  font-weight: 400;
+  src: url("@duna/ui/assets/fonts/Geist-Regular.ttf");
+}
+
+@font-face {
+  font-family: "Geist";
+  font-weight: 500;
+  src: url("@duna/ui/assets/fonts/Geist-Medium.ttf");
+}
+
+@font-face {
+  font-family: "Geist";
+  font-weight: 600;
+  src: url("@duna/ui/assets/fonts/Geist-SemiBold.ttf");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 400;
+  src: url("@duna/ui/assets/fonts/GeistMono-Regular.ttf");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 500;
+  src: url("@duna/ui/assets/fonts/GeistMono-Medium.ttf");
+}
+
+@font-face {
+  font-family: "Jost";
+  font-weight: 500;
+  src: url("@duna/ui/assets/fonts/Jost-Medium.ttf");
+}

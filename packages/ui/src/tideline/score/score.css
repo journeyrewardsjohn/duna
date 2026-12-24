@@ -576,18 +576,6 @@
       }
     }
 
-    @keyframes td-ring-arc {
-      from {
-        stroke-dashoffset: var(--td-ring-from);
-      }
-    }
-
-    @keyframes td-ring-fade {
-      from {
-        opacity: 0;
-      }
-    }
-
     @media (prefers-reduced-motion: reduce) {
       .td-ring--animate {
         .td-ring__arc,
@@ -598,6 +586,18 @@
           animation-delay: 0ms;
         }
       }
+    }
+  }
+
+  @keyframes td-ring-arc {
+    from {
+      stroke-dashoffset: var(--td-ring-from);
+    }
+  }
+
+  @keyframes td-ring-fade {
+    from {
+      opacity: 0;
     }
   }
 }
