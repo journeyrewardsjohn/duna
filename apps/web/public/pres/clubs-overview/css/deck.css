@@ -4287,7 +4287,7 @@ body.awake #chrome,
   height: auto !important;
 }
 .tl.pay {
-  transform: translateY(-300px);
+  transform: translateY(-338px);
   transition: transform 1.4s var(--rise);
 }
 .hit.h2 {

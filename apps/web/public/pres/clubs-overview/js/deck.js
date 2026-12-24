@@ -309,7 +309,7 @@ const demos = {
       a.classList.remove("show");
       b.classList.remove("show");
       await wait(2200);
-      t.style.transform = "translateY(-300px)";
+      t.style.transform = "translateY(-338px)";
       await wait(4200);
     });
   },
