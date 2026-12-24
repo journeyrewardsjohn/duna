@@ -93,7 +93,7 @@ function iconSize(rel: string, href: string, sizes: string | undefined) {
  * Wix writes a tiny blurred stand-in into the page and swaps it by script.
  * The same address without that sizing is the picture itself.
  */
-function fullPicture(url: string): string {
+export function fullPicture(url: string): string {
   const wix =
     /^(https:\/\/static\.wixstatic\.com\/media\/[^/]+\.(png|jpe?g|webp))\/v1\//i.exec(
       url,

@@ -12,7 +12,7 @@ import { log } from "@duna/observability";
 import { withProviderCall } from "../../observability";
 import { providerStatus } from "../../provider-readiness";
 import { SetupReadError } from "./failure-reasons";
-import { readHtml, type SiteLink, type SiteMedia } from "./html";
+import { fullPicture, readHtml, type SiteLink, type SiteMedia } from "./html";
 import { setupLimits } from "./limits";
 import { createOwnSetupReader } from "./own-reader";
 
@@ -53,6 +53,25 @@ export interface SetupSiteReader {
   readRobots(origin: string): Promise<string | undefined>;
   /** Addresses the site lists in its sitemap; none when it has none. */
   readSitemap?(origin: string): Promise<readonly string[]>;
+}
+
+/** The hosted reader's look at a site, with whole pictures, not thumbnails. */
+export function hostedBranding(found: {
+  readonly logo?: string | null;
+  readonly images?: {
+    readonly logo?: string | null;
+    readonly favicon?: string | null;
+    readonly ogImage?: string | null;
+  };
+  readonly colors?: SetupReaderBranding["colors"];
+}): SetupReaderBranding {
+  const whole = (url: string | null | undefined) => url && fullPicture(url);
+  return {
+    logo: whole(found.logo ?? found.images?.logo),
+    icon: found.images?.favicon,
+    photo: whole(found.images?.ogImage),
+    colors: found.colors,
+  };
 }
 
 function readerKey(): string | undefined {
@@ -174,12 +193,7 @@ function createFirecrawlSetupReader(): Pick<SetupSiteReader, "read"> {
           links: document.links ?? [],
           ...(html ? { labelledLinks: html.links, media: html.media } : {}),
           branding: document.branding
-            ? {
-                logo: document.branding.logo ?? document.branding.images?.logo,
-                icon: document.branding.images?.favicon,
-                photo: document.branding.images?.ogImage,
-                colors: document.branding.colors,
-              }
+            ? hostedBranding(document.branding)
             : undefined,
         };
       } catch (error) {
