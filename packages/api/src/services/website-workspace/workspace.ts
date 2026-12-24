@@ -459,9 +459,11 @@ async function continueChange(
       updatedAt: new Date(),
     })
     .where(eq(websiteChangeWork.changeId, change.id));
+  // The last finished version keeps its link: it is on the screen until the
+  // next one is ready.
   await tx
     .update(websiteChanges)
-    .set({ status: "in-progress", previewUrl: null, updatedAt: new Date() })
+    .set({ status: "in-progress", updatedAt: new Date() })
     .where(eq(websiteChanges.id, change.id));
   if (input.message)
     await tx.insert(websiteChangeMessages).values({

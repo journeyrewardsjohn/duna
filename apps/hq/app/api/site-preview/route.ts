@@ -48,9 +48,11 @@ async function serve(request: Request): Promise<Response> {
           new Headers({ "content-type": "text/html; charset=utf-8" }),
           {
             path,
+            // A notice holds nothing of the club's, so without an address
+            // any site may show it; blocked, it would be a blank page.
             frames: [
               editor,
-              ...(options.address ? [`https://${options.address}`] : []),
+              options.address ? `https://${options.address}` : "https:",
             ],
           },
         ),

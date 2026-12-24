@@ -238,13 +238,17 @@ class FakeHosting implements SiteHosting {
     state: this.builds.get(id)!.state,
   });
   buildError = async () => "Type error in app/page.tsx";
-  shareLink: SiteHosting["shareLink"] = async (build) =>
-    `${build.url}/?share=1`;
-  opened: string[] = [];
-  previewCookie: SiteHosting["previewCookie"] = async (build) => {
-    this.opened.push(build.id);
-    return `seen=${build.id}`;
+  // Like the real one: a build has one link, and asking again gets nothing.
+  shared = new Set<string>();
+  shareLink: SiteHosting["shareLink"] = async (build) => {
+    if (this.shared.has(build.id)) return undefined;
+    this.shared.add(build.id);
+    return `${build.url}/?share=1`;
   };
+  previewCookie: SiteHosting["previewCookie"] = async (build) =>
+    (build.link ?? (await this.shareLink(build)))
+      ? `seen=${build.id}`
+      : undefined;
   connectDomain: SiteHosting["connectDomain"] = async (_project, domain) => ({
     domain,
     ready: true,
