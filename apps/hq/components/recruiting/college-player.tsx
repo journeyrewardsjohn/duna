@@ -33,7 +33,7 @@ import {
 import { reportFailure, unwrap } from "../people/people-result";
 import { PageSection } from "../shell/page-header";
 import { MarkMenu } from "./mark-menu";
-import { eventDay, plural, watchTone, watchWords } from "./recruiting-model";
+import { eventDay, watchTone, watchWords } from "./recruiting-model";
 
 /** One player, as a confirmed college sees them. */
 export function CollegePlayer({

@@ -105,7 +105,8 @@ function fromCatalog(id: string): CatalogCollege | undefined {
 }
 
 function plain(college: CatalogCollege): RecruitingCollege {
-  const { domains: _domains, folded: _folded, ...rest } = college;
+  const { domains, folded, ...rest } = college;
+  void [domains, folded];
   return rest;
 }
 

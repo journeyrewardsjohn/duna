@@ -94,7 +94,6 @@ export function CollegePlayers({
     if (query.trim() === (new URLSearchParams(current).get("q") ?? "")) return;
     set("q", query.trim() || null);
     // Only what is typed starts a search; the address follows it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   const program = params.get("program");

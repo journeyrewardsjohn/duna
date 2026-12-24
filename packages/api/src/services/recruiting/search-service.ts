@@ -507,7 +507,8 @@ async function contactRoute(
   if (!profile.clubOrganizationId) return undefined;
   const contact = await clubContact(profile.clubOrganizationId);
   if (!contact) return undefined;
-  const { chosen: _chosen, ...rest } = contact;
+  const { chosen, ...rest } = contact;
+  void chosen;
   return rest;
 }
 

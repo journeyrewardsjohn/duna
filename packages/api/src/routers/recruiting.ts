@@ -326,7 +326,8 @@ export const recruitingOperatorRouter = router({
     .input(recruitingSaveClubContactInputSchema)
     .output(recruitingClubBoardOutput)
     .mutation(({ input, ctx }) => {
-      const { idempotencyKey: _key, ...contact } = input;
+      const { idempotencyKey, ...contact } = input;
+      void idempotencyKey;
       return usesDemoData()
         ? { ...demo.board(ctx.now), contact }
         : once(ctx, "operator.recruiting.saveContact", input, () =>
