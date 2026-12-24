@@ -65,6 +65,7 @@ import {
   weatherForecastAvailableAt,
   weatherForecastIsAvailable,
 } from "./weather";
+import { rosterPending } from "./services/club-entries/entered-by-club";
 
 type CurrencyCode = OperatorWorkspace["organization"]["currency"];
 type SessionWeatherOperations = OperatorSessionDetail["operations"];
@@ -1148,6 +1149,9 @@ export async function loadOperatorSessionDetail(
       roster: teamEntries.roster,
       status: teamEntries.status,
       claimExpiresAt: teamEntries.claimExpiresAt,
+      enteredByClub: registrations.enteredByClub,
+      rosterPending: rosterPending(),
+      teamName: teamEntries.teamName,
       divisionName: divisions.name,
       captainName: people.displayName,
       registrationStatus: registrations.status,
@@ -1439,8 +1443,12 @@ export async function loadOperatorSessionDetail(
         orderStatus: team.orderStatus,
         registrationStatus: team.registrationStatus,
       });
-      const claimedPlayers =
-        1 + team.roster.filter((member) => member.status === "claimed").length;
+      const captains = team.rosterPending ? 0 : 1;
+      const claimedPlayers = Math.min(
+        team.expectedTeamSize,
+        captains +
+          team.roster.filter((member) => member.status === "claimed").length,
+      );
       const paidPlayers =
         team.paymentMode === "team" && captainPaid
           ? team.expectedTeamSize
@@ -1448,7 +1456,7 @@ export async function loadOperatorSessionDetail(
             team.roster.filter((member) => Boolean(member.paidAt)).length;
       const playersAdded = Math.min(
         team.expectedTeamSize,
-        1 + team.roster.length,
+        captains + team.roster.length,
       );
       const status =
         team.status === "ready" ||
@@ -1463,7 +1471,8 @@ export async function loadOperatorSessionDetail(
         divisionId: team.divisionId,
         divisionName: team.divisionName,
         teamId: operational?.teamId,
-        name: operational?.name ?? `${team.captainName}'s team`,
+        name:
+          operational?.name ?? team.teamName ?? `${team.captainName}'s team`,
         captainName: team.captainName,
         registrationStatus:
           team.registrationStatus === "pending" ||
@@ -1489,6 +1498,7 @@ export async function loadOperatorSessionDetail(
         averageRating: operational?.averageRating,
         qualificationScore: operational?.qualificationScore,
         expectedTeamSize: team.expectedTeamSize,
+        enteredByClub: team.enteredByClub,
         playersAdded,
         claimedPlayers,
         paidPlayers,
@@ -1501,11 +1511,15 @@ export async function loadOperatorSessionDetail(
             paidPlayers < team.expectedTeamSize),
         expiresAt: team.claimExpiresAt.toISOString(),
         roster: operational?.roster ?? [
-          {
-            displayName: team.captainName,
-            status: "captain" as const,
-            paid: captainPaid,
-          },
+          ...(team.rosterPending
+            ? []
+            : [
+                {
+                  displayName: team.captainName,
+                  status: "captain" as const,
+                  paid: captainPaid,
+                },
+              ]),
           ...team.roster.map((member) => ({
             displayName:
               member.displayName ?? member.inviteTarget ?? "Invite pending",

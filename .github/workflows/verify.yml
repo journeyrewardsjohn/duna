@@ -132,7 +132,8 @@ jobs:
   build-and-e2e:
     name: build-and-e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # About 11 minutes to build and 28 of browser tests, plus room for retries.
+    timeout-minutes: 60
     env:
       NEXT_PUBLIC_HQ_URL: http://127.0.0.1:3001
     steps:

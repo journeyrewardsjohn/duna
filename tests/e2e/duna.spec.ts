@@ -439,17 +439,15 @@ test("account controls, profile editing, and legal documents stay reachable", as
     page.getByRole("heading", { level: 1, name: "Duna Legal Center" }),
   ).toBeVisible();
   await expect(
-    page
-      .getByRole("main")
-      .getByRole("link", { name: "Duna HQ Organization Terms of Service" }),
+    page.getByRole("main").getByRole("link", { name: "Duna HQ Terms" }),
   ).toBeVisible();
-  await page.goto("/legal/terms");
+  await page.goto("/terms");
   await expect(
-    page.getByRole("heading", { name: "Duna Consumer Terms of Service" }),
+    page.getByRole("heading", { name: "Duna Terms of Service" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", {
-      name: "14. Suspension, termination, and account deletion",
+      name: "19. Ending your account",
     }),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);

@@ -219,9 +219,9 @@ export function Roster({
               key={item.id}
               onPressedChange={() => setFilter(item.id)}
               pressed={filter === item.id}
+              count={count(item.id)}
             >
               {item.label}
-              <span className="team-filters__count">{count(item.id)}</span>
             </FilterChip>
           ))}
         </div>

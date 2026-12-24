@@ -781,16 +781,40 @@
   }
   .td[data-zone="hq"] {
     color-scheme: light;
+    --td-surface-sunken: #f5f6f7;
+    --td-surface-subtle: #fafbfc;
+    --td-line: #e4e7ea;
+    --td-line-strong: #cdd3d8;
+    --td-text-2: #56636d;
+    --td-text-3: #5c6871;
+    --td-action-soft: #eceef0;
+    --td-action-disabled: #e6e9ec;
     --td-ground: #ffffff;
     --td-surface-warm: #ffffff;
   }
   .td[data-zone="hq"][data-theme="dark"] {
     color-scheme: dark;
+    --td-surface-sunken: #0a141a;
+    --td-surface-subtle: #132029;
+    --td-line: #2a3b46;
+    --td-line-strong: #3a4c58;
+    --td-text-2: #c9d3d8;
+    --td-text-3: #9fb0b8;
+    --td-action-soft: #1c2d38;
+    --td-action-disabled: #26353f;
     --td-ground: #0e1a22;
     --td-surface-warm: #17262f;
   }
   .td[data-zone="hq"][data-theme="live"] {
     color-scheme: dark;
+    --td-surface-sunken: #0a141a;
+    --td-surface-subtle: #132029;
+    --td-line: #2a3b46;
+    --td-line-strong: #3a4c58;
+    --td-text-2: #c9d3d8;
+    --td-text-3: #9fb0b8;
+    --td-action-soft: #1c2d38;
+    --td-action-disabled: #26353f;
     --td-ground: #0e1a22;
     --td-surface-warm: #17262f;
   }

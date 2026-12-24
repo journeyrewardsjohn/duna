@@ -65,6 +65,7 @@ import {
   normaliseSiteDomain,
   siteHostingConfigured,
 } from "./hosting";
+import { previewHost } from "./preview-address";
 import {
   assertRepositoryPlace,
   githubSiteRepository,
@@ -109,6 +110,8 @@ export const websiteWorkspaceSetup = () => ({
   hosting: siteRepositoryConfigured() && siteHostingConfigured(),
   reader: siteReaderConfigured(),
   uploads: Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim()),
+  /** Previews on their own address, for editing on the club's site. */
+  onSite: Boolean(previewHost()),
 });
 
 function clubOf(actor: ApiActor, need: "edit" | "publish"): string {
@@ -456,9 +459,11 @@ async function continueChange(
       updatedAt: new Date(),
     })
     .where(eq(websiteChangeWork.changeId, change.id));
+  // The last finished version keeps its link: it is on the screen until the
+  // next one is ready.
   await tx
     .update(websiteChanges)
-    .set({ status: "in-progress", previewUrl: null, updatedAt: new Date() })
+    .set({ status: "in-progress", updatedAt: new Date() })
     .where(eq(websiteChanges.id, change.id));
   if (input.message)
     await tx.insert(websiteChangeMessages).values({
@@ -481,6 +486,9 @@ const firstLine = (text: string) => {
   return line.length > 80 ? `${line.slice(0, 77).trimEnd()}...` : line;
 };
 
+const withContext = (request: string, context?: string) =>
+  context ? `${request}\n\n(${context})` : request;
+
 export async function createChange(
   actor: ApiActor,
   input: {
@@ -488,7 +496,11 @@ export async function createChange(
     readonly changeId: string;
     readonly requestText: string;
     readonly attachmentIds: readonly string[];
+    /** What Duna's editor should know but the person didn't type. */
+    readonly context?: string;
   },
+  /** Runs once the change is there, in the same transaction. */
+  alongside?: (tx: WebsiteTransaction) => Promise<void>,
 ) {
   const { source } = await siteFor(actor, input.siteId);
   const asked = await getDatabase().query.websiteChanges.findFirst({
@@ -500,13 +512,14 @@ export async function createChange(
   if (asked) return changeView(asked);
   await assertDunaCanEdit(actor, input.siteId);
   await assertPace(source.organizationId);
-  await transaction((tx) =>
-    startChange(tx, actor, {
+  await transaction(async (tx) => {
+    await startChange(tx, actor, {
       ...input,
       title: firstLine(input.requestText),
-      round: { request: input.requestText },
-    }),
-  );
+      round: { request: withContext(input.requestText, input.context) },
+    });
+    await alongside?.(tx);
+  });
   return getChange(actor, input.changeId);
 }
 
@@ -516,6 +529,7 @@ export async function sendMessage(
     readonly changeId: string;
     readonly body: string;
     readonly attachmentIds?: readonly string[];
+    readonly context?: string;
   },
 ) {
   const change = await changeFor(actor, input.changeId);
@@ -526,7 +540,7 @@ export async function sendMessage(
       change,
       message: input.body,
       attachmentIds: input.attachmentIds,
-      round: { request: input.body },
+      round: { request: withContext(input.body, input.context) },
     }),
   );
   return getChange(actor, change.id);
@@ -953,7 +967,12 @@ async function queuePublish(
 
 export async function publishChange(
   actor: ApiActor,
-  input: { readonly changeId: string; readonly idempotencyKey: string },
+  input: {
+    readonly changeId: string;
+    readonly idempotencyKey: string;
+    /** The version the owner is looking at; a newer one isn't published. */
+    readonly version?: string;
+  },
 ): Promise<WebsiteWorkspacePublishing> {
   const { id, siteId } = await changeFor(actor, input.changeId, "publish");
   const before = await publishedJob(siteId, input.idempotencyKey);
@@ -979,6 +998,11 @@ export async function publishChange(
       throw new WebsiteRefusal(
         "conflict",
         "This change isn't ready to publish.",
+      );
+    if (input.version && input.version !== work.headCommit)
+      throw new WebsiteRefusal(
+        "conflict",
+        "There is a newer version of this change. Look at it, then publish.",
       );
     return queuePublish(tx, actor, source, {
       kind: "publish",

@@ -16,7 +16,6 @@ import {
 } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import Link from "@/components/site/site-link";
-import { legalIndex } from "@/components/legal/legal-library";
 import { LaterFeeCalculator } from "@/components/site/deferred";
 import { LinkButton } from "@/components/site/link-button";
 import { clubSignupHref, siteLinks } from "@/components/site/links";
@@ -68,25 +67,6 @@ export const metadata: Metadata = {
     images: [ogImage],
   },
 };
-
-/** The documents whose terms the prices depend on. */
-const TERMS = ["fees-and-premium", "duna-pay", "hq-terms"] as const;
-
-/**
- * Prices are drafts until the owner approves the terms that go with them:
- * the notice shows while any of those documents is a draft (the legal
- * index's status). The fee policy has a version
- * (`ORGANIZATION_FEE_POLICY_VERSION`) but no "final" mark yet, so the legal
- * status is the switch.
- */
-function termsAreDraft(): boolean {
-  const documents = legalIndex().documents;
-  return TERMS.some(
-    (slug) =>
-      documents.find((document) => document.slug === slug)?.status !==
-      "in-effect",
-  );
-}
 
 interface Faq {
   readonly question: string;
@@ -185,12 +165,11 @@ function structuredData(list: readonly Faq[]) {
  * from the plan table (Free on First light with the one dark button); the
  * club website add-on; where every dollar of a booking goes, as the real fee
  * calculator in a white card framed in glass on Tide; then the player plans
- * and a short FAQ with only true answers. A notice says the terms are drafts
- * until they are in effect.
+ * and a short FAQ with only true answers. The terms behind the prices are
+ * linked under the plans.
  */
 export default function PricingPage() {
   const list = faqs();
-  const draft = termsAreDraft();
   const startFree = clubSignupHref("coach", "month", "pricing");
   return (
     <main className="site-page-main" id="main" tabIndex={-1}>
@@ -235,19 +214,21 @@ export default function PricingPage() {
                 <small>a month</small>
               </span>
             </p>
-            {draft ? (
-              <div className="site-notice" role="note">
-                <Icon name="info" size="control" />
-                <p>
-                  These are Duna’s prices today. Our updated fee terms are still
-                  in draft.{" "}
-                  <Link href="/legal/fees-and-premium">
-                    Read the draft fee terms
-                  </Link>
-                  .
-                </p>
-              </div>
-            ) : null}
+            <p className="site-meta">
+              The terms that go with these prices:{" "}
+              <Link className="site-lnk" href="/fees-and-premium">
+                Player Fees and Duna Premium
+              </Link>
+              ,{" "}
+              <Link className="site-lnk" href="/duna-pay">
+                Duna Pay Terms
+              </Link>{" "}
+              and{" "}
+              <Link className="site-lnk" href="/hq-terms">
+                Duna HQ Terms
+              </Link>
+              .
+            </p>
           </div>
         </section>
 

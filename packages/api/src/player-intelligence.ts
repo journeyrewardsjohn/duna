@@ -36,6 +36,7 @@ import type { ApiActor } from "./context";
 import {
   createHiggsfieldImage,
   getHiggsfieldJob,
+  HIGGSFIELD_IMAGE_MODEL,
   isHiggsfieldConfigured,
   isHiggsfieldTerminal,
   uploadHiggsfieldReference,
@@ -749,7 +750,10 @@ export async function createPlayerMediaWorkflow(input: {
       })),
       brief: input.brief,
       generationPrompt: JSON.stringify(prompts),
-      models: { cutout: "nano_banana_pro", poster: "gpt_image_2" },
+      models: {
+        cutout: HIGGSFIELD_IMAGE_MODEL,
+        poster: HIGGSFIELD_IMAGE_MODEL,
+      },
       rightsConfirmedAt: input.now,
       createdAt: input.now,
       updatedAt: input.now,
@@ -813,8 +817,8 @@ async function startPlayerMediaWorkflow(input: {
     .set({
       status: "generating",
       models: {
-        cutout: "nano_banana_pro",
-        poster: "gpt_image_2",
+        cutout: HIGGSFIELD_IMAGE_MODEL,
+        poster: HIGGSFIELD_IMAGE_MODEL,
         provider: "higgsfield",
       },
       failureReason: null,
@@ -837,16 +841,14 @@ async function startPlayerMediaWorkflow(input: {
   );
   const [cutout, poster] = await Promise.all([
     createHiggsfieldImage({
-      jobType: "nano_banana_pro",
       prompt: prompts.cutout,
-      imageReferenceIds: referenceMediaIds,
+      referenceUrls: referenceMediaIds,
       aspectRatio: "4:3",
       resolution: "2k",
     }),
     createHiggsfieldImage({
-      jobType: "gpt_image_2",
       prompt: prompts.poster,
-      imageReferenceIds: referenceMediaIds,
+      referenceUrls: referenceMediaIds,
       aspectRatio: "16:9",
       resolution: "2k",
       quality: "high",
@@ -857,8 +859,8 @@ async function startPlayerMediaWorkflow(input: {
     .set({
       status: "generating",
       models: {
-        cutout: "nano_banana_pro",
-        poster: "gpt_image_2",
+        cutout: HIGGSFIELD_IMAGE_MODEL,
+        poster: HIGGSFIELD_IMAGE_MODEL,
         provider: "higgsfield",
         cutoutJobId: cutout.id,
         posterJobId: poster.id,

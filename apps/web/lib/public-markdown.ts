@@ -67,7 +67,7 @@ function pricingSections(): string[] {
     `For players: ${PLAYER_FEE_NOTE}`,
     `The processing fee is an estimate the club bears out of the booking price: card ${processing.card}; bank ${processing.bank}.`,
     "Clubs are paid within 3 business days once a payment has settled and the session has taken place (daily payout schedule).",
-    "The terms that go with these prices are still in draft.",
+    "The terms that go with these prices: /fees-and-premium, /duna-pay and /hq-terms.",
   ];
 }
 
@@ -317,7 +317,7 @@ function money(amountMinor: number, currency: string): string {
   }).format(amountMinor / 100);
 }
 
-function documentHeader(input: {
+export function documentHeader(input: {
   readonly title: string;
   readonly description?: string;
   readonly canonicalPath: string;
@@ -1472,6 +1472,7 @@ export function renderAgentsGuide(): string {
 - Player and Duna Rating rankings: ${internal("/rankings")}
 - How the Duna Rating works, and its method: ${internal("/duna-rating")}
 - For clubs: ${internal("/run-your-club")}; for coaches: ${internal("/coaches")}; pricing: ${internal("/pricing")}; the apps: ${internal("/apps")}
+- Terms, privacy and every other policy: ${internal("/legal")} (each document has its own address, such as ${internal("/terms")} and ${internal("/privacy")})
 
 ## Markdown page convention
 

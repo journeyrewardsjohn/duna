@@ -1,6 +1,6 @@
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
-import { AuthKitProvider } from "@workos-inc/authkit-nextjs/components";
 import type { ReactNode } from "react";
+import { AuthSession } from "./auth-session";
 
 export function DunaAuthProvider({
   children,
@@ -8,7 +8,7 @@ export function DunaAuthProvider({
   readonly children: ReactNode;
 }) {
   return isWorkOSAuthKitConfigured() ? (
-    <AuthKitProvider>{children}</AuthKitProvider>
+    <AuthSession>{children}</AuthSession>
   ) : (
     children
   );

@@ -34,6 +34,10 @@ import {
 } from "./move";
 import { rosterLimit } from "./plan";
 import { TeamBoardError, type TeamBoardContext } from "./shared";
+import {
+  ownRegistration,
+  rosterPending,
+} from "../club-entries/entered-by-club";
 
 const ACTIVE = ["pending", "confirmed", "waitlisted", "checked-in"] as const;
 
@@ -46,7 +50,11 @@ async function enteredPeople(
 ): Promise<ReadonlySet<string>> {
   const rows = await database
     .select({
-      personId: registrations.personId,
+      // Who plays, not who paid: a club's director holds no place.
+      personId: sql<string | null>`case
+        when ${rosterPending()} then null
+        when ${registrations.enteredByClub} then ${teamEntries.payingPersonId}
+        else ${registrations.personId} end`,
       roster: teamEntries.roster,
     })
     .from(registrations)
@@ -59,7 +67,7 @@ async function enteredPeople(
     );
   return new Set(
     rows.flatMap((row) => [
-      row.personId,
+      ...(row.personId ? [row.personId] : []),
       ...(row.roster ?? []).flatMap((slot) =>
         slot.personId ? [slot.personId] : [],
       ),
@@ -291,6 +299,7 @@ export async function importTeamList(
               .where(
                 and(
                   eq(registrations.sessionId, session.id),
+                  ownRegistration(),
                   inArray(registrations.personId, chosen),
                 ),
               )

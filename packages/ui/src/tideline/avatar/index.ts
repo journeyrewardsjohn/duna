@@ -3,6 +3,7 @@ export {
   Avatar,
   AvatarLevel,
   AvatarStack,
+  avatarToneOf,
   initialsOf,
   PlayerSlot,
   type AvatarLevelProps,

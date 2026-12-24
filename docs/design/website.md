@@ -83,7 +83,7 @@ method page, the Pro Tour pages and team pages, JSON-LD on public templates, Mar
 `/events/[slug]`, `/events/[slug]/match/[matchSlug]/[matchId]`, `/matches/[matchId]`, `/live/[matchId]`,
 `/venues/[venueId]`, `/watch/[videoId]`, `/vision/remote/[token]`, `/waivers/complete`,
 `/join/{guardian,match,organization,team}/[token]`, `/sign-in`, `/sign-up` (and `/start`),
-`/auth/callback`, `/legal`, `/legal/[document]`, `/agents`, `/llms.txt`, `sitemap.ts`, `robots.ts`,
+`/auth/callback`, `/legal`, `/terms` and each other legal document at its own address, `/agents`, `/llms.txt`, `sitemap.ts`, `robots.ts`,
 `manifest.ts`, `opengraph-image.png`, `/api/og/pro`, `/api/mcp`. Redirects live in `apps/web/proxy.ts`
 (`/app/discover*` to `/discover*`; `*.md` rewritten to `/api/public-markdown`).
 

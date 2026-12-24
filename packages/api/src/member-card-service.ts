@@ -13,6 +13,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { and, asc, eq, gte, inArray } from "drizzle-orm";
 import type { ApiActor } from "./context";
 import { issuePassCode } from "./services/check-in/pass";
+import { ownRegistration } from "./services/club-entries/entered-by-club";
 
 export type PlayerMemberCard = {
   readonly memberId: string;
@@ -113,6 +114,7 @@ async function upcomingActivities(personId: string, now: Date) {
       .where(
         and(
           eq(registrations.personId, personId),
+          ownRegistration(),
           inArray(registrations.status, ["confirmed", "checked-in"]),
           gte(sessions.endsAt, now),
         ),

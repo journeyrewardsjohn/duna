@@ -1,6 +1,7 @@
 import {
   attachmentFolder,
   attachmentRules,
+  editingActor,
   siteFor,
 } from "@duna/api/website-workspace";
 import { report } from "@duna/observability";
@@ -9,11 +10,20 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getServerContext } from "@/lib/api";
+import { bearer } from "@/lib/site-preview";
 
 const detailsSchema = z.object({
   siteId: z.uuid(),
   contentType: z.string().max(100),
 });
+
+/** Someone signed in to HQ, or editing on the club's own site. */
+async function uploader(request: Request) {
+  const code = request.headers.get("x-duna-preview");
+  if (!code) return (await getServerContext()).actor;
+  const token = bearer(request);
+  return (await editingActor(code, token)).actor;
+}
 
 /**
  * Lets one file into the site's own folder in Duna's storage, for someone
@@ -26,7 +36,7 @@ export async function POST(request: Request) {
       body: (await request.json()) as HandleUploadBody,
       request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
-        const { actor } = await getServerContext();
+        const actor = await uploader(request);
         if (!actor?.organizationId)
           throw new TRPCError({
             code: "UNAUTHORIZED",

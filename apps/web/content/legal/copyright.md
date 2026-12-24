@@ -3,14 +3,12 @@ title: "Copyright and Takedown Policy"
 slug: "copyright"
 audience: "Rights holders and anyone who posts content on Duna"
 summary: "How to send a copyright notice or counter-notice to Duna's designated agent, and Duna's repeat-infringer policy."
-version: "1.0-draft"
-effectiveDate: "[to be set when approved]"
-lastUpdated: "2026-11-27"
+version: "2027-01-01"
+effectiveDate: "2027-01-01"
+lastUpdated: "2026-12-24"
 ---
 
 # Copyright and Takedown Policy
-
-> **Draft for attorney review. Not in effect.**
 
 > **The short version** (this summary does not replace the policy below)
 >
@@ -24,13 +22,13 @@ This policy applies to content on duna.coach, the Duna apps, Duna HQ and club we
 
 ## 2. Designated agent
 
-[DMCA agent name]
-Beach Elite LLC, doing business as Duna [confirm legal entity]
-[Duna mailing address]
-[Agent phone number]
-[copyright notice email, proposed copyright@duna.coach]
+Send copyright notices to Duna's designated agent, by email if you can, because it is the fastest way to reach us:
 
-Our agent is registered with the US Copyright Office's DMCA Designated Agent Directory. [Owner: register and renew every 3 years.]
+- Copyright Agent, Duna, LLC
+- 9830 Windygap Rd, Charlotte, NC 28278
+- legal@duna.coach
+
+The US Copyright Office keeps a public directory of designated agents at <https://www.copyright.gov/dmca-directory/>.
 
 ## 3. Sending a notice
 
