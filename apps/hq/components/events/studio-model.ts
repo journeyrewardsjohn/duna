@@ -155,6 +155,8 @@ export interface StudioDivision {
   readonly priceBasis: "per-person" | "per-team";
   /** Minor units; null until the director sets it (0 is free). */
   readonly feeMinor: number | null;
+  /** No fee because the club gives entry: shown as complimentary, not free. */
+  readonly complimentary: boolean;
   readonly rating: {
     readonly enabled: boolean;
     readonly minimum: number | null;
@@ -447,6 +449,7 @@ export function newDivision(name = "Open"): StudioDivision {
     seeding: "duna-rating-best-8",
     priceBasis: "per-team",
     feeMinor: null,
+    complimentary: false,
     rating: { enabled: false, minimum: null, maximum: null },
     age: { enabled: false, minimum: null, maximum: null },
     entered: 0,
@@ -647,6 +650,7 @@ export interface DraftEditorLike {
     readonly gender: Gender;
     readonly priceBasis: "per-person" | "per-team";
     readonly priceMinor: number;
+    readonly complimentaryEntry?: boolean;
     readonly ratingEnabled: boolean;
     readonly ratingMinimum?: number;
     readonly ratingMaximum?: number;
@@ -756,6 +760,7 @@ export function draftFromEditor(editor: DraftEditorLike): StudioDraft {
       seeding: division.seeding,
       priceBasis: division.priceBasis,
       feeMinor: division.priceMinor,
+      complimentary: division.complimentaryEntry === true,
       rating: {
         enabled: division.ratingEnabled,
         minimum: division.ratingMinimum ?? null,
@@ -1113,6 +1118,8 @@ export function toPayload(
       gender: division.gender,
       priceBasis: division.priceBasis,
       priceMinor: division.feeMinor ?? 0,
+      complimentaryEntry:
+        division.complimentary && (division.feeMinor ?? 0) === 0,
       ratingEnabled: division.rating.enabled,
       ...(division.rating.enabled && division.rating.minimum !== null
         ? { ratingMinimum: division.rating.minimum }
@@ -1231,6 +1238,8 @@ export function entryWord(division: Pick<StudioDivision, "teamFormat">) {
 }
 
 export function feeWords(division: StudioDivision, currency: string): string {
+  if (division.complimentary && (division.feeMinor ?? 0) === 0)
+    return "Complimentary";
   const fee = moneyWords(division.feeMinor, currency);
   if (division.feeMinor === null || division.feeMinor === 0) return fee;
   return `${fee} ${division.priceBasis === "per-person" ? "a player" : "a team"}`;

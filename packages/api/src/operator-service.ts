@@ -145,6 +145,8 @@ export interface EventDraftDivisionInput {
     | "double-elimination-true"
     | "double-elimination-crossover";
   readonly kobConfig?: KobCompetitionConfig;
+  /** Entry given free by the club. Only kept while the fee is 0; left out: unchanged. */
+  readonly complimentaryEntry?: boolean;
   readonly poolPlay: {
     readonly enabled: boolean;
     readonly teamsPerPool: number;
@@ -424,6 +426,12 @@ function eventDivisionSettings(
       division.tournamentFormat === "kob-qob" ? division.kobConfig : undefined,
     poolPlay: division.poolPlay,
     seeding: division.seeding,
+    // Complimentary entry only means something while nobody is charged.
+    complimentaryEntry:
+      division.priceMinor === 0 &&
+      (division.complimentaryEntry ?? current.complimentaryEntry === true)
+        ? true
+        : undefined,
   };
 }
 
@@ -2912,6 +2920,9 @@ export async function loadEventDraft(
           ] as const,
           "duna-rating-best-8",
         ),
+        ...(division.entryFeeMinor === 0 && settings.complimentaryEntry === true
+          ? { complimentaryEntry: true }
+          : {}),
         activeRegistrationCount:
           activeRegistrationsByDivision.get(division.id) ?? 0,
         paidRegistrationCount:

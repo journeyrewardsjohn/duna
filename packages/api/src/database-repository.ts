@@ -953,6 +953,7 @@ interface ScopedEvent {
 }
 
 interface StoredDivisionSettings {
+  readonly complimentaryEntry?: boolean;
   readonly teamFormat?: EventTeamFormat;
   readonly surface?: EventSurface;
   readonly gender?: EventGender;
@@ -1433,6 +1434,10 @@ async function loadEvents(input?: {
             amountMinor: playerEntryFeeMinor,
             currency: currency(division.currency),
           },
+          ...(division.entryFeeMinor === 0 &&
+          settings.complimentaryEntry === true
+            ? { complimentaryEntry: true }
+            : {}),
           spotsRemaining: Math.max(
             0,
             division.capacity -

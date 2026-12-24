@@ -1135,6 +1135,8 @@ const eventDraftDivisionSchema = z
       "double-elimination-crossover",
     ]),
     kobConfig: kobCompetitionConfigSchema.optional(),
+    /** Entry given free by the club (fee 0). Left out: unchanged. */
+    complimentaryEntry: z.boolean().optional(),
     poolPlay: z.object({
       enabled: z.boolean(),
       teamsPerPool: z.number().int().min(2).max(64),
