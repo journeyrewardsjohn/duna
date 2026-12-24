@@ -217,6 +217,145 @@ const demos = {
       for (let i = 0; i < 12 && live(sec); i++) await wait(500);
     });
   },
+  publish(sec) {
+    if (still || phone.matches) return;
+    const r = $("evr"),
+      P = [...r.querySelectorAll("path")],
+      I = (n) => r.querySelector(".e" + n),
+      all = [...P, ...r.querySelectorAll(".evi")];
+    loop(sec, async () => {
+      r.classList.add("play");
+      all.forEach((e) => e.classList.remove("in"));
+      await wait(1100);
+      for (const [p, n] of [
+        [1, 2],
+        [0, 1],
+        [2, 3],
+        [4, 4],
+        [3, 5],
+      ]) {
+        if (!live(sec)) break;
+        P[p].classList.add("in");
+        await wait(420);
+        I(n).classList.add("in");
+        await wait(520);
+      }
+      I(6).classList.add("in");
+      for (let i = 0; i < 24 && live(sec); i++) await wait(500);
+    });
+  },
+  assistants(sec) {
+    if (still) return;
+    const w = $("asst"),
+      q = $("aq"),
+      st = $("as"),
+      a = $("aa"),
+      text = q.textContent;
+    loop(sec, async () => {
+      w.classList.add("play");
+      st.classList.remove("in");
+      a.classList.remove("in");
+      q.textContent = "";
+      await wait(900);
+      await type(q, text, sec);
+      await wait(400);
+      st.classList.add("in", "busy");
+      await wait(1900);
+      st.classList.remove("busy");
+      a.classList.add("in");
+      for (let i = 0; i < 18 && live(sec); i++) await wait(500);
+    });
+  },
+  payments(sec) {
+    if (still) return;
+    const c = $("coin2"),
+      pay = sec.querySelector(".tl"),
+      row = sec.querySelector(".hqv .ck"),
+      hit = sec.querySelector(".hit"),
+      half = sec.querySelector(".mid2");
+    loop(sec, async () => {
+      row.classList.add("wait");
+      hit.style.opacity = 0;
+      c.style.left = "0px";
+      pay.style.transform = "translateY(-150px)";
+      await wait(1700);
+      pay.style.transform = "";
+      await wait(2000);
+      c.style.left = half.offsetLeft + "px";
+      await wait(1100);
+      row.classList.remove("wait");
+      await wait(2400);
+      c.style.left = "100%";
+      if (c.parentElement)
+        c.style.left =
+          sec.querySelector(".pf").lastElementChild.offsetLeft + "px";
+      await wait(1100);
+      hit.style.opacity = 1;
+      for (let i = 0; i < 9 && live(sec); i++) await wait(500);
+    });
+  },
+  family(sec) {
+    if (still) return;
+    const t = $("co"),
+      [a, b] = t.querySelectorAll(".ck");
+    loop(sec, async () => {
+      t.style.transform = "";
+      a.classList.add("show");
+      await wait(500);
+      b.classList.remove("show");
+      await wait(1900);
+      b.classList.add("show");
+      await wait(1100);
+      a.classList.remove("show");
+      b.classList.remove("show");
+      await wait(2200);
+      t.style.transform = "translateY(-300px)";
+      await wait(4200);
+    });
+  },
+  film(sec) {
+    if (still) return;
+    const m = $("shot"),
+      D = [...m.querySelectorAll(".d")],
+      F = [...m.querySelectorAll(".sf2 span")],
+      T = [...m.querySelectorAll(".pc text")];
+    const kind = (d) => d.classList[1].slice(1),
+      out = (d) => d.classList.contains("o");
+    const show = (keep, on) => {
+      const I = D.filter((d) => {
+          d.classList.toggle("off", !keep(d));
+          return keep(d) && !out(d);
+        }),
+        n = I.length;
+      F.forEach((f) => f.classList.toggle("no", !on.includes(f.dataset.k)));
+      const p = (t) => (n ? Math.round((100 * I.filter(t).length) / n) : 0);
+      const l = p((d) => d.dataset.x < 8 / 3),
+        c = p((d) => d.dataset.x >= 8 / 3 && d.dataset.x < 16 / 3),
+        deep = p((d) => d.dataset.y < 4);
+      [l, c, n ? 100 - l - c : 0, deep, n ? 100 - deep : 0].forEach((v, i) => {
+        T[i].textContent = v + "%";
+      });
+    };
+    const every = ["a", "s", "t", "b", "in", "out"];
+    loop(sec, async () => {
+      m.classList.add("play");
+      show(() => false, every);
+      await wait(900);
+      for (let i = 1; i <= D.length && live(sec); i++) {
+        show((d) => D.indexOf(d) < i, every);
+        await wait(38);
+      }
+      await wait(3600);
+      show((d) => kind(d) === "a", ["a", "in", "out"]);
+      await wait(3200);
+      show((d) => kind(d) === "s", ["s", "in", "out"]);
+      await wait(3000);
+      show(out, ["a", "s", "t", "b", "out"]);
+      await wait(2800);
+      show(() => true, every);
+      await wait(5200);
+    });
+  },
   vision(sec) {
     if (still) return;
     const v = $("vis"),
