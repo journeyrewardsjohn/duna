@@ -51,3 +51,4 @@ export * from "./volleyball/competition-levels";
 export * from "./volleyball/duna-rating";
 export * from "./session-answers";
 export * from "./club-profiles";
+export * from "./recruiting";

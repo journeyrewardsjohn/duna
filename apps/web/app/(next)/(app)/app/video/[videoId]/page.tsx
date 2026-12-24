@@ -14,6 +14,7 @@ import {
   OfflineNotice,
   ReadFailed,
 } from "@/components/player/states";
+import { loadRecruitingVideos } from "@/components/player/recruiting/recruiting-data";
 import { VideoReport } from "@/components/player/video/report";
 import { LibraryUnavailable } from "@/components/player/video/video-client";
 import { WatchPlayer } from "@/components/public/watch-player";
@@ -42,7 +43,7 @@ export default async function VideoDetailPage({
   const { videoId } = await params;
   const loaded = await settleServerRead(async () => {
     const caller = await getServerCaller();
-    const [report, playback] = await Promise.all([
+    const [report, playback, forRecruiting] = await Promise.all([
       caller.player.videoAnalysisReport({ videoId }).catch((error: unknown) => {
         const code = codeOf(error);
         if (code === "NOT_FOUND" || code === "BAD_REQUEST") {
@@ -64,8 +65,14 @@ export default async function VideoDetailPage({
           });
           return undefined;
         }),
+      // Only film of the player themselves can go on their recruiting page.
+      loadRecruitingVideos(),
     ]);
-    return { report, playback };
+    return {
+      report,
+      playback,
+      canRecruit: Boolean(forRecruiting?.some((item) => item.id === videoId)),
+    };
   }, "web.video.report.failed");
 
   const back = (
@@ -89,7 +96,7 @@ export default async function VideoDetailPage({
       </div>
     );
   }
-  const { report, playback } = loaded.value;
+  const { report, playback, canRecruit } = loaded.value;
   if (report === "missing") notFound();
   if (report === "refused") {
     return (
@@ -132,6 +139,15 @@ export default async function VideoDetailPage({
             Source-linked playback for this private Duna Vision report.
           </p>
         </div>
+        {video?.status === "ready" && canRecruit ? (
+          <Button
+            href={`/app/recruiting?film=${video.id}#film`}
+            variant="secondary"
+          >
+            <Icon name="plus" size="inline" />
+            Add to recruiting page
+          </Button>
+        ) : null}
       </header>
       <OfflineNotice />
 

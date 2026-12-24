@@ -44,22 +44,36 @@ async function settle<T>(
 export const DEMO_CLUB_COOKIE = "duna-demo-club";
 
 /**
- * True only for the persona test servers: no sign-in, demo mode, the persona
- * switch on, never a production deployment (the same guard as
- * packages/api/src/demo-persona.ts). It shows a club with nothing in it yet.
+ * Which sample club to show instead of the usual one, on the persona test
+ * servers only: no sign-in, demo mode, the persona switch on, never a
+ * production deployment (the same guard as packages/api/src/demo-persona.ts).
  */
-export async function demoFirstDayRequested(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): Promise<boolean> {
+async function demoClubRequested(
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<string | undefined> {
   if (
     isWorkOSAuthKitConfigured(env) ||
     env.DUNA_DEMO_PERSONAS !== "enabled" ||
     env.NEXT_PUBLIC_DEMO_MODE === "false" ||
     env.VERCEL_ENV === "production"
   ) {
-    return false;
+    return undefined;
   }
-  return (await cookies()).get(DEMO_CLUB_COOKIE)?.value === "first-day";
+  return (await cookies()).get(DEMO_CLUB_COOKIE)?.value;
+}
+
+/** A club with nothing in it yet. */
+export async function demoFirstDayRequested(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<boolean> {
+  return (await demoClubRequested(env)) === "first-day";
+}
+
+/** A college's account, for the recruiting screens. */
+export async function demoCollegeRequested(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<boolean> {
+  return (await demoClubRequested(env)) === "college";
 }
 
 /** A club on its first day: the same organisation with nothing added yet. */

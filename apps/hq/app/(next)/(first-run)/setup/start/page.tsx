@@ -1,6 +1,7 @@
 import { HQ_PLAN_OPTIONS, HQ_TERMS_VERSION, type HqPlan } from "@duna/api";
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { formatMoney, ORGANIZATION_PLANS } from "@duna/core";
+import { hqHref } from "@duna/core/hq-routes";
 import {
   Button,
   NotConfigured,
@@ -138,6 +139,12 @@ async function CreateClub({
             : "Name your club. If it has a website, Duna reads it next and proposes the rest."}
         </p>
       </header>
+      <p className="setup-quiet">
+        Recruiting for a college or university?{" "}
+        <a className="setup-link" href={hqHref("setupStartCollege")}>
+          Set up a college account
+        </a>
+      </p>
       <CreateClubForm
         action={createClubAction}
         error={query.error ? errors[query.error] : undefined}

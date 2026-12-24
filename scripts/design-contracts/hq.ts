@@ -34,6 +34,9 @@ export const hq: SurfaceContract = {
     "apps/hq/components/club-teams/",
     "apps/hq/app/(next)/(hq)/events/",
     "apps/hq/components/events/",
+    // Recruiting for clubs and colleges (docs/product/recruiting.md).
+    "apps/hq/app/(next)/(hq)/recruiting/",
+    "apps/hq/components/recruiting/",
     // League seasons (docs/product/leagues.md), under Events.
     "apps/hq/components/leagues/",
     "apps/hq/app/(next)/(hq)/inbox/",

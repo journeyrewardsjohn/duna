@@ -64,7 +64,7 @@ test("the shell renders with its landmarks at desktop and phone width", async ({
   await expect(page.getByRole("main")).toHaveCount(1);
   const sidebar = page.getByRole("navigation", { name: "Duna HQ" });
   await expect(sidebar).toBeVisible();
-  await expect(sidebar.locator("a[data-nav-id]")).toHaveCount(13);
+  await expect(sidebar.locator("a[data-nav-id]")).toHaveCount(14);
   await expect(
     sidebar.getByRole("link", { name: "Today", exact: true }),
   ).toHaveAttribute("aria-current", "page");

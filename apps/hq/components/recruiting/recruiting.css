@@ -1,0 +1,730 @@
+/*
+ * Recruiting on the Duna Design System. Imported by the recruiting layout
+ * and the college set-up page. Tokens only, in the `hq` layer (after the
+ * library), container queries on the shell's `hqs-main`.
+ */
+@layer hq {
+  .td {
+    .recruit,
+    .recruit-find {
+      display: grid;
+      gap: var(--td-space-5);
+      grid-template-columns: minmax(0, 1fr);
+      min-width: 0;
+    }
+
+    .recruit-find {
+      gap: var(--td-space-3);
+    }
+
+    .recruit > .hqs-page-head {
+      margin-block-end: 0;
+    }
+
+    /* ---------- Words ---------- */
+
+    .recruit-soft {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .recruit-body {
+      max-width: 68ch;
+      margin: 0 0 var(--td-space-3);
+      color: var(--td-text);
+      font: var(--td-type-body);
+    }
+
+    .recruit-fine {
+      max-width: 72ch;
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .recruit-pad {
+      padding-block: var(--td-space-3);
+    }
+
+    .recruit-link {
+      color: var(--td-text);
+      font: var(--td-type-meta);
+      text-decoration: underline;
+      text-decoration-color: var(--td-line-strong);
+      text-underline-offset: 3px;
+    }
+
+    /* ---------- Numbers ---------- */
+
+    .recruit-stats {
+      display: grid;
+      gap: var(--td-space-3);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    }
+
+    @container hqs-main (max-width: 520px) {
+      .recruit-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* ---------- Cards ---------- */
+
+    .recruit-card {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+    }
+
+    .recruit-card h2 {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-18);
+    }
+
+    .recruit-card__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+      justify-content: space-between;
+    }
+
+    .recruit-contact {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      padding: var(--td-space-3) var(--td-space-4);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+    }
+
+    .recruit-contact__text {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .recruit-contact__name {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .recruit-form {
+      display: grid;
+      gap: var(--td-space-4);
+    }
+
+    .recruit-form > .td-btn {
+      justify-self: start;
+    }
+
+    .recruit-checks {
+      display: grid;
+    }
+
+    /* ---------- Search and filters ---------- */
+
+    .recruit-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3);
+    }
+
+    .recruit-filters > * {
+      flex: 0 1 200px;
+    }
+
+    .recruit-filters > .td-seg {
+      flex: none;
+    }
+
+    .recruit-results {
+      transition: opacity var(--td-duration-hover) var(--td-ease-ui);
+    }
+
+    .recruit-results[data-pending] {
+      opacity: 0.55;
+    }
+
+    /* ---------- The players' table ---------- */
+
+    .recruit-who {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .recruit-who__text {
+      display: grid;
+      justify-items: start;
+      min-width: 0;
+    }
+
+    /* Long lines wrap, but a name never ends up a word wide. */
+    .recruit-table .recruit-who__text {
+      min-width: 148px;
+    }
+
+    .recruit-who__name {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      text-decoration: none;
+    }
+
+    .recruit-who__name:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .recruit-who__name:focus-visible,
+    .recruit-link:focus-visible,
+    .recruit-trip__others:focus-visible,
+    .recruit-films :is(a, button):focus-visible,
+    .recruit-trip__more > summary:focus-visible {
+      border-radius: var(--td-radius-xs);
+      box-shadow: var(--td-focus-ring);
+      outline: none;
+    }
+
+    .recruit-who__chips,
+    .recruit-interest {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-1) var(--td-space-2);
+    }
+
+    .recruit-who__chips {
+      margin-top: var(--td-space-1);
+    }
+
+    .recruit-who__phone {
+      display: none;
+    }
+
+    .recruit-stack {
+      display: grid;
+      justify-items: start;
+      gap: var(--td-space-1);
+    }
+
+    .recruit-figure {
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .recruit-ahead {
+      display: grid;
+      white-space: nowrap;
+    }
+
+    .recruit-ahead__film {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+    }
+
+    .recruit-table td {
+      padding-block: var(--td-space-3);
+    }
+
+    .recruit-schools,
+    .recruit-family {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      font: var(--td-type-meta);
+      list-style: none;
+    }
+
+    .recruit-schools li {
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      color: var(--td-text);
+    }
+
+    .recruit-family li {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-text);
+      white-space: nowrap;
+    }
+
+    .recruit-family a {
+      padding-inline: var(--td-space-2);
+    }
+
+    .recruit-family__name {
+      display: grid;
+      margin-inline-end: var(--td-space-1);
+    }
+
+    @media (max-width: 760px) {
+      .recruit-who__wide {
+        display: none;
+      }
+
+      .recruit-who__phone {
+        display: block;
+      }
+
+      /* In a phone's table the button is its icon; the name stays spoken. */
+      .recruit-table .recruit-mark {
+        width: 48px;
+        padding: 0;
+      }
+
+      .recruit-table .recruit-mark__label {
+        display: none;
+      }
+
+      .recruit-table td {
+        padding-inline: var(--td-space-3);
+      }
+    }
+
+    .recruit-pages {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      justify-content: center;
+    }
+
+    .recruit-mark__tick {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      width: 20px;
+    }
+
+    /* ---------- One player ---------- */
+
+    .recruit-player {
+      display: grid;
+      align-items: start;
+      gap: var(--td-space-5);
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+    }
+
+    .recruit-player__main,
+    .recruit-player__side {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    @container hqs-main (max-width: 900px) {
+      .recruit-player {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* A dark ground for the one thing a page is about, figures on glass. */
+    .recruit-hero {
+      display: grid;
+      gap: var(--td-space-5);
+      min-width: 0;
+      padding: var(--td-space-6);
+    }
+
+    .recruit-hero > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .recruit-hero .recruit-soft {
+      color: var(--td-ink-2);
+    }
+
+    .recruit-hero__head,
+    .recruit-school {
+      display: grid;
+      align-items: center;
+      gap: var(--td-space-4);
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .recruit-hero__head--plain {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .recruit-hero__text {
+      display: grid;
+      gap: var(--td-space-1);
+      min-width: 0;
+    }
+
+    .recruit-hero__line {
+      margin: 0;
+      font: var(--td-type-heading-20);
+      overflow-wrap: anywhere;
+    }
+
+    .recruit-eyebrow {
+      margin: 0;
+      color: var(--td-ink-2);
+      font: var(--td-type-meta);
+    }
+
+    .recruit-hero__chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin-top: var(--td-space-2);
+    }
+
+    .recruit-facts {
+      display: grid;
+      gap: var(--td-space-3);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+      margin: 0;
+    }
+
+    .recruit-facts dt {
+      color: var(--td-ink-2);
+      font: var(--td-type-meta);
+    }
+
+    .recruit-facts dd {
+      margin: 2px 0 0;
+      font: var(--td-type-heading-20);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @container hqs-main (max-width: 520px) {
+      .recruit-hero {
+        padding: var(--td-space-5);
+      }
+
+      .recruit-facts {
+        gap: var(--td-space-2);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .recruit-films {
+      display: grid;
+      gap: var(--td-space-3);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .recruit-films :is(a, button) {
+      display: block;
+      width: 100%;
+      margin: 0;
+      padding: var(--td-space-2);
+      border: 0;
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface-subtle);
+      color: var(--td-text);
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color var(--td-duration-quick) var(--td-ease-ui);
+    }
+
+    .recruit-films :is(a, button):hover {
+      background: var(--td-surface-sunken);
+    }
+
+    .recruit-player-film {
+      width: min(100%, 880px);
+      max-width: none;
+    }
+
+    .recruit-stage {
+      display: grid;
+      overflow: hidden;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface-sunken);
+    }
+
+    .recruit-stage > :is(iframe, video) {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: var(--td-brand-night-court);
+    }
+
+    .recruit-stage > .td-empty {
+      place-self: center;
+    }
+
+    .recruit-lines {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .recruit-lines > li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-2) var(--td-space-4);
+      padding-block: var(--td-space-3);
+      border-top: 1px solid var(--td-line);
+    }
+
+    .recruit-lines__day {
+      flex: 0 0 104px;
+      color: var(--td-text);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .recruit-lines__text {
+      display: grid;
+      flex: 1 1 180px;
+      min-width: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .recruit-ask {
+      display: grid;
+      flex-basis: 100%;
+      gap: var(--td-space-3);
+    }
+
+    .recruit-lines__acts,
+    .recruit-reach__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .recruit-reach {
+      display: grid;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .recruit-reach > li {
+      display: grid;
+      align-items: center;
+      gap: var(--td-space-2) var(--td-space-3);
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .recruit-reach__text {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .recruit-reach__actions {
+      grid-column: 1 / -1;
+    }
+
+    .recruit-reach__actions > a {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    .recruit-player__side .td-contact {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* ---------- Trips ---------- */
+
+    .recruit-trips {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .recruit-trip {
+      display: grid;
+      gap: var(--td-space-1);
+      padding-block: var(--td-space-4);
+      border-top: 1px solid var(--td-line);
+    }
+
+    .recruit-trip__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3) var(--td-space-4);
+    }
+
+    /* The days as a small dated tile, like every event row in HQ. */
+    .recruit-trip__days {
+      display: grid;
+      flex: none;
+      place-content: center;
+      width: 72px;
+      min-height: 56px;
+      padding: var(--td-space-1);
+      border-radius: var(--td-radius-md);
+      background:
+        radial-gradient(
+          70% 90% at 100% 0%,
+          var(--td-sf-tide-a),
+          transparent 70%
+        ),
+        var(--td-sf-tide-base);
+      color: var(--td-on-mesh);
+      font: var(--td-type-micro);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    .recruit-trip__days > b {
+      font: var(--td-type-label);
+      font-weight: 600;
+    }
+
+    /* The words under a trip line up with its name, not its date. */
+    .recruit-trip > :not(.recruit-trip__head) {
+      margin-inline-start: calc(72px + var(--td-space-4));
+    }
+
+    @container hqs-main (max-width: 520px) {
+      .recruit-trip > :not(.recruit-trip__head) {
+        margin-inline-start: 0;
+      }
+    }
+
+    .recruit-trip__text {
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+
+    .recruit-trip__text h3 {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .recruit-trip__who {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .recruit-trip__who .td-meter {
+      width: 96px;
+    }
+
+    .recruit-trip__count {
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .recruit-trip__more > summary {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      min-height: 48px;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .recruit-trip__foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: start;
+      gap: 0 var(--td-space-5);
+    }
+
+    .recruit-trip__more[open] {
+      flex: 1 0 100%;
+    }
+
+    .recruit-trip__others {
+      display: inline-flex;
+      align-items: center;
+      min-height: 48px;
+      color: var(--td-text);
+      font: var(--td-type-meta);
+      text-underline-offset: 3px;
+    }
+
+    /* ---------- Waiting for confirmation, and set-up ---------- */
+
+    .recruit-waiting {
+      display: grid;
+      gap: var(--td-space-4);
+      padding: var(--td-space-8) var(--td-space-6);
+    }
+
+    .recruit-waiting__title {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-24);
+    }
+
+    .recruit-waiting__lead {
+      max-width: 60ch;
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+    }
+
+    .recruit-waiting__steps {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-label);
+      list-style: none;
+    }
+
+    .recruit-waiting__steps li {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .recruit-waiting__steps li[data-done] {
+      color: var(--td-text);
+    }
+
+    .recruit-waiting__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-3);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .recruit-results,
+      .recruit-films :is(a, button) {
+        transition: none;
+      }
+    }
+  }
+}

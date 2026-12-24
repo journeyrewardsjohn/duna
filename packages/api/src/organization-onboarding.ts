@@ -201,6 +201,7 @@ export async function provisionWorkOSOrganization(input: {
 
   return {
     id: organization.id,
+    personId: person.id,
     slug: organization.slug,
     plan: selectedPlan.id,
     legalAcceptanceId: acceptanceId,

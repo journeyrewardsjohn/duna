@@ -31,6 +31,7 @@ export * from "./contracts/training-teams";
 export * from "./contracts/club-teams";
 export * from "./contracts/club-entries";
 export * from "./contracts/club-profiles";
+export * from "./contracts/recruiting";
 export * from "./contracts/shared-bookings";
 export * from "./contracts/moments";
 export * from "./contracts/live";
@@ -86,6 +87,11 @@ export { reconcileAppleSubscriptions } from "./services/premium-iap";
 export { runClubInvitationQueue } from "./services/club-invitations";
 export { clearAbandonedRosterDrafts } from "./services/club-rosters";
 export { runScheduledTeamPublishes } from "./services/training-teams/publish-service";
+export { runRecruitingJobs } from "./services/recruiting/jobs";
+export {
+  checkCollegeSoon,
+  startCollegeForOwner,
+} from "./services/recruiting/signup";
 export { runSharedBookingJobs } from "./services/shared-bookings";
 export { sweepPartnerPosts } from "./services/partner-board";
 export type { HealthRetentionResult } from "./services/health/retention";

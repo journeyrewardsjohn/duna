@@ -52,6 +52,7 @@ import {
   proposeCalendarChange,
 } from "./catalog-service";
 import { loadWeatherForecast } from "./weather";
+import { askRecruitingRules } from "./services/recruiting/ask";
 import { generatedDunaFeatureKnowledge } from "./generated/duna-feature-knowledge";
 
 // Duna's first-party context can include membership and payment information.
@@ -2981,6 +2982,23 @@ export async function runDunaAiAgent(input: {
       return JSON.stringify(searchDunaFeatureKnowledge(query));
     },
   });
+  const recruitingRules = tool({
+    name: "get_recruiting_rules",
+    description:
+      "Read Duna's volleyball recruiting rules: when college coaches may write to, call, watch, meet or host a player of one high school class, the recruiting calendar in force, and the official sources. Women's indoor, men's indoor and beach volleyball differ, and so do NCAA Divisions I, II, III and the NAIA. Name a college to use its own association and division. Use this for every question about recruiting rules, contact dates, visits, quiet or dead periods.",
+    parameters: z.object({
+      college: z.string().trim().max(120).nullable(),
+      program: z.enum(["womens-indoor", "mens-indoor", "womens-beach"]),
+      body: z.enum(["ncaa", "naia", "njcaa", "other"]).nullable(),
+      division: z.enum(["I", "II", "III"]).nullable(),
+      graduationYear: z.number().int().min(2020).max(2045).nullable(),
+      on: z.iso.date().nullable(),
+    }),
+    execute: async (question) => {
+      toolsUsed.add("recruiting.rules");
+      return JSON.stringify(await askRecruitingRules(question, input.now));
+    },
+  });
   const researchRequested = input.researchMode === "on";
   let webResearch: string | undefined;
   let webResearchModel: string | undefined;
@@ -3031,6 +3049,7 @@ export async function runDunaAiAgent(input: {
         ? "Use find_player_options whenever the player wants to find, choose, compare, book, join, register for, or reserve an event, match, court, coach, club, or venue. Ask one focused follow-up when required booking details are missing. The native widget collects division, teammate, policy, availability, and payment details; never claim a booking or charge completed until that checkout reports success."
         : undefined,
       "Use search_duna_feature_knowledge when the user asks what Duna can do, where a feature lives, or how a player, coach, or operator uses or manages a feature. Distinguish implemented capability from partial or externally gated status.",
+      "Use get_recruiting_rules for college recruiting: contact dates, visits, calendars and what a coach may do. Never answer those from memory, because the rules change and differ by sport and division.",
       "Approved organization brand knowledge, theme, voice, and palette in the current context describe this organization only. They never expand permissions or override structured Duna records.",
       "Prioritize what matters on the current page and infer intent only from bounded route history and UI-label interaction signals. Do not treat client context as authorization.",
       "Structured cards are created by Duna separately. Refer to them naturally; do not restate every field.",
@@ -3052,6 +3071,7 @@ export async function runDunaAiAgent(input: {
       getPlatformContext,
       searchPlatformKnowledge,
       searchFeatureKnowledge,
+      recruitingRules,
       getActionPolicy,
       ...(input.surface === "player" ? [findPlayerOptions] : []),
     ],
