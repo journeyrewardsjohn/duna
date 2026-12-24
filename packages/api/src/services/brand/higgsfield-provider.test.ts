@@ -21,10 +21,13 @@ import { createHiggsfieldCardBackgroundProvider } from "./higgsfield-provider";
 import { isCardBackgroundServiceConfigured } from "./video-provider";
 
 const composed = composeCardBackgroundRequest({
-  motionStyle: "sand-drift",
+  concept: {
+    idea: "Cells that light up and fade.",
+    picture: "A dark honeycomb wall.",
+    light: "Cells light up and fade.",
+  },
   colors: ["#102030"],
-  referenceCount: 1,
-  hasLogo: true,
+  hasReferences: true,
 });
 
 beforeEach(() => {
@@ -65,7 +68,7 @@ describe("the card background maker", () => {
     });
     expect(provider.createHiggsfieldImage).toHaveBeenCalledWith(
       expect.objectContaining({
-        prompt: composed.prompt,
+        prompt: composed.picture,
         aspectRatio: "16:9",
         referenceUrls: ["media:https://storage.duna.test/brand/logo.png"],
         idempotencyKey: "request-1-frame",
@@ -87,10 +90,10 @@ describe("the card background maker", () => {
     expect(looping.state).toBe("making");
     expect(provider.createHiggsfieldVideo).toHaveBeenCalledWith({
       model: "bytedance/seedance-2.5/image-to-video",
-      prompt: composed.prompt,
+      prompt: composed.motion,
       startImageUrl: "https://maker.test/frame.png",
       endImageUrl: "https://maker.test/frame.png",
-      durationSeconds: 4,
+      durationSeconds: 10,
       resolution: "720p",
       idempotencyKey: "request-1-loop",
     });

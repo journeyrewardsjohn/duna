@@ -270,6 +270,11 @@ describe("geometry", () => {
     expect(phone.peek).toBe(14);
     expect(cardGeometry(1200).width).toBe(396);
     expect(cardGeometry(1200, "hero").width).toBe(420);
+    // Any width: the height follows, so a card is never squeezed.
+    for (const width of [320, 402, 768, 1200]) {
+      const card = cardGeometry(width);
+      expect(Math.abs(card.width / card.height - 1.586)).toBeLessThan(0.01);
+    }
   });
 
   it("neighbours are 94 % from their inner edge", () => {

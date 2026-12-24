@@ -23,7 +23,6 @@ import { CardArt } from "./CardArt";
 import { CardClubMark } from "./ClubMark";
 import { CardFlip } from "./CardFlip";
 import { MembershipPass } from "./MembershipPass";
-import { STACK_STRIP_RATIO } from "@duna/tideline-core";
 import {
   CHIP_BACKING,
   alphaHex,
@@ -32,7 +31,6 @@ import {
   cardLabel,
   geometryForWidth,
   stateIconName,
-  type CardSize,
   type NativeWalletCard,
 } from "./model";
 
@@ -45,9 +43,8 @@ const faceSize = (base: number, width: number) =>
 
 export interface MembershipCardProps {
   readonly card: NativeWalletCard;
+  /** The height follows: a card is always 1.586 to 1. */
   readonly width: number;
-  /** `card` (default) or `strip` (the top 36 %, for lists). */
-  readonly size?: CardSize;
   readonly flipped?: boolean;
   /** The selected card: its art may move. */
   readonly animate?: boolean;
@@ -203,12 +200,10 @@ export function CardFace({
   card,
   width,
   animate,
-  strip,
 }: {
   readonly card: NativeWalletCard;
   readonly width: number;
   readonly animate?: boolean;
-  readonly strip?: boolean;
 }) {
   const geometry = geometryForWidth(width);
   const contrast = cardContrast(card);
@@ -219,16 +214,16 @@ export function CardFace({
     textShadowRadius: 6,
     textShadowOffset: { width: 0, height: 1 },
   };
-  const height = strip
-    ? Math.round(geometry.height * STACK_STRIP_RATIO)
-    : geometry.height;
   return (
     <View
-      style={[styles.face, { width, height, borderRadius: geometry.radius }]}
+      style={[
+        styles.face,
+        { width, height: geometry.height, borderRadius: geometry.radius },
+      ]}
     >
       <View style={{ width, height: geometry.height }}>
         <CardArt
-          animate={animate && !strip}
+          animate={animate}
           art={card.art}
           height={geometry.height}
           id={card.id}
@@ -252,7 +247,7 @@ export function CardFace({
             },
           ]}
         >
-          <CardClubMark club={card.club} size={strip ? 26 : 30} />
+          <CardClubMark club={card.club} size={30} />
           <NativeText
             allowFontScaling={false}
             numberOfLines={2}
@@ -297,114 +292,112 @@ export function CardFace({
             </Chip>
           ) : null}
         </View>
-        {strip ? null : (
-          <View
-            style={[
-              styles.bottom,
-              {
-                paddingBottom: geometry.padY,
-                paddingHorizontal: geometry.padX,
-              },
-            ]}
-          >
-            <View style={styles.flex}>
+        <View
+          style={[
+            styles.bottom,
+            {
+              paddingBottom: geometry.padY,
+              paddingHorizontal: geometry.padX,
+            },
+          ]}
+        >
+          <View style={styles.flex}>
+            <NativeText
+              allowFontScaling={false}
+              numberOfLines={2}
+              style={[
+                shadowText,
+                {
+                  color: ink,
+                  fontFamily: fontFace("ui", 600),
+                  fontSize: faceSize(20, width),
+                  lineHeight: Math.round(faceSize(20, width) * 1.2),
+                },
+              ]}
+            >
+              {card.member}
+            </NativeText>
+            {parts.held ? (
               <NativeText
                 allowFontScaling={false}
-                numberOfLines={2}
+                numberOfLines={1}
+                style={[
+                  shadowText,
+                  {
+                    color: ink,
+                    fontFamily: fontFace("ui", 500),
+                    fontSize: 12,
+                    lineHeight: 16,
+                  },
+                ]}
+              >
+                {parts.held}
+              </NativeText>
+            ) : null}
+            {parts.meta ? (
+              <NativeText
+                allowFontScaling={false}
+                numberOfLines={1}
+                style={[
+                  shadowText,
+                  {
+                    color: ink,
+                    fontFamily: fontFace("mono", 400),
+                    fontSize: 12,
+                    lineHeight: 16,
+                    fontVariant: ["tabular-nums"],
+                  },
+                ]}
+              >
+                {parts.meta}
+              </NativeText>
+            ) : null}
+          </View>
+          {parts.fact?.count !== undefined ? (
+            // A balance: the largest thing on the face.
+            <View style={{ alignItems: "flex-end" }} testID="card-balance">
+              <NativeText
+                allowFontScaling={false}
+                numberOfLines={1}
                 style={[
                   shadowText,
                   {
                     color: ink,
                     fontFamily: fontFace("ui", 600),
-                    fontSize: faceSize(20, width),
-                    lineHeight: Math.round(faceSize(20, width) * 1.2),
+                    fontSize: Math.round(
+                      Math.min(60, Math.max(34, width * 0.14)),
+                    ),
+                    lineHeight: Math.round(
+                      Math.min(60, Math.max(34, width * 0.14)),
+                    ),
+                    fontVariant: ["tabular-nums"],
                   },
                 ]}
               >
-                {card.member}
+                {String(parts.fact.count)}
               </NativeText>
-              {parts.held ? (
-                <NativeText
-                  allowFontScaling={false}
-                  numberOfLines={1}
-                  style={[
-                    shadowText,
-                    {
-                      color: ink,
-                      fontFamily: fontFace("ui", 500),
-                      fontSize: 12,
-                      lineHeight: 16,
-                    },
-                  ]}
-                >
-                  {parts.held}
-                </NativeText>
-              ) : null}
-              {parts.meta ? (
-                <NativeText
-                  allowFontScaling={false}
-                  numberOfLines={1}
-                  style={[
-                    shadowText,
-                    {
-                      color: ink,
-                      fontFamily: fontFace("mono", 400),
-                      fontSize: 12,
-                      lineHeight: 16,
-                      fontVariant: ["tabular-nums"],
-                    },
-                  ]}
-                >
-                  {parts.meta}
-                </NativeText>
-              ) : null}
+              <NativeText
+                allowFontScaling={false}
+                numberOfLines={1}
+                style={[
+                  shadowText,
+                  {
+                    color: ink,
+                    fontFamily: fontFace("ui", 500),
+                    fontSize: 12,
+                    lineHeight: 16,
+                  },
+                ]}
+              >
+                {parts.fact.unit ?? ""}
+              </NativeText>
             </View>
-            {parts.fact?.count !== undefined ? (
-              // A balance: the largest thing on the face.
-              <View style={{ alignItems: "flex-end" }} testID="card-balance">
-                <NativeText
-                  allowFontScaling={false}
-                  numberOfLines={1}
-                  style={[
-                    shadowText,
-                    {
-                      color: ink,
-                      fontFamily: fontFace("ui", 600),
-                      fontSize: Math.round(
-                        Math.min(60, Math.max(34, width * 0.14)),
-                      ),
-                      lineHeight: Math.round(
-                        Math.min(60, Math.max(34, width * 0.14)),
-                      ),
-                      fontVariant: ["tabular-nums"],
-                    },
-                  ]}
-                >
-                  {String(parts.fact.count)}
-                </NativeText>
-                <NativeText
-                  allowFontScaling={false}
-                  numberOfLines={1}
-                  style={[
-                    shadowText,
-                    {
-                      color: ink,
-                      fontFamily: fontFace("ui", 500),
-                      fontSize: 12,
-                      lineHeight: 16,
-                    },
-                  ]}
-                >
-                  {parts.fact.unit ?? ""}
-                </NativeText>
-              </View>
-            ) : parts.fact ? (
-              <Chip ink={ink} scrim={contrast.scrim} tone="fact" width={width}>
-                {parts.fact.text}
-              </Chip>
-            ) : null}
-          </View>
-        )}
+          ) : parts.fact ? (
+            <Chip ink={ink} scrim={contrast.scrim} tone="fact" width={width}>
+              {parts.fact.text}
+            </Chip>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -417,7 +410,7 @@ export function CardFace({
 export function MembershipCard({
   card,
   width,
-  size = "card",
+
   flipped = false,
   animate,
   onPress,
@@ -430,11 +423,8 @@ export function MembershipCard({
 }: MembershipCardProps) {
   const geometry = geometryForWidth(width);
   const contrast = cardContrast(card);
-  const strip = size === "strip";
   const label = accessibilityLabel ?? cardLabel(card);
-  const body = strip ? (
-    <CardFace card={card} strip width={width} />
-  ) : (
+  const body = (
     <CardFlip
       back={
         <MembershipPass

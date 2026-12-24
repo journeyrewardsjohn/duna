@@ -186,13 +186,11 @@ const examples: GalleryExample[] = [
   {
     group,
     order: 60,
-    title:
-      "Stills · motion off (reduced motion, data saver and the strip show posters)",
+    title: "Stills · motion off (reduced motion, data saver show posters)",
     content: (
       <div className={styles.stack}>
         <MembershipCard {...card("harbor")} motion="still" />
-        <MembershipCard {...card("harbor")} size="strip" />
-        <MembershipCard {...card("lantern")} size="strip" />
+        <MembershipCard {...card("lantern")} motion="still" />
       </div>
     ),
   },

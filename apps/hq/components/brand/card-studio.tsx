@@ -2,6 +2,7 @@
 
 import type { BrandAsset, CardBackground } from "@duna/api";
 import {
+  CARD_RATIO,
   measureCardContrast,
   storedCardContrast,
   UNMEASURED_CARD_CONTRAST,
@@ -71,7 +72,21 @@ async function measurePoster(url: string): Promise<CardContrast | undefined> {
     canvas.height = 101;
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) return undefined;
-    context.drawImage(image, 0, 0, 160, 101);
+    // The part a card shows: cropped to its shape, never stretched into it.
+    const { naturalWidth: wide, naturalHeight: tall } = image;
+    const width = Math.min(wide, tall * CARD_RATIO);
+    const height = Math.min(tall, wide / CARD_RATIO);
+    context.drawImage(
+      image,
+      (wide - width) / 2,
+      (tall - height) / 2,
+      width,
+      height,
+      0,
+      0,
+      160,
+      101,
+    );
     return measureCardContrast(context.getImageData(0, 0, 160, 101));
   } catch {
     return undefined;
@@ -160,8 +175,8 @@ export interface CardStudioProps {
 
 /**
  * The card background studio: what inspires it (the club's colours and
- * logo always; its own images or a short video and its own words if it
- * likes), a motion style, Generate, the queue, and each result as a real
+ * logo always; its own images or a short video and its own idea if it
+ * likes), Generate, the queue, and each result as a real
  * card to publish or discard. Duna writes the direction; the club's inputs
  * only ever style it.
  */
@@ -176,7 +191,6 @@ export function CardStudio({
   const id = useId();
   const picker = useRef<HTMLInputElement>(null);
   const [view, setView] = useState<Studio>(studio.cardBackground);
-  const [style, setStyle] = useState(view.motionStyles[0]!.key);
   const [prompt, setPrompt] = useState("");
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -215,7 +229,6 @@ export function CardStudio({
     async ({ idempotencyKey }) =>
       unwrap(
         await requestCardBackgroundAction({
-          motionStyle: style,
           prompt: prompt.trim() || undefined,
           inspirationAssetIds: chosen,
           idempotencyKey,
@@ -428,8 +441,9 @@ export function CardStudio({
       {confirm.dialog}
       <p className="setup-section-lead">
         A short, slow, looping video behind the name and balance on your
-        members&apos; cards, made from your colours and logo. Duna sets the
-        rules that keep it calm and readable; you set the mood.
+        members&apos; cards. Duna draws it from your club&apos;s own world: your
+        name, logo, place and colours. It stays abstract, slow and easy to read
+        over.
       </p>
 
       <div className="brand-studio__form">
@@ -532,32 +546,9 @@ export function CardStudio({
           ) : null}
         </div>
 
-        <fieldset className="brand-studio__block brand-styles">
-          <legend className="setup-brand__label">Motion</legend>
-          <div className="brand-styles__grid">
-            {view.motionStyles.map((item) => (
-              <label className="brand-style" key={item.key}>
-                <input
-                  checked={style === item.key}
-                  className="brand-style__input"
-                  disabled={!canEdit}
-                  name={`${id}-style`}
-                  onChange={() => setStyle(item.key)}
-                  type="radio"
-                  value={item.key}
-                />
-                <span className="brand-style__body">
-                  <span className="brand-style__label">{item.label}</span>
-                  <span className="brand-style__hint">{item.description}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
         <Field
-          hint={`Colour, light and mood, in your own words. ${prompt.length} of ${view.limits.promptMaxLength}.`}
-          label="Describe the mood"
+          hint={`A pattern, a material or a light that is yours. Leave it empty and Duna finds one. ${prompt.length} of ${view.limits.promptMaxLength}.`}
+          label="Describe the idea"
           optional
         >
           <Textarea
@@ -567,7 +558,7 @@ export function CardStudio({
               setPrompt(event.currentTarget.value);
               if (problem) setProblem(undefined);
             }}
-            placeholder="Early morning, pale gold light, very still"
+            placeholder="A honeycomb wall, its cells lighting up gold and fading"
             rows={2}
             value={prompt}
           />
@@ -692,12 +683,9 @@ export function CardStudio({
                   : stateWords[result.status]}
               </StatusChip>
               <span className="setup-quiet">
-                {
-                  view.motionStyles.find(
-                    (item) => item.key === result.motionStyle,
-                  )?.label
-                }
-                {result.prompt ? ` · “${result.prompt}”` : ""}
+                {result.idea ??
+                  (inFlight(result) ? "Duna is finding your idea." : "")}
+                {result.prompt ? ` You asked for “${result.prompt}”.` : ""}
               </span>
               {result.status === "queued" ? (
                 <span className="setup-quiet">

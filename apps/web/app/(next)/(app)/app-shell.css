@@ -1339,14 +1339,24 @@
       }
     }
 
-    /* Two or more club cards: their strips, each opening that card in the wallet. */
+    /* Two or more club cards: whole cards in a row you swipe, never cut down or
+       squeezed. The padding leaves room for each card's shadow. */
     .aph-wallet {
       display: grid;
-      gap: var(--td-space-2);
-      max-width: 26rem;
-      margin: 0;
-      padding: 0;
+      grid-auto-columns: min(84%, 19rem);
+      grid-auto-flow: column;
+      gap: var(--td-space-4);
+      margin: 0 calc(var(--td-space-4) * -1) -3.5rem;
+      padding: var(--td-space-1) var(--td-space-4) 5rem;
+      overflow-x: auto;
+      scroll-padding-inline: var(--td-space-4);
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
       list-style: none;
+
+      > li {
+        scroll-snap-align: start;
+      }
     }
 
     /* Who is Duna for */

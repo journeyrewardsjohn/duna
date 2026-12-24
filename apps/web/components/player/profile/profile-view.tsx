@@ -247,7 +247,7 @@ export function ProfileView({
             title="No club cards yet"
           />
         ) : (
-          <ul className="pp-cards">
+          <ul className="pp-wallet">
             {wallets.slice(0, 4).map((wallet, index) => (
               <li key={wallet.organizationId}>
                 <a
@@ -260,7 +260,6 @@ export function ProfileView({
                     club={{ name: wallet.organizationName }}
                     label={`Open ${wallet.organizationName} card in your wallet`}
                     member={me.displayName}
-                    size="strip"
                   />
                 </a>
               </li>

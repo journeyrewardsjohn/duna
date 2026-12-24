@@ -1,6 +1,6 @@
 "use server";
 
-import type { BrandAsset, CardBackground } from "@duna/api";
+import type { BrandAsset } from "@duna/api";
 import { registerInspiration } from "@duna/api/brand";
 import { log, report } from "@duna/observability";
 import { revalidatePath } from "next/cache";
@@ -98,7 +98,6 @@ const key = (value: string) =>
   /^[0-9a-f-]{36}$/i.test(value) ? value : crypto.randomUUID();
 
 export async function requestCardBackgroundAction(input: {
-  readonly motionStyle: CardBackground["motionStyle"];
   readonly prompt?: string;
   readonly inspirationAssetIds: readonly string[];
   readonly idempotencyKey: string;
@@ -110,7 +109,6 @@ export async function requestCardBackgroundAction(input: {
     }
     const caller = await getServerCaller();
     await caller.operator.brand.requestCardBackground({
-      motionStyle: input.motionStyle,
       prompt: input.prompt,
       inspirationAssetIds: [...input.inspirationAssetIds],
       confirmed: true,

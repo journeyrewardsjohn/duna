@@ -290,7 +290,7 @@ function AllClear() {
   );
 }
 
-/** The first club card as a strip; tapping shows it in the wallet. */
+/** The first club card, whole; tapping shows it in the wallet. */
 function CardsBlock({
   cards,
 }: {
@@ -316,7 +316,6 @@ function CardsBlock({
           card={first}
           onPress={() => shell.open("wallet", { targetId: first.id })}
           shadow={false}
-          size="strip"
           width={width}
         />
       </View>

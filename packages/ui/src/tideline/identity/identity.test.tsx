@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { CARD_RATIO } from "@duna/tideline-core";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it } from "vitest";
 import { CardArt } from "./card-art";
@@ -475,5 +477,21 @@ describe("a club's published card background on the web", () => {
       hold: "cellular-cap",
     });
     expect(shown(true, 1_500_000).video).toBeDefined();
+  });
+});
+
+describe("a card's shape", () => {
+  const css = readFileSync(
+    fileURLToPath(new URL("./identity.css", import.meta.url)),
+    "utf8",
+  );
+
+  it("is always a whole card at 1.586 to 1, never cut down or squeezed", () => {
+    expect(CARD_RATIO).toBe(1.586);
+    const rule = (selector: string) =>
+      css.match(new RegExp(`\\n\\s*${selector} \\{([^}]*)\\}`))?.[1];
+    expect(rule("\\.td-mcard__front")).toContain(`aspect-ratio: ${CARD_RATIO}`);
+    // No size, status or state gives a card another shape.
+    expect(css).not.toMatch(/\.td-mcard\[[^{]*\{[^}]*aspect-ratio/);
   });
 });

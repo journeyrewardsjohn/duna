@@ -476,7 +476,6 @@ function Clubs({
                   <MembershipCard
                     {...card}
                     label={`Open ${card.club.name} card in your wallet`}
-                    size="strip"
                   />
                 </a>
               </li>
