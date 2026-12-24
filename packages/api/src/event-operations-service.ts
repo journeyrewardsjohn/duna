@@ -69,6 +69,7 @@ import {
   ownRegistration,
   rosterPending,
 } from "./services/club-entries/entered-by-club";
+import { withdrawClubPlace } from "./services/club-entries/withdraw";
 
 interface MutationContext {
   readonly actor: ApiActor;
@@ -228,7 +229,7 @@ async function ownedDivision(organizationId: string, divisionId: string) {
   return row;
 }
 
-function registrationClose(
+export function registrationClose(
   settings: Record<string, unknown> | null,
 ): Date | undefined {
   const value =
@@ -3202,6 +3203,13 @@ export async function refundEventRegistration(
     .then((rows) => rows[0]);
   if (!row || row.organizationId !== organizationId) {
     throw new Error("A paid registration was not found.");
+  }
+  if (row.registration.enteredByClub) {
+    // One order paid for several of the club's teams: refund this one only.
+    return withdrawClubPlace(
+      { ...input, organizationId },
+      { registrationId: input.registrationId, reason: input.reason },
+    );
   }
   const associatedOrderIds = collectRegistrationOrderIds(
     row.registration.orderId,

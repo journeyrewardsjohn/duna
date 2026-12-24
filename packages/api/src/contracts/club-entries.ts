@@ -45,7 +45,7 @@ export const clubEntryDivisionSchema = z.object({
   currency: currencySchema,
   placesLeft: z.number().int().nonnegative(),
   maximumTeams: z.number().int().positive(),
-  closed: z.enum(["full", "members-only", "qualification"]).optional(),
+  closed: z.enum(["full", "members-only"]).optional(),
 });
 export type ClubEntryDivision = z.infer<typeof clubEntryDivisionSchema>;
 
@@ -200,6 +200,7 @@ export const clubEntrySchema = z.object({
 export type ClubEntry = z.infer<typeof clubEntrySchema>;
 
 export const clubEntryIdInputSchema = z.object({ entryId: w3IdSchema });
+export const clubEntryCancelInputSchema = clubEntryIdInputSchema;
 export const clubEntryListSchema = z.object({
   entries: z.array(clubEntrySchema),
 });
