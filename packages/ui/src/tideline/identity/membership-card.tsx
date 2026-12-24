@@ -178,7 +178,7 @@ export function MembershipCard(props: MembershipCardProps) {
   const front = (
     <span className="td-mcard__face td-mcard__front">
       <CardArt
-        animate={motion === "auto" && !flipped && size !== "strip"}
+        animate={motion === "auto" && !flipped}
         art={art}
         className="td-mcard__art"
         onPoster={onPoster}
@@ -187,7 +187,7 @@ export function MembershipCard(props: MembershipCardProps) {
       <span aria-hidden="true" className="td-mcard__sheen" />
       <span aria-hidden="true" className="td-mcard__keyline" />
       <span className="td-mcard__top">
-        <ClubMark {...club} decorative size={size === "strip" ? 26 : 30} />
+        <ClubMark {...club} decorative size={30} />
         <span className="td-mcard__club">{club.name}</span>
         {state ? (
           <span className="td-mcard__state" data-tone={state.tone}>
@@ -207,53 +207,50 @@ export function MembershipCard(props: MembershipCardProps) {
           <span className="td-mcard__chip">{chip}</span>
         ) : null}
       </span>
-      {size === "strip" ? null : (
-        <span className="td-mcard__bottom">
-          <span className="td-mcard__who">
-            <span className="td-mcard__member">{member}</span>
-            {heldBy ? (
-              <span className="td-mcard__held">{`Held by ${heldBy}, guardian`}</span>
-            ) : null}
-            {meta ? <span className="td-mcard__meta">{meta}</span> : null}
-          </span>
-          {fact && status !== "pending" ? (
-            fact.count !== undefined ? (
-              <span
-                className="td-mcard__balance"
-                data-kind={fact.kind}
-                data-testid="mcard-balance"
-              >
-                <span className="td-mcard__balance-count">{fact.count}</span>
-                <span className="td-mcard__balance-unit">{fact.unit}</span>
-              </span>
-            ) : (
-              <span className="td-mcard__fact" data-kind={fact.kind}>
-                {fact.text}
-              </span>
-            )
+      <span className="td-mcard__bottom">
+        <span className="td-mcard__who">
+          <span className="td-mcard__member">{member}</span>
+          {heldBy ? (
+            <span className="td-mcard__held">{`Held by ${heldBy}, guardian`}</span>
           ) : null}
+          {meta ? <span className="td-mcard__meta">{meta}</span> : null}
         </span>
-      )}
+        {fact && status !== "pending" ? (
+          fact.count !== undefined ? (
+            <span
+              className="td-mcard__balance"
+              data-kind={fact.kind}
+              data-testid="mcard-balance"
+            >
+              <span className="td-mcard__balance-count">{fact.count}</span>
+              <span className="td-mcard__balance-unit">{fact.unit}</span>
+            </span>
+          ) : (
+            <span className="td-mcard__fact" data-kind={fact.kind}>
+              {fact.text}
+            </span>
+          )
+        ) : null}
+      </span>
     </span>
   );
 
-  const back =
-    size === "strip" ? null : (
-      <span className="td-mcard__face td-mcard__back">
-        <MembershipPass
-          club={club}
-          member={member}
-          status={status}
-          {...(heldBy ? { heldBy } : {})}
-          {...(plan ? { plan } : {})}
-          {...(kind ? { kind } : {})}
-          {...(number !== undefined ? { number } : {})}
-          {...(props.validThrough ? { validThrough: props.validThrough } : {})}
-          {...(until ? { until } : {})}
-          {...(props.pass !== undefined ? { pass: props.pass } : {})}
-        />
-      </span>
-    );
+  const back = (
+    <span className="td-mcard__face td-mcard__back">
+      <MembershipPass
+        club={club}
+        member={member}
+        status={status}
+        {...(heldBy ? { heldBy } : {})}
+        {...(plan ? { plan } : {})}
+        {...(kind ? { kind } : {})}
+        {...(number !== undefined ? { number } : {})}
+        {...(props.validThrough ? { validThrough: props.validThrough } : {})}
+        {...(until ? { until } : {})}
+        {...(props.pass !== undefined ? { pass: props.pass } : {})}
+      />
+    </span>
+  );
 
   const interactive = onFlip !== undefined;
   const toggle = () => onFlip?.(!flipped);

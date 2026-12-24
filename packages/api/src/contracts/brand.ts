@@ -75,13 +75,6 @@ export const brandLogoVersionSchema = z.object({
 });
 export type BrandLogoVersion = z.infer<typeof brandLogoVersionSchema>;
 
-export const cardMotionStyleSchema = z.enum([
-  "sand-drift",
-  "water-light",
-  "dusk-sky",
-  "abstract-colour",
-]);
-
 export const cardBackgroundStatusSchema = z.enum([
   "queued",
   "making",
@@ -103,7 +96,8 @@ export const cardContrastSchema = z.object({
 export const cardBackgroundSchema = z.object({
   id: z.string(),
   status: cardBackgroundStatusSchema,
-  motionStyle: cardMotionStyleSchema,
+  /** What the card shows, in one sentence; null until Duna has written it. */
+  idea: z.string().nullable(),
   prompt: z.string().nullable(),
   requestedAt: z.string(),
   completedAt: z.string().nullable(),
@@ -143,15 +137,6 @@ export const brandStudioSchema = z.object({
       /** The first instant of next month (UTC). */
       resetsAt: z.string(),
     }),
-    motionStyles: z
-      .array(
-        z.object({
-          key: cardMotionStyleSchema,
-          label: z.string(),
-          description: z.string(),
-        }),
-      )
-      .readonly(),
     inspirations: z.array(brandAssetSchema).readonly(),
     /** Newest first; discarded ones are left out. */
     results: z.array(cardBackgroundSchema).readonly(),
@@ -172,7 +157,6 @@ const confirmed = {
 };
 
 export const requestCardBackgroundInputSchema = z.object({
-  motionStyle: cardMotionStyleSchema,
   /** The person's own words. Cleaned and capped on the server. */
   prompt: z.string().max(2_000).optional(),
   inspirationAssetIds: z.array(z.uuid()).max(3).default([]),

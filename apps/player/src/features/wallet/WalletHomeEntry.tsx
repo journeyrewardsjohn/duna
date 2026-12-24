@@ -1,7 +1,6 @@
 /**
- * Home's way into the wallet (WALLET-2): the first club card as a strip
- * (its art, mark, name and chip) and how many cards there are. Tapping the
- * strip opens the wallet on that card. Nothing shows until the person has
+ * Home's way into the wallet (WALLET-2): the first club card, whole,
+ * and how many cards there are. Tapping it opens the wallet on that card. Nothing shows until the person has
  * a club card: Home never nags.
  */
 import { StyleSheet, View } from "react-native";
@@ -61,7 +60,6 @@ export function WalletHomeEntry() {
           card={first}
           onPress={() => shell.open("wallet", { targetId: first.id })}
           shadow={false}
-          size="strip"
           width={width}
         />
       </View>

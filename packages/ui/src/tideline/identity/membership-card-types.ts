@@ -62,8 +62,8 @@ export interface MembershipCardProps {
   flipped?: boolean;
   /** Makes the card itself turn over on tap, Enter or Space. */
   onFlip?: (flipped: boolean) => void;
-  /** `card` (≤ 372 px), `hero` (≤ 420 px) or the 36 % `strip`. */
-  size?: "card" | "strip" | "hero";
+  /** `card` (≤ 372 px) or `hero` (≤ 420 px). The shape is always 1.586 to 1. */
+  size?: "card" | "hero";
   /** `auto` plays the art's loop where motion is allowed; `still` never does. */
   motion?: "auto" | "still";
   /** Overrides the accessible name. */

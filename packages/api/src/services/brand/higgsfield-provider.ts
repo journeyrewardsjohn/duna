@@ -1,8 +1,8 @@
 /**
  * The real maker of card backgrounds. Two steps, because a loop needs the
  * same picture at both ends: (1) an image job paints the opening frame from
- * Duna's direction and the club's references; (2) a video job animates from
- * that frame back to that frame. The opening frame is therefore exactly the
+ * Duna's direction, the club's concept and its references; (2) a video job
+ * animates from that frame back to that frame, told only what moves. The opening frame is therefore exactly the
  * loop's poster.
  *
  * Settings are resolved only in ../platform-secrets/video-service.ts (saved
@@ -75,9 +75,16 @@ export function createHiggsfieldCardBackgroundProvider(): CardBackgroundProvider
       const referenceUrls = await withProviderCall(
         "imageGeneration",
         "cardBackground.references",
-        () =>
-          Promise.all(
-            request.referenceUrls.map((url) => uploadHiggsfieldReference(url)),
+        async () =>
+          // References only help: one that cannot be read is left out.
+          (
+            await Promise.allSettled(
+              request.referenceUrls.map((url) =>
+                uploadHiggsfieldReference(url),
+              ),
+            )
+          ).flatMap((copied) =>
+            copied.status === "fulfilled" ? [copied.value] : [],
           ),
       );
       const frame = await withProviderCall(
@@ -85,7 +92,7 @@ export function createHiggsfieldCardBackgroundProvider(): CardBackgroundProvider
         "cardBackground.frame",
         () =>
           createHiggsfieldImage({
-            prompt: request.composed.prompt,
+            prompt: request.composed.picture,
             referenceUrls,
             aspectRatio: "16:9",
             resolution: "1k",
@@ -96,7 +103,7 @@ export function createHiggsfieldCardBackgroundProvider(): CardBackgroundProvider
         ref: {
           stage: "frame",
           frameJobId: frame.id,
-          prompt: request.composed.prompt,
+          prompt: request.composed.motion,
           idempotencyKey: request.idempotencyKey,
         },
       };

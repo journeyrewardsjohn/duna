@@ -1,6 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { isFeatureEnabled } from "@duna/api";
-import { advanceCardBackgrounds } from "@duna/api/brand";
+import {
+  advanceCardBackgrounds,
+  createCardConceptWriter,
+} from "@duna/api/brand";
 import { finishWebsiteIdentities } from "@duna/api/brand-website";
 import { NextResponse } from "next/server";
 import { cardBackgroundProviders } from "@/components/brand/brand-data";
@@ -46,6 +49,7 @@ export async function GET(request: Request) {
     ...(await advanceCardBackgrounds({
       providers,
       storage: hostedBrandStorage,
+      writeConcept: createCardConceptWriter(),
       now,
     })),
     identities,

@@ -169,6 +169,7 @@ export const organizationCardBackgrounds = pgTable(
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
     status: varchar("status", { length: 16 }).notNull().default("queued"),
+    /** Before concepts, the fixed scene the club chose; now always one value. */
     motionStyle: varchar("motion_style", { length: 24 }).notNull(),
     /** The person's own words, as typed (cleaned and capped). */
     prompt: text("prompt"),
@@ -177,10 +178,18 @@ export const organizationCardBackgrounds = pgTable(
       .notNull()
       .$type<readonly string[]>()
       .default([]),
-    /** The club colours and logo the request was composed from. */
+    /**
+     * The club colours and logo the request was composed from, and the
+     * concept written for it (services/brand/card-concept.ts in the API).
+     */
     brandSnapshot: jsonb("brand_snapshot").notNull().$type<{
       readonly colors: readonly string[];
       readonly logoUrl?: string;
+      readonly concept?: {
+        readonly idea: string;
+        readonly picture: string;
+        readonly light: string;
+      };
     }>(),
     /** Which implementation made it (`higgsfield`, `fake`); never shown. */
     provider: varchar("provider", { length: 24 }).notNull(),

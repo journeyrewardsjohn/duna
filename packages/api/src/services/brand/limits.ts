@@ -27,7 +27,10 @@ export const brandLimits = {
   posterMaxBytes: 6_000_000,
   /** A request the service has not finished after this long fails. */
   generationTimeoutMs: 20 * 60_000,
-  loopSeconds: 4,
+  /** Long enough for light to rise and fade slowly inside one loop. */
+  loopSeconds: 10,
+  /** Writing the club's concept; after this the fallback is used. */
+  conceptTimeoutMs: 20_000,
 } as const;
 
 /** The card's shape (ISO/IEC 7810 ID-1), as docs/design/wallet.md defines it. */

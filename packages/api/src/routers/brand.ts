@@ -206,7 +206,6 @@ export const brandOperatorRouter = router({
         requestCardBackground({
           writer: brandWriter(ctx),
           providerKey: "higgsfield",
-          motionStyle: input.motionStyle,
           prompt: input.prompt,
           inspirationAssetIds: input.inspirationAssetIds,
           screenPrompt,

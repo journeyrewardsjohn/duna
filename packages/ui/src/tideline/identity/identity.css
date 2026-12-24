@@ -129,13 +129,6 @@
       --td-mcard-max: 420px;
     }
 
-    /* The strip: the top 36 % of the card (mark, name, chip), art and all. */
-    .td-mcard[data-size="strip"] {
-      aspect-ratio: 4.406;
-      overflow: hidden;
-      border-radius: var(--td-radius-lg);
-    }
-
     .td-mcard[role="button"] {
       cursor: pointer;
     }
@@ -155,13 +148,6 @@
       backface-visibility: hidden;
     }
 
-    .td-mcard[data-size="strip"] .td-mcard__face {
-      position: absolute;
-      inset: 0 0 auto;
-      height: calc(100cqi / 1.586);
-      border-radius: 0;
-    }
-
     /* Depth: contact, lift, and a glow in the art's own tone on the ground.
        The front is always the ID-1 object; the pass behind it may grow taller
        so nothing on it is ever cut off (larger text, long names). */
@@ -175,10 +161,6 @@
           color-mix(in srgb, var(--td-brand-night-court) 55%, transparent),
         0 30px 60px -20px
           color-mix(in srgb, var(--td-mcard-glow) 85%, transparent);
-    }
-
-    .td-mcard[data-size="strip"] .td-mcard__front {
-      box-shadow: none;
     }
 
     /* The glass edge: a top highlight, a faint rim and a bottom shade. */
@@ -337,10 +319,6 @@
       left: 5cqi;
       gap: 2.4cqi;
       align-items: center;
-    }
-
-    .td-mcard[data-size="strip"] .td-mcard__top {
-      top: 3.4cqi;
     }
 
     .td-mcard__top .td-clubmark {
