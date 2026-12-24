@@ -167,10 +167,7 @@ export async function readEntries(
   where: SQL | undefined,
   now: Date,
 ): Promise<
-  (ClubEntry & {
-    readonly submittedByPersonId: string;
-    readonly hostOrganizationId: string;
-  })[]
+  { readonly view: ClubEntry; readonly submittedByPersonId: string }[]
 > {
   const database = getDatabase();
   const entries = await database
@@ -264,10 +261,8 @@ export async function readEntries(
           invitation.status !== "cancelled" &&
           invitation.sendCount > 0 === wasSent,
       );
-    return {
+    const view: ClubEntry = {
       id: entry.id,
-      submittedByPersonId: entry.submittedByPersonId,
-      hostOrganizationId: entry.hostOrganizationId,
       event: events.get(entry.sessionId)!,
       clubName: entry.clubName,
       clubWebsite: entry.clubWebsite ?? undefined,
@@ -326,6 +321,7 @@ export async function readEntries(
         ).length,
       },
     };
+    return { view, submittedByPersonId: entry.submittedByPersonId };
   });
 }
 
@@ -333,13 +329,13 @@ export async function getClubEntry(
   context: PersonContext,
   entryId: string,
 ): Promise<ClubEntry> {
-  const [entry] = await readEntries(eq(clubEntries.id, entryId), context.now);
-  if (entry) {
-    const { submittedByPersonId, hostOrganizationId: _host, ...rest } = entry;
-    if (submittedByPersonId === context.actor.personId) return rest;
+  const [found] = await readEntries(eq(clubEntries.id, entryId), context.now);
+  if (found) {
+    const { view, submittedByPersonId } = found;
+    if (submittedByPersonId === context.actor.personId) return view;
     const clubs = await clubsRunBy(context.actor.personId);
-    if (rest.club && clubs.some((club) => club.id === rest.club!.id)) {
-      return rest;
+    if (view.club && clubs.some((club) => club.id === view.club!.id)) {
+      return view;
     }
   }
   throw new ClubError("NOT_FOUND", "This entry was not found.");
@@ -361,12 +357,7 @@ export async function myEntries(
     ),
     context.now,
   );
-  return {
-    entries: entries.map(
-      ({ submittedByPersonId: _by, hostOrganizationId: _host, ...rest }) =>
-        rest,
-    ),
-  };
+  return { entries: entries.map((entry) => entry.view) };
 }
 
 /** Every club's entry for one event of this club. */
@@ -383,7 +374,7 @@ export async function hostEntries(
       ),
       now,
     )
-  ).filter((entry) => entry.payment !== "released");
+  ).filter((entry) => entry.view.payment !== "released");
   const senders = entries.length
     ? await getDatabase()
         .select({
@@ -400,17 +391,15 @@ export async function hostEntries(
         )
     : [];
   return {
-    entries: entries.map(
-      ({ submittedByPersonId, hostOrganizationId: _host, ...rest }) => {
-        const sender = senders.find((row) => row.id === submittedByPersonId);
-        return {
-          ...rest,
-          submittedBy: {
-            displayName: sender?.displayName ?? "Club director",
-            email: sender?.email ?? undefined,
-          },
-        };
-      },
-    ),
+    entries: entries.map(({ view, submittedByPersonId }) => {
+      const sender = senders.find((row) => row.id === submittedByPersonId);
+      return {
+        ...view,
+        submittedBy: {
+          displayName: sender?.displayName ?? "Club director",
+          email: sender?.email ?? undefined,
+        },
+      };
+    }),
   };
 }

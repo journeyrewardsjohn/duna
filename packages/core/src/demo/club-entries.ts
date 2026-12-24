@@ -89,18 +89,19 @@ const roster: readonly (readonly [string, number, string, number, string?])[] =
 const ON_DUNA = new Set([0, 4]);
 const personId = (team: number, index: number) => id(100 + team * 20 + index);
 
-const players = roster.map(
-  ([displayName, jerseyNumber, position, graduationYear, college], index) => ({
-    personId: personId(0, index),
-    displayName,
-    jerseyNumber,
-    position,
-    isCaptain: index === 0,
-    onDuna: ON_DUNA.has(index),
-    graduationYear,
-    college,
-  }),
-);
+const entered = roster.map(([displayName, jerseyNumber, position], index) => ({
+  personId: personId(0, index),
+  displayName,
+  jerseyNumber,
+  position,
+  isCaptain: index === 0,
+  onDuna: ON_DUNA.has(index),
+}));
+const players = entered.map((player, index) => ({
+  ...player,
+  graduationYear: roster[index]![3],
+  college: roster[index]![4],
+}));
 
 export const clubEntriesDemoEntry = (now: Date) => ({
   id: clubEntriesDemoIds.entry,
@@ -124,12 +125,7 @@ export const clubEntriesDemoEntry = (now: Date) => ({
     status: "entered" as const,
     clubTeamId: index === 0 ? clubEntriesDemoIds.teams[0] : undefined,
     rosterSubmittedAt: index === 0 ? at(now, -1, 18) : undefined,
-    players:
-      index === 0
-        ? players.map(
-            ({ graduationYear: _year, college: _college, ...player }) => player,
-          )
-        : [],
+    players: index === 0 ? entered : [],
   })),
   invitations: { ready: 4, needEmail: 1, sent: 1, joined: 2 },
 });
