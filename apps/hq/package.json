@@ -6,12 +6,12 @@
     "predev": "pnpm --workspace-root run knowledge:generate",
     "dev": "next dev --port 3001",
     "prebuild": "pnpm --workspace-root run knowledge:generate",
-    "build": "next build",
+    "build": "NODE_OPTIONS=--max-old-space-size=6144 next build",
     "prebuild:agent": "pnpm --workspace-root run knowledge:generate",
     "build:agent": "eve build",
     "start": "next start --port 3001",
     "lint": "eslint app components lib agent proxy.ts instrumentation.ts instrumentation-client.ts sentry.server.config.ts sentry.edge.config.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "NODE_OPTIONS=--max-old-space-size=6144 tsc --noEmit",
     "test": "vitest run --testTimeout=20000 --passWithNoTests"
   },
   "dependencies": {

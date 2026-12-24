@@ -6825,6 +6825,7 @@ export const organizationPlanPolicySchema = z.object({
   adminPlanOverride: z.enum(["coach", "small-club", "club"]).optional(),
   effectivePlan: z.enum(["coach", "small-club", "club"]),
   source: z.enum(["admin-assigned", "stripe-subscription", "free"]),
+  comped: z.boolean(),
   subscriptionStatus: z.string(),
   hasStripeSubscription: z.boolean(),
   interval: z.enum(["month", "year"]).optional(),
@@ -6858,6 +6859,11 @@ export const videoAllowanceGrantSchema = z.object({
   revokedAt: z.iso.datetime().optional(),
   revokedByName: z.string().optional(),
 });
+export const clubWebsitePlanSchema = z.object({
+  compedAt: z.iso.datetime().optional(),
+  /** Websites whose card is still charged. */
+  payingSites: z.array(z.string()).readonly(),
+});
 export const adminOrganizationDetailSchema = z.object({
   organization: organizationSummarySchema,
   canManageCommission: z.boolean(),
@@ -6868,6 +6874,7 @@ export const adminOrganizationDetailSchema = z.object({
   audit: z.array(auditEventSchema).readonly(),
   billing: z.object({
     planPolicy: organizationPlanPolicySchema,
+    website: clubWebsitePlanSchema,
     configuredPlan: z.enum(["coach", "small-club", "club"]),
     effectivePlan: z.enum(["coach", "small-club", "club"]),
     subscriptionStatus: z.string(),

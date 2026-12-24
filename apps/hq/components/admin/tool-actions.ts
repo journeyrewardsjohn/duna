@@ -621,7 +621,7 @@ export async function updateOrganizationPlanPolicyAction(
           : "Duna HQ Scale";
     return {
       status: "success",
-      message: `${planLabel} is now effective via ${policy.source.replaceAll("-", " ")}. Billing was ${synchronizeStripe ? "updated" : "left unchanged"}.`,
+      message: `${planLabel} is now active, ${policy.comped ? "comped by Duna" : `set by ${policy.source.replaceAll("-", " ")}`}. Billing was ${synchronizeStripe ? "updated" : "left unchanged"}.`,
     };
   } catch (error) {
     return {
@@ -630,6 +630,50 @@ export async function updateOrganizationPlanPolicyAction(
         error instanceof Error
           ? error.message
           : "The organization plan could not be updated.",
+    };
+  }
+}
+
+/** Comps the club's website plan, or ends that (super admins only). */
+export async function setWebsiteCompAction(
+  _previous: OrganizationPlanActionState,
+  formData: FormData,
+): Promise<OrganizationPlanActionState> {
+  const organizationId = String(formData.get("organizationId") ?? "");
+  const comped = formData.get("comped") === "true";
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (
+    !organizationId ||
+    reason.length < 10 ||
+    formData.get("confirmed") !== "true"
+  )
+    return {
+      status: "error",
+      message: "Write a reason of at least 10 characters and confirm.",
+    };
+  try {
+    const caller = await getServerCaller();
+    await caller.admin.setWebsiteComp({
+      organizationId,
+      comped,
+      reason,
+      confirmed: true,
+      idempotencyKey: crypto.randomUUID(),
+    });
+    revalidatePath(`/admin/organizations/${organizationId}`);
+    return {
+      status: "success",
+      message: comped
+        ? "The website plan is comped."
+        : "The website plan is no longer comped.",
+    };
+  } catch (error) {
+    return {
+      status: "error",
+      message:
+        error instanceof Error
+          ? error.message
+          : "The website plan couldn't be changed.",
     };
   }
 }

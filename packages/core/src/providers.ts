@@ -95,6 +95,20 @@ export const providerRegistry = {
     requires: [["FIRECRAWL_API_KEY", "FIRECRAWL_API"]],
     features: ["website.workspace"],
   },
+  siteRepository: {
+    label: "GitHub (the code of clubs' bespoke websites)",
+    productionNote:
+      "A fine-grained GitHub token limited to the club sites repository, with Contents read and write and nothing else.",
+    requires: [["DUNA_SITES_GITHUB_TOKEN"]],
+    features: ["website.workspace"],
+  },
+  siteHosting: {
+    label: "Vercel (hosting for clubs' bespoke websites)",
+    productionNote:
+      "A Vercel token for the team that hosts club sites, and that team's id.",
+    requires: [["DUNA_SITES_VERCEL_TOKEN"], ["DUNA_SITES_VERCEL_TEAM_ID"]],
+    features: ["website.workspace"],
+  },
   aiGateway: {
     label: "Vercel AI Gateway (Ask Duna and AI drafting)",
     productionNote:

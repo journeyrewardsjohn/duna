@@ -14,11 +14,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiContext, createDemoActor } from "../context";
 import { createCaller } from "../router";
-import { isNotImplementedYet } from "../routers/not-implemented";
 import { expectCoverage } from "./w3-test-support";
 import {
   websiteWorkspaceChangeSchema,
   websiteWorkspacePagesSchema,
+  websiteWorkspaceApprovedDomainsSchema,
   websiteWorkspaceSitesSchema,
   websiteWorkspaceVersionsSchema,
 } from "./website-workspace";
@@ -39,6 +39,7 @@ describe("website-workspace contract and demo fixtures (W3-0)", () => {
     for (const change of demo.changes)
       websiteWorkspaceChangeSchema.parse(change);
     websiteWorkspaceVersionsSchema.parse(demo.versions);
+    websiteWorkspaceApprovedDomainsSchema.parse(demo.domains);
   });
 
   it("covers every state of every state machine", () => {
@@ -86,7 +87,7 @@ describe("website-workspace contract and demo fixtures (W3-0)", () => {
   });
 });
 
-describe("operator.websiteWorkspace in demo mode and connected mode (W3-0 stubs)", () => {
+describe("operator.websiteWorkspace in demo mode", () => {
   beforeEach(() => {
     vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
@@ -111,7 +112,7 @@ describe("operator.websiteWorkspace in demo mode and connected mode (W3-0 stubs)
       changeId: ready.changeId,
       idempotencyKey: "website-publish-1",
     });
-    expect(result.event.version).toBe(site.liveVersion! + 1);
+    expect(result).toMatchObject({ kind: "publish", status: "queued" });
     const stale = changes.find((c) => c.status === "out-of-date")!;
     await expect(
       workspace.publish({
@@ -121,18 +122,20 @@ describe("operator.websiteWorkspace in demo mode and connected mode (W3-0 stubs)
     ).rejects.toMatchObject({ code: "CONFLICT" });
     const created = await workspace.createChange({
       siteId: site.siteId,
+      changeId: "10000000-0000-4000-8000-000000000001",
       requestText: "Add our winter hours",
-      lane: "content",
     });
-    expect(created.laneOverriddenFrom).toBe("club-facts");
+    expect(created).toMatchObject({
+      changeId: "10000000-0000-4000-8000-000000000001",
+      requestText: "Add our winter hours",
+      status: "in-progress",
+    });
   });
 
-  it("says 'not implemented yet' outside demo mode", async () => {
+  it("refuses a sample person outside demo mode", async () => {
     dataSource.demo = false;
-    const error = await caller()
-      .sites()
-      .catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ code: "PRECONDITION_FAILED" });
-    expect(isNotImplementedYet(error)).toBe(true);
+    await expect(caller().sites()).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
   });
 });

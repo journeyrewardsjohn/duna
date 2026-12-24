@@ -26,7 +26,6 @@ describe("R3 domain seams", () => {
       operator.trainingDrills.status(),
       operator.trainingSceneAi.status(),
       operator.websiteWorkspace.status(),
-      operator.websiteTemplates.status(),
       operator.facility.status(),
       operator.conditions.status(),
     ]);
@@ -40,7 +39,6 @@ describe("R3 domain seams", () => {
       "training-drills",
       "training-scene-ai",
       "website-workspace",
-      "website-templates",
       "facility",
       "conditions",
     ]);
@@ -55,7 +53,6 @@ describe("R3 domain seams", () => {
       caller.player.facility.status(),
       caller.player.search.status(),
       caller.public.trainingDrills.status(),
-      caller.public.websiteTemplates.status(),
       caller.public.facility.status(),
       caller.public.search.status(),
       caller.public.conditions.status(),
@@ -72,7 +69,6 @@ describe("R3 domain seams", () => {
       "facility",
       "search",
       "training-drills",
-      "website-templates",
       "facility",
       "search",
       "conditions",

@@ -127,6 +127,7 @@ const subscriptionWords: Record<string, string> = {
   incomplete_expired: "First payment didn't go through",
   trialing: "On a trial",
   active: "Paid and active",
+  comped: "Comped by Duna",
   past_due: "Payment overdue",
   canceled: "Cancelled",
   unpaid: "Unpaid",

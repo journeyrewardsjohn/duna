@@ -107,10 +107,7 @@ import {
   trainingProgramsSessionSchema,
   trainingProgramsSessionsSchema,
 } from "./contracts/training-programs";
-import {
-  websiteWorkspaceChangeSchema,
-  websiteWorkspacePublishResultSchema,
-} from "./contracts/website-workspace";
+import { websiteWorkspaceChangeSchema } from "./contracts/website-workspace";
 import {
   playerTrainingWorkspaceSchema,
   trainingDrillSchema,
@@ -740,14 +737,6 @@ export const websiteWorkspaceChangeOutput: z.ZodType<
   WebsiteWorkspaceChangeOutput,
   z.input<typeof websiteWorkspaceChangeSchema>
 > = websiteWorkspaceChangeSchema;
-
-export interface WebsiteWorkspacePublishResultOutput extends z.infer<
-  typeof websiteWorkspacePublishResultSchema
-> {}
-export const websiteWorkspacePublishResultOutput: z.ZodType<
-  WebsiteWorkspacePublishResultOutput,
-  z.input<typeof websiteWorkspacePublishResultSchema>
-> = websiteWorkspacePublishResultSchema;
 
 export interface PlayerTrainingWorkspaceOutput extends z.infer<
   typeof playerTrainingWorkspaceSchema

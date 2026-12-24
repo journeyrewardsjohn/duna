@@ -522,29 +522,29 @@ test.describe("CO-12 Grow: reports, marketing and the website", () => {
     page,
   }) => {
     await openHqArea(page, "Website");
+    // Undo exists: the latest version can be taken back.
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
     await page
-      .getByRole("button", { name: /^Headline and introduction/ })
+      .getByLabel("What should change on your website?")
+      .fill("Say that winter leagues start 6 January.");
+    await page.getByRole("button", { name: "Make a preview" }).click();
+    await expect(page.getByText("Duna is working on it").first()).toBeVisible();
+    // The demo club keeps nothing, so a change that is ready stands in for it.
+    await openHqArea(page, "Website");
+    await page
+      .getByRole("link", { name: /New hero photo and a clearer Book button/ })
       .click();
-    await page
-      .getByRole("textbox", { name: "Headline" })
-      .fill("Winter leagues start 6 January");
-    await page.getByRole("button", { name: "Save change" }).click();
-    await expectToast(page, "Saved. Not published yet");
-    const heading = page
-      .frameLocator('iframe[title^="Preview"]')
-      .getByRole("heading", { level: 1 });
-    await expect(heading).toHaveText("Winter leagues start 6 January");
+    await expect(page.getByText("Ready to review")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Open the preview" }),
+    ).toBeVisible();
     await pressAndConfirm(
       page,
       page.getByRole("button", { name: "Publish", exact: true }),
       "confirm",
-      { confirmButton: "Publish to website" },
+      { confirmButton: "Put it live" },
     );
-    await expect(page.getByText("Up to date", { exact: true })).toBeVisible();
-    // Undo exists: an earlier version can be made live again.
-    await expect(
-      page.getByRole("button", { name: "Make live again" }),
-    ).toBeVisible();
+    await expectToast(page, "Going live. It takes a minute or two");
   });
 });
 

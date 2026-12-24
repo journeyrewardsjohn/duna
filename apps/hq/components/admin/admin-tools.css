@@ -267,6 +267,14 @@
       }
     }
 
+    /* A choice's words, stacked beside its radio button. */
+    .adm-choice {
+      display: grid;
+      flex: 1;
+      gap: var(--td-space-1);
+      min-width: 0;
+    }
+
     .adm-combo {
       position: relative;
       display: grid;
@@ -423,7 +431,7 @@
       background: none;
     }
 
-    .adm-tool section > header {
+    .adm-tool section > header:not(.adm-card__head) {
       display: grid;
       gap: var(--td-space-1);
     }
