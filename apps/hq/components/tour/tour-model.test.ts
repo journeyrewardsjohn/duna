@@ -35,7 +35,9 @@ describe("tourFor", () => {
       "schedule",
       "ask",
     ]);
-    expect(stops(["owner"], ["*"], false, "off")).not.toContain("ask");
+    expect(stops(["owner"], ["*"], false, "not-configured")).not.toContain(
+      "ask",
+    );
   });
 
   it("tells a director from a manager", () => {
