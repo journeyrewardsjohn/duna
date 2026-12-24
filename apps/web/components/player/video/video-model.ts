@@ -127,14 +127,3 @@ export function runTone(run: Run): StatusTone {
 export function isAnalysing(run: Run): boolean {
   return run?.status === "queued" || run?.status === "processing";
 }
-
-/** How strongly a court cell is filled, against the busiest cell. */
-export function heatLevel(
-  count: number,
-  maximum: number,
-): "strong" | "medium" | "light" {
-  const ratio = count / Math.max(1, maximum);
-  if (ratio > 0.75) return "strong";
-  if (ratio > 0.42) return "medium";
-  return "light";
-}

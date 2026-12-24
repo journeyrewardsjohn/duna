@@ -13,6 +13,7 @@
     "./providers": "./src/providers.ts",
     "./hq-routes": "./src/hq-routes.ts",
     "./legal-documents": "./src/legal-documents.ts",
+    "./shot-placement": "./src/shot-placement.ts",
     "./stream-links": "./src/stream-links.ts",
     "./club-roster": "./src/club-roster.ts",
     "./club-roster-draft": "./src/club-roster-draft.ts",

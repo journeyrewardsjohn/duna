@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   durationLabel,
-  heatLevel,
   isAnalysing,
   isInProgress,
   runLabel,
@@ -43,12 +42,5 @@ describe("video model", () => {
   it("describes the analysis run", () => {
     expect(runLabel(undefined)).toBe("Evidence ready to analyze");
     expect(isAnalysing(undefined)).toBe(false);
-  });
-
-  it("grades a court cell against the busiest one", () => {
-    expect(heatLevel(8, 10)).toBe("strong");
-    expect(heatLevel(5, 10)).toBe("medium");
-    expect(heatLevel(1, 10)).toBe("light");
-    expect(heatLevel(0, 0)).toBe("light");
   });
 });

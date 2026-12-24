@@ -140,6 +140,12 @@ import {
 import { isUploadRefusal } from "./video-upload-refusal";
 import { PlayerPickerModal, type MobileSocialPalette } from "./player-social";
 import { startDunaLiveActivity } from "./live-activities";
+import {
+  PLACEMENT_SHOT_LABELS,
+  type PlacementShot,
+  placementShares,
+  placementSummary,
+} from "@duna/core/shot-placement";
 import { DunaIcon } from "./duna-icon";
 import { DunaTextInput } from "./src/features/score/duna-text";
 import {
@@ -387,6 +393,18 @@ function storedDefaults(form: CaptureForm): StoredCaptureDefaults {
 }
 
 // Brand grounds: Night Court, Salt and Dune. Solar is for live states only.
+/** Room around the drawn court for balls that landed out. */
+const LANDING_MARGIN_METERS = 1.5;
+/** One colour a shot, matching the shot placement map on the web. */
+const LANDING_COLORS: Readonly<Record<PlacementShot, string>> = {
+  attack: "#e2934d",
+  serve: "#8fb4ea",
+  block: "#6fcf97",
+  "free-ball": "#f2c46b",
+  other: "#5f88b3",
+  unlabelled: "#bacde0",
+};
+
 const palette = {
   canvas: "#f4f2ec",
   depth: "#ffffff",
@@ -6921,20 +6939,14 @@ function VisionAnalysisCard({
         sessionTimeUs: Math.max(0, Math.floor(playbackSeconds * 1_000_000)),
         eventType: "ball-landing",
         courtPoint: {
-          xMeters: Math.max(
-            0,
-            Math.min(
-              report.court.widthMeters,
-              (x / courtSize.width) * report.court.widthMeters,
-            ),
-          ),
-          yMeters: Math.max(
-            0,
-            Math.min(
-              report.court.lengthMeters,
-              (y / courtSize.height) * report.court.lengthMeters,
-            ),
-          ),
+          xMeters:
+            Math.max(0, Math.min(1, x / courtSize.width)) *
+              (report.court.widthMeters + LANDING_MARGIN_METERS * 2) -
+            LANDING_MARGIN_METERS,
+          yMeters:
+            Math.max(0, Math.min(1, y / courtSize.height)) *
+              (report.court.lengthMeters + LANDING_MARGIN_METERS * 2) -
+            LANDING_MARGIN_METERS,
           observed: "visible",
         },
         label: `Coach-confirmed landing at ${formatClock(playbackSeconds)}`,
@@ -6985,10 +6997,13 @@ function VisionAnalysisCard({
     }
   };
 
-  const maxHeat = Math.max(
-    1,
-    ...(report?.heatmap.cells.map((cell) => cell.count) ?? [1]),
-  );
+  // The drawn court keeps a margin, so a ball that landed out has a place.
+  const courtSpan = {
+    width: (report?.court.widthMeters ?? 8) + LANDING_MARGIN_METERS * 2,
+    length: (report?.court.lengthMeters ?? 16) + LANDING_MARGIN_METERS * 2,
+  };
+  const landings = report?.landings ?? [];
+  const placedShots = [...new Set(landings.map((landing) => landing.shot))];
   const sideLabel = (side: "a" | "b" | "unknown") =>
     side === "a" ? teamA : side === "b" ? teamB : "Unattributed";
   // A newly built Player can briefly talk to the previous API deployment
@@ -7012,11 +7027,13 @@ function VisionAnalysisCard({
       ) : report ? (
         <>
           <Text style={styles.visionAnalysisBody}>
-            {report.heatmap.summary}
+            {landings.length === 0
+              ? "No ball landings yet. Tap the court to mark one."
+              : `Opponent’s side: ${placementSummary(placementShares(landings, report.court, "far"))}`}
           </Text>
           <Pressable
             accessibilityHint="Places a verified ball landing at the current playback time."
-            accessibilityLabel={`Court heatmap. ${report.heatmap.summary}. Double tap to mark the ball landing at ${formatClock(playbackSeconds)}.`}
+            accessibilityLabel={`Shot placement. Opponent’s side: ${placementSummary(placementShares(landings, report.court, "far"))} Your side: ${placementSummary(placementShares(landings, report.court, "near"))} Double tap to mark the ball landing at ${formatClock(playbackSeconds)}.`}
             disabled={busy}
             onLayout={(event) => {
               const { height, width } = event.nativeEvent.layout;
@@ -7030,27 +7047,37 @@ function VisionAnalysisCard({
             }
             style={styles.visionCourt}
           >
-            <View style={styles.visionCourtNet} />
-            {report.heatmap.cells.map((cell) => (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.visionCourtLines,
+                {
+                  left: `${(LANDING_MARGIN_METERS / courtSpan.width) * 100}%`,
+                  right: `${(LANDING_MARGIN_METERS / courtSpan.width) * 100}%`,
+                  top: `${(LANDING_MARGIN_METERS / courtSpan.length) * 100}%`,
+                  bottom: `${(LANDING_MARGIN_METERS / courtSpan.length) * 100}%`,
+                },
+              ]}
+            />
+            <View pointerEvents="none" style={styles.visionCourtNet} />
+            {landings.map((landing) => (
               <View
-                key={`${cell.column}-${cell.row}`}
+                key={landing.id}
                 pointerEvents="none"
                 style={[
-                  styles.visionHeatCell,
+                  styles.visionLanding,
                   {
-                    left: `${(cell.column / report.heatmap.columns) * 100}%`,
-                    top: `${(cell.row / report.heatmap.rows) * 100}%`,
-                    width: `${100 / report.heatmap.columns}%`,
-                    height: `${100 / report.heatmap.rows}%`,
-                    opacity: Math.min(
-                      0.86,
-                      0.22 + (cell.count / maxHeat) * 0.64,
-                    ),
+                    borderColor: LANDING_COLORS[landing.shot],
+                    backgroundColor:
+                      landing.call === "in"
+                        ? LANDING_COLORS[landing.shot]
+                        : "transparent",
+                    left: `${((landing.xMeters + LANDING_MARGIN_METERS) / courtSpan.width) * 100}%`,
+                    top: `${((landing.yMeters + LANDING_MARGIN_METERS) / courtSpan.length) * 100}%`,
+                    opacity: landing.confidence === "low" ? 0.55 : 1,
                   },
                 ]}
-              >
-                <Text style={styles.visionHeatCellText}>{cell.count}</Text>
-              </View>
+              />
             ))}
             <View pointerEvents="none" style={styles.visionCourtLabels}>
               <Text style={styles.visionCourtLabel}>OPPONENT</Text>
@@ -7062,6 +7089,32 @@ function VisionAnalysisCard({
               </Text>
             </View>
           </Pressable>
+          {landings.length > 0 && (
+            <View style={styles.visionLandingKeys}>
+              {placedShots.map((shot) => (
+                <View key={shot} style={styles.visionLandingKey}>
+                  <View
+                    style={[
+                      styles.visionLandingDot,
+                      {
+                        backgroundColor: LANDING_COLORS[shot],
+                        borderColor: LANDING_COLORS[shot],
+                      },
+                    ]}
+                  />
+                  <Text style={styles.visionLandingKeyText}>
+                    {PLACEMENT_SHOT_LABELS[shot]}
+                  </Text>
+                </View>
+              ))}
+              <View style={styles.visionLandingKey}>
+                <View
+                  style={[styles.visionLandingDot, { borderColor: "#ffffff" }]}
+                />
+                <Text style={styles.visionLandingKeyText}>Out</Text>
+              </View>
+            </View>
+          )}
 
           <View style={styles.visionMetricsRow}>
             <View style={styles.visionMetric}>
@@ -7071,10 +7124,8 @@ function VisionAnalysisCard({
               <Text style={styles.visionMetricLabel}>SCORED RALLIES</Text>
             </View>
             <View style={styles.visionMetric}>
-              <Text style={styles.visionMetricValue}>
-                {report.heatmap.observedCount}
-              </Text>
-              <Text style={styles.visionMetricLabel}>VISIBLE LANDINGS</Text>
+              <Text style={styles.visionMetricValue}>{landings.length}</Text>
+              <Text style={styles.visionMetricLabel}>BALL LANDINGS</Text>
             </View>
             <View style={styles.visionMetric}>
               <Text style={styles.visionMetricValue}>
@@ -11293,10 +11344,8 @@ const styles = StyleSheet.create({
   visionAnalysisBody: { color: "#c7cfcb", fontSize: 12, lineHeight: 16 },
   visionCourt: {
     backgroundColor: "#1b2929",
-    borderColor: "rgba(255,255,255,0.3)",
     borderRadius: 10,
-    borderWidth: 2,
-    height: 240,
+    height: 320,
     overflow: "hidden",
     position: "relative",
   },
@@ -11309,15 +11358,30 @@ const styles = StyleSheet.create({
     top: "50%",
     zIndex: 3,
   },
-  visionHeatCell: {
-    alignItems: "center",
-    backgroundColor: "#54c5aa",
-    borderColor: "rgba(255,255,255,0.16)",
-    borderWidth: 0.5,
-    justifyContent: "center",
+  visionCourtLines: {
+    borderColor: "rgba(255,255,255,0.78)",
+    borderWidth: 2,
     position: "absolute",
   },
-  visionHeatCellText: { color: "#ffffff", fontSize: 12, fontWeight: "900" },
+  visionLanding: {
+    borderRadius: 5,
+    borderWidth: 2,
+    height: 10,
+    marginLeft: -5,
+    marginTop: -5,
+    position: "absolute",
+    width: 10,
+    zIndex: 4,
+  },
+  visionLandingKeys: {
+    columnGap: 14,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    rowGap: 6,
+  },
+  visionLandingKey: { alignItems: "center", flexDirection: "row", gap: 6 },
+  visionLandingDot: { borderRadius: 5, borderWidth: 2, height: 10, width: 10 },
+  visionLandingKeyText: { color: "#ffffff", fontSize: 12, fontWeight: "600" },
   visionCourtLabels: {
     bottom: 7,
     flexDirection: "row",
