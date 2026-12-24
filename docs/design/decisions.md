@@ -349,6 +349,12 @@ everyday UI. Celebrations are the exception the owner asked for:
   allow for flexibility"). Any product can have them, such as age
   group, level or size, with one price or a price for each, on a new or an
   existing product. Adding one shows what players will see beside the form.
+- Players move between a division's teams by drag and drop (23 December: "easy
+  drag and dropping or moving of players between teams"). Every drag has a
+  button that does the same, and saves with Undo. **Default (unconfirmed):**
+  dropping on a player swaps the two, a pasted list asks about any name it
+  isn't sure of, and a team's first listed player is its captain. Rules:
+  [`team-board.md`](../product/team-board.md).
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 
