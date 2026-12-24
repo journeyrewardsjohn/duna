@@ -78,6 +78,17 @@ function largestOf(srcset: string | undefined): string | undefined {
     .sort((left, right) => right.size - left.size)[0]?.url;
 }
 
+/** Somebody else's mark on the club's page: a sponsor, or who hosts the site. */
+const NOT_THE_CLUBS =
+  /sponsor|powered[\s_-]?by|partner|badge|app-?store|google-?play/i;
+
+/** How large an icon says it is; the page offers one mark in many sizes. */
+function iconSize(rel: string, href: string, sizes: string | undefined) {
+  if (/\.svg(?:$|\?)/i.test(href)) return 1_000;
+  const size = Number.parseInt(sizes ?? "", 10);
+  return size || (rel.includes("apple-touch") ? 120 : 16);
+}
+
 /**
  * Wix writes a tiny blurred stand-in into the page and swaps it by script.
  * The same address without that sizing is the picture itself.
@@ -99,6 +110,7 @@ export function readHtml(html: string, pageUrl: string): HtmlReading {
   const videos = new Set<string>();
   const stylesheets = new Set<string>();
   const css: string[] = [];
+  let icon: { href: string; size: number } | undefined;
   let themeColor: string | undefined;
   let title: string | undefined;
   let base = pageUrl;
@@ -121,6 +133,7 @@ export function readHtml(html: string, pageUrl: string): HtmlReading {
     const found = absolute(value);
     const url = found && fullPicture(found);
     if (!url || (pictures.has(url) && as !== "logo")) return;
+    if (NOT_THE_CLUBS.test(`${alt ?? ""} ${new URL(url).pathname}`)) return;
     if (pictures.size >= MAX_PICTURES && as === "photo") return;
     pictures.set(url, { url, as, ...(alt ? { alt: alt.slice(0, 160) } : {}) });
   };
@@ -191,7 +204,7 @@ export function readHtml(html: string, pageUrl: string): HtmlReading {
         ).toLowerCase();
         const content = attribute(node, "content");
         if (/^(?:og:image(?::url|:secure_url)?|twitter:image)$/.test(name))
-          picture(content, "share");
+          picture(content, /logo/i.test(content ?? "") ? "logo" : "share");
         if (/^og:video/.test(name)) video(content);
         if (name === "theme-color") themeColor ??= content;
         if (name === "description" && content) out += `${flat(content)}\n`;
@@ -200,7 +213,10 @@ export function readHtml(html: string, pageUrl: string): HtmlReading {
       case "link": {
         const rel = (attribute(node, "rel") ?? "").toLowerCase();
         const href = attribute(node, "href");
-        if (/\bicon\b|apple-touch-icon/.test(rel)) picture(href, "icon");
+        if (href && /\bicon\b|apple-touch-icon/.test(rel)) {
+          const size = iconSize(rel, href, attribute(node, "sizes"));
+          if (size > (icon?.size ?? 0)) icon = { href, size };
+        }
         if (/\bstylesheet\b/.test(rel)) {
           const url = absolute(href);
           if (url) stylesheets.add(url);
@@ -255,7 +271,7 @@ export function readHtml(html: string, pageUrl: string): HtmlReading {
     if (style) {
       css.push(`x{${style}}`);
       for (const [, url] of style.matchAll(/url\(\s*["']?([^"')]+)/gi))
-        picture(url, "photo");
+        picture(url, logo || /logo/i.test(url!) ? "logo" : "photo");
     }
     if (SKIPPED.has(tag)) return;
 
@@ -297,6 +313,7 @@ export function readHtml(html: string, pageUrl: string): HtmlReading {
     if (heading || tag === "li" || BLOCKS.has(tag)) line();
   };
   walk(document, false, false);
+  picture((icon as { href: string } | undefined)?.href, "icon");
 
   // Page builders keep a background video's address in their own data.
   for (const [match] of html

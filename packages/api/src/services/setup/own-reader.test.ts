@@ -120,6 +120,19 @@ describe("Duna's own reader", () => {
     );
   });
 
+  it("tells the club's mark from a sponsor's and the site host's", () => {
+    const { media: found } = readHtml(
+      `<link rel="icon" sizes="32x32" href="/i32.png"><link rel="apple-touch-icon" sizes="180x180" href="/i180.png">
+       <div style="background:url('/club_logo_small.png')"></div>
+       <header><img src="/gms_logo.png" alt="Sponsored by Example"><img src="/white_logo.png" alt="Powered by Example"></header>`,
+      `${site}/`,
+    );
+    expect(found.pictures.map(({ url, as }) => [url, as])).toEqual([
+      [`${site}/club_logo_small.png`, "logo"],
+      [`${site}/i180.png`, "icon"],
+    ]);
+  });
+
   it("reads a page with its look, and passes a refusal on", async () => {
     const page = await reader.read(`${site}/`, { discover: true });
     expect(page.branding).toMatchObject({
