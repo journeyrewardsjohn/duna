@@ -1,5 +1,4 @@
 import {
-  DUNA_SERVICE_FEE_BPS,
   FREE_PLAN_FEE_BONUS,
   MEMBERSHIP_PLAN_IDS,
   MEMBERSHIP_PLANS,
@@ -61,8 +60,8 @@ export interface PlanCardModel {
   readonly tagline: string;
   readonly monthlyMinor: number;
   readonly annualMinor: number;
-  /** The fee line under the price ("5% fee on sales"). */
-  readonly feeLine: string;
+  /** Duna's percentage of what a club sells, by plan ("5%"). Clubs only. */
+  readonly feeRate?: string;
   /** Three inclusions, in the plan table's words or derived from its numbers. */
   readonly inclusions: readonly string[];
   /** The plan the spec highlights (the middle club plan, Premium). */
@@ -71,9 +70,21 @@ export interface PlanCardModel {
   readonly cta: { readonly label: string; readonly href: string };
 }
 
+/** The cost of taking the payment, named the same way beside every plan. */
+export const PROCESSING_FEE_LABEL = "+ processing fee";
+
+/** "5% + processing fee", "0% + processing fee": the fee in one line of text. */
 export function organizationFeeLine(bps: number): string {
-  return bps === 0 ? "No Duna fee on sales" : `${percent(bps)} fee on sales`;
+  return `${percent(bps)} ${PROCESSING_FEE_LABEL}`;
 }
+
+/**
+ * What public pages say about a fee on the player's side. The amount and who
+ * it applies to are not settled, so no page prints a rate; checkout always
+ * shows the whole total before payment.
+ */
+export const PLAYER_FEE_NOTE =
+  "If a service fee applies to a booking, it is in the total you see before you pay.";
 
 /** The three club plans, in the table's order. */
 export function clubPlanCards(signupHref: (planId: string) => string) {
@@ -88,7 +99,7 @@ export function clubPlanCards(signupHref: (planId: string) => string) {
       tagline: plan.tagline,
       monthlyMinor: plan.monthlyPriceMinor,
       annualMinor: plan.annualPriceMinor,
-      feeLine: organizationFeeLine(plan.defaultCommissionBps),
+      feeRate: percent(plan.defaultCommissionBps),
       inclusions: [
         id === "coach"
           ? "Every Duna HQ feature, with no monthly fee"
@@ -120,9 +131,6 @@ export function playerPlanCards(premiumHref: string, freeHref: string) {
       tagline: plan.tagline,
       monthlyMinor: plan.monthlyPriceMinor,
       annualMinor: plan.annualPriceMinor,
-      feeLine: plan.transactionFeeWaived
-        ? "No service fee on bookings"
-        : `${percent(DUNA_SERVICE_FEE_BPS)} service fee on bookings`,
       inclusions: [
         id === "free"
           ? "Find games, book, keep score and get your Duna Rating"
@@ -170,7 +178,6 @@ export function processingTerms() {
 }
 
 export const feeFacts = {
-  serviceFee: percent(DUNA_SERVICE_FEE_BPS),
   freeClubFee: percent(ORGANIZATION_PLANS.coach.defaultCommissionBps),
   clubFee: percent(ORGANIZATION_PLANS["small-club"].defaultCommissionBps),
   scaleFee: percent(ORGANIZATION_PLANS.club.defaultCommissionBps),
@@ -189,7 +196,7 @@ export const feeFacts = {
 /** The calculator's choices. Plans come from the club plan table. */
 export const calculatorPlans = ORGANIZATION_PLAN_IDS.map((id) => ({
   id,
-  label: `${ORGANIZATION_PLANS[id].name} (${organizationFeeLine(ORGANIZATION_PLANS[id].defaultCommissionBps).toLowerCase()})`,
+  label: `${ORGANIZATION_PLANS[id].name} (${percent(ORGANIZATION_PLANS[id].defaultCommissionBps)})`,
   rateBps: ORGANIZATION_PLANS[id].defaultCommissionBps,
 }));
 
@@ -198,14 +205,11 @@ export type CalculatorTender = "online-card" | "ach";
 export interface CalculatorInput {
   readonly priceMinor: number;
   readonly planId: OrganizationPlanId;
-  readonly premium: boolean;
   readonly tender: CalculatorTender;
 }
 
 export interface CalculatorResult {
-  readonly playerPaysMinor: number;
   readonly bookingMinor: number;
-  readonly serviceFeeMinor: number;
   readonly organizationFeeMinor: number;
   readonly processingMinor: number;
   readonly paidOutMinor: number;
@@ -214,8 +218,8 @@ export interface CalculatorResult {
 /**
  * Where every dollar of one booking goes, from the one fee composition every
  * checkout uses (`quoteCheckoutFees`). The club's payout is the booking less
- * Duna's fee on its plan and the processing estimate; the service fee is the
- * player's, on top of the price.
+ * Duna's fee on its plan and the processing estimate. Anything the player
+ * pays on top of the price never touches the club's side, so it is not here.
  */
 export function calculateBooking(input: CalculatorInput): CalculatorResult {
   const priceMinor = Math.max(0, Math.round(input.priceMinor));
@@ -231,7 +235,7 @@ export function calculateBooking(input: CalculatorInput): CalculatorResult {
       },
     ],
     currency: "USD",
-    isDunaPlus: input.premium,
+    isDunaPlus: false,
     tender: input.tender,
     commission: {
       rateBps: plan.defaultCommissionBps,
@@ -243,9 +247,7 @@ export function calculateBooking(input: CalculatorInput): CalculatorResult {
   const organizationFeeMinor = quote.organizationFee?.amountMinor ?? 0;
   const processingMinor = quote.processingFee?.amountMinor ?? 0;
   return {
-    playerPaysMinor: quote.priced.totalMinor,
     bookingMinor: quote.priced.subtotalMinor,
-    serviceFeeMinor: quote.serviceFeeMinor,
     organizationFeeMinor,
     processingMinor,
     paidOutMinor: Math.max(
@@ -258,6 +260,5 @@ export function calculateBooking(input: CalculatorInput): CalculatorResult {
 export const DEFAULT_CALCULATOR_INPUT: CalculatorInput = {
   priceMinor: 4_000,
   planId: "coach",
-  premium: false,
   tender: "online-card",
 };

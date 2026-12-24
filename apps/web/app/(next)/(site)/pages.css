@@ -1206,6 +1206,22 @@
       }
     }
 
+    /* "5% + processing fee": the percentage leads, the rest is quiet. */
+    .site-fee {
+      margin: 0;
+
+      b {
+        font-size: 20px;
+        font-weight: 600;
+      }
+
+      small {
+        color: var(--td-text-2);
+        font-size: 13px;
+        font-weight: 400;
+      }
+    }
+
     .site-pplan__list {
       display: grid;
       gap: 10px;
@@ -1305,10 +1321,6 @@
 
         &[data-part="processing"] {
           background: var(--td-tide-300);
-        }
-
-        &[data-part="service"] {
-          background: var(--td-brand-dune);
         }
       }
     }

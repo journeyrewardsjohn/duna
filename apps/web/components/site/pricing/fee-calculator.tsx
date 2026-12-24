@@ -45,11 +45,10 @@ function Row({
 
 /**
  * "Where every dollar of a booking goes" (spec 2.8). Driven by the real fee
- * composition (`quoteCheckoutFees`, through `calculateBooking`): the player
- * pays the price plus the service fee (none with Premium); the club is paid
- * the price less Duna's fee on its plan and the processing estimate. The
+ * composition (`quoteCheckoutFees`, through `calculateBooking`): the club is
+ * paid the price less Duna's fee on its plan and the processing estimate. The
  * server renders the default example, so it reads without script. The split
- * bar draws the same four amounts in proportion (the rows say them in words).
+ * bar draws the same three amounts in proportion (the rows say them in words).
  */
 export function FeeCalculator() {
   const [input, setInput] = useState<CalculatorInput>(DEFAULT_CALCULATOR_INPUT);
@@ -88,20 +87,6 @@ export function FeeCalculator() {
           />
         </Field>
         <div className="site-calc__switch">
-          <span className="site-calc__label" id="calc-premium">
-            Player has Duna Premium
-          </span>
-          <Segmented
-            aria-labelledby="calc-premium"
-            onValueChange={(value) => update({ premium: value === "yes" })}
-            options={[
-              { value: "no", label: "No" },
-              { value: "yes", label: "Yes" },
-            ]}
-            value={input.premium ? "yes" : "no"}
-          />
-        </div>
-        <div className="site-calc__switch">
           <span className="site-calc__label" id="calc-tender">
             Payment
           </span>
@@ -118,8 +103,8 @@ export function FeeCalculator() {
           />
         </div>
         <p className="site-meta">
-          Processing is an estimate: card {terms.card}; bank {terms.bank}. It
-          comes out of the club’s share, not on top of the player’s price.
+          The processing fee is an estimate: card {terms.card}; bank{" "}
+          {terms.bank}. It comes out of the club’s share.
         </p>
       </form>
       <div aria-live="polite" className="site-calc__out">
@@ -133,30 +118,10 @@ export function FeeCalculator() {
             data-part="processing"
             style={{ flexGrow: result.processingMinor }}
           />
-          <i data-part="service" style={{ flexGrow: result.serviceFeeMinor }} />
         </div>
         <dl>
           <Row
-            label="Player pays"
-            testId="calc-pays"
-            value={money(result.playerPaysMinor)}
-          />
-          <Row
-            label="Booking"
-            sub
-            testId="calc-booking"
-            value={money(result.bookingMinor)}
-          />
-          <Row
-            label="Duna service fee"
-            sub
-            testId="calc-service"
-            value={money(result.serviceFeeMinor)}
-          />
-        </dl>
-        <dl>
-          <Row
-            label="Club’s booking"
+            label="Booking price"
             testId="calc-club"
             value={money(result.bookingMinor)}
           />
@@ -167,7 +132,7 @@ export function FeeCalculator() {
             value={`−${money(result.organizationFeeMinor)}`}
           />
           <Row
-            label="Card or bank processing (estimate)"
+            label="Processing fee (estimate)"
             sub
             testId="calc-processing"
             value={`−${money(result.processingMinor)}`}

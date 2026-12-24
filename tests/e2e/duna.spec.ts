@@ -275,7 +275,9 @@ test("public event creation carries a clean starter into guided HQ", async ({
   ).toBeVisible();
   await expect(page.getByText("$0", { exact: true })).toBeVisible();
   await expect(page.getByText("5%", { exact: true })).toBeVisible();
-  await expect(page.getByText(/separate 7.5% service fee/)).toBeVisible();
+  await expect(
+    page.getByText(/with any service fee, before they pay/),
+  ).toBeVisible();
   await page.getByRole("radio", { name: /League/ }).check();
   await page
     .getByRole("textbox", { name: "Name" })

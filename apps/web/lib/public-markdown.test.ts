@@ -1,5 +1,5 @@
 import type { EventSummary } from "@duna/api";
-import { DUNA_SERVICE_FEE_BPS, ORGANIZATION_PLANS } from "@duna/core";
+import { ORGANIZATION_PLANS } from "@duna/core";
 import { describe, expect, it } from "vitest";
 import { dollars } from "../components/site/pricing/pricing-data";
 import {
@@ -153,10 +153,13 @@ describe("public Markdown representations", () => {
       expect(markdown).toContain(
         `${plan.name} (clubs and coaches): ${dollars(plan.monthlyPriceMinor)} a month`,
       );
+      expect(markdown).toContain(
+        `${plan.defaultCommissionBps / 100}% + processing fee`,
+      );
     }
-    expect(markdown).toContain(
-      `${DUNA_SERVICE_FEE_BPS / 100}% on card payments for bookings`,
-    );
+    // The player's service fee is not settled, so no rate is published.
+    expect(markdown).toContain("in the total you see before you pay");
+    expect(markdown).not.toContain("7.5%");
   });
 
   it("explains the Duna Rating and its method at its new address", () => {

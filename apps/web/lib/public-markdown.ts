@@ -35,8 +35,9 @@ import type {
 import {
   clubPlanCards,
   dollars,
-  feeFacts,
+  PLAYER_FEE_NOTE,
   playerPlanCards,
+  PROCESSING_FEE_LABEL,
   processingTerms,
 } from "../components/site/pricing/pricing-data";
 import {
@@ -57,14 +58,14 @@ function pricingSections(): string[] {
   return [
     ...clubPlanCards(() => "/pricing").map(
       (card) =>
-        `${card.name} (clubs and coaches): ${dollars(card.monthlyMinor)} a month or ${dollars(card.annualMinor)} a year; ${card.feeLine.toLowerCase()}; ${card.inclusions.join("; ")}.`,
+        `${card.name} (clubs and coaches): ${dollars(card.monthlyMinor)} a month or ${dollars(card.annualMinor)} a year; ${card.feeRate} ${PROCESSING_FEE_LABEL}; ${card.inclusions.join("; ")}.`,
     ),
     ...playerPlanCards("/pricing", "/pricing").map(
       (card) =>
-        `${card.name} (players): ${dollars(card.monthlyMinor)} a month or ${dollars(card.annualMinor)} a year; ${card.feeLine.toLowerCase()}.`,
+        `${card.name} (players): ${dollars(card.monthlyMinor)} a month or ${dollars(card.annualMinor)} a year; ${card.inclusions.join("; ")}.`,
     ),
-    `Player service fee: ${feeFacts.serviceFee} on card payments for bookings, registrations, memberships and packages, shown with the total before paying; none with Duna Premium.`,
-    `Processing is an estimate the club bears out of the booking price: card ${processing.card}; bank ${processing.bank}.`,
+    `For players: ${PLAYER_FEE_NOTE}`,
+    `The processing fee is an estimate the club bears out of the booking price: card ${processing.card}; bank ${processing.bank}.`,
     "Clubs are paid within 3 business days once a payment has settled and the session has taken place (daily payout schedule).",
     "The terms that go with these prices: /fees-and-premium, /duna-pay and /hq-terms.",
   ];

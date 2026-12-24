@@ -29,6 +29,7 @@ import {
 import {
   dollars,
   feeFacts,
+  PLAYER_FEE_NOTE,
   processingTerms,
 } from "@/components/site/pricing/pricing-data";
 import { Reveal } from "@/components/site/reveal";
@@ -78,18 +79,18 @@ function faqs(): readonly Faq[] {
   return [
     {
       question: "Is Duna free for players?",
-      answer: `Yes. Finding games, booking, keeping score and your Duna Rating are free. Card payments for bookings carry a ${feeFacts.serviceFee} Duna service fee, shown with the total before you pay, unless you have Duna Premium.`,
+      answer: `Yes. Finding games, booking, keeping score and your Duna Rating are free. ${PLAYER_FEE_NOTE}`,
     },
     {
       question: "What does Duna Premium add?",
-      answer: `No service fee on eligible bookings, more uploaded video and live hours each month, and your full Duna Rating history. Premium is ${feeFacts.premiumMonthly} a month or ${feeFacts.premiumYearly} a year; Premium+ is ${feeFacts.premiumPlusMonthly} a month or ${feeFacts.premiumPlusYearly} a year. It renews until you cancel, and you can cancel online at any time.`,
+      answer: `More uploaded video and live hours each month, and your full Duna Rating history. Premium is ${feeFacts.premiumMonthly} a month or ${feeFacts.premiumYearly} a year; Premium+ is ${feeFacts.premiumPlusMonthly} a month or ${feeFacts.premiumPlusYearly} a year. It renews until you cancel, and you can cancel online at any time.`,
     },
     {
       question: "Can a solo coach use the Free plan?",
-      answer: `Yes. ${free.name} has every feature, with no monthly fee and a ${feeFacts.freeClubFee} fee on what you sell, plus card or bank processing.`,
+      answer: `Yes. ${free.name} has every feature, with no monthly fee and ${feeFacts.freeClubFee} of what you sell, plus the processing fee.`,
     },
     {
-      question: "Who pays card processing?",
+      question: "Who pays the processing fee?",
       answer: `The club, out of the booking price: about ${processing.card} for a card online, ${processing.bank} for a bank payment. The player’s total never grows because of it.`,
     },
     {
@@ -135,7 +136,7 @@ function structuredData(list: readonly Faq[]) {
         "@id": `${page}#duna-premium`,
         name: "Duna Premium",
         description:
-          "Player membership: no service fee on bookings and more video.",
+          "Player membership: more video and your full Duna Rating history.",
         brand: { "@type": "Brand", name: "Duna" },
         offers: MEMBERSHIP_PLAN_IDS.filter((id) => id !== "free").map((id) =>
           offer(
@@ -242,8 +243,8 @@ export default function PricingPage() {
                 Where every dollar of a booking goes.
               </SectionHeadline>
               <p className="site-lead">
-                Two fees and a processing cost can touch a booking. Each has one
-                payer, and the player sees their total before paying.
+                The club pays a percentage set by its plan, plus the processing
+                fee. The player sees their total before paying.
               </p>
               <ul className="site-points">
                 <li>
@@ -252,18 +253,11 @@ export default function PricingPage() {
                   {ORGANIZATION_PLANS.coach.name},{" "}
                   <span className="td-num">{feeFacts.clubFee}</span> on{" "}
                   {ORGANIZATION_PLANS["small-club"].name},{" "}
-                  {ORGANIZATION_PLANS.club.defaultCommissionBps === 0
-                    ? "none"
-                    : feeFacts.scaleFee}{" "}
-                  on {ORGANIZATION_PLANS.club.name}.
+                  <span className="td-num">{feeFacts.scaleFee}</span> on{" "}
+                  {ORGANIZATION_PLANS.club.name}.
                 </li>
                 <li>
-                  The player pays a{" "}
-                  <span className="td-num">{feeFacts.serviceFee}</span> service
-                  fee on card payments, shown with the total. None with Premium.
-                </li>
-                <li>
-                  Processing is an estimate the club bears: card{" "}
+                  The processing fee is an estimate: card{" "}
                   {processingTerms().card}; bank {processingTerms().bank}.
                 </li>
               </ul>
