@@ -31,7 +31,7 @@ A super admin can comp a club on its page in HQ admin: its Duna plan at any leve
 2. Its hosting project exists, builds from that branch, and serves its newest commit.
 3. Run the `connect_website` MCP tool with the club's slug, the repository, folder, branch and hosting project.
 
-**Pushing to a live branch by hand:** only while nothing is publishing (HQ says "Going live now"). Then deploy, and run `connect_website` again. Until you do, HQ refuses to publish, so your work isn't overwritten. A push during a publish is the one case it can't protect (finding F37).
+**Pushing to a live branch by hand:** only while nothing is publishing (HQ says "Going live now"). Then deploy, and run `connect_website` again. Until you do, HQ refuses to publish, so your work isn't overwritten. A push during a publish is the one case it can't protect (finding F39).
 
 ## Configuration
 

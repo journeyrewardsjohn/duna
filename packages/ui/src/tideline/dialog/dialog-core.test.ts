@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksBeforeClosing, mayDismiss } from "./dialog-core";
+import { asksBeforeClosing, createDragWatch, mayDismiss } from "./dialog-core";
 
 const state = (
   over: Partial<Parameters<typeof mayDismiss>[0]> = {},
@@ -42,5 +42,32 @@ describe("the unsaved-input rule", () => {
     expect(asksBeforeClosing(held, "back")).toBe(true);
     expect(asksBeforeClosing(held, "swipe")).toBe(false);
     expect(asksBeforeClosing(state(), "escape-key")).toBe(false);
+  });
+});
+
+describe("a sheet that leaves on its own", () => {
+  it("is not a swipe when nobody has touched it, or only tapped", () => {
+    const watch = createDragWatch();
+    expect(watch.leftByItself("swipe")).toBe(true);
+    watch.see({ type: "touchstart" });
+    watch.see({ type: "pointermove", buttons: 0 });
+    expect(watch.leftByItself("swipe")).toBe(true);
+  });
+
+  it("is a swipe after a drag, until the next press", () => {
+    const watch = createDragWatch();
+    watch.see({ type: "touchstart" });
+    watch.see({ type: "touchmove" });
+    expect(watch.leftByItself("swipe")).toBe(false);
+    watch.see({ type: "pointerdown", buttons: 1 });
+    expect(watch.leftByItself("swipe")).toBe(true);
+    watch.see({ type: "pointermove", buttons: 1 });
+    expect(watch.leftByItself("swipe")).toBe(false);
+  });
+
+  it("never holds back Escape, an outside press or a button", () => {
+    const watch = createDragWatch();
+    expect(watch.leftByItself("escape-key")).toBe(false);
+    expect(watch.leftByItself("outside-press")).toBe(false);
   });
 });

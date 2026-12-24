@@ -33,6 +33,7 @@ export * from "./contracts/shared-bookings";
 export * from "./contracts/moments";
 export * from "./contracts/live";
 export * from "./contracts/people";
+export * from "./contracts/team-board";
 export * from "./contracts/reports";
 export * from "./contracts/marketing";
 export * from "./contracts/stream-hosts";

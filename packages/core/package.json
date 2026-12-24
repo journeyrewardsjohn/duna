@@ -13,6 +13,7 @@
     "./providers": "./src/providers.ts",
     "./hq-routes": "./src/hq-routes.ts",
     "./stream-links": "./src/stream-links.ts",
+    "./team-list": "./src/team-list.ts",
     "./training-scene": "./src/training-scene/index.ts",
     "./volleyball/*": "./src/volleyball/*.ts"
   },

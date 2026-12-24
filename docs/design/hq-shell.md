@@ -174,6 +174,10 @@ work. A sheet whose fields lose nothing by closing (a filter, a lookup)
 passes `holdsInput={false}`; a screen that knows exactly when it holds input
 passes a boolean.
 
+On every surface, with or without `HoldUnsavedInput`, a phone sheet closes on
+a swipe only when a finger or pointer dragged it. A sheet that its own growing
+content pushed out of its host (an error line right after it opens) goes back.
+
 ## Setup wording by role
 
 A feature that is on but not set up is said with `SetupNeeded`

@@ -127,6 +127,10 @@ ClubProfileConsent	clubprofile-control-keep-field	violates:FieldOnlyWhenAgreed	-
 ClubProfileConsent	clubprofile-control-left-stays	violates:OnlyWhatTheyRead	-	Control: a player who left stays on the club's website
 ClubProfileConsent	clubprofile-control-junior-yes	violates:GuardianDecides	-	Control: a junior puts themself on the website
 ClubProfileConsent	clubprofile-witness-old-stays	violates:WitnessOldStaysUp	-	Witness: the approved copy stays up while a newer version waits
+TeamMoves	teammoves-fixed	pass	-	Two teams, four players: moves and swaps while players pay and places are given out; everyone on one team, payments true, places kept
+TeamMoves	teammoves-asbuilt-lost-player	violates:OnOneTeam	F36	A payment written from an older read puts a moved player back, or drops one
+TeamMoves	teammoves-asbuilt-lost-place	violates:PlaceKept	F37	A team left short by a move loses its place when the field is worked out again
+TeamMoves	teammoves-witness	violates:WitnessCaptainMoves	-	Witness: a team of three after a move, everyone paid
 ClinicPlayersMC	clinicplayers-required	pass	-	Families on a clinic, names required: two parents who share a child and another buyer race for 4 places
 ClinicPlayersMC	clinicplayers-optional	pass	-	The same with names optional and 3 places, so some places have no name
 ClinicPlayersMC	clinicplayers-control-no-lock-check	violates:NobodyTwice	-	Control: without the check under the lock, both parents book the same child
@@ -135,11 +139,11 @@ ClinicPlayersMC	clinicplayers-witness-family	violates:WitnessFamily	-	Witness: a
 ClinicPlayersMC	clinicplayers-witness-other-parent	violates:WitnessOtherParentAfterCancel	-	Witness: after one parent cancels, the other can book the child
 WebsiteChange	website-safe	pass	-	Fixed (the code): only confirmed changes are live, a ready preview is exactly the next version, a discard is final, credits are charged only for a preview, branch, record and hosting agree once settled, statuses say what is live, staff work and history stay
 WebsiteChange	website-ends	pass	-	Work on a change and a publish always end, with crashes and staff pushes
-WebsiteChange	website-before-status	violates:StatusMatchesLive	F36 (fixed)	Before the fix: a change brought back by undoing its undo, or by a restore, still said Undone
-WebsiteChange	website-staff-dont-wait	violates:StaffWorkStays	F37	Operating rule, not code: staff push and deploy by hand only while nothing is publishing, or that publish replaces their work and a half-done undo rides along with it
+WebsiteChange	website-before-status	violates:StatusMatchesLive	F38 (fixed)	Before the fix: a change brought back by undoing its undo, or by a restore, still said Undone
+WebsiteChange	website-staff-dont-wait	violates:StaffWorkStays	F39	Operating rule, not code: staff push and deploy by hand only while nothing is publishing, or that publish replaces their work and a half-done undo rides along with it
 WebsiteChange	website-witness-restore	violates:NoRestoreBringsBack	-	Witness: a restore brings an undone change back
 WebsiteChange	website-witness-staff	violates:NoStaffUnderAPublish	-	Witness: a publish meets a staff push and gives way
-WebsiteComp	websitecomp-safe	pass	F38 (fixed)	As built: a comped club is never charged, a comped month gives its credits once, ending a comp stops it at once, and no change is made without a plan
-WebsiteComp	websitecomp-open-page	violates:NeverBoth	F38 (fixed)	Before the fix: a payment page opened before the comp could still be paid, so a comped club was charged
+WebsiteComp	websitecomp-safe	pass	F40 (fixed)	As built: a comped club is never charged, a comped month gives its credits once, ending a comp stops it at once, and no change is made without a plan
+WebsiteComp	websitecomp-open-page	violates:NeverBoth	F40 (fixed)	Before the fix: a payment page opened before the comp could still be paid, so a comped club was charged
 WebsiteComp	websitecomp-control-no-card-check	violates:NeverBoth	-	Control: without the check, a club that pays by card is comped and still charged
 WebsiteComp	websitecomp-control-regrant	violates:OneMonthsCredits	-	Control: without a month in the source, ending and giving a comp again gives new credits

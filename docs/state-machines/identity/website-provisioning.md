@@ -48,5 +48,5 @@ Checked by `WebsiteChange`; see its header for the names.
 
 ## Gaps and risks noticed
 
-1. **Staff who push during a publish** can have their work replaced (F37). The runbook has the rule; no code can enforce it.
+1. **Staff who push during a publish** can have their work replaced (F39). The runbook has the rule; no code can enforce it.
 2. **The domain isn't re-checked by itself.** After the club adds its DNS records, someone presses connect again.
