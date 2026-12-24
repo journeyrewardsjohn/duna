@@ -36,14 +36,18 @@ export interface SiteHosting {
   status(projectId: string, buildId: string): Promise<SiteBuild>;
   /** The end of a failed build's log, for the editor to fix. */
   buildError(buildId: string): Promise<string>;
-  /** A link that opens a protected preview without a hosting account. */
+  /**
+   * A link that opens a protected preview without a hosting account. Hosting
+   * gives one per build and refuses a second, so whoever makes it keeps it.
+   */
   shareLink(build: Pick<SiteBuild, "id" | "url">): Promise<string | undefined>;
   /**
    * What Duna's own server sends to read a protected preview: a cookie for
-   * that build alone, or undefined when hosting won't give one.
+   * that build alone, or undefined when hosting won't give one. `link` is the
+   * share link made when the build finished.
    */
   previewCookie(
-    build: Pick<SiteBuild, "id" | "url">,
+    build: Pick<SiteBuild, "id" | "url"> & { readonly link?: string },
   ): Promise<string | undefined>;
   connectDomain(projectId: string, domain: string): Promise<SiteDomain>;
 }
@@ -189,7 +193,10 @@ export const dunaHosting: SiteHosting = {
     }
   },
   async previewCookie(build) {
-    const link = await dunaHosting.shareLink(build);
+    const kept = build.link?.startsWith(`${build.url}/?_vercel_share=`)
+      ? build.link
+      : undefined;
+    const link = kept ?? (await dunaHosting.shareLink(build));
     if (!link) return undefined;
     const response = await withProviderCall("siteHosting", "openPreview", () =>
       fetch(link, {

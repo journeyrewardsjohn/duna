@@ -437,6 +437,16 @@
       gap: var(--td-space-1);
     }
 
+    .setup-fact__media {
+      display: block;
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--td-radius-field);
+      background: var(--td-surface-subtle);
+      object-fit: cover;
+    }
+
     .setup-fact__value {
       margin: 0;
       font: var(--td-type-lead);

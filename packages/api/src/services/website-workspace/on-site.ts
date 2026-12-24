@@ -106,7 +106,12 @@ async function shownBuild(row: PreviewRow) {
   const version = (revision?.document as { commit?: string } | undefined)
     ?.commit;
   return revision?.id && revision.url && version
-    ? { id: revision.id, url: revision.url, version }
+    ? {
+        id: revision.id,
+        url: revision.url,
+        link: change.previewUrl ?? undefined,
+        version,
+      }
     : undefined;
 }
 
@@ -116,7 +121,7 @@ const cookies = new Map<
   { readonly until: number; readonly cookie: Promise<string | undefined> }
 >();
 function cookieFor(
-  build: { readonly id: string; readonly url: string },
+  build: { readonly id: string; readonly url: string; readonly link?: string },
   hosting: SiteHosting,
 ) {
   const kept = cookies.get(build.id);

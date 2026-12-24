@@ -31,6 +31,7 @@ export const setupDemoFailureReasons = [
   "nothing-readable",
   "too-large",
   "timed-out",
+  "robots-disallowed",
 ] as const;
 
 const page = (

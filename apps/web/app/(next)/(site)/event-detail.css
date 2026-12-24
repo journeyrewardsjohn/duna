@@ -355,6 +355,17 @@
       white-space: pre;
     }
 
+    .event-clubs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-4);
+      margin-block-start: var(--td-space-6);
+      padding-block-start: var(--td-space-6);
+      border-block-start: 1px solid var(--td-line);
+    }
+
     .event-division__prices {
       display: flex;
       flex-wrap: wrap;

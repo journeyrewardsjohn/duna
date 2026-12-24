@@ -40,7 +40,8 @@ export const setupExtractionInstructions = [
   "For every fact, `quote` is a short exact copy (under 200 characters) of the sentence or line in the text where the fact appears. Copy it character for character.",
   "Phone numbers and email addresses: copy them as written. Prices: `priceText` is the price exactly as written, `amount` the number in major units (e.g. 45.50), `currency` the ISO code only when the text shows it or a symbol that makes it certain, otherwise null.",
   "Hours: weekday 0 is Sunday; `opens` and `closes` are 24-hour HH:MM.",
-  "Staff: only people the text names as coaches, directors, managers or front desk. Never infer a person from a photo caption alone.",
+  "Staff: only people the text names as coaches, directors, managers or front desk. The quote must contain the person's name: when the role stands on the next line, copy both lines. Never infer a person from a photo caption alone.",
+  'Teams: only teams the club itself fields, such as "16 Elite Gold" or "Boys 14 National", named as the page names them and without the season. Never list opponents, tryout age groups without a team, a tier or group of several teams such as "U12-U14 Gold Teams", divisions of an event, or players. `coach` is the head coach the text names for that team, else null. The quote must contain the team\'s name.',
   "Policies: `summary` restates the policy in one or two plain sentences without adding terms.",
 ].join("\n");
 
@@ -55,7 +56,7 @@ export function setupExtractionModel(): string {
   return resolveDunaAiModel(
     process.env.DUNA_SETUP_MODEL?.trim() ||
       process.env.DUNA_AI_MODEL?.trim() ||
-      "openai/gpt-5.6-luna",
+      "openai/gpt-6-luna",
     true,
   );
 }
@@ -69,10 +70,11 @@ export function setupExtractionMessage(input: SetupExtractionInput): string {
   });
 }
 
-export function createGatewaySetupExtractor(): SetupExtractor {
+/** One client for every call setup makes: no tracing, no page text in logs. */
+export function createSetupRunner(): Runner {
   const credential = resolveDunaAiGatewayCredential();
   if (!credential) throw new Error("The AI gateway is not configured.");
-  const runner = new Runner({
+  return new Runner({
     modelProvider: new OpenAIProvider({
       apiKey: credential,
       baseURL: "https://ai-gateway.vercel.sh/v1",
@@ -82,6 +84,10 @@ export function createGatewaySetupExtractor(): SetupExtractor {
     tracingDisabled: true,
     traceIncludeSensitiveData: false,
   });
+}
+
+export function createGatewaySetupExtractor(): SetupExtractor {
+  const runner = createSetupRunner();
   const agent = new Agent({
     name: "Duna Club Setup Reader",
     model: setupExtractionModel(),

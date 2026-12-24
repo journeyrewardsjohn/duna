@@ -156,6 +156,8 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.trainingProgramSettings]: [
     `/training/programs/${program}/settings`,
   ],
+  // Club teams: the demo's first team.
+  [hqRoutes.clubTeam]: ["/training/teams/d0280000-0000-4000-8000-000000000021"],
   [hqRoutes.trainingDrill]: [`/training/drills/${drill}`],
   [hqRoutes.trainingDrillEdit]: [`/training/drills/${drill}/edit`],
   [hqRoutes.trainingDrillPrint]: [`/training/drills/${drill}/print`],

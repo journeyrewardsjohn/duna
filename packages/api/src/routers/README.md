@@ -30,6 +30,8 @@ the per-domain seams below; nobody else edits those files.
 | `training-teams`    | TEAMS-A       | `operator.trainingTeams`, `player.trainingTeams` (tryouts, teams, reveal)                                  |
 | `moments`           | MOMENTS       | `player.moments`, `operator.moments`, `public.moments` (shown once; share)                                 |
 | `club-profiles`     | HIVE          | `operator.clubProfiles`, `player.clubProfiles`, `public.clubProfiles` (a club's own page about its player) |
+| `club-teams`        | HIVE          | `operator.clubTeams` (teams with or without a program; rosters; invitations)                               |
+| `club-entries`      | HIVE          | `player.clubEntries`, `public.clubEntries`, `operator.clubEntries` (a club enters its teams)               |
 | flags (R3)          | R3            | `public.flags` (`public.flags.enabled`)                                                                    |
 | readiness (R3)      | R3            | `admin.readiness` (`admin.readiness.providers`, Super Admin only)                                          |
 | Domain              | Owner         | Mounted at                                                                                                 |

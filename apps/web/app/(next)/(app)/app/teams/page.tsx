@@ -5,6 +5,8 @@ import { Button, Card, EmptyState, Icon } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { sessionsFor, sessionsWaiting } from "@duna/core";
+import { teamCount } from "@/components/club-entry/entry-model";
+import { eventLine } from "@/components/club-entry/event-words";
 import { ReadFailed } from "@/components/player/states";
 import { ComingList } from "@/components/player/teams/coming-list";
 import { NoticeList } from "@/components/player/teams/notice-list";
@@ -94,6 +96,48 @@ export default async function TeamsPage({
                   primary={card === firstSealed}
                   viewerTimeZone={viewerTimeZone}
                 />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {acting ? null : !hub.entries.ok ? (
+        <ReadFailed
+          busy={hub.entries.busy}
+          reference={hub.entries.reference}
+          what="Your club’s tournaments"
+        />
+      ) : hub.entries.value.length ? (
+        <section aria-labelledby="tm-entries" className="tm-section">
+          <h2 className="td-heading" id="tm-entries">
+            Your club’s tournaments
+          </h2>
+          <ul className="tm-list">
+            {hub.entries.value.map((entry) => (
+              <li key={entry.id}>
+                <Card className="tm-result">
+                  <span aria-hidden="true" className="tm-result__icon">
+                    <Icon name="trophy" size="control" />
+                  </span>
+                  <div className="tm-result__text">
+                    <h3 className="td-title">{entry.event.title}</h3>
+                    <p className="td-meta">{eventLine(entry.event)}</p>
+                    <p>
+                      {entry.clubName} · {teamCount(entry)}
+                    </p>
+                  </div>
+                  <div className="pp-row-actions tm-result__actions">
+                    <Button
+                      href={`/club-entries/${entry.id}`}
+                      variant="secondary"
+                    >
+                      {entry.payment === "waiting"
+                        ? "Finish the payment"
+                        : "Open the entry"}
+                    </Button>
+                  </div>
+                </Card>
               </li>
             ))}
           </ul>
