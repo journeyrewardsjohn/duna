@@ -171,6 +171,11 @@
       min-width: 0;
     }
 
+    /* Long lines wrap, but a name never ends up a word wide. */
+    .recruit-table .recruit-who__text {
+      min-width: 148px;
+    }
+
     .recruit-who__name {
       display: inline-flex;
       align-items: center;
@@ -260,6 +265,10 @@
       white-space: nowrap;
     }
 
+    .recruit-family a {
+      padding-inline: var(--td-space-2);
+    }
+
     .recruit-family__name {
       display: grid;
       margin-inline-end: var(--td-space-1);
@@ -272,6 +281,20 @@
 
       .recruit-who__phone {
         display: block;
+      }
+
+      /* In a phone's table the button is its icon; the name stays spoken. */
+      .recruit-table .recruit-mark {
+        width: 48px;
+        padding: 0;
+      }
+
+      .recruit-table .recruit-mark__label {
+        display: none;
+      }
+
+      .recruit-table td {
+        padding-inline: var(--td-space-3);
       }
     }
 

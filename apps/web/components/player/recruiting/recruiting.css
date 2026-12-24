@@ -196,9 +196,9 @@
 
       > li {
         grid-template-areas:
-          "rank mark text more"
-          ". stage stage tell";
-        grid-template-columns: 20px auto minmax(0, 1fr) auto;
+          "rank mark text text more"
+          ". stage stage tell tell";
+        grid-template-columns: 20px auto minmax(0, 1fr) auto 48px;
       }
 
       .td-college-mark {

@@ -92,7 +92,21 @@ const columns: DataColumn<RecruitingClubPlayer>[] = [
           >
             {player.person.displayName}
           </Link>
-          <span className="recruit-soft">
+          <span className="recruit-soft recruit-who__phone">
+            {[
+              player.gradYear,
+              player.positions.map(recruitingPositionLabel).join(", "),
+              player.teamName,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <span className="recruit-soft recruit-who__phone">
+            {player.interest?.total
+              ? `${plural(player.interest.total, "college")} interested`
+              : interestWords(player)}
+          </span>
+          <span className="recruit-soft recruit-who__wide">
             {[
               player.positions.map(recruitingPositionLabel).join(", "),
               player.teamName,
@@ -108,6 +122,7 @@ const columns: DataColumn<RecruitingClubPlayer>[] = [
     id: "class",
     header: "Class",
     sortValue: (player) => player.gradYear ?? 9999,
+    hideOnPhone: true,
     cell: (player) =>
       player.gradYear ? (
         <b className="recruit-figure">{player.gradYear}</b>

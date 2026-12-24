@@ -82,7 +82,9 @@ export function MarkMenu({
         variant="secondary"
       >
         <Icon name={mark ? "check" : "plus"} size="sm" />
-        {mark ? collegeInterestLabel(mark) : "Favorite"}
+        <span className="recruit-mark__label">
+          {mark ? collegeInterestLabel(mark) : "Favorite"}
+        </span>
       </MenuTrigger>
       <MenuContent align="end">
         {COLLEGE_INTEREST.map((item) => (
