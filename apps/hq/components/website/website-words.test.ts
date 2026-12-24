@@ -5,6 +5,7 @@ import {
   canDiscard,
   fileSize,
   isMoving,
+  pageAddress,
   planPrice,
   takesMessages,
   when,
@@ -20,6 +21,12 @@ describe("Website's words", () => {
       ({ publishing: { status } }) as unknown as Site;
     expect(isMoving(publishing("deploying"), [])).toBe(true);
     expect(isMoving(publishing("failed"), [])).toBe(false);
+  });
+
+  it("shows a page made for each name without the code's brackets", () => {
+    expect(pageAddress("/coaches/[slug]")).toBe("/coaches/…");
+    expect(pageAddress("/docs/[[...path]]")).toBe("/docs/…");
+    expect(pageAddress("/book")).toBe("/book");
   });
 
   it("takes requests and discards only on open changes", () => {

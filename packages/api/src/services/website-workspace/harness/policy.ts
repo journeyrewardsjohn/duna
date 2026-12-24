@@ -571,6 +571,37 @@ const routeOf = (path: string): string | undefined => {
   return `/${segments.join("/")}`;
 };
 
+/** Whether an address opens a page, including one made for each name (`[slug]`). */
+function opensPage(routes: ReadonlySet<string | undefined>, path: string) {
+  if (routes.has(path)) return true;
+  const parts = path.split("/");
+  return [...routes].some((route) => {
+    if (!route?.includes("[")) return false;
+    const pattern = route.split("/");
+    const rest = pattern.findIndex((part) => /^\[{1,2}\.\.\./.test(part));
+    if (rest === -1 && pattern.length !== parts.length) return false;
+    if (
+      rest !== -1 &&
+      parts.length < rest + (pattern[rest]![1] === "[" ? 0 : 1)
+    )
+      return false;
+    return (rest === -1 ? pattern : pattern.slice(0, rest)).every(
+      (part, index) =>
+        part.startsWith("[") ? Boolean(parts[index]) : part === parts[index],
+    );
+  });
+}
+
+/** What to call a page the manifest doesn't name. */
+function plainTitle(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  const named = parts.filter((part) => !part.startsWith("[")).at(-1);
+  const title = (named ?? "home")
+    .replaceAll("-", " ")
+    .replace(/^./, (letter) => letter.toUpperCase());
+  return parts.at(-1)?.startsWith("[") ? `${title}, one page each` : title;
+}
+
 function resolves(from: string, target: string, paths: ReadonlySet<string>) {
   const base = target.startsWith("@/")
     ? target.slice(2)
@@ -690,7 +721,7 @@ export function reviewSiteChange(input: {
   const linkWorks = (href: string) => {
     if (!href.startsWith("/") || href.startsWith("//")) return true;
     const path = (href.split(/[?#]/)[0] ?? "/").replace(/(.)\/$/, "$1");
-    return routes.has(path) || paths.has(`public${path}`);
+    return opensPage(routes, path) || paths.has(`public${path}`);
   };
   const brokenBefore = new Set<string>();
   const routesBefore = new Set([...before.keys()].map(routeOf));
@@ -700,7 +731,7 @@ export function reviewSiteChange(input: {
         for (const href of factsOf(source).links)
           if (
             href.startsWith("/") &&
-            !routesBefore.has(href.split(/[?#]/)[0]!) &&
+            !opensPage(routesBefore, href.split(/[?#]/)[0]!) &&
             !linkWorks(href)
           )
             brokenBefore.add(href);
@@ -776,13 +807,7 @@ export function reviewSiteChange(input: {
   };
   const title = (path: string) =>
     manifest.pages.find((page) => page.path === path)?.title ??
-    (path === "/"
-      ? "Home"
-      : path
-          .split("/")
-          .at(-1)!
-          .replaceAll("-", " ")
-          .replace(/^./, (letter) => letter.toUpperCase()));
+    plainTitle(path);
   const pages: ChangedPage[] = [];
   const touched = new Set([...changed, ...changedAssets.map((path) => path)]);
   const everywhere = changed.some(
@@ -823,7 +848,7 @@ export function sitePages(manifest: SiteManifest, files: Iterable<string>) {
       return {
         path,
         file,
-        title: known?.title ?? path.split("/").at(-1)!.replaceAll("-", " "),
+        title: known?.title ?? plainTitle(path),
         managedBy:
           sitePathAccess(manifest, file) === "editable"
             ? ("club" as const)

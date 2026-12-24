@@ -710,9 +710,10 @@ export async function connectWebsiteAction(
     return {
       status: "error",
       message:
-        error instanceof Error
+        error instanceof Error &&
+        (error as { code?: unknown }).code !== "INTERNAL_SERVER_ERROR"
           ? error.message
-          : "The website couldn't be connected.",
+          : "The website couldn't be connected. Nothing was saved, and the reason is in the logs.",
     };
   }
 }

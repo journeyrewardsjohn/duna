@@ -222,6 +222,23 @@ describe("what a change may do", () => {
     expect(review(many).problems[0]!.rule).toBe("size");
   });
 
+  it("follows links to a page made for each name, and names that page", () => {
+    const coaches = {
+      "app/coaches/[slug]/page.tsx":
+        "export default function Page() { return <main>Coach</main>; }\n",
+    };
+    const linked = (to: string) =>
+      review({ ...story(`<a href="${to}">Jane</a>`), ...coaches });
+    expect(linked("/coaches/jane").problems).toEqual([]);
+    expect(linked("/coaches/jane").pages).toContainEqual({
+      path: "/coaches/[slug]",
+      title: "Coaches, one page each",
+      kind: "new",
+    });
+    for (const to of ["/coaches", "/coaches/jane/more", "/coach/jane"])
+      expect(linked(to).problems.length, to).toBeGreaterThan(0);
+  });
+
   it("names the pages a change shows up on", () => {
     expect(
       review({
