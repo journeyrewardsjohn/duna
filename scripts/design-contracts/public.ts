@@ -334,7 +334,6 @@ export const publicWeb: SurfaceContract = {
       values: [
         "ORGANIZATION_PLANS",
         "MEMBERSHIP_PLANS",
-        "DUNA_SERVICE_FEE_BPS",
         "quoteCheckoutFees",
       ],
       message:
