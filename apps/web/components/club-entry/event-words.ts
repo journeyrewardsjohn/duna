@@ -9,7 +9,10 @@ export function eventDays(event: ClubEntryEvent): string {
     year: "numeric",
     timeZone: event.timezone,
   });
-  return format.formatRange(new Date(event.startsAt), new Date(event.endsAt));
+  // Servers and browsers put different thin spaces around the dash.
+  return format
+    .formatRange(new Date(event.startsAt), new Date(event.endsAt))
+    .replaceAll(/\s+/g, " ");
 }
 
 export const eventLine = (event: ClubEntryEvent): string =>

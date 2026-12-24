@@ -63,9 +63,15 @@ export function RostersStep({
   readonly onEntry: (entry: ClubEntry) => void;
 }) {
   const waiting = teamsWithoutRoster(entry);
+  // Teams the club already keeps here, less the ones playing this event.
+  const playing = new Set(
+    entry.teams
+      .filter((team) => team.rosterSubmittedAt)
+      .map((team) => team.clubTeamId),
+  );
   const teams = (
     clubs.find((club) => club.id === entry.club?.id)?.teams ?? []
-  ).filter((team) => team.players > 0);
+  ).filter((team) => team.players > 0 && !playing.has(team.id));
   const [review, setReview] = useState<RosterImportView>();
   const [failed, setFailed] = useState<unknown>();
   const slow = useDelayedLoading(!review && !failed);
@@ -210,6 +216,7 @@ function UseTeam({
           value: team.id,
           label: `${team.name} · ${team.players} ${team.players === 1 ? "player" : "players"}`,
         }))}
+        placeholder="Choose a team"
         value={teamId ?? null}
       />
       <Button

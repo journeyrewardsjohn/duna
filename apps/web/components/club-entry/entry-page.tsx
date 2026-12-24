@@ -144,8 +144,8 @@ export function EntryPage({
             {count === 1 ? "Your team is in" : `Your ${count} teams are in`}
           </h1>
           <p className="td-lead">
-            {entry.event.title}, {eventLine(entry.event)}. Four short steps and
-            your players see it too.
+            {entry.event.title}, {eventLine(entry.event)}.
+            {next ? " A few short steps and your players see it too." : ""}
           </p>
         </section>
       ) : (
@@ -188,7 +188,7 @@ export function EntryPage({
                     </h2>
                     <p>{stepLine(step, entry, look)}</p>
                   </div>
-                  {state === "later" || state === "next" ? null : (
+                  {state === "later" || (state === "next" && isOpen) ? null : (
                     <Button
                       aria-expanded={isOpen}
                       aria-label={`${isOpen ? "Close" : "Open"} ${titles[step]}`}

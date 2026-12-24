@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useState, useEffect } from "react";
 import { Button } from "../button/button";
 import {
   Dialog,
@@ -48,16 +48,25 @@ export function RosterPersonDialog({
   open,
   ...props
 }: RosterPersonDialogProps) {
+  // Asks before closing only once something was changed.
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (!open) setChanged(false);
+  }, [open]);
   return (
     <Dialog
-      holdsInput
+      holdsInput={changed}
       onOpenChange={(next) => {
         if (!next) props.onClose();
       }}
       open={open}
     >
       {open ? (
-        <PersonFormContent key={props.person?.id ?? "new"} {...props} />
+        <PersonFormContent
+          key={props.person?.id ?? "new"}
+          {...props}
+          onChanged={() => setChanged(true)}
+        />
       ) : null}
     </Dialog>
   );
@@ -72,13 +81,16 @@ function PersonFormContent({
   onSave,
   onRemove,
   onClose,
-}: Omit<RosterPersonDialogProps, "open">) {
+  onChanged,
+}: Omit<RosterPersonDialogProps, "open"> & { onChanged: () => void }) {
   const [form, setForm] = useState<PersonForm>(() => formOf(person));
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const errors = tried ? formProblems(form) : {};
-  const set = (change: Partial<PersonForm>) =>
+  const set = (change: Partial<PersonForm>) => {
+    onChanged();
     setForm((current) => ({ ...current, ...change }));
+  };
   const text = (field: keyof PersonForm) => ({
     autoComplete: "off",
     onChange: (event: { currentTarget: { value: string } }) =>

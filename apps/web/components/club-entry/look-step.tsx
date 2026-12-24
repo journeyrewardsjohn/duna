@@ -179,6 +179,22 @@ export function LookStep({
     );
   }
 
+  if (look?.status === "not-configured") {
+    return (
+      <div className="ck-stack">
+        <Notice tone="info">
+          Reading websites isn’t set up here yet. You can add your logo and
+          colors in Duna HQ.
+        </Notice>
+        <div className="ce-actions">
+          <Button onClick={onLater} variant="primary">
+            Continue to your players
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   const permission = look?.status === "needs-permission";
   return (
     <form
@@ -201,12 +217,6 @@ export function LookStep({
           tone="info"
         >
           It’s your club’s site, so you can allow Duna to read it this once.
-        </Notice>
-      ) : null}
-      {look?.status === "not-configured" ? (
-        <Notice tone="info">
-          Reading websites isn’t set up here yet. You can add your logo and
-          colors in Duna HQ.
         </Notice>
       ) : null}
       {look?.status === "nothing-found" || look?.status === "failed" ? (

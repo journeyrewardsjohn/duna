@@ -557,12 +557,12 @@ export function EnterClub({
               <dd>{money(quote.value.feeMinor)}</dd>
             </div>
           ) : null}
-          <div className="ck-lines__total">
-            <dt>Total</dt>
-            <dd aria-live="polite">
-              {placed ? money(total) : formatMoney(0, currency)}
-            </dd>
-          </div>
+          {placed ? (
+            <div className="ck-lines__total">
+              <dt>Total</dt>
+              <dd aria-live="polite">{money(total)}</dd>
+            </div>
+          ) : null}
         </dl>
         {quote.value?.taxAtPayment ? (
           <p className="ck-copy">Tax is added on the payment page.</p>

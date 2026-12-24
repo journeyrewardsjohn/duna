@@ -113,8 +113,11 @@
       padding: var(--td-space-8) var(--td-space-5);
       text-align: center;
 
+      /* The words read over the powder, not under it. */
       & h1,
       & p {
+        position: relative;
+        z-index: 3;
         max-width: 34rem;
         margin: 0;
       }

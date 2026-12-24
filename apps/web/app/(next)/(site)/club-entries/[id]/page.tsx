@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const ENTRY_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export default async function ClubEntryPage({
   params,
   searchParams,
@@ -26,6 +28,7 @@ export default async function ClubEntryPage({
     searchParams,
     pageViewer(),
   ]);
+  if (!ENTRY_ID.test(id)) notFound();
   if (!viewer.signedIn) {
     redirect(`/sign-in?returnTo=${encodeURIComponent(`/club-entries/${id}`)}`);
   }
