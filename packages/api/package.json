@@ -9,6 +9,7 @@
     "./discovery-ranking": "./src/discovery-ranking.ts",
     "./workos-environment": "./src/workos-environment.ts",
     "./context": "./src/context.ts",
+    "./legal-acceptance": "./src/legal-acceptance.ts",
     "./observability": "./src/observability/index.ts",
     "./payments": "./src/payments.ts",
     "./rate-limit": "./src/rate-limit.ts",
