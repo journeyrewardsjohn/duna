@@ -8,6 +8,18 @@ Rules live in `packages/core/src/recruiting`, services in
 `packages/api/src/services/recruiting`, and the consent model in
 `docs/state-machines/tla/Recruiting.tla`.
 
+## Where it is
+
+| Who                       | Screen                                                                                                                  |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Anyone                    | duna.coach `/recruiting` (contact dates by association and class) and `/recruiting/players` (the open listing)          |
+| Player, or their guardian | `/app/recruiting` (`?for=` names a junior)                                                                              |
+| Club                      | HQ `/recruiting`                                                                                                        |
+| College                   | HQ `/recruiting`, `/recruiting/trips`, `/recruiting/rules`, `/recruiting/account`; sign-up at HQ `/setup/start/college` |
+| Duna                      | HQ `/admin/recruiting`: confirm colleges, approve rule changes                                                          |
+
+The Player app has no recruiting screen of its own yet.
+
 ## Who sees a player
 
 A college sees a page only while all of these hold:
@@ -59,6 +71,11 @@ already has a confirmed account, the person can ask to join it, and that
 account's owners answer on their Recruiting page. A second account for the same
 school is fine: a new coach, or the men's and women's programs.
 
+Sign-up is one page: choose the school, name the program, done. The school's
+association and division are looked up right after. The owners and managers of a
+confirmed account get an email when a coach asks to join, and a new college gets
+one when Duna decides. An email that can't be sent never blocks either step.
+
 Tournaments are ordered by the players a college marked: an offer weighs 4, top
 of the list 3, interested 2, watching 1. A tournament on a day its rules keep a
 coach away always comes after one they can attend.
@@ -82,4 +99,5 @@ the screens say that too.
 
 - The AI Gateway credential Ask Duna already uses. Without it the check does not
   run, and Duna Admin shows the rules as overdue.
+- The email credential Duna already uses, for the two notices above.
 - `CRON_SECRET`, which the other scheduled jobs already use.

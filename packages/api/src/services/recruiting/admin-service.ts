@@ -37,7 +37,10 @@ export function isSchoolEmail(
   const host = email?.toLowerCase().split("@")[1];
   if (!host) return false;
   return domains.some((domain) => {
-    const root = domain.toLowerCase().split(".").slice(-2).join(".");
+    const parts = domain.toLowerCase().split(".");
+    // "upr.edu.pr" is the school; "edu.pr" is every school there.
+    const country = parts.at(-1)!.length === 2 && parts.at(-2)!.length <= 3;
+    const root = parts.slice(country ? -3 : -2).join(".");
     return host === root || host.endsWith(`.${root}`);
   });
 }

@@ -78,6 +78,15 @@ const PAGES: readonly FirstScreen[] = [
     cta: (page: Page) => page.getByRole("radio", { name: "Yearly" }),
   },
   {
+    path: "/recruiting",
+    h1: "Get seen by college coaches.",
+    cta: (page: Page) =>
+      page
+        .getByRole("main")
+        .getByRole("link", { name: "Make your page" })
+        .first(),
+  },
+  {
     path: "/apps",
     h1: "Two apps. One game.",
     // The store links are "link coming" chips until the owner adds them, so

@@ -360,6 +360,13 @@ everyday UI. Celebrations are the exception the owner asked for:
   **Default (unconfirmed):** they coach offerings on set dates only, players
   see their name, and they have no hours, pay or access. Rules:
   [`team.md`](../product/team.md#guest-coaches).
+- **Recruiting** (24 December: "a way for players to put their profiles up",
+  clubs that "see their players that are attempting to be recruited", and a
+  "College/University" account). **Defaults (unconfirmed):** a person at Duna
+  confirms each college before it sees anyone; a player sees how many colleges
+  are interested, and a name only once that college's rules let it write to the
+  class; the open listing on duna.coach is off until the family turns it on.
+  Rules: [`recruiting.md`](../product/recruiting.md).
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 
