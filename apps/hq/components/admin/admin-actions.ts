@@ -189,7 +189,7 @@ const videoServiceRefusals = [
   "TOO_MANY_REQUESTS",
 ] as const;
 
-type VideoServiceField = "apiToken" | "workspaceId" | "model";
+type VideoServiceField = "apiToken" | "model";
 type VideoServiceCheck = {
   readonly outcome: "accepted" | "rejected" | "unreachable" | "nothing-to-test";
   readonly tested: "pasted" | "saved" | "server-setting" | null;
@@ -203,8 +203,8 @@ type VideoServiceCheck = {
  * worked; a failed try does not undo the save.
  */
 export async function saveVideoServiceAction(input: {
+  /** The API key, as pasted. */
   readonly apiToken: string;
-  readonly workspaceId: string;
   /** Undefined leaves the saved model alone; "" clears it. */
   readonly model?: string;
   readonly reason: string;
@@ -221,26 +221,23 @@ export async function saveVideoServiceAction(input: {
     async (caller) => {
       const { changed } = await caller.admin.videoService.save({
         apiToken: input.apiToken || undefined,
-        workspaceId: input.workspaceId || undefined,
         model: input.model,
         reason: input.reason.trim(),
         confirmed: true,
         idempotencyKey: uuid(input.idempotencyKey),
       });
-      const check =
-        changed.includes("apiToken") || changed.includes("workspaceId")
-          ? await caller.admin.videoService.test({}).catch(() => null)
-          : null;
+      const check = changed.includes("apiToken")
+        ? await caller.admin.videoService.test({}).catch(() => null)
+        : null;
       return { changed, check };
     },
     videoServiceRefusals,
   );
 }
 
-/** One read-only call with the pasted values, or with the ones in use. */
+/** One read-only call with the pasted key, or with the one in use. */
 export async function testVideoServiceAction(input: {
   readonly apiToken: string;
-  readonly workspaceId: string;
 }): Promise<SetupResult<VideoServiceCheck>> {
   return run(
     "videoService.test",
@@ -248,7 +245,6 @@ export async function testVideoServiceAction(input: {
     (caller) =>
       caller.admin.videoService.test({
         apiToken: input.apiToken || undefined,
-        workspaceId: input.workspaceId || undefined,
       }),
     videoServiceRefusals,
   );

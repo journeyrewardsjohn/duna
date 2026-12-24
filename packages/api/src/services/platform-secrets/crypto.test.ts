@@ -69,7 +69,7 @@ describe("platform secret sealing", () => {
     }
     // A sealed value moved to another secret's row does not open.
     expect(() =>
-      openPlatformSecret("videoService.workspaceId", sealed, keys),
+      openPlatformSecret("videoService.model", sealed, keys),
     ).toThrow(coded("TAMPERED"));
   });
 
