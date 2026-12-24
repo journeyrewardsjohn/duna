@@ -39,8 +39,8 @@ import { reportFailure, unwrap } from "../people/people-result";
 import { plural } from "./recruiting-model";
 
 const statusWords = {
-  none: "No recruiting page yet",
-  draft: "Page not up yet",
+  none: "No page yet",
+  draft: "Not up yet",
   live: "Page is up",
   paused: "Page is paused",
 } as const;
@@ -226,9 +226,12 @@ const columns: DataColumn<RecruitingClubPlayer>[] = [
     header: "Page",
     cell: (player) =>
       player.commitment ? (
-        <Chip tone="positive">
-          {`${player.commitment.status === "signed" ? "Signed" : "Committed"}: ${player.commitment.collegeName}`}
-        </Chip>
+        <span className="recruit-stack">
+          <Chip tone="positive">
+            {player.commitment.status === "signed" ? "Signed" : "Committed"}
+          </Chip>
+          <span className="recruit-soft">{player.commitment.collegeName}</span>
+        </span>
       ) : (
         <Chip tone={player.status === "live" ? "positive" : "neutral"}>
           {statusWords[player.status]}

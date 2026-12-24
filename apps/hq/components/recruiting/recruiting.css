@@ -216,6 +216,12 @@
       display: none;
     }
 
+    .recruit-stack {
+      display: grid;
+      justify-items: start;
+      gap: var(--td-space-1);
+    }
+
     .recruit-figure {
       color: var(--td-text);
       font: var(--td-type-label);
