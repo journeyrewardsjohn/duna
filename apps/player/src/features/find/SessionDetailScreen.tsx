@@ -92,7 +92,11 @@ export function SessionDetailScreen() {
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [booking, setBooking] = useState<MyBooking>();
   const [dependents, setDependents] = useState<
-    readonly { readonly personId: string; readonly name: string }[]
+    readonly {
+      readonly personId: string;
+      readonly name: string;
+      readonly photoUrl?: string;
+    }[]
   >([]);
   const [sheet, setSheet] = useState<BookingSheetMode | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -161,6 +165,9 @@ export function SessionDetailScreen() {
             .map((wallet) => ({
               personId: wallet.dependentPersonId,
               name: wallet.dependentName,
+              ...(wallet.dependentAvatarUrl
+                ? { photoUrl: wallet.dependentAvatarUrl }
+                : {}),
             })),
         );
       })

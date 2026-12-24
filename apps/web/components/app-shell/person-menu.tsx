@@ -129,11 +129,13 @@ function ActingForChoice({ session }: { readonly session: AppSession }) {
     {
       personId: null,
       name: session.person.displayName,
+      avatarUrl: session.person.avatarUrl,
       line: "You",
     },
     ...session.dependents.map((dependent) => ({
       personId: dependent.personId,
       name: dependent.displayName,
+      avatarUrl: dependent.avatarUrl,
       line:
         dependent.ageBand === "under-13"
           ? "Junior · you manage this account"
@@ -165,7 +167,12 @@ function ActingForChoice({ session }: { readonly session: AppSession }) {
             }
             type="button"
           >
-            <Avatar decorative name={person.name} size="sm" />
+            <Avatar
+              decorative
+              name={person.name}
+              size="sm"
+              {...(person.avatarUrl ? { src: person.avatarUrl } : {})}
+            />
             <span className="aps-menu__text">
               <span className="aps-menu__name">{person.name}</span>
               <span className="td-meta">{person.line}</span>

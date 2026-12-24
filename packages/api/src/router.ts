@@ -6054,6 +6054,7 @@ const playerRouter = router({
           z.object({
             dependentPersonId: z.string().uuid(),
             dependentName: z.string(),
+            dependentAvatarUrl: z.string().optional(),
             organizationId: z.string().uuid(),
             organizationName: z.string(),
             organizationSlug: z.string(),

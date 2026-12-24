@@ -83,10 +83,27 @@ function Section({
   );
 }
 
-function ForChip({ name }: { readonly name?: string }) {
+function ForChip({
+  name,
+  avatarUrl,
+}: {
+  readonly name?: string;
+  readonly avatarUrl?: string;
+}) {
   if (!name) return null;
   return (
-    <Chip kind="identity" tone="neutral">
+    <Chip
+      kind="identity"
+      tone="neutral"
+      avatar={
+        <Avatar
+          decorative
+          name={name}
+          size="xs"
+          {...(avatarUrl ? { src: avatarUrl } : {})}
+        />
+      }
+    >
       For {name}
     </Chip>
   );
@@ -134,7 +151,7 @@ function NextUpCard({ item }: { readonly item: HomeItem }) {
           <Chip kind="status" tone={stateTone(item)}>
             {item.stateLabel}
           </Chip>
-          <ForChip name={item.forName} />
+          <ForChip avatarUrl={item.forAvatarUrl} name={item.forName} />
           <span className="aph-next__countdown td-num">{item.countdown}</span>
         </div>
         <p className="aph-next__day">{item.day}</p>
@@ -337,7 +354,7 @@ function NeedsYou({ model }: { readonly model: HomeModel }) {
         {model.needsYou.map((need) => (
           <li key={need.id}>
             <Card className="aph-need">
-              <ForChip name={need.forName} />
+              <ForChip avatarUrl={need.forAvatarUrl} name={need.forName} />
               <p className="aph-need__title">{need.title}</p>
               <p className="td-meta">{need.detail}</p>
               <Button
@@ -384,7 +401,7 @@ function ThisWeek({ model }: { readonly model: HomeModel }) {
                   <span className="td-meta">{item.place}</span>
                 </span>
                 <span className="aph-row__chips">
-                  <ForChip name={item.forName} />
+                  <ForChip avatarUrl={item.forAvatarUrl} name={item.forName} />
                   <Chip kind="status" tone={stateTone(item)}>
                     {item.participation?.status ?? item.stateLabel}
                   </Chip>
@@ -504,7 +521,12 @@ function Household({ model }: { readonly model: HomeModel }) {
           <li key={dependent.personId}>
             <Card className="aph-kid">
               <span className="aph-kid__who">
-                <Avatar decorative name={dependent.displayName} size="sm" />
+                <Avatar
+                  decorative
+                  name={dependent.displayName}
+                  size="sm"
+                  {...(dependent.avatarUrl ? { src: dependent.avatarUrl } : {})}
+                />
                 <span className="aph-row__title">{dependent.displayName}</span>
               </span>
               {next ? (
