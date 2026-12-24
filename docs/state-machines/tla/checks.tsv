@@ -150,6 +150,13 @@ WebsiteComp	websitecomp-safe	pass	F40 (fixed)	As built: a comped club is never c
 WebsiteComp	websitecomp-open-page	violates:NeverBoth	F40 (fixed)	Before the fix: a payment page opened before the comp could still be paid, so a comped club was charged
 WebsiteComp	websitecomp-control-no-card-check	violates:NeverBoth	-	Control: without the check, a club that pays by card is comped and still charged
 WebsiteComp	websitecomp-control-regrant	violates:OneMonthsCredits	-	Control: without a month in the source, ending and giving a comp again gives new credits
+OnSiteEditor	onsite-safe	pass	F43 (fixed)	As built: the link opens only finished versions, roles are read on every request, one open change per link, a sign-in code works once, and what goes live is what the owner was looking at
+OnSiteEditor	onsite-unseen	violates:OwnerSawIt	F43 (fixed)	Before the fix: a newer version finished between the owner's look and their press, and that one went live
+OnSiteEditor	onsite-control-role-kept	violates:OnlyWithTheRole	-	Control: with the role kept from sign-in, someone who left the club goes on editing
+OnSiteEditor	onsite-control-two-asks	violates:OneChangePerLink	-	Control: without holding the link, two first asks start two changes
+OnSiteEditor	onsite-control-unfinished	violates:LinkOpensFinished	-	Control: a new round takes the last finished version off the link
+OnSiteEditor	onsite-control-code-twice	violates:CodeIsSpent	-	Control: a sign-in code opens a second session
+OnSiteEditor	onsite-witness	violates:NoSecondPublish	-	Witness: the same link carries a second change live
 OfferingSessions	offeringsessions-fixed	pass	-	Two dates, two guest coaches, two editors and a player: the calendar follows the offering, booked sessions keep their date and coaches
 OfferingSessions	offeringsessions-asbuilt-calendar	violates:CalendarFollows	F41	Changing the dates or coaches of an offering leaves its old sessions and adds none
 OfferingSessions	offeringsessions-asbuilt-nothing-to-book	violates:LiveHasSession	F41	An offering goes on sale with no session to book
@@ -170,10 +177,10 @@ Recruiting	recruiting-witness-count	violates:WitnessCountedNotNamed	-	Witness: a
 ClubEntry	clubentry-safe	pass	-	Two clubs with up to two teams each, three places, one player on two lists: places, money and rosters stay right
 ClubEntry	clubentry-three-clubs	pass	-	Three clubs and three places, no rosters: held places are kept and nobody pays for nothing
 ClubEntry	clubentry-late-news	pass	-	Payment news later than the hold: the limit, the money and the rosters still hold
-ClubEntry	clubentry-asbuilt-late-news	violates:HeldIsKept	F44	Late news of one payment moves a club that paid in time to the waitlist
+ClubEntry	clubentry-asbuilt-late-news	violates:HeldIsKept	F45	Late news of one payment moves a club that paid in time to the waitlist
 ClubEntry	clubentry-control-unlocked-count	violates:HeldIsKept	-	Why the event is locked: two clubs count the same places, and one that paid in time is left waiting
 ClubEntry	clubentry-control-page-left-open	violates:NoMoneyForNothing	-	Why cancelling closes the payment page first
-ClubEntry	clubentry-asbuilt-roster-race	violates:OnePlayerOneTeam	F43	Two rosters handed in together put one player on two teams
+ClubEntry	clubentry-asbuilt-roster-race	violates:OnePlayerOneTeam	F44	Two rosters handed in together put one player on two teams
 ClubEntry	clubentry-control-refund-key	violates:RefundedOnce	-	Why a team's refund has one key: a retry would pay twice
 ClubEntry	clubentry-witness-late-news	violates:WitnessLateNewsWaits	-	Witness: payment news after the hold ran out puts a team on the waitlist, never over the limit
 ClubEntry	clubentry-witness-one-out	violates:WitnessOneTeamOut	-	Witness: one team withdrawn, the other still entered with its roster

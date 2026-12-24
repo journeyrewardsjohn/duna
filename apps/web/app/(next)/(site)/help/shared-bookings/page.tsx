@@ -86,7 +86,7 @@ export default function SharedBookingRulesPage() {
       ))}
       <p>
         Refunds and cancellations follow each club&apos;s own policy and{" "}
-        <Link className="site-lnk" href="/legal/booking-and-refunds">
+        <Link className="site-lnk" href="/booking-and-refunds">
           Booking and refunds
         </Link>
         . Your booking in Duna always shows the live state: who has paid, the

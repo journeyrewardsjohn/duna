@@ -290,7 +290,7 @@ test.describe("Home page and site shell", () => {
   });
 
   test("new-shell pages never load a legacy stylesheet", async ({ page }) => {
-    for (const path of ["/", "/legal", "/legal/cookies"]) {
+    for (const path of ["/", "/legal", "/cookies"]) {
       const sheets: string[] = [];
       page.on("response", async (response) => {
         if (response.request().resourceType() !== "stylesheet") return;
@@ -318,7 +318,7 @@ test.describe("Home page and site shell", () => {
     ).toBeVisible();
     await expect(page.locator("footer.site-footer")).toBeVisible();
     await page.getByRole("link", { name: "Cookie Policy" }).first().click();
-    await expect(page).toHaveURL(/\/legal\/cookies$/);
+    await expect(page).toHaveURL(/\/cookies$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       "Cookie Policy",
     );

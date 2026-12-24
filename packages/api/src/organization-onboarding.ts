@@ -1,3 +1,4 @@
+import { legalDocument } from "@duna/core/legal-documents";
 import {
   auditLog,
   getDatabase,
@@ -47,7 +48,8 @@ export const HQ_PLAN_OPTIONS: readonly {
   };
 });
 
-export const HQ_TERMS_VERSION = "2026-08-20";
+/** The version of the Duna HQ Terms a new club accepts, from the shared list. */
+export const HQ_TERMS_VERSION = legalDocument("hq-terms").version;
 
 function planOption(plan: HqPlan) {
   const option = HQ_PLAN_OPTIONS.find((candidate) => candidate.id === plan);

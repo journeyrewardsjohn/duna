@@ -113,6 +113,7 @@ export * from "./messaging-notifications";
 export * from "./messaging-delivery";
 export * from "./messaging-wakeups";
 export * from "./operator-service";
+export * from "./legal-acceptance";
 export * from "./organization-onboarding";
 export * from "./organization-billing";
 export * from "./organization-setup";

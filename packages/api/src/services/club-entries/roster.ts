@@ -51,7 +51,7 @@ export async function submitRosterIn(
   const day = await clubToday(organizationId, now, transaction);
   await lockTeam(transaction, organizationId, input.clubTeamId);
   // One roster at a time per event, so a player on two teams is seen by the
-  // second one (ClubEntry.tla, finding F43).
+  // second one (ClubEntry.tla, finding F44).
   await transaction.execute(sql`
     SELECT pg_advisory_xact_lock(hashtextextended('club-entry-roster:' || entry.session_id::text, 0))
       FROM club_entry_teams AS place

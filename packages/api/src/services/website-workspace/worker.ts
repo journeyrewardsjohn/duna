@@ -23,6 +23,7 @@ import {
   websiteRevisions,
   websiteSites,
   websiteSources,
+  type WebsiteJobDoing,
 } from "@duna/db";
 import { report } from "@duna/observability";
 import { and, asc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
@@ -179,6 +180,23 @@ const setJob = (
         eq(websiteChangeJobs.sequence, sequence),
       ),
     );
+/** For the person watching. Losing one never stops the change. */
+async function showDoing(changeId: string, doing: WebsiteJobDoing) {
+  try {
+    await getDatabase()
+      .update(websiteChangeJobs)
+      .set({ doing, updatedAt: new Date() })
+      .where(
+        and(
+          eq(websiteChangeJobs.changeId, changeId),
+          eq(websiteChangeJobs.sequence, 0),
+          eq(websiteChangeJobs.status, "working"),
+        ),
+      );
+  } catch {
+    // The next step shows instead.
+  }
+}
 const say = (
   tx: WebsiteTransaction,
   changeId: string,
@@ -381,6 +399,7 @@ async function edit(work: Work, use: WebsiteServices) {
       conflicts,
       buildError: work.buildError ?? undefined,
       readAttachment,
+      doing: (doing) => showDoing(work.changeId, doing),
       signal: AbortSignal.timeout(EDIT_MS),
     });
     if (answer.kind === "question") return endRound(work, answer);

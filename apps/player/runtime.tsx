@@ -24,6 +24,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import * as Network from "expo-network";
+import * as WebBrowser from "expo-web-browser";
 import { demoOrganization, demoVenues } from "@duna/core/demo";
 import {
   askPlayerDunaAi,
@@ -257,7 +258,14 @@ function SignedOutState({
   readonly onSignUp: () => void;
 }) {
   return (
-    <SignedOutGate error={error} onSignIn={onSignIn} onSignUp={onSignUp} />
+    <SignedOutGate
+      error={error}
+      onOpenDocument={(path) =>
+        void WebBrowser.openBrowserAsync(`${authBaseUrl}${path}`)
+      }
+      onSignIn={onSignIn}
+      onSignUp={onSignUp}
+    />
   );
 }
 
@@ -543,7 +551,7 @@ function ConnectedRuntime({ children }: { readonly children: ReactNode }) {
       <SignedOutState
         error={authError}
         onSignIn={() => void signIn()}
-        onSignUp={() => void signUp()}
+        onSignUp={() => void signUp({ termsShown: true })}
       />
     );
   }

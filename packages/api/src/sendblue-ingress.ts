@@ -11,7 +11,10 @@ import {
   parseChannelLinkCode,
   processVerifiedChannelInbound,
 } from "./messaging-channel-link";
-import { routeConciergePhoneInbound } from "./services/concierge/inbound";
+import {
+  OPT_OUT_KEYWORDS,
+  routeConciergePhoneInbound,
+} from "./services/concierge/inbound";
 
 const phone = z.string().regex(/^\+[1-9]\d{7,14}$/);
 export const sendblueInboundSchema = z.object({
@@ -56,8 +59,7 @@ export function classifySendblueInbound(
     throw new Error("Inbound endpoint is not configured for Duna.");
   }
   const optedOut =
-    parsed.opted_out === true ||
-    /^(stop|unsubscribe|cancel|end|quit)$/i.test(parsed.content.trim());
+    parsed.opted_out === true || OPT_OUT_KEYWORDS.test(parsed.content.trim());
   return {
     payload: parsed,
     disposition: optedOut

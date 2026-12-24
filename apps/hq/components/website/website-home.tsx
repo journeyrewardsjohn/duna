@@ -21,7 +21,13 @@ import { LookAgain } from "./look-again";
 import { PromptBox } from "./prompt-box";
 import { VersionsList } from "./versions-list";
 import type { WebsiteView } from "./website-data";
-import { isMoving, pageAddress, STATUS, when } from "./website-words";
+import {
+  isMoving,
+  onSiteHref,
+  pageAddress,
+  STATUS,
+  when,
+} from "./website-words";
 
 export const changeHref = (changeId: string) =>
   `${hqHref("website")}?change=${changeId}`;
@@ -51,14 +57,26 @@ export function WebsiteHome({
       <PageHeader
         actions={
           site.address && !view.demo ? (
-            <a
-              className={buttonClassName({ variant: "secondary" })}
-              href={`https://${site.address}`}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              Open the site
-            </a>
+            <>
+              <a
+                className={buttonClassName({
+                  variant: view.setup.onSite ? "ghost" : "secondary",
+                })}
+                href={`https://${site.address}`}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                Open the site
+              </a>
+              {view.setup.onSite ? (
+                <a
+                  className={buttonClassName({ variant: "secondary" })}
+                  href={onSiteHref({ site: site.siteId })}
+                >
+                  Edit on the site
+                </a>
+              ) : null}
+            </>
           ) : undefined
         }
         description={site.address ?? site.name}

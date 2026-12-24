@@ -331,6 +331,20 @@ everyday UI. Celebrations are the exception the owner asked for:
   and the number, and forms that "always work seamlessly with auto-complete /
   auto-fill best practices" (23 December).
 
+## Club websites (24 December)
+
+- **Edit on the site itself.** Open any page with `?preview=` and a code, as
+  hosting previews do, and an "Ask Duna" editor shows "IF you are logged in and
+  have access". People type what they want, Duna uses the page they are on, and
+  changes show there; everything is saved as a version and "stays in 'preview'
+  of sorts until published". The page keeps the room, Ask Duna sits beside it,
+  and under it on a phone.
+- **Default (unconfirmed).** The link only opens the preview; editing needs an
+  HQ sign-in as owner or manager, and only an owner publishes. People without
+  that see one small line saying it's a preview, with "Sign in to edit".
+- **Default (unconfirmed).** When a version can go live, Publish is the one
+  dark button and Send steps back.
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup
