@@ -52,7 +52,7 @@ export function HomeHero() {
           className="site-hero__photo"
           image={
             <SitePicture
-              photo={sitePhotos.homeRally}
+              photo={sitePhotos.beachToIndoor}
               priority
               sizes="(max-width: 1360px) 100vw, 1296px"
             />
@@ -283,7 +283,7 @@ export function GoldenHourBand() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Three ways onto the sand                                            */
+/* Three ways onto the court                                           */
 /* ------------------------------------------------------------------ */
 
 const WAYS = [
@@ -292,7 +292,7 @@ const WAYS = [
     body: "Open play and pickup that still needs players, by level and by time.",
     link: "Find a game",
     href: siteLinks.findGame,
-    photo: sitePhotos.coedSocial,
+    photo: sitePhotos.indoorHighFives,
   },
   {
     title: "Book a court",
@@ -306,7 +306,7 @@ const WAYS = [
     body: "Private lessons, small groups and clinics, booked in the same place.",
     link: "Find a coach",
     href: coachesHref,
-    photo: sitePhotos.privateCoaching,
+    photo: sitePhotos.indoorLesson,
   },
 ] as const;
 
@@ -315,7 +315,7 @@ export function ThreeWays() {
     <section aria-labelledby="ways-title" className="site-wrap site-sec">
       <Reveal>
         <SectionHeadline id="ways-title">
-          Three ways onto the sand
+          Three ways onto the court
         </SectionHeadline>
       </Reveal>
       <Reveal as="ul" className="site-three" rally>

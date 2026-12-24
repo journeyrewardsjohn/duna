@@ -32,6 +32,7 @@ import {
   CHECK_NAMES,
   fileSize,
   PAGE_KIND,
+  pageAddress,
   STATUS,
   takesMessages,
   when,
@@ -318,7 +319,9 @@ export function ChangeView({
                   <li className="ws-row" key={page.pageId}>
                     <span className="ws-row__text">
                       <span className="ws-row__title">{page.title}</span>
-                      <span className="ws-row__meta">{page.path}</span>
+                      <span className="ws-row__meta">
+                        {pageAddress(page.path)}
+                      </span>
                     </span>
                     <Chip kind="taxonomy">{PAGE_KIND[page.kind]}</Chip>
                   </li>

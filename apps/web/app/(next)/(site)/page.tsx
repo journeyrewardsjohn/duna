@@ -86,7 +86,7 @@ function structuredData() {
 /**
  * Home (`/`, the approved site board): the brand line on white with the
  * search docked on one photograph, what is coming up, booking by the light
- * (Golden hour, the sun moving on its arc), three ways onto the sand, a
+ * (Golden hour, the sun moving on its arc), three ways onto the court, a
  * full-width Night court the page dissolves into (a live score that moves,
  * then what the app does) and one door for clubs and coaches (First light)
  * with every job a club runs. One h1. Statically

@@ -12,6 +12,8 @@ export interface ClubFeaturePageData {
   readonly summary: string;
   readonly image: string;
   readonly imageAlt: string;
+  /** CSS object-position for the tall crop, when the subject is off centre. */
+  readonly imageFocal?: string;
   readonly problemTitle: string;
   readonly problem: string;
   readonly problemSignals: readonly string[];
@@ -38,8 +40,9 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     title: "Sell the way your club actually works.",
     summary:
       "Lessons, memberships, credit packs, programs, apparel, rentals, and equipment start in one guided builder, then stay connected to the people, places, fulfillment, and money behind them.",
-    image: "/media/product-library/duna-product-season-program.webp",
-    imageAlt: "A volleyball training program at golden hour",
+    image: "/site/indoor-team-talk.webp",
+    imageAlt:
+      "A coach with a whiteboard talks to a team sitting on a gym floor.",
     problemTitle: "Most catalogs flatten a club into a list of prices.",
     problem:
       "A private lesson has availability. A membership has benefits and renewal rules. A shirt has sizes, cost, and stock. Treating them as the same generic item creates work everywhere else.",
@@ -114,8 +117,9 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     title: "A lesson is more than a time slot.",
     summary:
       "Package the coach, court, availability, participant rules, intake, notes, and follow-up into one bookable service that is easy to understand and easier to run.",
-    image: "/media/event-library/duna-event-private-coaching.webp",
-    imageAlt: "A coach working with a volleyball player on a beach court",
+    image: "/site/indoor-lesson.webp",
+    imageAlt: "A coach tosses a ball to a player practicing her pass in a gym.",
+    imageFocal: "12% 50%",
     problemTitle: "The booking is simple. Delivering it well is not.",
     problem:
       "When pricing, availability, participant context, and session delivery live in different tools, every booking creates a trail of manual coordination.",
@@ -402,8 +406,8 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     title: "See the person, not another customer row.",
     summary:
       "Bring players, parents, guardians, memberships, goals, private check-ins, shared health summaries, notes, attendance, purchases, and messages into one permissioned relationship.",
-    image: "/media/brand/people/duna-avatar-maya-rivera-v1.webp",
-    imageAlt: "A beach volleyball player in soft golden-hour light",
+    image: "/site/indoor-portrait.webp",
+    imageAlt: "An indoor player sits on a bench with a ball on her knee.",
     problemTitle:
       "A roster tells you who enrolled. It does not tell you how to serve them.",
     problem:
@@ -476,8 +480,9 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     title: "Publish the event. Keep every moving part attached.",
     summary:
       "Build tournaments, clinics, open play, pickups, and showcases with registration, divisions, eligibility, capacity, staffing, venue time, communication, scoring, and results in one event record.",
-    image: "/media/event-library/duna-event-junior-showcase.webp",
-    imageAlt: "A youth volleyball event on a sand court",
+    image: "/site/indoor-celebrate.webp",
+    imageAlt: "A team hugs on a hardwood court after a win.",
+    imageFocal: "90% 50%",
     problemTitle: "Event day exposes every disconnected decision.",
     problem:
       "The poster, registration form, payment list, court plan, staff chat, waitlist, and results often describe the same event differently. The operator becomes the integration layer.",
@@ -547,8 +552,8 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     title: "A season should feel connected from registration to standings.",
     summary:
       "Create the season, register teams, schedule courts, manage substitutions and weather changes, record matches, and give every participant one current place for what happens next.",
-    image: "/media/event-library/duna-event-night-league.webp",
-    imageAlt: "A beach volleyball league playing under evening lights",
+    image: "/site/indoor-league-night.webp",
+    imageAlt: "Players in a gym start a rally on league night.",
     problemTitle: "A schedule grid is not a league system.",
     problem:
       "Teams change, courts close, players substitute, matches move, and standings depend on verified results. A static bracket or spreadsheet starts drifting the moment the season begins.",
@@ -619,8 +624,8 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     title: "Put your courts on the map—and open them to the world.",
     summary:
       "Build the real venue over satellite imagery, decide exactly who can book each court, then publish availability into Duna Player so nearby players, members, and coaches can discover and act.",
-    image: "/media/event-library/duna-event-court-rental.webp",
-    imageAlt: "An open beach volleyball court prepared for a rental",
+    image: "/site/indoor-hall.webp",
+    imageAlt: "An empty indoor facility with nets up and sun across the floor.",
     problemTitle: "A pin on a map is not a bookable venue.",
     problem:
       "Players need to know where the courts are, which setup is live, whether they are eligible, what time is actually open, and how to reserve it. Most venue software stops at an internal calendar and leaves discovery to chance.",
@@ -691,8 +696,9 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     title: "Write the season. Run today’s practice.",
     summary:
       "Design programs around dates and competition, assemble timed practice plans, build a reusable drill library, animate movement, and estimate load without pretending a planning estimate is athlete measurement.",
-    image: "/media/product-library/duna-product-training-bundle.webp",
-    imageAlt: "A structured volleyball training session on sand",
+    image: "/site/indoor-setter.webp",
+    imageAlt: "A player sets the ball in a gym.",
+    imageFocal: "78% 50%",
     problemTitle:
       "The season lives in a coach’s head. The session lives on a scrap of paper.",
     problem:
@@ -1055,8 +1061,9 @@ export const clubFeatures: readonly ClubFeaturePageData[] = [
     title: "Review the rally, not a disconnected clip.",
     summary:
       "Capture or upload video, align the real court, connect scoring and Watch events to the source timeline, flag coaching moments, and share the right view with the right player.",
-    image: "/media/brand/people/duna-video-maya-practice-v1.webp",
-    imageAlt: "A beach volleyball practice recorded for coaching review",
+    image: "/site/indoor-dive.webp",
+    imageAlt: "A player dives for the ball on a hardwood court.",
+    imageFocal: "40% 50%",
     problemTitle: "Video becomes a folder before it becomes coaching.",
     problem:
       "A long recording without score, court geometry, player context, or review cues forces the coach to find the same rally again and then explain what the clip cannot show by itself.",

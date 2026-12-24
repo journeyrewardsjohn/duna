@@ -73,7 +73,10 @@ export function FeaturePage({
                 loading="eager"
                 sizes="(max-width: 900px) 100vw, 40vw"
                 src={feature.image}
-                style={{ objectFit: "cover" }}
+                style={{
+                  objectFit: "cover",
+                  objectPosition: feature.imageFocal,
+                }}
               />
             }
             radius="panel"

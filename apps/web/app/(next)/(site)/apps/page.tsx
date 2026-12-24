@@ -203,7 +203,7 @@ export default function AppsPage() {
             concept={<LaterConceptScore />}
             credit="Generated image · demo match"
             label="Track every match"
-            photo={sitePhotos.beachAttack}
+            photo={sitePhotos.indoorBlock}
             span="wide"
             title="Keep score with one hand."
           />
@@ -234,7 +234,7 @@ export default function AppsPage() {
         lead="Find an event near you and enter with a partner. On the day the app tells you where to be, and the bracket moves as points are called."
         links={[{ href: siteLinks.events, label: "See events on Duna" }]}
         stage={
-          <ChapterStage photo={sitePhotos.coedSocial} place="start">
+          <ChapterStage photo={sitePhotos.indoorHighFives} place="start">
             <LaterConceptEventDay />
           </ChapterStage>
         }

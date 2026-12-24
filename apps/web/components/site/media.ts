@@ -1,13 +1,19 @@
 import type { StaticImageData } from "next/image";
 import beachAttack from "@/public/site/beach-attack.webp";
+import beachToIndoor from "@/public/site/beach-to-indoor.webp";
 import coachMorning from "@/public/site/coach-morning.webp";
 import coachPortrait from "@/public/site/coach-portrait.webp";
 import courtsFirstLight from "@/public/site/courts-first-light.webp";
 import digSpray from "@/public/site/dig-spray.webp";
 import friendsWalk from "@/public/site/friends-walk.webp";
 import heroPortrait from "@/public/site/hero-portrait.webp";
+import indoorBlock from "@/public/site/indoor-block.webp";
+import indoorHighFives from "@/public/site/indoor-high-fives.webp";
 import indoorHuddle from "@/public/site/indoor-huddle.webp";
+import indoorLeagueNight from "@/public/site/indoor-league-night.webp";
+import indoorLesson from "@/public/site/indoor-lesson.webp";
 import indoorServe from "@/public/site/indoor-serve.webp";
+import indoorTeamTalk from "@/public/site/indoor-team-talk.webp";
 import partnersLowfive from "@/public/site/partners-lowfive.webp";
 import watchRest from "@/public/site/watch-rest.webp";
 import homeRally from "@/public/media/brand/duna-home-rally-v3.webp";
@@ -116,5 +122,35 @@ export const sitePhotos = {
     image: coachPortrait,
     alt: "A beach volleyball coach stands by a net post at sunset with a bag of balls on his shoulder.",
     focal: "50% 22%",
+  },
+  beachToIndoor: {
+    image: beachToIndoor,
+    alt: "One net runs from a beach court at sunset into an indoor arena.",
+    focal: "50% 60%",
+  },
+  indoorBlock: {
+    image: indoorBlock,
+    alt: "Two players block the ball above an indoor net.",
+    focal: "62% 40%",
+  },
+  indoorHighFives: {
+    image: indoorHighFives,
+    alt: "Four players high-five at the net in a sunlit gym.",
+    focal: "56% 45%",
+  },
+  indoorLeagueNight: {
+    image: indoorLeagueNight,
+    alt: "Players in a gym start a rally on league night.",
+    focal: "42% 55%",
+  },
+  indoorLesson: {
+    image: indoorLesson,
+    alt: "A coach tosses a ball to a player practicing her pass in a gym.",
+    focal: "50% 40%",
+  },
+  indoorTeamTalk: {
+    image: indoorTeamTalk,
+    alt: "A coach with a whiteboard talks to a team sitting on a gym floor.",
+    focal: "50% 55%",
   },
 } as const satisfies Record<string, SitePhoto>;
