@@ -202,6 +202,44 @@ const demos = {
       for (let i = 0; i < 9 && live(sec); i++) await wait(500);
     });
   },
+  "site-editor"(sec) {
+    if (still) return;
+    const w = $("edw"),
+      t = $("edstep");
+    loop(sec, async () => {
+      w.classList.add("show");
+      t.textContent = "Changing the page…";
+      await wait(1500);
+      t.textContent = "Building a preview…";
+      await wait(1500);
+      w.classList.remove("show");
+      t.textContent = "Done. Ready to publish.";
+      for (let i = 0; i < 12 && live(sec); i++) await wait(500);
+    });
+  },
+  vision(sec) {
+    if (still) return;
+    const v = $("vis"),
+      L = [...v.querySelectorAll(".vl")],
+      B = [...v.querySelectorAll(".vb")],
+      R = [...v.querySelector(".vr").children],
+      T = [...v.querySelectorAll(".vt")];
+    loop(sec, async () => {
+      v.classList.add("play");
+      [...L, ...B, ...R, ...T].forEach((e) => e.classList.remove("in"));
+      await wait(900);
+      L.forEach((e) => e.classList.add("in"));
+      await wait(1000);
+      for (let i = 0; i < 4 && live(sec); i++) {
+        R[i].classList.add("in");
+        T[i].classList.add("in");
+        await wait(450);
+        B[i]?.classList.add("in");
+        await wait(650);
+      }
+      for (let i = 0; i < 9 && live(sec); i++) await wait(500);
+    });
+  },
   members(sec) {
     if (still) return;
     const rows = [...$("led").children];
