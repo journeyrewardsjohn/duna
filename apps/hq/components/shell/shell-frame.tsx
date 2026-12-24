@@ -287,7 +287,7 @@ function ShellFrameInner({
                 }}
                 placeholder="Go to a page or run a command"
                 title="Search Duna HQ"
-                triggerLabel="Search"
+                triggerLabel="Search people and pages"
               />
               <button
                 aria-controls="hqs-ask"

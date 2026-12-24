@@ -45,6 +45,19 @@ export const KIND_LABEL: Readonly<Record<EventKind, string>> = {
 };
 
 /** Each kind's icon. */
+/** The dated tile's mesh: night court for play, tidewater for leagues, golden hour for teaching. */
+export const KIND_SURFACE: Readonly<
+  Record<EventKind, "night-court" | "tidewater" | "golden-hour">
+> = {
+  tournament: "night-court",
+  league: "tidewater",
+  clinic: "golden-hour",
+  "open-play": "night-court",
+  "private-lesson": "golden-hour",
+  "court-rental": "night-court",
+  pickup: "night-court",
+};
+
 export const KIND_ICON: Readonly<Record<EventKind, IconName>> = {
   tournament: "tournament",
   league: "league",
@@ -227,6 +240,9 @@ export interface EventRow {
   readonly startsAt: string;
   readonly day: string;
   readonly when: string;
+  /** The dated tile: "Dec" and "23" in the venue's time zone. */
+  readonly tileLabel: string;
+  readonly tileDay: string;
   readonly venue?: string;
   readonly entries: number;
   readonly capacity: number;
@@ -266,6 +282,12 @@ export function eventRows(
         startsAt: session.startsAt,
         day: dayWords(session.startsAt, session.timezone, nowMs),
         when: whenWords(session.startsAt, session.endsAt, session.timezone),
+        tileLabel: formatVenueTime(session.startsAt, session.timezone, "en-US", {
+          month: "short",
+        }),
+        tileDay: formatVenueTime(session.startsAt, session.timezone, "en-US", {
+          day: "numeric",
+        }),
         ...(session.venueName ? { venue: session.venueName } : {}),
         entries: Math.min(counts.get(session.id) ?? 0, session.capacity),
         capacity: session.capacity,

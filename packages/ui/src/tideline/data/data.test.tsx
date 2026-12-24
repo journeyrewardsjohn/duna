@@ -2,7 +2,8 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataTable } from "./data-table";
 import { ResourceTimeline } from "./resource-timeline";
-import { Meter } from "./stat-tile";
+import { ListRow, RowDate } from "./list-row";
+import { Meter, StatTile } from "./stat-tile";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -138,5 +139,51 @@ describe("ResourceTimeline", () => {
       "League, Court 1, 7 PM to 8 PM, happening now",
     );
     expect(block.props.className).toContain("td-sf--tide");
+  });
+});
+
+describe("StatTile with a figure in words", () => {
+  it("shows the figure as given and the change with its reading", () => {
+    act(() => {
+      renderer = create(
+        <StatTile
+          change="+18%"
+          changeGood
+          label="Today's revenue"
+          value="$8,420"
+        />,
+      );
+    });
+    const text = JSON.stringify(renderer!.toJSON());
+    expect(text).toContain("$8,420");
+    const delta = renderer!.root.findByProps({
+      className: "td-stat__delta td-stat__delta--good",
+    });
+    expect(delta.children).toEqual(["+18%"]);
+  });
+});
+
+describe("ListRow links", () => {
+  it("uses the given link component and leads with the dated tile", () => {
+    const Link = (props: { href: string; className?: string }) => (
+      <a data-router="yes" {...props} />
+    );
+    act(() => {
+      renderer = create(
+        <ul>
+          <ListRow
+            href="/events/1"
+            leading={<RowDate day={23} label="Dec" surface="tidewater" />}
+            linkAs={Link}
+            title="Harbor Doubles Classic"
+          />
+        </ul>,
+      );
+    });
+    const link = renderer!.root.findByProps({ "data-router": "yes" });
+    expect(link.props.href).toBe("/events/1");
+    const tile = renderer!.root.findByProps({ className: "td-row__date" });
+    expect(tile.props["data-surface"]).toBe("tidewater");
+    expect(tile.props["aria-hidden"]).toBe("true");
   });
 });

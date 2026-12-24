@@ -106,80 +106,17 @@
       font: var(--td-type-label);
     }
 
-    .ev-rows {
-      display: grid;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      border: 1px solid var(--td-line);
-      border-radius: var(--td-radius-lg);
-      background: var(--td-surface);
-      list-style: none;
-    }
-
-    .ev-row + .ev-row {
-      border-top: 1px solid var(--td-line);
-    }
-
-    .ev-row__link {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: var(--td-space-2) var(--td-space-4);
-      min-height: var(--td-size-row);
-      padding: var(--td-space-3) var(--td-space-4);
-      color: inherit;
-      text-decoration: none;
-
-      &:hover {
-        background: var(--td-surface-subtle);
-      }
-
-      &:focus-visible {
-        outline: none;
-        box-shadow: inset var(--td-focus-ring);
-      }
-    }
-
-    .ev-row__main {
-      display: grid;
-      gap: var(--td-space-1);
-      min-width: 0;
-    }
-
-    .ev-row__title {
-      overflow: hidden;
-      color: var(--td-text);
-      font: var(--td-type-heading-18);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .ev-row__meta {
+    .ev-trail {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: var(--td-space-1) var(--td-space-3);
-      color: var(--td-text-2);
-      font: var(--td-type-meta);
+      gap: var(--td-space-3);
     }
 
-    .ev-row__side {
-      display: grid;
-      justify-items: end;
-      gap: var(--td-space-2);
+    .ev-trail .td-meter {
+      width: 160px;
     }
 
-    .ev-fill {
-      display: grid;
-      grid-template-columns: auto 96px;
-      align-items: center;
-      gap: var(--td-space-2);
-      color: var(--td-text-2);
-      font: var(--td-type-meta);
-    }
-
-    .ev-row[data-live] .ev-row__link {
+    .td-row.ev-live {
       background: var(--td-live-wash);
     }
 
@@ -905,14 +842,8 @@
     }
 
     @container hqs-main (max-width: 640px) {
-      .ev-row__link {
-        grid-template-columns: minmax(0, 1fr);
-      }
-
-      .ev-row__side {
-        grid-auto-flow: column;
-        justify-content: start;
-        justify-items: start;
+      .ev-trail .td-meter {
+        display: none;
       }
 
       .ev-item {

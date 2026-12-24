@@ -503,8 +503,11 @@
     }
 
     .hqs-search {
-      min-width: 240px;
+      min-width: 320px;
       justify-content: flex-start;
+      border-color: transparent;
+      background: var(--td-surface-sunken);
+      box-shadow: none;
 
       .td-btn__label {
         flex: 1;
@@ -1547,41 +1550,6 @@
       gap: var(--td-space-3);
     }
 
-    .today-kpi {
-      display: grid;
-      align-content: start;
-      gap: var(--td-space-1);
-      padding: var(--td-space-4);
-      border: 1px solid var(--td-line);
-      border-radius: var(--td-radius-xl);
-      background: var(--td-surface);
-    }
-
-    .today-kpi__label {
-      color: var(--td-text-2);
-      font: var(--td-type-meta);
-    }
-
-    .today-kpi__value {
-      font: var(--td-type-heading-24);
-      font-family: var(--td-font-mono);
-      font-weight: 500;
-      letter-spacing: -0.02em;
-    }
-
-    .today-kpi__change {
-      color: var(--td-text-2);
-      font: var(--td-type-meta);
-
-      &[data-trend="up"] {
-        color: var(--td-positive);
-      }
-
-      &[data-trend="down"] {
-        color: var(--td-attention);
-      }
-    }
-
     .today-glance-empty,
     .today-calm {
       display: flex;
@@ -1627,8 +1595,7 @@
     }
 
     .today-schedule,
-    .today-attention,
-    .today-events {
+    .today-attention {
       display: grid;
       margin: 0;
       padding: 0;
@@ -1713,18 +1680,13 @@
       justify-content: flex-end;
     }
 
-    .today-attention__item,
-    .today-events__item {
+    .today-attention__item {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
       align-items: center;
       gap: var(--td-space-3);
       padding-block: var(--td-space-3);
       border-block-start: 1px solid var(--td-line);
-    }
-
-    .today-events__item {
-      grid-template-columns: minmax(0, 1fr) auto;
     }
 
     .today-attention__item > .td-btn {
@@ -1743,8 +1705,7 @@
       color: var(--td-text);
     }
 
-    .today-attention__text,
-    .today-events__text {
+    .today-attention__text {
       display: grid;
       min-width: 0;
 
@@ -1752,12 +1713,6 @@
         font: var(--td-type-label);
         font-weight: 600;
       }
-    }
-
-    .today-events__facts {
-      display: grid;
-      justify-items: end;
-      font: var(--td-type-label);
     }
 
     .today-setup {
@@ -1822,6 +1777,16 @@
 
     .today-glance.today-skeleton {
       display: grid;
+    }
+
+    .today-events__meter {
+      width: 160px;
+    }
+
+    @container hqs-main (max-width: 640px) {
+      .today-events__meter {
+        width: 72px;
+      }
     }
 
     /* ---------- Phone bar and the "More" sheet ---------- */
@@ -2005,15 +1970,6 @@
     @container hqs-main (max-width: 640px) {
       .today-glance {
         gap: var(--td-space-2);
-      }
-
-      .today-kpi {
-        padding: var(--td-space-3);
-      }
-
-      .today-kpi__value {
-        font: var(--td-type-heading-20);
-        font-family: var(--td-font-mono);
       }
 
       .today-row {

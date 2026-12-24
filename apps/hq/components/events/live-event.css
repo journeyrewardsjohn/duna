@@ -617,20 +617,6 @@
       font: var(--td-type-meta);
     }
 
-    .ev-row[data-menu] {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-    }
-
-    .ev-row[data-menu][data-live] {
-      background: var(--td-live-wash);
-    }
-
-    .ev-row__more {
-      margin-inline-end: var(--td-space-2);
-    }
-
     .ev-desk__finalscore {
       display: grid;
       gap: var(--td-space-3);

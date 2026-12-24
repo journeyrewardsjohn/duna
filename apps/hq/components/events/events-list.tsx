@@ -9,8 +9,11 @@ import {
   EmptyFirstUse,
   EmptyResults,
   FilterChip,
+  ListRow,
+  Meter,
   OfflineBanner,
-  Progress,
+  RowDate,
+  RowList,
   SEARCH_DEBOUNCE_MS,
   SearchField,
   Segmented,
@@ -31,6 +34,7 @@ import {
   EVENT_SEGMENTS,
   KIND_ICON,
   KIND_LABEL,
+  KIND_SURFACE,
   defaultSegment,
   parseEventType,
   parseSegment,
@@ -225,11 +229,11 @@ export function EventsList({
             style={rallyStyle(groupIndex)}
           >
             <h2 className="ev-day__title">{group.day}</h2>
-            <ul className="ev-rows">
+            <RowList label={group.day}>
               {group.rows.map((row) => (
                 <EventRowItem canManage={canManage} key={row.id} row={row} />
               ))}
-            </ul>
+            </RowList>
           </section>
         ))
       )}
@@ -254,42 +258,40 @@ function EventRowItem({
   // A player-hosted match has no stages: only the club's own events do.
   const menu = canManage && row.href === `/events/${row.id}`;
   return (
-    <li
-      className="ev-row"
-      data-live={row.live || undefined}
-      data-menu={menu || undefined}
-    >
-      <Link className="ev-row__link" href={row.href}>
-        <span className="ev-row__main">
-          <span className="ev-row__title">{row.title}</span>
-          <span className="ev-row__meta">
-            <span>
-              <Icon name={KIND_ICON[row.kind]} size="inline" /> {row.kindLabel}
-            </span>
-            <span>{row.when}</span>
-            {row.venue ? <span>{row.venue}</span> : null}
-          </span>
-        </span>
-        <span className="ev-row__side">
-          <Chip tone={row.tone}>{row.statusLabel}</Chip>
+    <ListRow
+      actions={
+        menu ? (
+          <EventRowMenu href={row.href} id={row.id} title={row.title} />
+        ) : undefined
+      }
+      className={row.live ? "ev-live" : undefined}
+      href={row.href}
+      leading={
+        <RowDate
+          day={row.tileDay}
+          label={row.tileLabel}
+          surface={KIND_SURFACE[row.kind]}
+        />
+      }
+      linkAs={Link}
+      meta={
+        <>
+          <Icon name={KIND_ICON[row.kind]} size="inline" /> {row.kindLabel}
+          {" · "}
+          {row.when}
+          {row.venue ? ` · ${row.venue}` : null}
+        </>
+      }
+      title={row.title}
+      trailing={
+        <span className="ev-trail">
           {row.segment !== "drafts" ? (
-            <span className="ev-fill">
-              <span className="ev-num">
-                {row.entries} of {row.capacity}
-              </span>
-              <Progress
-                aria-label={`${row.entries} of ${row.capacity} places taken`}
-                max={Math.max(1, row.capacity)}
-                value={Math.min(row.entries, row.capacity)}
-              />
-            </span>
+            <Meter capacity={row.capacity} taken={row.entries} unit="places" />
           ) : null}
+          <Chip tone={row.tone}>{row.statusLabel}</Chip>
         </span>
-      </Link>
-      {menu ? (
-        <EventRowMenu href={row.href} id={row.id} title={row.title} />
-      ) : null}
-    </li>
+      }
+    />
   );
 }
 
