@@ -141,6 +141,7 @@ import { assertMayRecordSessionAttendance } from "./services/schedule";
 import { teamPayOperatorRouter } from "./routers/team-pay";
 import { peopleOperatorRouter } from "./routers/people";
 import { teamBoardRouter } from "./routers/team-board";
+import { guestCoachesRouter } from "./routers/guest-coaches";
 import { reportsOperatorRouter } from "./routers/reports";
 import { marketingOperatorRouter } from "./routers/marketing";
 import { teamPayoutsOperatorRouter } from "./routers/team-payouts";
@@ -552,6 +553,7 @@ import {
   updateOrganizationProfileSettings,
   updateOrganizationTheme,
 } from "./catalog-service";
+import { CatalogSessionFitError } from "./catalog-session-fit";
 import {
   addEventPlayerEntry,
   addManualDivisionEntry,
@@ -1967,6 +1969,14 @@ function throwDomainError(error: unknown): never {
               ? "INTERNAL_SERVER_ERROR"
               : "PRECONDITION_FAILED";
     throw new TRPCError({ code, message: error.message, cause: error });
+  }
+  if (error instanceof CatalogSessionFitError) {
+    // The club's own settings, not a fault: said plainly.
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: error.message,
+      cause: error,
+    });
   }
   if (error instanceof CatalogCheckoutError) {
     const code =
@@ -14998,6 +15008,8 @@ const operatorRouter = router({
   // documents and membership changes.
   people: peopleOperatorRouter,
   teamBoard: teamBoardRouter,
+  // A coach with only a name (./routers/guest-coaches.ts).
+  guestCoaches: guestCoachesRouter,
   // H-REPORTS: the club's reports for a period (./routers/reports.ts).
   reports: reportsOperatorRouter,
   // H-MARKETING: audiences and campaigns (./routers/marketing.ts).

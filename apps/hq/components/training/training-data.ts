@@ -309,6 +309,7 @@ export const loadCoaches = cache(async (): Promise<CoachOption[]> => {
     .filter(
       (member) =>
         member.active &&
+        !member.guest &&
         (member.role === "coach" ||
           member.role === "director" ||
           member.role === "manager"),

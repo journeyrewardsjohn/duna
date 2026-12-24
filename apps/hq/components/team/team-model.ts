@@ -55,6 +55,10 @@ export function roleLabel(role: StaffRole, isOwner = false): string {
   return isOwner ? "Owner and director" : roleWords[role];
 }
 
+/** What a guest coach is, said wherever one is added or shown. */
+export const guestCoachNote =
+  "A name you can put on sessions with set dates. No email, account, hours or pay in Duna, and nothing is sent to them.";
+
 /** One line under each role preset in the invite form and on Access. */
 export const roleSummaries: Record<StaffRole, string> = {
   coach: "Runs sessions, sees the team and the schedule, scores matches.",

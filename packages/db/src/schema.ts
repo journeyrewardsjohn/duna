@@ -1739,6 +1739,9 @@ export const organizationStaffProfiles = pgTable(
     incomeGoalPeriod: varchar("income_goal_period", { length: 16 }),
     startedAt: date("started_at", { mode: "string" }),
     active: boolean("active").notNull().default(true),
+    // A guest coach: a name the club can put on its set-date sessions, with
+    // no account, contact, hours, access or pay (docs/product/team.md).
+    guest: boolean("guest").notNull().default(false),
     createdAt,
     updatedAt,
   },
@@ -1754,6 +1757,10 @@ export const organizationStaffProfiles = pgTable(
     check(
       "organization_staff_role_valid",
       sql`${table.staffRole} IN ('coach', 'director', 'manager', 'front-desk', 'accountant')`,
+    ),
+    check(
+      "organization_staff_guest_is_coach",
+      sql`NOT ${table.guest} OR ${table.staffRole} = 'coach'`,
     ),
     check(
       "organization_staff_classification_valid",

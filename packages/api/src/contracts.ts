@@ -5661,6 +5661,8 @@ export const operatorStaffProfileSchema = z.object({
    * also coaches (an active coach membership). Absent on older payloads.
    */
   coaches: z.boolean().optional(),
+  /** A guest coach: a name only. No account, contact, hours or pay. */
+  guest: z.boolean().optional(),
   workerClassification: z.enum(["not-set", "1099-contractor", "w2-employee"]),
   compensationModel: z.enum([
     "not-set",

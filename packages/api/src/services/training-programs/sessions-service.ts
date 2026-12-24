@@ -1093,6 +1093,7 @@ export async function resolveConflict(
           eq(organizationStaffProfiles.organizationId, context.organizationId),
           eq(organizationStaffProfiles.personId, input.substitutePersonId),
           eq(organizationStaffProfiles.active, true),
+          eq(organizationStaffProfiles.guest, false),
         ),
       );
     if (!profile) badRequest("The substitute must be on this club's team.");

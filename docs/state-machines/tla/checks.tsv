@@ -140,3 +140,8 @@ ClinicPlayersMC	clinicplayers-control-no-lock-check	violates:NobodyTwice	-	Contr
 ClinicPlayersMC	clinicplayers-control-no-guardian	violates:OnlyOwnFamily	-	Control: without the guardian check, a buyer registers someone else's child
 ClinicPlayersMC	clinicplayers-witness-family	violates:WitnessFamily	-	Witness: a parent and a child play on one paid booking
 ClinicPlayersMC	clinicplayers-witness-other-parent	violates:WitnessOtherParentAfterCancel	-	Witness: after one parent cancels, the other can book the child
+OfferingSessions	offeringsessions-fixed	pass	-	Two dates, two guest coaches, two editors and a player: the calendar follows the offering, booked sessions keep their date and coaches
+OfferingSessions	offeringsessions-asbuilt-calendar	violates:CalendarFollows	F38	Changing the dates or coaches of an offering leaves its old sessions and adds none
+OfferingSessions	offeringsessions-asbuilt-nothing-to-book	violates:LiveHasSession	F38	An offering goes on sale with no session to book
+OfferingSessions	offeringsessions-old-plan	violates:CalendarFollows	-	Why the plan is checked: without it, the older of two saves can land last
+OfferingSessions	offeringsessions-witness	violates:WitnessGuestReplaced	-	Witness: a booked offering whose other guest has left the team

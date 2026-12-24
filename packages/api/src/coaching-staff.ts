@@ -9,8 +9,11 @@
  *    to the working team" writes for an Owner or Director), which makes them
  *    one of the club's coaches everywhere;
  *  - being named on one lesson's "Chosen coaches" list.
+ *
+ * A guest coach (a name with no account or hours) runs a session only when it
+ * names them, and is never one of "every coach".
  */
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
   getDatabase,
   organizationMemberships,
@@ -32,14 +35,17 @@ export type CoachingStaffMember = {
   readonly availability: readonly Record<string, unknown>[];
   /** One of the club's coaches: counted by an "every coach" lesson. */
   readonly coaches: boolean;
+  /** A name the club added, with no account, hours or pay. */
+  readonly guest: boolean;
 };
 
 /** Whether an active staff member is one of the club's coaches. */
 export function isClubCoach(
   staffRole: string,
   hasActiveCoachMembership: boolean,
+  guest = false,
 ): boolean {
-  return staffRole === "coach" || hasActiveCoachMembership;
+  return !guest && (staffRole === "coach" || hasActiveCoachMembership);
 }
 
 /**
@@ -56,6 +62,7 @@ export async function loadCoachingStaff(
       email: people.email,
       availability: organizationStaffProfiles.availability,
       staffRole: organizationStaffProfiles.staffRole,
+      guest: organizationStaffProfiles.guest,
       coachMembershipId: organizationMemberships.id,
     })
     .from(organizationStaffProfiles)
@@ -80,12 +87,14 @@ export async function loadCoachingStaff(
         eq(organizationStaffProfiles.organizationId, organizationId),
         eq(organizationStaffProfiles.active, true),
       ),
-    );
+    )
+    // Longest on the team first, so the same coaches are picked each time.
+    .orderBy(asc(organizationStaffProfiles.createdAt), asc(people.displayName));
   return rows
     .filter((row) => LESSON_ROLES.has(row.staffRole))
     .map(({ staffRole, coachMembershipId, ...member }) => ({
       ...member,
-      coaches: isClubCoach(staffRole, coachMembershipId !== null),
+      coaches: isClubCoach(staffRole, coachMembershipId !== null, member.guest),
     }));
 }
 

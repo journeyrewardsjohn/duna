@@ -39,6 +39,8 @@ export interface RosterRow {
   readonly isOwner: boolean;
   readonly isSelf: boolean;
   readonly state: MemberState;
+  /** A name only: no availability, load or details to show. */
+  readonly guest: boolean;
   readonly classification: string;
   readonly sessionsRun30d: number;
   readonly upcomingSessions: number;
@@ -100,7 +102,7 @@ export function Roster({
         !matches(
           [
             row.displayName,
-            roleLabel(row.role, row.isOwner),
+            row.guest ? "Guest coach" : roleLabel(row.role, row.isOwner),
             row.contact ?? "",
           ].join(" "),
         )
@@ -237,7 +239,9 @@ export function Roster({
       ) : (
         <ul aria-label="Team members" className="team-list">
           {visible.map((row, index) => {
-            const state = memberStateCopy(row.state);
+            const state = row.guest
+              ? ({ label: "Guest", tone: "neutral" } as const)
+              : memberStateCopy(row.state);
             return (
               <li
                 className={`team-row ${riseClassName()}`}
@@ -261,16 +265,25 @@ export function Roster({
                     ) : null}
                   </Link>
                   <span className="team-row__role">
-                    {roleLabel(row.role, row.isOwner)} · {row.classification}
+                    {row.guest
+                      ? "Guest coach"
+                      : `${roleLabel(row.role, row.isOwner)} · ${row.classification}`}
                   </span>
                   <span className="team-row__availability">
-                    {row.availability ?? "Availability can't be read right now"}
+                    {row.guest
+                      ? "Runs the sessions you choose them for"
+                      : (row.availability ??
+                        "Availability can't be read right now")}
                   </span>
                 </div>
                 <div className="team-row__load">
-                  <span className="team-num">{row.sessionsRun30d}</span>
-                  <span className="team-quiet">sessions in 30 days</span>
-                  <span className="team-quiet">{`${row.upcomingSessions} coming up`}</span>
+                  {row.guest ? null : (
+                    <>
+                      <span className="team-num">{row.sessionsRun30d}</span>
+                      <span className="team-quiet">sessions in 30 days</span>
+                      <span className="team-quiet">{`${row.upcomingSessions} coming up`}</span>
+                    </>
+                  )}
                 </div>
                 <div className="team-row__state">
                   <Chip tone={state.tone}>{state.label}</Chip>
