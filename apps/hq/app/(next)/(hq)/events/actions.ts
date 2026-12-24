@@ -1355,3 +1355,23 @@ export async function markMatchAttendanceAction(input: {
   if (result.ok) revalidatePath(`/events/matches/${input.activityId}`);
   return result;
 }
+
+/** Takes a club's team out of the event and returns its share of the payment. */
+export async function withdrawClubTeamAction(input: {
+  readonly sessionId: string;
+  readonly entryTeamId: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ status: string }>> {
+  return run(
+    "club_team_withdraw",
+    input.sessionId,
+    async () =>
+      (await getServerCaller()).operator.clubEntries.withdrawTeam({
+        entryTeamId: input.entryTeamId,
+        reason: input.reason.trim(),
+        idempotencyKey: key(input.idempotencyKey),
+      }),
+    { denied: "money" },
+  );
+}

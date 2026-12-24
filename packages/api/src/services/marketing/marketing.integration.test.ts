@@ -307,13 +307,16 @@ describe("campaigns: a person confirms, opt-outs and quiet hours hold on the ser
         VALUES ('${players[1]}', 'marketing-push', true, 'Yes', 'h1', '2026-01-01T00:00:00Z'),
                ('${players[1]}', 'marketing-push', false, 'No', 'h2', '2026-06-01T00:00:00Z');
     `);
-    // Player 3 prefers WhatsApp and is inside their quiet hours.
+    // Player 3 prefers WhatsApp, agreed to marketing there and is inside
+    // their quiet hours.
     vi.stubEnv("SENT_DM_API", "test-key-for-recorded-fixture");
     await pg.exec(`
       INSERT INTO person_channel_endpoints (person_id, channel, destination, status, verified_at)
         VALUES ('${players[2]}', 'whatsapp', '+13105550142', 'connected', '${now.toISOString()}');
       INSERT INTO person_channel_preferences (person_id, preferred_channel, quiet_hours_start, quiet_hours_end, timezone)
         VALUES ('${players[2]}', 'whatsapp', '00:00', '23:59', 'UTC');
+      INSERT INTO consents (person_id, scope, granted, disclosure_text, disclosure_text_hash, occurred_at)
+        VALUES ('${players[2]}', 'marketing-sms', true, 'Yes', 'h4', '2026-06-01T00:00:00Z');
     `);
     return audience;
   }
@@ -427,6 +430,30 @@ describe("campaigns: a person confirms, opt-outs and quiet hours hold on the ser
       sent.deliveries.find((d) => d.displayName === "Player 1"),
     ).toMatchObject({ status: "not-sent", reason: "marketing-opt-out" });
     expect(await sentMessages()).toEqual([{ n: 1 }]);
+  });
+
+  it("needs a recorded yes before marketing goes to a phone number", async () => {
+    const audience = await setup();
+    // Player 3 never answered: choosing WhatsApp is not a yes to marketing.
+    await pg.exec(
+      `DELETE FROM consents WHERE person_id = '${players[2]}' AND scope = 'marketing-sms';
+       UPDATE person_channel_preferences SET quiet_hours_start = NULL, quiet_hours_end = NULL
+       WHERE person_id = '${players[2]}'`,
+    );
+    const review = await api(
+      staff(coach, "coach"),
+      new Date(now.getTime() + 20 * 60_000),
+    ).operator.marketing.reviewCampaign({
+      name: "Winter league",
+      audienceId: audience.id,
+      body: "Winter league opens Monday.",
+    });
+    const held = Object.fromEntries(
+      review.unreachable.map((r) => [r.displayName, r.reason]),
+    );
+    expect(held["Player 3"]).toBe("marketing-opt-out");
+    // No answer about messages inside Duna is not a no.
+    expect(review.recipients.map((r) => r.displayName)).toContain("Player 1");
   });
 
   it("needs the message scopes to review and to send", async () => {

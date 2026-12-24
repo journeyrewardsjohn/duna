@@ -211,10 +211,16 @@ import {
 } from "./routers/live";
 import { healthPlayerRouter } from "./routers/health";
 import {
+  clubEntriesOperatorRouter,
+  clubEntriesPlayerRouter,
+  clubEntriesPublicRouter,
+} from "./routers/club-entries";
+import {
   clubProfilesOperatorRouter,
   clubProfilesPlayerRouter,
   clubProfilesPublicRouter,
 } from "./routers/club-profiles";
+import { clubTeamsOperatorRouter } from "./routers/club-teams";
 import {
   conditionsOperatorRouter,
   conditionsPublicRouter,
@@ -3031,6 +3037,7 @@ const publicRouter = router({
   search: searchPublicRouter,
   conditions: conditionsPublicRouter,
   clubProfiles: clubProfilesPublicRouter,
+  clubEntries: clubEntriesPublicRouter,
   // W3-0 seams (schema steward): legal document versions.
   legal: legalPublicRouter,
   participation: participationPublicRouter,
@@ -9351,6 +9358,8 @@ const playerRouter = router({
   // R3 domain seams: code lives in ./routers/<domain>.ts (see ./routers/README.md).
   trainingPrograms: trainingProgramsPlayerRouter,
   clubProfiles: clubProfilesPlayerRouter,
+  // A club enters its teams in a tournament (./routers/club-entries.ts).
+  clubEntries: clubEntriesPlayerRouter,
   trainingDrills: trainingDrillsPlayerRouter,
   concierge: conciergePlayerRouter,
   facility: facilityPlayerRouter,
@@ -15000,6 +15009,9 @@ const operatorRouter = router({
   teamPayouts: teamPayoutsOperatorRouter,
   trainingPrograms: trainingProgramsOperatorRouter,
   clubProfiles: clubProfilesOperatorRouter,
+  // The club's own teams, with or without a program (./routers/club-teams.ts).
+  clubTeams: clubTeamsOperatorRouter,
+  clubEntries: clubEntriesOperatorRouter,
   trainingDrills: trainingDrillsOperatorRouter,
   trainingSceneAi: trainingSceneAiOperatorRouter,
   concierge: conciergeOperatorRouter,

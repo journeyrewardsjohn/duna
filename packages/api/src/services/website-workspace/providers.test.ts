@@ -177,6 +177,33 @@ describe("Duna Hosting", () => {
     );
   });
 
+  it("uses the link the build already has, because hosting gives only one", async () => {
+    const url = "https://one.example.com";
+    const pass = () =>
+      new Response(null, {
+        status: 307,
+        headers: [["Set-Cookie", "_vercel_jwt=abc.def; Path=/"]],
+      });
+    fetched.mockResolvedValueOnce(pass());
+    const link = `${url}/?_vercel_share=key1`;
+    expect(await dunaHosting.previewCookie({ id: "dpl_1", url, link })).toBe(
+      "_vercel_jwt=abc.def",
+    );
+    expect(fetched).toHaveBeenCalledTimes(1);
+    expect(fetched.mock.lastCall?.[0]).toBe(link);
+
+    // Another address, or one without a pass, is never opened.
+    answer({}, 409);
+    expect(
+      await dunaHosting.previewCookie({
+        id: "dpl_1",
+        url,
+        link: "https://elsewhere.example.com/?_vercel_share=key1",
+      }),
+    ).toBeUndefined();
+    expect(fetched).toHaveBeenCalledTimes(2);
+  });
+
   it("connects only a domain the club can own", () => {
     expect(normaliseSiteDomain(" Club.com. ")).toBe("club.com");
     for (const domain of ["x.duna.page", "a.vercel.app", "club", "http://a.b"])

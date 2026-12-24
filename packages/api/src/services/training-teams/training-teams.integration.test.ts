@@ -318,6 +318,58 @@ async function publish(version: number) {
   });
 }
 
+describe("the club's own teams", () => {
+  const rosters = async () =>
+    (
+      await pg.query<{ name: string; people: number }>(
+        `SELECT team.name, count(member.id)::int AS people
+           FROM club_teams AS team
+           LEFT JOIN club_team_members AS member ON member.team_id = team.id AND member.ended_on IS NULL
+          GROUP BY team.name ORDER BY team.name`,
+      )
+    ).rows.map((row) => [row.name, row.people]);
+
+  it("follow a published list, and keep what staff changed", async () => {
+    await runTryout();
+    const { draft, tide, swell } = await buildTeams();
+    expect(await rosters()).toEqual([]);
+    const published = saved(await publish(draft.version));
+    // Three players, a junior and two coaches; two players and a coach.
+    expect(await rosters()).toEqual([
+      ["Swell", 3],
+      ["Tide", 6],
+    ]);
+    // Staff take someone off by hand: the next change does not undo it.
+    await pg.query(
+      `UPDATE club_team_members SET ended_on = started_on, end_reason = 'left-club' WHERE person_id = $1`,
+      [players[4]],
+    );
+    saved(
+      await movePlayer(lead, {
+        programId: ids.program,
+        version: published.version,
+        toTeamId: swell,
+        personId: players[0]!,
+      }),
+    );
+    expect(await rosters()).toEqual([
+      ["Swell", 3],
+      ["Tide", 5],
+    ]);
+    expect(
+      await count(
+        `club_team_members WHERE person_id = '${players[0]}' AND end_reason = 'moved-team'`,
+      ),
+    ).toBe(1);
+    // A list published before club teams existed is picked up later.
+    await pg.query(`DELETE FROM club_teams WHERE training_team_id = $1`, [
+      tide,
+    ]);
+    await runScheduledTeamPublishes({ now });
+    expect((await rosters()).map(([name]) => name)).toEqual(["Swell", "Tide"]);
+  });
+});
+
 describe("database constraints", () => {
   it("keeps a player on one team per set and one head coach per team", async () => {
     await runTryout();

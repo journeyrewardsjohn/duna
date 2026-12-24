@@ -65,6 +65,7 @@ import {
   orderBlockers,
   windowBlocker,
 } from "./model";
+import { ownRegistration } from "../club-entries/entered-by-club";
 
 /** Who is asking decides what money and which actions the answer carries. */
 export interface CheckInViewer {
@@ -334,6 +335,7 @@ export async function loadCheckInCandidates(input: {
       .where(
         and(
           eq(registrations.personId, personId),
+          ownRegistration(),
           inArray(registrations.status, ["confirmed", "checked-in"]),
           sql`${sessionClub} = ${organizationId}`,
           liveSession,

@@ -59,6 +59,7 @@ export const publicWeb: SurfaceContract = {
     "apps/web/components/waiver/",
     "apps/web/components/vision/",
     "apps/web/components/live/",
+    "apps/web/components/club-entry/",
   ],
   checks: [
     // WEB-LAST: the old route group, its layout and its five sheets are gone.
@@ -83,6 +84,7 @@ export const publicWeb: SurfaceContract = {
     ),
     ...[
       "apps/web/components/checkout",
+      "apps/web/components/club-entry",
       "apps/web/components/join",
       "apps/web/components/waiver",
       "apps/web/components/vision",
@@ -372,15 +374,10 @@ export const publicWeb: SurfaceContract = {
         "DocumentSectionList",
         "SectionHeading",
         'className="td-display lc-doc__title"',
-        "<DraftNotice",
+        "<LegalPrint",
       ],
       message:
-        "Legal documents keep one Jost title, the section list, linkable headings and the draft notice",
-    },
-    {
-      kind: "includes",
-      file: "apps/web/components/legal/legal-status.tsx",
-      values: ['"Draft for review. Not yet in effect."'],
+        "Legal documents keep one Jost title, the section list, linkable headings and a way to print",
     },
     {
       kind: "includes",

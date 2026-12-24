@@ -127,6 +127,27 @@
       background: var(--td-surface);
     }
 
+    .jn-club {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-3);
+    }
+
+    .jn-pair {
+      display: grid;
+      gap: var(--td-space-4);
+
+      @media (min-width: 640px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .jn-problem {
+      margin: 0;
+      color: var(--td-danger);
+      font: var(--td-type-body);
+    }
+
     .jn-split {
       display: grid;
       min-width: 0;

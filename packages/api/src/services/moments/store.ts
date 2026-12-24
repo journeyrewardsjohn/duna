@@ -77,6 +77,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { ownRegistration } from "../club-entries/entered-by-club";
 import { currentAgeBand } from "../../age-band";
 import type { ApiActor } from "../../context";
 import {
@@ -1405,6 +1406,7 @@ async function deriveTeamsComplete(input: {
     .leftJoin(venues, eq(sessions.venueId, venues.id))
     .where(
       and(
+        ownRegistration(),
         inArray(teamEntries.status, ["ready", "confirmed"]),
         sql`${teamEntries.expectedTeamSize} >= 2`,
         gte(teamEntries.claimedAt, input.since),

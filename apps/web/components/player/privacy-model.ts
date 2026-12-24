@@ -6,6 +6,10 @@
  * every player in it is a public adult (`match-service` public live view).
  * Juniors are private by rule.
  */
+import {
+  MARKETING_SENTENCES,
+  type MarketingScope,
+} from "@duna/core/marketing-consent";
 
 export type Visibility = "public" | "members" | "private";
 
@@ -109,8 +113,7 @@ export function publicPreview(input: {
   };
 }
 
-export type MarketingScope =
-  "marketing-email" | "marketing-sms" | "marketing-push";
+export type { MarketingScope };
 
 /**
  * Each optional message, in the sentence the person agrees to. The same text
@@ -122,28 +125,13 @@ export const MARKETING_CHOICES: readonly {
   readonly label: string;
   readonly sentence: string;
 }[] = [
-  {
-    scope: "marketing-email",
-    label: "Email",
-    sentence:
-      "Duna may send optional email updates about nearby play, programs, product news, and offers. You can turn these emails off at any time.",
-  },
-  {
-    scope: "marketing-sms",
-    label: "Text messages",
-    sentence:
-      "Duna may send optional text messages about nearby play, programs, product news, and offers. Message and data rates may apply. Reply STOP to opt out.",
-  },
-  {
-    scope: "marketing-push",
-    label: "Notifications",
-    sentence:
-      "Duna may send optional device notifications about nearby play, programs, product news, and offers. You can disable these notifications at any time.",
-  },
-];
+  { scope: "marketing-email" as const, label: "Email" },
+  { scope: "marketing-sms" as const, label: "Text messages" },
+  { scope: "marketing-push" as const, label: "Notifications" },
+].map((choice) => ({ ...choice, sentence: marketingDisclosure(choice.scope) }));
 
 export function marketingDisclosure(scope: MarketingScope): string {
-  return MARKETING_CHOICES.find((choice) => choice.scope === scope)!.sentence;
+  return MARKETING_SENTENCES[scope];
 }
 
 export const ACCOUNT_NOTICES_SENTENCE =

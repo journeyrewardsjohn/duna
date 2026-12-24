@@ -2126,8 +2126,8 @@ export async function createBillingPortalSession(input: {
           business_profile: {
             headline:
               "Update payment details and view invoices. Membership cancellation is handled in Duna using the terms accepted at signup.",
-            privacy_policy_url: "https://duna.coach/legal/privacy",
-            terms_of_service_url: "https://duna.coach/legal/terms",
+            privacy_policy_url: "https://duna.coach/privacy",
+            terms_of_service_url: "https://duna.coach/terms",
           },
           features: {
             customer_update: {

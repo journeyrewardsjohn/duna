@@ -35,13 +35,14 @@ export function RunOutcome({
     else router.push(`${hqHref("setupReview")}?run=${next.id}`);
   };
 
-  const again = async () => {
+  const again = async (allowReading?: boolean) => {
     if (busy || !run.sourceUrl) return;
     setBusy(true);
     setError(undefined);
     const result = await startReadAction({
       sourceKind: "website",
       url: run.sourceUrl,
+      allowReading,
     });
     setBusy(false);
     if (result.ok) started(result.data);
@@ -86,7 +87,18 @@ export function RunOutcome({
                 <Button
                   key={step}
                   loading={busy}
-                  onClick={again}
+                  onClick={() => void again()}
+                  variant={variant}
+                >
+                  {runNextLabels[step]}
+                </Button>
+              ) : null;
+            case "allow-reading":
+              return run.sourceUrl && reader === "ready" ? (
+                <Button
+                  key={step}
+                  loading={busy}
+                  onClick={() => void again(true)}
                   variant={variant}
                 >
                   {runNextLabels[step]}

@@ -25,7 +25,21 @@ import { and, asc, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { SetupRun, setupStartRunInputSchema } from "../../contracts/setup";
 import { providerNotConfigured } from "../../observability";
-import { isAllowedByRobots, parseRobots, planPages } from "./discovery";
+import {
+  createGatewayLookPicker,
+  createGatewayOutsideSearch,
+  createGatewayPagePlanner,
+  type LookPicker,
+  type OutsideSearch,
+  type PagePlanner,
+} from "./assistants";
+import {
+  isAllowedByRobots,
+  parseRobots,
+  planPages,
+  readablePages,
+  type RobotsRules,
+} from "./discovery";
 import {
   createGatewaySetupExtractor,
   isSetupModelConfigured,
@@ -37,11 +51,13 @@ import {
   type SetupFailureReason,
 } from "./failure-reasons";
 import { setupLimits } from "./limits";
+import { chooseLook, type DrawSmallCopy } from "./look";
 import { diffAgainstCurrent, mergeFacts } from "./merge";
+import { namesClub, outsideFacts, outsidePages } from "./outside";
 import {
-  createFirecrawlSetupReader,
-  isSetupReaderConfigured,
+  createSetupSiteReader,
   siteStatusFailure,
+  type SetupReaderPage,
   type SetupSiteReader,
 } from "./reader";
 import {
@@ -51,6 +67,7 @@ import {
   setupDatabase,
   type SetupExecutor,
   type SetupProposalRow,
+  type SetupRunPageRow,
   type SetupRunRow,
 } from "./records";
 import { sanitisePageText } from "./sanitize";
@@ -72,6 +89,14 @@ import {
 export interface SetupRunDependencies {
   readonly reader?: SetupSiteReader;
   readonly extractor?: SetupExtractor;
+  /**
+   * The helpers around a read. A run with an injected reader or extractor
+   * goes without the ones it does not inject.
+   */
+  readonly planner?: PagePlanner;
+  readonly lookPicker?: LookPicker;
+  readonly drawSmallCopy?: DrawSmallCopy;
+  readonly outsideSearch?: OutsideSearch;
   readonly resolveHost?: HostResolver;
   /** Hands a run to background work; default: waitUntil on Vercel. */
   readonly schedule?: (runId: string) => void;
@@ -81,6 +106,10 @@ export interface SetupRunDependencies {
 interface ResolvedDependencies {
   readonly reader: () => SetupSiteReader;
   readonly extractor: () => SetupExtractor;
+  readonly planner?: PagePlanner;
+  readonly lookPicker?: LookPicker;
+  readonly drawSmallCopy: DrawSmallCopy;
+  readonly outsideSearch?: OutsideSearch;
   readonly resolveHost: HostResolver;
   readonly schedule: (runId: string) => void;
   readonly clock: () => Date;
@@ -91,9 +120,20 @@ function resolveDependencies(
 ): ResolvedDependencies {
   let reader = deps.reader;
   let extractor = deps.extractor;
+  const live = !reader && !extractor && isSetupModelConfigured();
   return {
-    reader: () => (reader ??= createFirecrawlSetupReader()),
+    reader: () => (reader ??= createSetupSiteReader()),
     extractor: () => (extractor ??= createGatewaySetupExtractor()),
+    planner: deps.planner ?? (live ? createGatewayPagePlanner() : undefined),
+    lookPicker:
+      deps.lookPicker ?? (live ? createGatewayLookPicker() : undefined),
+    // Loaded only when a picture is drawn: it brings an image library.
+    drawSmallCopy:
+      deps.drawSmallCopy ??
+      (async (url, as) =>
+        (await import("../brand/website-images")).drawSmallCopy(url, as)),
+    outsideSearch:
+      deps.outsideSearch ?? (live ? createGatewayOutsideSearch() : undefined),
     resolveHost: deps.resolveHost ?? systemHostResolver,
     schedule: deps.schedule ?? scheduleSetupRunAdvance,
     clock: deps.clock ?? (() => new Date()),
@@ -134,13 +174,6 @@ export async function startSetupRun(input: {
     // No listing reader exists yet: the honest not-configured state.
     providerNotConfigured("siteReader");
   }
-  if (
-    request.sourceKind === "website" &&
-    !input.deps?.reader &&
-    !isSetupReaderConfigured()
-  ) {
-    providerNotConfigured("siteReader");
-  }
   if (!input.deps?.extractor && !isSetupModelConfigured()) {
     providerNotConfigured("aiGateway");
   }
@@ -155,6 +188,8 @@ export async function startSetupRun(input: {
     }
     sourceUrl = checked.url;
   }
+  const readingAllowed =
+    request.sourceKind === "website" && request.allowReading === true;
   const sourceText =
     request.sourceKind === "description" ? request.sourceText.trim() : null;
   const deps = resolveDependencies(input.deps);
@@ -226,6 +261,8 @@ export async function startSetupRun(input: {
         pagesTotal: sourceUrl ? 1 : 0,
         previousRunId: previous?.id ?? null,
         startedByPersonId: input.personId,
+        readingAllowedByPersonId: readingAllowed ? input.personId : null,
+        readingAllowedAt: readingAllowed ? input.now : null,
         createdAt: input.now,
         updatedAt: input.now,
       })
@@ -457,6 +494,7 @@ export async function failSetupRun(
 async function validationContext(organizationId: string) {
   const [organization] = await setupDatabase()
     .select({
+      name: organizations.name,
       currency: organizations.currency,
       countryCode: organizations.countryCode,
     })
@@ -464,6 +502,7 @@ async function validationContext(organizationId: string) {
     .where(eq(organizations.id, organizationId))
     .limit(1);
   return {
+    clubName: organization?.name ?? "",
     currency: organization?.currency ?? "USD",
     phoneCountry: phoneCountryFor(organization?.countryCode),
   };
@@ -585,10 +624,23 @@ export async function finishSetupRun(runId: string, now: Date): Promise<void> {
       .where(and(eq(setupRuns.id, runId), eq(setupRuns.status, "reading")))
       .for("update");
     if (!run) return undefined;
-    const raw = await tx
-      .select()
-      .from(setupProposals)
-      .where(eq(setupProposals.runId, runId));
+    // Pages are read side by side: the site's order decides, not the finish.
+    const order = new Map(
+      (
+        await tx
+          .select()
+          .from(setupRunPages)
+          .where(eq(setupRunPages.runId, runId))
+      ).map((page) => [sourcePath(page.url), page.position]),
+    );
+    const place = (row: SetupProposalRow) =>
+      order.get(row.sourcePages[0] ?? "") ?? order.size;
+    const raw = (
+      await tx
+        .select()
+        .from(setupProposals)
+        .where(eq(setupProposals.runId, runId))
+    ).sort((left, right) => place(left) - place(right));
     const current = await loadCurrentRecords(
       tx as SetupExecutor,
       run.organizationId,
@@ -660,7 +712,8 @@ export async function finishSetupRun(runId: string, now: Date): Promise<void> {
 /** Reads one page through the reader with the URL checks around it. */
 async function readCheckedPage(input: {
   readonly url: string;
-  readonly homeUrl?: string;
+  /** The page must stay on this address's site. */
+  readonly site?: string;
   readonly discover: boolean;
   readonly deps: ResolvedDependencies;
 }) {
@@ -677,7 +730,7 @@ async function readCheckedPage(input: {
     input.deps.resolveHost,
   );
   if (!after.ok) throw new SetupReadError("address-not-allowed");
-  if (input.homeUrl && !isSameSite(after.url, input.homeUrl)) {
+  if (input.site && !isSameSite(after.url, input.site)) {
     throw new SetupReadError("address-not-allowed");
   }
   if (page.markdown.length > setupLimits.maxPageChars)
@@ -685,11 +738,287 @@ async function readCheckedPage(input: {
   return { ...page, finalUrl: after.url };
 }
 
+interface Step {
+  readonly run: SetupRunRow;
+  readonly deps: ResolvedDependencies;
+  readonly context: Awaited<ReturnType<typeof validationContext>>;
+}
+
+/** The site's rules for tools like Duna, refusing the page they forbid. */
+async function robotsFor(
+  url: string,
+  deps: ResolvedDependencies,
+): Promise<RobotsRules> {
+  const checked = await checkSetupUrl(url, deps.resolveHost);
+  if (!checked.ok) throw new SetupReadError(checked.reason);
+  const { origin, pathname } = new URL(checked.url);
+  const robots = parseRobots(await deps.reader().readRobots(origin));
+  if (!isAllowedByRobots(robots, pathname))
+    throw new SetupReadError("robots-disallowed");
+  return robots;
+}
+
+/** What one page's text states, checked against that text. */
+async function factsOn(
+  { run, deps, context }: Step,
+  pageNumber: number,
+  path: string,
+  markdown: string,
+): Promise<SetupFact[]> {
+  const sanitised = sanitisePageText(markdown);
+  if (!sanitised.text.trim()) return [];
+  let facts: SetupFact[] = [];
+  let dropped = 0;
+  try {
+    const raw = await deps.extractor()({ source: path, text: sanitised.text });
+    ({ facts, dropped } = validatePageExtraction(raw, {
+      page: path,
+      text: sanitised.text,
+      ...context,
+    }));
+  } catch (error) {
+    // The page was read; extraction failing must not fail the run.
+    report(error, {
+      event: "setup.extract.failed",
+      fields: { runId: run.id, pageNumber },
+    });
+  }
+  log.info("setup.page.extracted", {
+    runId: run.id,
+    pageNumber,
+    facts: facts.length,
+    dropped,
+    removedLines: sanitised.removedLines,
+    chars: markdown.length,
+  });
+  return facts;
+}
+
+/** A helper's answer, or nothing: the run never fails for want of one. */
+async function helped<T>(
+  runId: string,
+  helper: string,
+  ask: () => Promise<T>,
+): Promise<T | undefined> {
+  try {
+    return await ask();
+  } catch (error) {
+    report(error, {
+      event: "setup.helper.failed",
+      fields: { runId, helper },
+    });
+    return undefined;
+  }
+}
+
+/** The pages to read after the home page. */
+async function pagesAfterHome(
+  { run, deps }: Step,
+  page: SetupReaderPage,
+  robots: RobotsRules | undefined,
+): Promise<readonly { readonly url: string; readonly title: string }[]> {
+  const limit = setupLimits.maxPages - 1;
+  const { planner } = deps;
+  const listed = await helped(run.id, "sitemap", async () =>
+    deps.reader().readSitemap?.(new URL(page.finalUrl).origin),
+  );
+  if (planner) {
+    const choices = readablePages(
+      page.finalUrl,
+      [
+        ...(page.labelledLinks ??
+          page.links.map((url) => ({ url, label: "" }))),
+        ...(listed ?? []).map((url) => ({ url, label: "" })),
+      ],
+      robots,
+    ).slice(0, setupLimits.maxPlannerLinks);
+    const ids = choices.length
+      ? await helped(run.id, "planner", () =>
+          planner(
+            choices.map(({ url, label }, index) => ({
+              id: index + 1,
+              path: new URL(url).pathname,
+              label: label.slice(0, 80),
+            })),
+            limit,
+          ),
+        )
+      : undefined;
+    const chosen = [...new Set(ids)].flatMap((id) => choices[id - 1] ?? []);
+    if (chosen.length)
+      return chosen.slice(0, limit).map(({ url, label }) => ({
+        url,
+        title: pageTitle(label, url),
+      }));
+  }
+  return planPages(
+    page.finalUrl,
+    [...page.links, ...(listed ?? [])],
+    robots,
+  ).map(({ url, topic }) => ({
+    url,
+    title: topic[0]!.toUpperCase() + topic.slice(1),
+  }));
+}
+
+/** The link's own words; for one without any, the end of its address. */
+function pageTitle(label: string, url: string): string {
+  if (label && label.length <= 60) return label;
+  const last = new URL(url).pathname.split("/").filter(Boolean).at(-1) ?? "";
+  const words = last
+    .replace(/\.\w+$/, "")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  return words
+    ? (words[0]!.toUpperCase() + words.slice(1)).slice(0, 60)
+    : "Page";
+}
+
+async function addPages(
+  run: SetupRunRow,
+  first: number,
+  pages: readonly { readonly url: string; readonly title: string }[],
+  now: Date,
+): Promise<void> {
+  const database = setupDatabase();
+  if (pages.length) {
+    await database
+      .insert(setupRunPages)
+      .values(
+        pages.map(({ url, title }, index) => ({
+          runId: run.id,
+          position: first + index,
+          url,
+          title,
+          status: "queued",
+          createdAt: now,
+        })),
+      )
+      .onConflictDoNothing();
+  }
+  await database
+    .update(setupRuns)
+    .set({ pagesTotal: first + pages.length })
+    .where(and(eq(setupRuns.id, run.id), eq(setupRuns.status, "reading")));
+}
+
+async function readHomePage(step: Step, row: SetupRunPageRow): Promise<void> {
+  const { run, deps, context } = step;
+  // The club asked for its own site to be read: its word replaces the site's
+  // standing request to tools. A site that refuses the read itself (401,
+  // 403) still ends the run.
+  const robots = run.readingAllowedAt
+    ? undefined
+    : await robotsFor(row.url, deps);
+  const page = await readCheckedPage({ url: row.url, discover: true, deps });
+  if (sanitisePageText(page.markdown).text.replace(/\s+/g, " ").length < 40)
+    throw new SetupReadError("nothing-readable");
+  if (!(await heartbeat(run.id, deps.clock()))) return;
+  const path = sourcePath(page.finalUrl);
+  const { lookPicker } = deps;
+  const [facts, planned, look] = await Promise.all([
+    factsOn(step, row.position, path, page.markdown),
+    pagesAfterHome(step, page, robots),
+    lookPicker
+      ? helped(run.id, "look", () =>
+          chooseLook({
+            page,
+            clubName: context.clubName,
+            draw: deps.drawSmallCopy,
+            pick: lookPicker,
+          }),
+        )
+      : undefined,
+  ]);
+  await addPages(run, 1, planned, deps.clock());
+  await recordPage({
+    run,
+    pageId: row.id,
+    facts: [...facts, ...brandingFacts(look ?? page.branding, path)],
+    title: "Home",
+    url: page.finalUrl,
+    now: deps.clock(),
+  });
+}
+
+async function readFurtherPage(
+  step: Step,
+  row: SetupRunPageRow,
+  homeUrl: string,
+): Promise<void> {
+  const { run, deps, context } = step;
+  const outside = !isSameSite(row.url, homeUrl);
+  if (outside) await robotsFor(row.url, deps);
+  const page = await readCheckedPage({
+    url: row.url,
+    site: outside ? row.url : homeUrl,
+    discover: false,
+    deps,
+  });
+  let facts: SetupFact[] = [];
+  if (!outside) {
+    const path = sourcePath(page.finalUrl);
+    facts = await factsOn(step, row.position, path, page.markdown);
+  } else if (namesClub(page.markdown, context.clubName)) {
+    const path = new URL(page.finalUrl).pathname;
+    facts = outsideFacts(
+      await factsOn(step, row.position, path, page.markdown),
+      page.finalUrl,
+    );
+  }
+  await recordPage({ run, pageId: row.id, facts, now: deps.clock() });
+}
+
+/**
+ * Looks beyond the club's own site, once, when it names no team or no coach.
+ * True when there are more pages to read.
+ */
+async function lookOutside(
+  { run, deps, context }: Step,
+  pages: readonly SetupRunPageRow[],
+  homeUrl: string,
+): Promise<boolean> {
+  const { outsideSearch } = deps;
+  if (!outsideSearch || !context.clubName) return false;
+  if (pages.some((page) => !isSameSite(page.url, homeUrl))) return false;
+  const found = await setupDatabase()
+    .selectDistinct({ fieldKey: setupProposals.fieldKey })
+    .from(setupProposals)
+    .where(eq(setupProposals.runId, run.id));
+  const has = (key: string) => found.some((fact) => fact.fieldKey === key);
+  const missing = [
+    ...(has("team.squad") ? [] : ["teams" as const]),
+    ...(has("team.member") ? [] : ["coaches" as const]),
+  ];
+  if (missing.length === 0) return false;
+  if (!(await heartbeat(run.id, deps.clock()))) return false;
+  const urls = await helped(run.id, "outside", () =>
+    outsideSearch({
+      clubName: context.clubName,
+      host: new URL(homeUrl).hostname,
+      missing,
+    }),
+  );
+  const chosen = outsidePages(urls ?? [], homeUrl);
+  if (chosen.length === 0) return false;
+  await addPages(
+    run,
+    Math.max(...pages.map((page) => page.position)) + 1,
+    chosen.map((url) => ({
+      url,
+      title: new URL(url).hostname.replace(/^www\./, ""),
+    })),
+    deps.clock(),
+  );
+  return true;
+}
+
 /**
  * One step of a run: claims it, reads pages until the step budget is spent,
- * and finishes the run when nothing is left. Safe to call any number of
- * times, concurrently, after a crash: the lease and the per-page status make
- * every step idempotent.
+ * and finishes the run when nothing is left. The home page is read alone,
+ * the others a few at a time. Safe to call any number of times,
+ * concurrently, after a crash: the lease and the per-page status make every
+ * step idempotent.
  */
 export async function advanceSetupRun(
   runId: string,
@@ -700,6 +1029,7 @@ export async function advanceSetupRun(
   const run = await claimRun(runId, stepStarted);
   if (!run) return;
   const context = await validationContext(run.organizationId);
+  const step: Step = { run, deps, context };
 
   if (
     run.startedAt &&
@@ -747,131 +1077,65 @@ export async function advanceSetupRun(
       .from(setupRunPages)
       .where(eq(setupRunPages.runId, runId))
       .orderBy(asc(setupRunPages.position));
-    const next = pages.find((page) => page.status === "queued");
-    if (!next) {
-      const home = pages.find((page) => page.position === 0);
-      if (home?.status === "read") await finishSetupRun(runId, deps.clock());
+    const home = pages.find((page) => page.position === 0);
+    const queued = pages.filter((page) => page.status === "queued");
+    if (queued.length === 0) {
+      if (home?.status !== "read") return;
+      if (await lookOutside(step, pages, home.url)) continue;
+      await finishSetupRun(runId, deps.clock());
       return;
     }
-    const [claimedPage] = await setupDatabase()
+    const next =
+      queued[0]!.position === 0
+        ? [queued[0]!]
+        : queued.slice(0, setupLimits.pagesAtOnce);
+    const claimed = await setupDatabase()
       .update(setupRunPages)
       .set({ status: "reading" })
       .where(
-        and(eq(setupRunPages.id, next.id), eq(setupRunPages.status, "queued")),
+        and(
+          inArray(
+            setupRunPages.id,
+            next.map((page) => page.id),
+          ),
+          eq(setupRunPages.status, "queued"),
+        ),
       )
       .returning();
-    if (!claimedPage) return;
+    if (claimed.length === 0) return;
     if (!(await heartbeat(runId, deps.clock()))) return; // cancelled meanwhile
-    const isHome = claimedPage.position === 0;
-    const homeUrl = isHome
-      ? undefined
-      : pages.find((page) => page.position === 0)?.url;
 
-    try {
-      let robots = undefined as ReturnType<typeof parseRobots> | undefined;
-      if (isHome) {
-        const syntax = await checkSetupUrl(claimedPage.url, deps.resolveHost);
-        if (!syntax.ok) throw new SetupReadError(syntax.reason);
-        robots = parseRobots(
-          await deps.reader().readRobots(new URL(syntax.url).origin),
-        );
-        if (!isAllowedByRobots(robots, new URL(syntax.url).pathname)) {
-          throw new SetupReadError("blocked-by-site");
-        }
-      }
-      const page = await readCheckedPage({
-        url: claimedPage.url,
-        homeUrl,
-        discover: isHome,
-        deps,
-      });
-      const sanitised = sanitisePageText(page.markdown);
-      if (isHome && sanitised.text.replace(/\s+/g, " ").length < 40) {
-        throw new SetupReadError("nothing-readable");
-      }
-      const path = sourcePath(page.finalUrl);
-      let facts: SetupFact[] = [];
-      let dropped = 0;
-      if (sanitised.text.trim()) {
+    const outcomes = await Promise.all(
+      claimed.map(async (page) => {
+        const isHome = page.position === 0;
         try {
-          const raw = await deps.extractor()({
-            source: path,
-            text: sanitised.text,
-          });
-          ({ facts, dropped } = validatePageExtraction(raw, {
-            page: path,
-            text: sanitised.text,
-            ...context,
-          }));
+          if (isHome) await readHomePage(step, page);
+          else await readFurtherPage(step, page, home!.url);
+          return true;
         } catch (error) {
-          // The page was read; extraction failing must not fail the run.
-          report(error, {
-            event: "setup.extract.failed",
-            fields: { runId, pageNumber: claimedPage.position },
+          const reason =
+            error instanceof SetupReadError ? error.reason : undefined;
+          if (!reason) {
+            report(error, {
+              event: "setup.page.failed",
+              fields: { runId, pageNumber: page.position },
+            });
+          }
+          if (isHome) {
+            await failSetupRun(runId, reason ?? "no-response", deps.clock());
+            return false;
+          }
+          await markPage(page.id, "failed");
+          log.warn("setup.page.failed", {
+            runId,
+            pageNumber: page.position,
+            reason: reason ?? "error",
           });
+          return true;
         }
-      }
-      if (isHome) facts.push(...brandingFacts(page.branding, path));
-      log.info("setup.page.extracted", {
-        runId,
-        pageNumber: claimedPage.position,
-        facts: facts.length,
-        dropped,
-        removedLines: sanitised.removedLines,
-        chars: page.markdown.length,
-      });
-      if (isHome) {
-        const planned = planPages(page.finalUrl, page.links, robots);
-        if (planned.length) {
-          await setupDatabase()
-            .insert(setupRunPages)
-            .values(
-              planned.map((plannedPage, index) => ({
-                runId,
-                position: index + 1,
-                url: plannedPage.url,
-                title:
-                  plannedPage.topic[0]!.toUpperCase() +
-                  plannedPage.topic.slice(1),
-                status: "queued",
-                createdAt: deps.clock(),
-              })),
-            )
-            .onConflictDoNothing();
-        }
-        await setupDatabase()
-          .update(setupRuns)
-          .set({ pagesTotal: 1 + planned.length })
-          .where(and(eq(setupRuns.id, runId), eq(setupRuns.status, "reading")));
-      }
-      const recorded = await recordPage({
-        run,
-        pageId: claimedPage.id,
-        facts,
-        title: isHome ? "Home" : undefined,
-        url: isHome ? page.finalUrl : undefined,
-        now: deps.clock(),
-      });
-      if (!recorded) return;
-    } catch (error) {
-      const reason = error instanceof SetupReadError ? error.reason : undefined;
-      if (!reason) {
-        report(error, {
-          event: "setup.page.failed",
-          fields: { runId, pageNumber: claimedPage.position },
-        });
-      }
-      if (isHome) {
-        await failSetupRun(runId, reason ?? "no-response", deps.clock());
-        return;
-      }
-      await markPage(claimedPage.id, "failed");
-      log.warn("setup.page.failed", {
-        runId,
-        pageNumber: claimedPage.position,
-        reason: reason ?? "error",
-      });
-    }
+      }),
+    );
+    if (outcomes.includes(false)) return;
   }
   // Budget spent: hand the run back and continue in a fresh step.
   await releaseRun(runId, deps.clock());

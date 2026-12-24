@@ -3,14 +3,12 @@ title: "Duna Terms of Service"
 slug: "terms"
 audience: "Players, members, parents, guardians and everyone who uses Duna"
 summary: "The agreement between you and Duna for using the Duna websites and apps as a player, member, parent, guardian or spectator."
-version: "1.0-draft"
-effectiveDate: "[to be set when approved]"
-lastUpdated: "2026-11-27"
+version: "2027-01-01"
+effectiveDate: "2027-01-01"
+lastUpdated: "2026-12-24"
 ---
 
 # Duna Terms of Service
-
-> **Draft for attorney review. Not in effect.**
 
 > **The short version** (this summary does not replace the terms below)
 >
@@ -19,27 +17,31 @@ lastUpdated: "2026-11-27"
 > - You see the full price, including any Duna service fee, before you pay. Refunds follow the policy shown when you book, and Duna's minimum standards in the Booking and Refund Policy.
 > - You own what you upload. You give Duna the rights it needs to run the service. Do not upload or record people without the right to do so.
 > - Sport carries real risk of injury. Duna does not run sessions or inspect venues.
-> - Duna's liability is limited. Disputes are handled as described in section 20.
+> - Duna's liability is limited.
+> - **Most disputes with Duna go to individual arbitration, not to a judge, jury or class action.** You can opt out within 30 days, and small-claims court is always open to you. See section 20.
 
 ## 1. About these terms
 
-1.1 These Terms of Service ("**Terms**") are an agreement between you and Beach Elite LLC, doing business as Duna ("**Duna**", "**we**", "**us**"). [Confirm legal entity name: Beach Elite LLC is the name used in the product today.] Our address is [Duna mailing address].
+1.1 These Terms of Service ("**Terms**") are an agreement between you and Duna, LLC, a North Carolina limited liability company ("**Duna**", "**we**", "**us**"). Our address is 9830 Windygap Rd, Charlotte, NC 28278.
 
-1.2 These Terms cover the Duna websites at duna.coach, the Duna and Duna Pro apps, Duna Watch features, and related services (together, the "**Service**"). Duna HQ, the software organizations use to run their business, is covered by the [Duna HQ Terms](/legal/hq-terms) and [Duna Pay Terms](/legal/duna-pay). If you use Duna HQ for an organization and also play, these Terms cover you as a player.
+**Section 20 has an agreement to arbitrate and a waiver of class actions and jury trials. Please read it.**
+
+1.2 These Terms cover the Duna websites at duna.coach, the Duna and Duna Pro apps, Duna Watch features, and related services (together, the "**Service**"). Duna HQ, the software organizations use to run their business, is covered by the [Duna HQ Terms](/hq-terms) and [Duna Pay Terms](/duna-pay). If you use Duna HQ for an organization and also play, these Terms cover you as a player.
 
 1.3 These Terms include the following policies, which you also agree to by using the Service:
 
-- [Guardian and Youth Terms](/legal/guardians-and-youth)
-- [Player Fees and Duna Premium](/legal/fees-and-premium)
-- [Booking and Refund Policy](/legal/booking-and-refunds)
-- [Acceptable Use and Community Rules](/legal/acceptable-use)
-- [Messaging and Notifications Terms](/legal/messaging)
-- [Content, Video and Likeness Policy](/legal/content-and-video)
-- [Copyright and Takedown Policy](/legal/copyright)
+- [Guardian and Youth Terms](/guardians-and-youth)
+- [Player Fees and Duna Premium](/fees-and-premium)
+- [Booking and Refund Policy](/booking-and-refunds)
+- [Acceptable Use and Community Rules](/acceptable-use)
+- [Messaging and Notifications Terms](/messaging)
+- [Marketing Consent Terms](/marketing), if you agree to hear from us about offers and news
+- [Content, Video and Likeness Policy](/content-and-video)
+- [Copyright and Takedown Policy](/copyright)
 
-Our [Privacy Policy](/legal/privacy), [Consumer Health Data Privacy Policy](/legal/consumer-health-privacy), [Children's Privacy Notice](/legal/childrens-privacy) and [Cookie Policy](/legal/cookies) explain how we handle personal information.
+Our [Privacy Policy](/privacy), [California Privacy Notice](/ccpa), [Consumer Health Data Privacy Policy](/consumer-health-privacy), [Children's Privacy Notice](/childrens-privacy) and [Cookie Policy](/cookies) explain how we handle personal information.
 
-1.4 If you download a Duna app from an app store, the [Mobile App License](/legal/eula) also applies.
+1.4 If you download a Duna app from an app store, the [Mobile App End User License Agreement](/eula) also applies.
 
 ## 2. Definitions
 
@@ -48,7 +50,7 @@ Our [Privacy Policy](/legal/privacy), [Consumer Health Data Privacy Policy](/leg
 - "**Booking**": your purchase of, or registration for, an Offering.
 - "**Guardian**": a parent or legal guardian who has linked a Junior to their Duna account.
 - "**Junior**": a person under 18. A "**Teen**" is aged 13 to 17. A "**Child**" is under 13.
-- "**Service Fee**": the Duna fee charged to the buyer on some Bookings, described in [Player Fees and Duna Premium](/legal/fees-and-premium).
+- "**Service Fee**": the Duna fee charged to the buyer on some Bookings, described in [Player Fees and Duna Premium](/fees-and-premium).
 - "**Duna Premium**": Duna's paid subscription for players, including Premium and Premium+.
 - "**Credits**": units issued by an Organization that you can use only with that Organization.
 - "**Content**": anything you upload, post, send, record or stream through the Service, including text, photos, video, scores and messages.
@@ -80,11 +82,11 @@ Our [Privacy Policy](/legal/privacy), [Consumer Health Data Privacy Policy](/leg
 
 5.2 **Teens (13 to 17)** may hold their own account with a linked Guardian. Teens cannot make purchases, publish a public profile or public video, connect Duna Health without Guardian approval, or use features we mark as adult-only. Messages between a Teen and a coach or Organization include the Guardian.
 
-5.3 **Children (under 13)** may only appear on Duna as a dependant managed by a Guardian. A Child may not create their own account. Features that would collect information directly from a Child stay off until a Guardian has given verifiable parental consent in a method that meets the Children's Online Privacy Protection Act (COPPA). See the [Children's Privacy Notice](/legal/childrens-privacy).
+5.3 **Children (under 13)** may only appear on Duna as a dependent managed by a Guardian. A Child may not create their own account. Features that would collect information directly from a Child stay off until a Guardian has given verifiable parental consent in a method that meets the Children's Online Privacy Protection Act (COPPA). See the [Children's Privacy Notice](/childrens-privacy).
 
-5.4 If you enter a birth date that shows you are under 13 when signing up yourself, we stop the sign-up and ask for a Guardian. [Engineering gap: not built; see `docs/legal/README.md`.]
+5.4 If we learn that a Child has created an account for themselves, we close it and delete what the Child gave us, unless a Guardian takes over the account.
 
-5.5 Guardians are responsible for Bookings, payments, waivers, messages, Content and settings for the Juniors they manage. The [Guardian and Youth Terms](/legal/guardians-and-youth) explain what Guardians agree to.
+5.5 Guardians are responsible for Bookings, payments, waivers, messages, Content and settings for the Juniors they manage. The [Guardian and Youth Terms](/guardians-and-youth) explain what Guardians agree to.
 
 5.6 When a Junior turns 18, Guardian controls end. We ask the new adult to review these Terms and their settings.
 
@@ -96,7 +98,7 @@ Our [Privacy Policy](/legal/privacy), [Consumer Health Data Privacy Policy](/leg
 
 6.3 Duna does not run sessions, employ coaches, inspect venues, check backgrounds or certify anyone, unless we say so expressly for a specific Offering.
 
-6.4 Duna processes payments for Organizations through Stripe as described in section 8 and the [Duna Pay Terms](/legal/duna-pay). When we collect your payment, we act as the Organization's limited payment collection agent: once your payment is accepted, your obligation to pay the Organization for that Booking is satisfied. [Counsel: confirm limited-agent language and state money-transmission position.]
+6.4 Duna processes payments for Organizations through Stripe as described in section 8 and the [Duna Pay Terms](/duna-pay). When we collect your payment, we act as the Organization's limited payment collection agent: once your payment is accepted, your obligation to pay the Organization for that Booking is satisfied.
 
 ## 7. Bookings
 
@@ -106,17 +108,17 @@ Our [Privacy Policy](/legal/privacy), [Consumer Health Data Privacy Policy](/leg
 
 7.3 Some Bookings need more steps, such as a team roster, an approval, a waiver or a Guardian's approval. The Organization may cancel a Booking that is not completed by the stated deadline. If you have paid, you receive a full refund.
 
-7.4 Cancellations, no-shows, weather, transfers and refunds follow the [Booking and Refund Policy](/legal/booking-and-refunds).
+7.4 Cancellations, no-shows, weather, transfers and refunds follow the [Booking and Refund Policy](/booking-and-refunds).
 
 7.5 If you host a pickup match or other user-created activity, you are responsible for its details and for treating other players fairly. Once others join, you may not change the time, place or price without their agreement.
 
 ## 8. Payments, fees and Duna Premium
 
-8.1 Before you pay, we show the total price, including any Service Fee, and any tax. You authorize Duna and Stripe to charge your payment method for that total.
+8.1 Before you pay, we show the total price, including any Service Fee and any tax. You authorize Duna and Stripe to charge your payment method for that total.
 
 8.2 Payment processing is provided by Stripe and is also subject to Stripe's terms and privacy policy. We do not store full card numbers.
 
-8.3 Service Fees, Duna Premium, Credits, promo codes, taxes and failed payments are covered by [Player Fees and Duna Premium](/legal/fees-and-premium). Duna Premium renews automatically until you cancel; that document explains how to cancel.
+8.3 Service Fees, Duna Premium, Credits, promo codes, taxes and failed payments are covered by [Player Fees and Duna Premium](/fees-and-premium). Duna Premium renews automatically until you cancel; that document explains how to cancel.
 
 8.4 If a price was clearly wrong because of an error, we or the Organization may cancel the Booking before it takes place and refund you in full.
 
@@ -126,27 +128,27 @@ Our [Privacy Policy](/legal/privacy), [Consumer Health Data Privacy Policy](/leg
 
 9.2 You may ask us to correct a result. While we review it, we may exclude the result from Duna Rating. We keep a record of where results came from and what changed.
 
-9.3 We may create an unclaimed profile for a player who appears in public results, so match histories make sense. Unclaimed profiles are private unless the player competes professionally. You may claim your profile, or ask us to correct, limit or remove it, at support@duna.coach.
+9.3 We may create an unclaimed profile for a player who appears in public results, so match histories make sense. Unclaimed profiles are private unless the player competes professionally. You may claim your profile, or ask us to correct, limit or remove it, at legal@duna.coach.
 
-9.4 Profiles of Juniors are never public.
+9.4 A Junior has no public Duna profile page, and a match with a Junior in it does not appear on public player pages. A club can show a player on its own website only after a verified Guardian of a Junior, or an adult player, has said yes to exactly what will be shown. A Junior appears there by first name and last initial. If Duna offers a page made to be seen by others, such as a recruiting page for colleges, the same rule applies: only an adult player or a verified Guardian can put it up, and it can be taken down at any time.
 
-9.5 Do not enter false results, play under someone else's name, or coordinate results to change a rating. See the [Acceptable Use and Community Rules](/legal/acceptable-use).
+9.5 Do not enter false results, play under someone else's name, or coordinate results to change a rating. See the [Acceptable Use and Community Rules](/acceptable-use).
 
 ## 10. Your Content
 
 10.1 You keep ownership of your Content.
 
-10.2 You give Duna a non-exclusive, worldwide, royalty-free licence to host, store, copy, process, adapt (for example, by transcoding video or creating highlights you ask for), display and share your Content. We use this licence only to operate, secure and improve the Service and to show your Content to the people your settings allow. The licence ends when you delete the Content or your account, except for copies others already have under your settings, copies kept in backups until they expire, and copies we must keep for legal reasons.
+10.2 You give Duna a non-exclusive, worldwide, royalty-free license to host, store, copy, process, adapt (for example, by transcoding video or creating highlights you ask for), display and share your Content. We use this license only to operate, secure and improve the Service and to show your Content to the people your settings allow. The license ends when you delete the Content or your account, except for copies others already have under your settings, copies kept in backups until they expire, and copies we must keep for legal reasons.
 
-10.3 You confirm you have the rights to the Content you upload, including the consent of identifiable people where the law requires it. Do not upload video or photos of a Junior unless you are their Guardian or have the Guardian's permission, or the Organization has collected it under its own media consent.
+10.3 You confirm you have the rights to the Content you upload, including the consent of identifiable people where the law requires it. The rules for film with Juniors in it are in the [Content, Video and Likeness Policy](/content-and-video).
 
 10.4 Using your Content to train machine-learning models needs your separate consent. We do not use Junior Content for model training.
 
-10.5 Video, recording at clubs and likeness are covered in the [Content, Video and Likeness Policy](/legal/content-and-video).
+10.5 Video, recording at clubs and likeness are covered in the [Content, Video and Likeness Policy](/content-and-video).
 
 ## 11. Messaging and notifications
 
-We send messages needed to run your account and Bookings. Texts, marketing and messages to Juniors follow the [Messaging and Notifications Terms](/legal/messaging).
+We send messages needed to run your account and Bookings. Texts, marketing and messages to Juniors follow the [Messaging and Notifications Terms](/messaging). Marketing is optional and separate: see the [Marketing Consent Terms](/marketing).
 
 ## 12. AI features
 
@@ -154,19 +156,19 @@ We send messages needed to run your account and Bookings. Texts, marketing and m
 
 12.2 AI output is not medical, legal, tax, safeguarding or coaching-certification advice.
 
-12.3 We do not send Duna Health data to AI models. We limit what we send about Juniors, as described in the [Privacy Policy](/legal/privacy).
+12.3 We do not send Duna Health data to AI models. We limit what we send about Juniors, as described in the [Privacy Policy](/privacy).
 
-12.4 Do not use AI features to create content that breaks the [Acceptable Use and Community Rules](/legal/acceptable-use), or that imitates a real person without permission.
+12.4 Do not use AI features to create content that breaks the [Acceptable Use and Community Rules](/acceptable-use), or that imitates a real person without permission.
 
 12.5 Generated images or video of you require reference photos you have the right to use. You can delete them.
 
 ## 13. Prediction games
 
-Duna may offer free prediction games using credits that have no cash value, cannot be bought, sold or transferred, and cannot be exchanged for prizes. Prediction credits are not Credits under these Terms. [Counsel: confirm no state gambling or sweepstakes issue; decide whether to age-gate.]
+Duna may offer free prediction games using credits that have no cash value, cannot be bought, sold or transferred, and cannot be exchanged for prizes. Prediction credits are not Credits under these Terms.
 
 ## 14. Third-party services
 
-The Service links to or relies on services run by others, such as payment, maps, weather, calendars, app stores and video streaming. Their terms apply to their services. We list the providers that process personal information for us in our [Service Providers list](/legal/subprocessors).
+The Service links to or relies on services run by others, such as payment, maps, weather, calendars, app stores and video streaming. Their terms apply to their services. We list the providers that process personal information for us in our [Service Providers list](/subprocessors).
 
 ## 15. Assumption of risk
 
@@ -194,58 +196,64 @@ TO THE FULLEST EXTENT THE LAW ALLOWS, THE SERVICE IS PROVIDED "AS IS" AND "AS AV
 
 ## 18. Indemnity
 
-If you are an adult, you will defend and compensate Duna for third-party claims caused by your breach of these Terms, your Content, or your unlawful conduct, to the extent the law allows. This does not apply to claims caused by Duna's own conduct. A Guardian gives this promise for the Juniors they manage only to the extent the law allows. [Counsel: confirm enforceability against Guardians.]
+If you are an adult, you will defend and compensate Duna for third-party claims caused by your breach of these Terms, your Content, or your unlawful conduct, to the extent the law allows. This does not apply to claims caused by Duna's own conduct. A Guardian gives this promise for the Juniors they manage only to the extent the law allows.
 
 ## 19. Ending your account
 
 19.1 You can delete your account from Account Settings at any time. Before deletion, you need to cancel Duna Premium, settle money you owe, and transfer ownership of any Organization you own.
 
-19.2 When you ask us to delete your account, we immediately stop Health sharing, share links, public video and live updates. Deletion happens 7 days later; you can cancel it during that time. After that we delete your account data as described in the [Privacy Policy](/legal/privacy), except records we must keep (such as payment, tax, consent, safety and fraud records).
+19.2 When you ask us to delete your account, we immediately stop Health sharing, share links, public video and live updates. Deletion happens 7 days later; you can cancel it during that time. After that we delete your account data as described in the [Privacy Policy](/privacy), except records we must keep (such as payment, tax, consent, safety and fraud records).
 
 19.3 We may suspend or close your account, or remove Content, if you break these Terms, create risk to others, or if the law requires it. We tell you why, unless doing so would create risk or break the law. You can appeal to support@duna.coach.
 
 19.4 Sections 10.2 (for retained copies), 15 to 18, 20 and 22 survive.
 
-## 20. Disputes
+## 20. Disputes and arbitration
 
-20.1 **Talk to us first.** Before starting a claim, email legal@duna.coach with your name, contact details and a description of the problem and what you want. We both try in good faith to resolve it for 60 days.
+**Please read this section carefully. It requires most disputes between you and Duna to be decided by an arbitrator, one person at a time, instead of by a judge or jury. You can opt out within 30 days (section 20.10).**
 
-20.2 **Disputes with Organizations.** Disputes about an Offering are between you and the Organization. We will help where we can, including through the refund process.
+20.1 **Talk to us first.** Before starting arbitration or a court case, the person with the claim sends the other a written notice with their name, contact details, a description of the problem and what they want. Send yours to legal@duna.coach. We send ours to the email on your account. We both try in good faith to resolve it for 60 days. Any deadline for bringing the claim is paused during that time.
 
-> **Counsel to choose Alternative A or Alternative B.** The current published terms impose no arbitration.
+20.2 **Disputes with Organizations.** Disputes about an Offering are between you and the Organization, and this section does not cover them. We will help where we can, including through the refund process.
 
-### Alternative A: arbitration and class-action waiver
+20.3 **Agreement to arbitrate.** If we cannot resolve it, you and Duna agree that any dispute between us that arises from these Terms or your use of the Service is decided by binding individual arbitration, except as sections 20.6 to 20.9 say. **You and Duna each give up the right to a jury trial and to have a court decide those disputes.** The Federal Arbitration Act governs this section.
 
-20.3A **Agreement to arbitrate.** You and Duna agree to resolve any dispute relating to these Terms or the Service by binding individual arbitration, except as set out in 20.5A. The Federal Arbitration Act governs this section.
+20.4 **How it works.** The American Arbitration Association (AAA) runs the arbitration under its Consumer Arbitration Rules in effect when the claim is filed. The rules and forms are at [adr.org](https://www.adr.org). One neutral arbitrator decides. You choose whether it takes place by phone, by video, in writing where the rules allow, or in person in the county where you live. The arbitrator can award you anything a court could award you individually, and gives short written reasons. A court can enforce the decision. If the AAA cannot or will not take the case, we agree on another provider, or a court appoints one.
 
-20.4A **Rules.** [American Arbitration Association (AAA) Consumer Arbitration Rules / JAMS Streamlined Rules, counsel to choose], including mass-arbitration procedures where the rules provide them. Duna pays filing, administration and arbitrator fees above $[amount] for claims under $10,000 unless the arbitrator finds the claim frivolous. The arbitration takes place by video or in the county where you live.
+20.5 **Costs.** You pay only the consumer filing fee in the AAA's fee schedule, and never more than it would cost to file the case in your local court. Duna pays the other AAA and arbitrator fees. Each side pays its own lawyers, unless the law lets the winner recover them. Duna does not ask for its lawyers' fees unless the arbitrator finds that a claim was frivolous or brought in bad faith.
 
-20.5A **Exceptions.** Either of us may bring an individual claim in small-claims court. Either of us may ask a court for an injunction to stop infringement or misuse of intellectual property.
+20.6 **What can still go to court.** Either of us may:
 
-20.6A **No class actions.** Claims may be brought only individually, not as a plaintiff or class member in a class, collective or representative action. If this waiver is found unenforceable for a claim, that claim goes to court, not arbitration.
+- bring an individual claim in small-claims court, including where you live;
+- ask a court to stop infringement or misuse of intellectual property;
+- take a problem to a government agency, which this section never prevents.
 
-20.7A **Opt out.** You may opt out of arbitration within 30 days of first accepting these Terms by emailing legal@duna.coach with your name, account email and the words "arbitration opt-out". Opting out does not affect the rest of these Terms.
+A claim that the law does not allow to be sent to arbitration by an agreement like this one, such as a claim of sexual assault or sexual harassment if you choose court, is not covered.
 
-20.8A **Juniors.** This section does not bind a Junior for claims for personal injury, and does not prevent a Junior from disaffirming these Terms where state law allows. A Guardian's acceptance binds the Guardian individually. [Counsel: state law is split on whether a parent can bind a child to arbitration.]
+20.7 **No class actions.** You and Duna may bring claims against each other only individually, not as a plaintiff or member of a class, collective or representative action. The arbitrator may not combine the claims of more than one person unless everyone involved agrees. This does not stop anyone from settling claims as a group, and it does not take away a right to ask for a public injunction that the law says cannot be given up.
 
-20.9A **Changes.** If we change this section, the change does not apply to a dispute we already knew about, and you may reject it by notice within 30 days.
+20.8 **If part of this section fails.** A court, not the arbitrator, decides whether this section is valid and whether section 20.7 can be enforced. If section 20.7 cannot be enforced for a claim or a type of relief, that claim or relief goes to court after the rest is arbitrated.
 
-### Alternative B: courts only
+20.9 **Juniors.** A Guardian's agreement to this section binds the Guardian. It does not require a Junior to arbitrate a claim for the Junior's own personal injury, and it does not limit rights that the law gives to a Junior and does not let a Guardian give up.
 
-20.3B Any dispute relating to these Terms or the Service will be decided only by the state or federal courts in [County, State], and you and Duna consent to their jurisdiction, except that you may bring an individual claim in small-claims court where you live. If you are a consumer, this does not take away mandatory protections of the state where you live.
+20.10 **You can opt out.** Email legal@duna.coach within 30 days after you first accept Terms that include this section. Give your name and account email, and say that you opt out of arbitration. You do not need a reason, and opting out changes nothing else about your account. If you opt out, Duna cannot require you to arbitrate either.
 
-20.4B Claims may be brought only individually, not as a class or representative action, to the extent the law allows. [Counsel: assess enforceability of a class waiver without arbitration.]
+20.11 **Disputes that go to court.** A dispute that is not arbitrated, other than in small-claims court, is decided by the state courts in Mecklenburg County, North Carolina, or the federal court for the Western District of North Carolina. If you are a consumer and the law of your state gives you the right to bring a claim in your own state, this does not take that right away.
+
+20.12 **Changes.** If we change this section, the change does not apply to a dispute that either of us had already told the other about. You may reject the change by emailing legal@duna.coach within 30 days after we tell you about it. The version you had before then still applies.
 
 ## 21. Changes to these Terms
 
 21.1 We may update these Terms. For material changes, we tell you at least 30 days before they take effect, by email or in the app. Changes that are required by law or for safety can take effect sooner.
 
-21.2 If you keep using the Service after a change takes effect, the new Terms apply. If you do not agree, you can delete your account. Material changes to fees or to dispute resolution require your fresh agreement.
+21.2 If you keep using the Service after a change takes effect, the new Terms apply. If you do not agree, you can delete your account. Section 20.12 covers changes to section 20.
+
+21.3 These Terms replace the version dated August 4, 2026. If you already had an account on January 1, 2027, they apply to you when you accept them, or on the date given in the notice we send you, which will be at least 30 days after that notice. Until then the earlier version applies to you. If you already had an account, section 20 on arbitration applies to you only after you accept these Terms.
 
 ## 22. General
 
-22.1 These Terms are governed by the laws of [State of governing law] and US federal law, without regard to conflict-of-law rules, and without taking away mandatory consumer protections where you live.
+22.1 These Terms are governed by the laws of North Carolina and US federal law, without regard to conflict-of-law rules, and without taking away mandatory consumer protections where you live.
 
 22.2 If part of these Terms is unenforceable, the rest continues. Our failure to enforce a right is not a waiver. You may not transfer these Terms; we may transfer them to a successor in a merger or sale. These Terms, with the policies in section 1.3, are the whole agreement between you and Duna about the Service.
 
-22.3 Contact: support@duna.coach for help; legal@duna.coach for legal notices; [Duna mailing address].
+22.3 Contact: support@duna.coach for help with an account or booking; legal@duna.coach for legal notices; Duna, LLC, 9830 Windygap Rd, Charlotte, NC 28278.
