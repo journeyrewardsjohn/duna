@@ -1,3 +1,4 @@
+import { hqHref } from "@duna/core/hq-routes";
 import type { TidelineTone } from "@duna/ui/tideline";
 import type { Change, ChangeSummary, Site, Version } from "./website-data";
 
@@ -100,3 +101,9 @@ export const fileSize = (bytes: number) =>
 /** A page's address as a person reads it: `/coaches/[slug]` is `/coaches/…`. */
 export const pageAddress = (path: string) =>
   path.replaceAll(/\[+[^\]]*\]+/g, "…");
+
+/** Goes to the club's own site with the editor open. A plain link, never
+ * prefetched: opening it signs the person in there. */
+export const onSiteHref = (
+  to: { readonly site: string } | { readonly change: string },
+) => `${hqHref("website")}/on-site?${new URLSearchParams(to).toString()}`;

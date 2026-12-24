@@ -30,6 +30,7 @@
     "./premium-iap-webhook": "./src/services/premium-iap/webhook.ts",
     "./website-billing": "./src/website-billing.ts",
     "./website-workspace": "./src/services/website-workspace/index.ts",
+    "./website-preview-address": "./src/services/website-workspace/preview-address.ts",
     "./sendblue-outbox": "./src/sendblue-outbox.ts",
     "./connect": "./src/services/connect/index.ts",
     "./demo-view-as": "./src/services/demo-view-as/index.ts",

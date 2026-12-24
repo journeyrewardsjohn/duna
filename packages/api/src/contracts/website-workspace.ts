@@ -191,6 +191,8 @@ export const websiteWorkspaceChangeSchema =
   websiteWorkspaceChangeSummarySchema.extend({
     requestText: z.string().min(1),
     previewUrl: z.url().optional(),
+    /** Names the version on the preview; publishing it says which was seen. */
+    version: z.string().optional(),
     /** True when the live site moved on after this change was built ("Out of date"). */
     behindLive: z.boolean(),
     pages: z.array(
@@ -234,6 +236,11 @@ export const websiteWorkspaceAnswerJobInputSchema = z.object({
 });
 export const websiteWorkspacePublishInputSchema = z.object({
   changeId: w3IdSchema,
+  /** The version on the owner's screen; refused when a newer one is there. */
+  version: z
+    .string()
+    .regex(/^[0-9a-f]{40}$/)
+    .optional(),
   idempotencyKey: w3IdempotencyKeySchema,
 });
 

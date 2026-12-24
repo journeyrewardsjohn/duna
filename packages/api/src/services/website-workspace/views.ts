@@ -242,6 +242,8 @@ export async function changeView(
     ...summaryView(change, jobs, names),
     requestText: change.requestText,
     previewUrl: change.previewUrl ?? undefined,
+    version:
+      work?.phase === "idle" ? (work.headCommit ?? undefined) : undefined,
     behindLive:
       !FINISHED_CHANGES.includes(change.status) &&
       Boolean(work?.headCommit) &&
