@@ -374,6 +374,30 @@ everyday UI. Celebrations are the exception the owner asked for:
   **Default (unconfirmed):** they coach offerings on set dates only, players
   see their name, and they have no hours, pay or access. Rules:
   [`team.md`](../product/team.md#guest-coaches).
+- HQ's Website page shows how it works before it sells it (24 December:
+  "explain with some visuals that are amazing and animated how it works on the
+  website section inside HQ and use it as a way to upsell to the $200 plan").
+  A film on the `tide` surface plays a change on a small copy of the club's own
+  site, with the plan under it. **Default (unconfirmed):** it plays once, can
+  be paused, and each step can be picked; clubs that have the plan find it
+  under "How it works"; the price comes from the plan table in code.
+- **Recruiting** (24 December: "a way for players to put their profiles up",
+  clubs that "see their players that are attempting to be recruited", and a
+  "College/University" account). **Defaults (unconfirmed):** a person at Duna
+  confirms each college before it sees anyone; a player sees how many colleges
+  are interested, and a name only once that college's rules let it write to the
+  class; the open listing on duna.coach is off until the family turns it on.
+  Rules: [`recruiting.md`](../product/recruiting.md).
+- **Recruiting, second pass** (24 December, owner's review). The contact
+  calendar shows "the actual dates" and "gracefully goes to the next season": a
+  year from the running period, each block dated, short ones listed below, and a
+  line where one season ends. Schools show their own mark, read from the
+  school's own website and never redrawn; a monogram where there is none. "Home
+  Country" comes before home state. Film comes from Duna Film first, a link
+  second, and plays inside the college's account. Email and mobile are each
+  shared with colleges and with the club or not, for the player and "through my
+  Parent". Every recruiting screen uses the shared HQ look: filter bar, data
+  table, one dark panel with glass figures.
 - 24 December: the elevated HQ prototype is the look of the design system
   itself, not of one screen ("fully updating our Tideline design system with
   our updated Duna HQ design components"; "move everything on to the newer,
@@ -381,6 +405,12 @@ everyday UI. Celebrations are the exception the owner asked for:
   segmented control, cards and avatars take it, so every screen that uses them
   changes together; there is no second, opt-in look. Details:
   [`tideline-components.md`](tideline-components.md#fields-chips-and-filters).
+- 24 December, the event-day desk: "This screen looks a bit confusing". What
+  needs a person is one list at the top. Duna's suggested court is the button
+  on the waiting match, not a second card. Courts in use are cards; free
+  courts are one row of numbers. A court leads with its score and two or three
+  buttons; everything rarer is in its More menu, and the event's switches are
+  in Desk settings. The club can watch a match's streams in HQ.
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 

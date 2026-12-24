@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/shell/page-header";
 import { websiteContext } from "@/components/website/website-data";
 import { getServerContext } from "@/lib/api";
+import { opensPreviews } from "@/lib/site-preview";
 
 export const metadata: Metadata = {
   title: "Edit on your site",
@@ -72,6 +73,11 @@ export default async function EditOnSitePage({
         problem = "Something went wrong on our side. Try again in a minute.";
       }
     }
+  if (url && !(await opensPreviews(url))) {
+    url = undefined;
+    problem =
+      "This site can't open the editor on its own pages yet. You can ask for changes on Website.";
+  }
   if (url) redirect(url);
   return (
     <div className="ws">

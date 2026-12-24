@@ -1,11 +1,15 @@
-import { DUNA_SERVICE_FEE_BPS, ORGANIZATION_PLANS } from "@duna/core";
+import { ORGANIZATION_PLANS } from "@duna/core";
 import {
   buttonClassName,
   Icon,
   type IconName,
   SectionHeadline,
 } from "@duna/ui/tideline";
-import { dollars, percent } from "@/components/site/pricing/pricing-data";
+import {
+  dollars,
+  percent,
+  PROCESSING_FEE_LABEL,
+} from "@/components/site/pricing/pricing-data";
 
 const free = ORGANIZATION_PLANS.coach;
 
@@ -52,12 +56,14 @@ export function CreateStarter({ hqUrl }: { readonly hqUrl: string }) {
           </li>
           <li>
             <span>Organization transaction fee</span>
-            <b className="td-num">{percent(free.defaultCommissionBps)}</b>
+            <span className="site-fee">
+              <b className="td-num">{percent(free.defaultCommissionBps)}</b>{" "}
+              <small>{PROCESSING_FEE_LABEL}</small>
+            </span>
           </li>
         </ul>
         <p className="site-meta td-rise">
-          Plus card processing. Players without Duna Premium pay a separate{" "}
-          {percent(DUNA_SERVICE_FEE_BPS)} service fee on eligible purchases.
+          Players see their full total, with any service fee, before they pay.
         </p>
         <ul aria-label="Included" className="ft-create__includes td-rise">
           <li>

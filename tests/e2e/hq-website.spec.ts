@@ -110,6 +110,52 @@ test("a manager asks but only an owner publishes; a coach has no access", async 
   await expect(page.getByText(/an owner of/)).toBeVisible();
 });
 
+test("without the plan, the film shows how it works and offers it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page, "club-owner", "/website?plan=none");
+  const film = page.getByRole("region", {
+    name: "Change your website by asking",
+  });
+  // The film and its plan take the place of a box nobody could use.
+  await expect(
+    page.getByRole("button", { name: "Make a preview" }),
+  ).toHaveCount(0);
+  await expect(film.getByText("$200 a month")).toBeVisible();
+  await expect(film.getByText("Up to 40 changes a month")).toBeVisible();
+  // The demo club can't pay, and says so.
+  await expect(
+    film.getByText("A real club (this is the demo club)"),
+  ).toBeVisible();
+
+  await film.getByRole("button", { name: "Pause" }).click();
+  const step = film.getByRole("button", { name: /Look at the real page/ });
+  await step.click();
+  await expect(step).toHaveAttribute("aria-current", "step");
+  await film.getByRole("button", { name: /Publish it/ }).click();
+  await expect(film.getByRole("button", { name: "Play again" })).toBeVisible();
+});
+
+test("with the plan, how it works opens on request; stills for reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "club-owner");
+  const how = page.getByRole("button", { name: "How it works" });
+  await expect(how).toHaveAttribute("aria-expanded", "false");
+  await how.click();
+  const film = page.getByRole("region", {
+    name: "Change your website by asking",
+  });
+  await expect(film).toBeVisible();
+  await expect(film.getByRole("button", { name: /Pause|Play/ })).toHaveCount(0);
+  const step = film.getByRole("button", { name: /Say what to change/ });
+  await step.click();
+  await expect(step).toHaveAttribute("aria-current", "step");
+});
+
 for (const width of [390, 1440])
   test(`fits ${width} wide, light and dark`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -129,6 +175,10 @@ for (const width of [390, 1440])
       await expect(page.getByText("Changes", { exact: true })).toBeVisible();
       expect(await overflow()).toBeLessThanOrEqual(0);
       await shot("website");
+      await open(page, "club-owner", "/website?plan=none");
+      await expect(page.getByText("Changes", { exact: true })).toBeVisible();
+      expect(await overflow()).toBeLessThanOrEqual(0);
+      await shot("website-plan");
       await openReady(page);
       expect(await overflow()).toBeLessThanOrEqual(0);
       await shot("change");

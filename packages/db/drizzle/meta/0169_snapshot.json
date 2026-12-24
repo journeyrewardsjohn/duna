@@ -1,5 +1,5 @@
 {
-  "id": "7e648470-f99c-412b-9459-9ca06aa45530",
+  "id": "810fbf05-0d38-4f69-849a-05b170c0c09f",
   "prevId": "f6cc154b-1230-4c04-af5d-75176ba7576f",
   "version": "7",
   "dialect": "postgresql",
@@ -40505,82 +40505,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.video_guest_tags": {
-      "name": "video_guest_tags",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "video_guest_tag_video_idx": {
-          "name": "video_guest_tag_video_idx",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "video_guest_tags_video_id_videos_id_fk": {
-          "name": "video_guest_tags_video_id_videos_id_fk",
-          "tableFrom": "video_guest_tags",
-          "tableTo": "videos",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "video_guest_tag_side_valid": {
-          "name": "video_guest_tag_side_valid",
-          "value": "\"video_guest_tags\".\"side\" IN ('A', 'B')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.video_insight_feedback": {
       "name": "video_insight_feedback",
       "schema": "",
@@ -40932,12 +40856,6 @@
           "notNull": true,
           "default": "'pending'"
         },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notified_at": {
           "name": "notified_at",
           "type": "timestamp with time zone",
@@ -41042,10 +40960,6 @@
         "video_participant_profile_status_valid": {
           "name": "video_participant_profile_status_valid",
           "value": "\"video_participants\".\"profile_status\" IN ('pending', 'included', 'hidden')"
-        },
-        "video_participant_side_valid": {
-          "name": "video_participant_side_valid",
-          "value": "\"video_participants\".\"side\" IS NULL OR \"video_participants\".\"side\" IN ('A', 'B')"
         },
         "video_participant_decision_pair": {
           "name": "video_participant_decision_pair",
@@ -41620,86 +41534,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.video_sides": {
-      "name": "video_sides",
-      "schema": "",
-      "columns": {
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "varchar(80)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "video_sides_video_id_videos_id_fk": {
-          "name": "video_sides_video_id_videos_id_fk",
-          "tableFrom": "video_sides",
-          "tableTo": "videos",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "video_sides_organization_id_organizations_id_fk": {
-          "name": "video_sides_organization_id_organizations_id_fk",
-          "tableFrom": "video_sides",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "video_sides_video_id_side_pk": {
-          "name": "video_sides_video_id_side_pk",
-          "columns": ["video_id", "side"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "video_side_valid": {
-          "name": "video_side_valid",
-          "value": "\"video_sides\".\"side\" IN ('A', 'B')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.video_upload_parts": {
       "name": "video_upload_parts",
       "schema": "",
@@ -42203,13 +42037,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tagged_film": {
-          "name": "tagged_film",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "court_calibration": {
           "name": "court_calibration",
           "type": "jsonb",
@@ -42496,7 +42323,7 @@
         },
         "video_category_association": {
           "name": "video_category_association",
-          "value": "(\"videos\".\"category\" <> 'event' OR \"videos\".\"event_id\" IS NOT NULL) AND (\"videos\".\"category\" <> 'match' OR \"videos\".\"match_id\" IS NOT NULL OR \"videos\".\"tagged_film\")"
+          "value": "(\"videos\".\"category\" <> 'event' OR \"videos\".\"event_id\" IS NOT NULL) AND (\"videos\".\"category\" <> 'match' OR \"videos\".\"match_id\" IS NOT NULL)"
         },
         "video_coordinates_pair": {
           "name": "video_coordinates_pair",
@@ -77828,6 +77655,1552 @@
         "club_roster_import_draft_cleared": {
           "name": "club_roster_import_draft_cleared",
           "value": "\"club_roster_imports\".\"status\" IN ('reading', 'review') OR \"club_roster_imports\".\"draft\" IS NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.college_accounts": {
+      "name": "college_accounts",
+      "schema": "",
+      "columns": {
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "varchar(96)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "programs": {
+          "name": "programs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "staff_page_url": {
+          "name": "staff_page_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role_title": {
+          "name": "role_title",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_by_person_id": {
+          "name": "reviewed_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "review_note": {
+          "name": "review_note",
+          "type": "varchar(300)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shares_interest": {
+          "name": "shares_interest",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "college_account_university_idx": {
+          "name": "college_account_university_idx",
+          "columns": [
+            {
+              "expression": "university_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "college_account_status_idx": {
+          "name": "college_account_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "college_accounts_organization_id_organizations_id_fk": {
+          "name": "college_accounts_organization_id_organizations_id_fk",
+          "tableFrom": "college_accounts",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "college_accounts_university_id_universities_id_fk": {
+          "name": "college_accounts_university_id_universities_id_fk",
+          "tableFrom": "college_accounts",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "college_accounts_reviewed_by_person_id_people_id_fk": {
+          "name": "college_accounts_reviewed_by_person_id_people_id_fk",
+          "tableFrom": "college_accounts",
+          "tableTo": "people",
+          "columnsFrom": ["reviewed_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "college_accounts_created_by_person_id_people_id_fk": {
+          "name": "college_accounts_created_by_person_id_people_id_fk",
+          "tableFrom": "college_accounts",
+          "tableTo": "people",
+          "columnsFrom": ["created_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "college_account_status_valid": {
+          "name": "college_account_status_valid",
+          "value": "\"college_accounts\".\"status\" IN ('pending', 'verified', 'declined')"
+        },
+        "college_account_programs_valid": {
+          "name": "college_account_programs_valid",
+          "value": "cardinality(\"college_accounts\".\"programs\") >= 1 AND \"college_accounts\".\"programs\" <@ ARRAY['womens-indoor', 'mens-indoor', 'womens-beach']::text[]"
+        },
+        "college_account_reviewed": {
+          "name": "college_account_reviewed",
+          "value": "(\"college_accounts\".\"status\" = 'pending') = (\"college_accounts\".\"reviewed_at\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.college_join_requests": {
+      "name": "college_join_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message": {
+          "name": "message",
+          "type": "varchar(300)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "answered_by_person_id": {
+          "name": "answered_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "college_join_request_open_unique": {
+          "name": "college_join_request_open_unique",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"college_join_requests\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "college_join_request_person_idx": {
+          "name": "college_join_request_person_idx",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "college_join_requests_organization_id_organizations_id_fk": {
+          "name": "college_join_requests_organization_id_organizations_id_fk",
+          "tableFrom": "college_join_requests",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "college_join_requests_person_id_people_id_fk": {
+          "name": "college_join_requests_person_id_people_id_fk",
+          "tableFrom": "college_join_requests",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "college_join_requests_answered_by_person_id_people_id_fk": {
+          "name": "college_join_requests_answered_by_person_id_people_id_fk",
+          "tableFrom": "college_join_requests",
+          "tableTo": "people",
+          "columnsFrom": ["answered_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "college_join_request_status_valid": {
+          "name": "college_join_request_status_valid",
+          "value": "\"college_join_requests\".\"status\" IN ('pending', 'accepted', 'declined', 'withdrawn')"
+        },
+        "college_join_request_answered": {
+          "name": "college_join_request_answered",
+          "value": "(\"college_join_requests\".\"status\" = 'pending') = (\"college_join_requests\".\"answered_at\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recruiting_club_contacts": {
+      "name": "recruiting_club_contacts",
+      "schema": "",
+      "columns": {
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "varchar(254)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phone": {
+          "name": "phone",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by_person_id": {
+          "name": "updated_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "recruiting_club_contacts_organization_id_organizations_id_fk": {
+          "name": "recruiting_club_contacts_organization_id_organizations_id_fk",
+          "tableFrom": "recruiting_club_contacts",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recruiting_club_contacts_updated_by_person_id_people_id_fk": {
+          "name": "recruiting_club_contacts_updated_by_person_id_people_id_fk",
+          "tableFrom": "recruiting_club_contacts",
+          "tableTo": "people",
+          "columnsFrom": ["updated_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.recruiting_family_contacts": {
+      "name": "recruiting_family_contacts",
+      "schema": "",
+      "columns": {
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "whose": {
+          "name": "whose",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "varchar(254)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email_to_colleges": {
+          "name": "email_to_colleges",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "email_to_club": {
+          "name": "email_to_club",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "phone_to_colleges": {
+          "name": "phone_to_colleges",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "phone_to_club": {
+          "name": "phone_to_club",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "recruiting_family_contacts_person_id_people_id_fk": {
+          "name": "recruiting_family_contacts_person_id_people_id_fk",
+          "tableFrom": "recruiting_family_contacts",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "recruiting_family_contacts_person_id_whose_pk": {
+          "name": "recruiting_family_contacts_person_id_whose_pk",
+          "columns": ["person_id", "whose"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recruiting_family_contact_whose_valid": {
+          "name": "recruiting_family_contact_whose_valid",
+          "value": "\"recruiting_family_contacts\".\"whose\" IN ('parent', 'player')"
+        },
+        "recruiting_family_contact_shares_something": {
+          "name": "recruiting_family_contact_shares_something",
+          "value": "(\"recruiting_family_contacts\".\"email\" IS NOT NULL OR NOT (\"recruiting_family_contacts\".\"email_to_colleges\" OR \"recruiting_family_contacts\".\"email_to_club\")) AND (\"recruiting_family_contacts\".\"phone\" IS NOT NULL OR NOT (\"recruiting_family_contacts\".\"phone_to_colleges\" OR \"recruiting_family_contacts\".\"phone_to_club\"))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recruiting_favorites": {
+      "name": "recruiting_favorites",
+      "schema": "",
+      "columns": {
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "interest": {
+          "name": "interest",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'watching'"
+        },
+        "shared": {
+          "name": "shared",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar(2000)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recruiting_favorite_person_idx": {
+          "name": "recruiting_favorite_person_idx",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recruiting_favorites_organization_id_organizations_id_fk": {
+          "name": "recruiting_favorites_organization_id_organizations_id_fk",
+          "tableFrom": "recruiting_favorites",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recruiting_favorites_person_id_people_id_fk": {
+          "name": "recruiting_favorites_person_id_people_id_fk",
+          "tableFrom": "recruiting_favorites",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recruiting_favorites_created_by_person_id_people_id_fk": {
+          "name": "recruiting_favorites_created_by_person_id_people_id_fk",
+          "tableFrom": "recruiting_favorites",
+          "tableTo": "people",
+          "columnsFrom": ["created_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "recruiting_favorites_organization_id_person_id_pk": {
+          "name": "recruiting_favorites_organization_id_person_id_pk",
+          "columns": ["organization_id", "person_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recruiting_favorite_interest_valid": {
+          "name": "recruiting_favorite_interest_valid",
+          "value": "\"recruiting_favorites\".\"interest\" IN ('watching', 'interested', 'priority', 'offer')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recruiting_list_players": {
+      "name": "recruiting_list_players",
+      "schema": "",
+      "columns": {
+        "list_id": {
+          "name": "list_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recruiting_list_player_person_idx": {
+          "name": "recruiting_list_player_person_idx",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recruiting_list_players_list_id_recruiting_lists_id_fk": {
+          "name": "recruiting_list_players_list_id_recruiting_lists_id_fk",
+          "tableFrom": "recruiting_list_players",
+          "tableTo": "recruiting_lists",
+          "columnsFrom": ["list_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recruiting_list_players_person_id_people_id_fk": {
+          "name": "recruiting_list_players_person_id_people_id_fk",
+          "tableFrom": "recruiting_list_players",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "recruiting_list_players_list_id_person_id_pk": {
+          "name": "recruiting_list_players_list_id_person_id_pk",
+          "columns": ["list_id", "person_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.recruiting_lists": {
+      "name": "recruiting_lists",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recruiting_list_name_unique": {
+          "name": "recruiting_list_name_unique",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recruiting_lists_organization_id_organizations_id_fk": {
+          "name": "recruiting_lists_organization_id_organizations_id_fk",
+          "tableFrom": "recruiting_lists",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.recruiting_profile_colleges": {
+      "name": "recruiting_profile_colleges",
+      "schema": "",
+      "columns": {
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "university_id": {
+          "name": "university_id",
+          "type": "varchar(96)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rank": {
+          "name": "rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage": {
+          "name": "stage",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'interested'"
+        },
+        "note": {
+          "name": "note",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visible_to_college": {
+          "name": "visible_to_college",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recruiting_profile_college_university_idx": {
+          "name": "recruiting_profile_college_university_idx",
+          "columns": [
+            {
+              "expression": "university_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recruiting_profile_colleges_person_id_people_id_fk": {
+          "name": "recruiting_profile_colleges_person_id_people_id_fk",
+          "tableFrom": "recruiting_profile_colleges",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recruiting_profile_colleges_university_id_universities_id_fk": {
+          "name": "recruiting_profile_colleges_university_id_universities_id_fk",
+          "tableFrom": "recruiting_profile_colleges",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "recruiting_profile_colleges_person_id_university_id_pk": {
+          "name": "recruiting_profile_colleges_person_id_university_id_pk",
+          "columns": ["person_id", "university_id"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recruiting_profile_college_rank_valid": {
+          "name": "recruiting_profile_college_rank_valid",
+          "value": "\"recruiting_profile_colleges\".\"rank\" BETWEEN 1 AND 100"
+        },
+        "recruiting_profile_college_stage_valid": {
+          "name": "recruiting_profile_college_stage_valid",
+          "value": "\"recruiting_profile_colleges\".\"stage\" IN ('interested', 'talking', 'visited', 'offer')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recruiting_profiles": {
+      "name": "recruiting_profiles",
+      "schema": "",
+      "columns": {
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "programs": {
+          "name": "programs",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "positions": {
+          "name": "positions",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "home_country": {
+          "name": "home_country",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_state": {
+          "name": "home_state",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gpa": {
+          "name": "gpa",
+          "type": "numeric(3, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "standing_reach_mm": {
+          "name": "standing_reach_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "attack_touch_mm": {
+          "name": "attack_touch_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "block_touch_mm": {
+          "name": "block_touch_mm",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "academic_interests": {
+          "name": "academic_interests",
+          "type": "varchar(160)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "about": {
+          "name": "about",
+          "type": "varchar(1000)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "films": {
+          "name": "films",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "shares_schedule": {
+          "name": "shares_schedule",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "shares_with_club": {
+          "name": "shares_with_club",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "listed_publicly": {
+          "name": "listed_publicly",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "club_organization_id": {
+          "name": "club_organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_route": {
+          "name": "contact_route",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'club'"
+        },
+        "allowed_by_person_id": {
+          "name": "allowed_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "allowed_at": {
+          "name": "allowed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recruiting_profile_live_idx": {
+          "name": "recruiting_profile_live_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"recruiting_profiles\".\"status\" = 'live'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recruiting_profile_club_idx": {
+          "name": "recruiting_profile_club_idx",
+          "columns": [
+            {
+              "expression": "club_organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recruiting_profiles_person_id_people_id_fk": {
+          "name": "recruiting_profiles_person_id_people_id_fk",
+          "tableFrom": "recruiting_profiles",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "recruiting_profiles_club_organization_id_organizations_id_fk": {
+          "name": "recruiting_profiles_club_organization_id_organizations_id_fk",
+          "tableFrom": "recruiting_profiles",
+          "tableTo": "organizations",
+          "columnsFrom": ["club_organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "recruiting_profiles_allowed_by_person_id_people_id_fk": {
+          "name": "recruiting_profiles_allowed_by_person_id_people_id_fk",
+          "tableFrom": "recruiting_profiles",
+          "tableTo": "people",
+          "columnsFrom": ["allowed_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recruiting_profile_status_valid": {
+          "name": "recruiting_profile_status_valid",
+          "value": "\"recruiting_profiles\".\"status\" IN ('draft', 'live', 'paused')"
+        },
+        "recruiting_profile_programs_valid": {
+          "name": "recruiting_profile_programs_valid",
+          "value": "\"recruiting_profiles\".\"programs\" <@ ARRAY['womens-indoor', 'mens-indoor', 'womens-beach']::text[]"
+        },
+        "recruiting_profile_live_allowed": {
+          "name": "recruiting_profile_live_allowed",
+          "value": "\"recruiting_profiles\".\"status\" <> 'live' OR (\"recruiting_profiles\".\"allowed_at\" IS NOT NULL AND cardinality(\"recruiting_profiles\".\"programs\") >= 1)"
+        },
+        "recruiting_profile_gpa_valid": {
+          "name": "recruiting_profile_gpa_valid",
+          "value": "\"recruiting_profiles\".\"gpa\" IS NULL OR \"recruiting_profiles\".\"gpa\" BETWEEN 0 AND 5"
+        },
+        "recruiting_profile_contact_valid": {
+          "name": "recruiting_profile_contact_valid",
+          "value": "\"recruiting_profiles\".\"contact_route\" IN ('club', 'parent', 'player')"
+        },
+        "recruiting_profile_country_shape": {
+          "name": "recruiting_profile_country_shape",
+          "value": "\"recruiting_profiles\".\"home_country\" IS NULL OR \"recruiting_profiles\".\"home_country\" ~ '^[A-Z]{2}$'"
+        },
+        "recruiting_profile_measures_valid": {
+          "name": "recruiting_profile_measures_valid",
+          "value": "coalesce(\"recruiting_profiles\".\"standing_reach_mm\", 2000) BETWEEN 1000 AND 4500 AND coalesce(\"recruiting_profiles\".\"attack_touch_mm\", 2000) BETWEEN 1000 AND 4500 AND coalesce(\"recruiting_profiles\".\"block_touch_mm\", 2000) BETWEEN 1000 AND 4500"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recruiting_rule_checks": {
+      "name": "recruiting_rule_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "key": {
+          "name": "key",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "result": {
+          "name": "result",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "varchar(2000)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_hashes": {
+          "name": "document_hashes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "proposed_rulebook_id": {
+          "name": "proposed_rulebook_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "recruiting_rule_check_key_idx": {
+          "name": "recruiting_rule_check_key_idx",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "checked_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recruiting_rule_checks_proposed_rulebook_id_recruiting_rulebooks_id_fk": {
+          "name": "recruiting_rule_checks_proposed_rulebook_id_recruiting_rulebooks_id_fk",
+          "tableFrom": "recruiting_rule_checks",
+          "tableTo": "recruiting_rulebooks",
+          "columnsFrom": ["proposed_rulebook_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recruiting_rule_check_result_valid": {
+          "name": "recruiting_rule_check_result_valid",
+          "value": "\"recruiting_rule_checks\".\"result\" IN ('no-change', 'change-found', 'failed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.recruiting_rulebooks": {
+      "name": "recruiting_rulebooks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "key": {
+          "name": "key",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_start": {
+          "name": "season_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content": {
+          "name": "content",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'proposed'"
+        },
+        "summary": {
+          "name": "summary",
+          "type": "varchar(2000)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sources": {
+          "name": "sources",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "reviewed_by_person_id": {
+          "name": "reviewed_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "recruiting_rulebook_in_force_unique": {
+          "name": "recruiting_rulebook_in_force_unique",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"recruiting_rulebooks\".\"status\" = 'in-force'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "recruiting_rulebook_key_idx": {
+          "name": "recruiting_rulebook_key_idx",
+          "columns": [
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "recruiting_rulebooks_reviewed_by_person_id_people_id_fk": {
+          "name": "recruiting_rulebooks_reviewed_by_person_id_people_id_fk",
+          "tableFrom": "recruiting_rulebooks",
+          "tableTo": "people",
+          "columnsFrom": ["reviewed_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "recruiting_rulebook_status_valid": {
+          "name": "recruiting_rulebook_status_valid",
+          "value": "\"recruiting_rulebooks\".\"status\" IN ('proposed', 'in-force', 'superseded', 'dismissed')"
+        },
+        "recruiting_rulebook_person_approved": {
+          "name": "recruiting_rulebook_person_approved",
+          "value": "\"recruiting_rulebooks\".\"status\" <> 'in-force' OR \"recruiting_rulebooks\".\"reviewed_at\" IS NOT NULL"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.universities": {
+      "name": "universities",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "varchar(96)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "varchar(2)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'US'"
+        },
+        "city": {
+          "name": "city",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "state": {
+          "name": "state",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "domains": {
+          "name": "domains",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "university_country_shape": {
+          "name": "university_country_shape",
+          "value": "\"universities\".\"country_code\" ~ '^[A-Z]{2}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.university_programs": {
+      "name": "university_programs",
+      "schema": "",
+      "columns": {
+        "university_id": {
+          "name": "university_id",
+          "type": "varchar(96)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "program": {
+          "name": "program",
+          "type": "varchar(16)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offered": {
+          "name": "offered",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "governing_body": {
+          "name": "governing_body",
+          "type": "varchar(8)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "division": {
+          "name": "division",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "standing": {
+          "name": "standing",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'listed'"
+        },
+        "sources": {
+          "name": "sources",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "confirmed_by_person_id": {
+          "name": "confirmed_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "university_programs_university_id_universities_id_fk": {
+          "name": "university_programs_university_id_universities_id_fk",
+          "tableFrom": "university_programs",
+          "tableTo": "universities",
+          "columnsFrom": ["university_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "university_programs_confirmed_by_person_id_people_id_fk": {
+          "name": "university_programs_confirmed_by_person_id_people_id_fk",
+          "tableFrom": "university_programs",
+          "tableTo": "people",
+          "columnsFrom": ["confirmed_by_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "university_programs_university_id_program_pk": {
+          "name": "university_programs_university_id_program_pk",
+          "columns": ["university_id", "program"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "university_program_valid": {
+          "name": "university_program_valid",
+          "value": "\"university_programs\".\"program\" IN ('womens-indoor', 'mens-indoor', 'womens-beach')"
+        },
+        "university_program_body_valid": {
+          "name": "university_program_body_valid",
+          "value": "\"university_programs\".\"governing_body\" IS NULL OR \"university_programs\".\"governing_body\" IN ('ncaa', 'naia', 'njcaa', 'other')"
+        },
+        "university_program_division_valid": {
+          "name": "university_program_division_valid",
+          "value": "\"university_programs\".\"division\" IS NULL OR (\"university_programs\".\"governing_body\" IN ('ncaa', 'njcaa') AND \"university_programs\".\"division\" IN ('I', 'II', 'III'))"
+        },
+        "university_program_standing_valid": {
+          "name": "university_program_standing_valid",
+          "value": "\"university_programs\".\"standing\" IN ('listed', 'checked', 'confirmed')"
         }
       },
       "isRLSEnabled": false

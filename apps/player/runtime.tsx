@@ -45,7 +45,9 @@ import {
   MessageGate,
   ReturningAccountGate,
   SignedOutGate,
+  TermsGate,
 } from "./src/app/AccountGate";
+import { useTerms } from "./src/app/use-terms";
 import {
   registerMessagingNotifications,
   unregisterMessagingNotifications,
@@ -248,6 +250,10 @@ function CenteredState({
   );
 }
 
+function openDocument(path: string) {
+  void WebBrowser.openBrowserAsync(`${authBaseUrl}${path}`);
+}
+
 function SignedOutState({
   error,
   onSignIn,
@@ -260,9 +266,7 @@ function SignedOutState({
   return (
     <SignedOutGate
       error={error}
-      onOpenDocument={(path) =>
-        void WebBrowser.openBrowserAsync(`${authBaseUrl}${path}`)
-      }
+      onOpenDocument={openDocument}
       onSignIn={onSignIn}
       onSignUp={onSignUp}
     />
@@ -543,6 +547,13 @@ function ConnectedRuntime({ children }: { readonly children: ReactNode }) {
     paymentSchedules,
   );
 
+  const preparingAccount = !cacheHydrated || (loading && !dashboard);
+  const terms = useTerms({
+    client,
+    enabled: isLoaded && isSignedIn,
+    opened: continueRequested && !preparingAccount && hasUsableSnapshot,
+  });
+
   if (!isLoaded) {
     return <RuntimeLoadingState />;
   }
@@ -555,7 +566,6 @@ function ConnectedRuntime({ children }: { readonly children: ReactNode }) {
       />
     );
   }
-  const preparingAccount = !cacheHydrated || (loading && !dashboard);
   if (!continueRequested || preparingAccount) {
     return (
       <ReturningAccountState
@@ -579,6 +589,17 @@ function ConnectedRuntime({ children }: { readonly children: ReactNode }) {
         body={error ?? "Your account data is not available yet."}
         onAction={() => void refresh()}
         title="We could not finish syncing"
+      />
+    );
+  }
+  if (terms.needed) {
+    return (
+      <TermsGate
+        busy={terms.busy}
+        error={terms.error}
+        onAgree={() => void terms.agree()}
+        onOpenDocument={openDocument}
+        onSignOut={() => void safeSignOut()}
       />
     );
   }

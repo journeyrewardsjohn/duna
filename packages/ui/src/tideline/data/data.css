@@ -393,7 +393,17 @@
       position: relative;
       border-radius: var(--td-radius-card);
       background: var(--td-surface);
+    }
+
+    /* The hairline sits over the cells: the header paints its own ground. */
+    .td-table::after {
+      position: absolute;
+      z-index: 2;
+      border-radius: inherit;
       box-shadow: inset 0 0 0 1px var(--td-line);
+      content: "";
+      inset: 0;
+      pointer-events: none;
     }
 
     .td-table__scroll {

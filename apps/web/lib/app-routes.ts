@@ -306,6 +306,14 @@ export const APP_ROUTES = {
     "Your details, artwork and privacy",
     { rebuilt: true },
   ),
+  recruiting: route(
+    "/app/recruiting",
+    "improve",
+    "Recruiting",
+    "podium",
+    "Your page for college coaches, your colleges and who is interested",
+    { rebuilt: true },
+  ),
   clubProfile: route(
     "/app/profile/clubs/[organizationId]",
     "improve",

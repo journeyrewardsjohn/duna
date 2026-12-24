@@ -65,6 +65,13 @@ export const operatorModules = [
     group: "People and play",
   },
   {
+    slug: "recruiting",
+    label: "Recruiting",
+    href: hqRoutes.recruiting,
+    icon: "podium",
+    group: "People and play",
+  },
+  {
     slug: "offerings",
     label: "Offerings",
     href: hqRoutes.offerings,

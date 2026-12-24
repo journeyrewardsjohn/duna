@@ -3,6 +3,7 @@
 import { hqHref } from "@duna/core/hq-routes";
 import { Icon } from "@duna/ui/icons";
 import {
+  Button,
   buttonClassName,
   Chip,
   EmptyState,
@@ -17,7 +18,9 @@ import { askAction } from "@/app/(next)/(hq)/website/actions";
 import { PageHeader, PageSection } from "@/components/shell/page-header";
 import { AddressAndPlan } from "./address-plan";
 import { ApprovedSites } from "./approved-sites";
+import { HowItWorks } from "./how-it-works";
 import { LookAgain } from "./look-again";
+import { PlanOffer } from "./plan-start";
 import { PromptBox } from "./prompt-box";
 import { VersionsList } from "./versions-list";
 import type { WebsiteView } from "./website-data";
@@ -48,6 +51,8 @@ export function WebsiteHome({
   const router = useRouter();
   const { site, sites, changes, pages, plan } = view;
   const [earlier, setEarlier] = useState(false);
+  const [learning, setLearning] = useState(changes.length === 0);
+  const film = { club: site.name, address: site.address ?? "yourclub.com" };
   const open = changes.filter((change) => !CLOSED.includes(change.status));
   const shown = earlier ? changes : open;
   const publishing = site.publishing;
@@ -130,27 +135,53 @@ export function WebsiteHome({
         </Notice>
       ) : null}
 
-      <section aria-label="Ask for a change" className="ws-hero">
-        <PromptBox
-          frame={view}
-          label="What should change on your website?"
-          onSent={(changeId) => router.push(changeHref(changeId))}
-          placeholder="Use the attached photo at the top of the home page, and add a page for our summer camps with dates and what to bring."
-          send={(input, key) =>
-            askAction({ siteId: site.siteId, ...input }, key)
-          }
-          sendLabel="Make a preview"
-        >
-          <p className="ws-quiet">
-            You review a private preview first; nothing goes live until an owner
-            publishes it. Booking, events, prices, sign-in and payments come
-            from Duna, so they always work and change in HQ, not here.{" "}
-            {plan.active
-              ? `A change uses ${plan.changeCredits} credits · ${plan.creditsAvailable.toLocaleString("en-US")} left.`
-              : null}
-          </p>
-        </PromptBox>
-      </section>
+      {plan.active ? (
+        <>
+          <section aria-label="Ask for a change" className="ws-hero">
+            <PromptBox
+              frame={view}
+              label="What should change on your website?"
+              onSent={(changeId) => router.push(changeHref(changeId))}
+              placeholder="Use the attached photo at the top of the home page, and add a page for our summer camps with dates and what to bring."
+              send={(input, key) =>
+                askAction({ siteId: site.siteId, ...input }, key)
+              }
+              sendLabel="Make a preview"
+            >
+              <p className="ws-quiet">
+                You review a private preview first; nothing goes live until an
+                owner publishes it. Booking, events, prices, sign-in and
+                payments come from Duna, so they always work and change in HQ,
+                not here.{" "}
+                {plan.active
+                  ? `A change uses ${plan.changeCredits} credits · ${plan.creditsAvailable.toLocaleString("en-US")} left.`
+                  : null}
+              </p>
+            </PromptBox>
+          </section>
+          <section aria-label="How it works" className="ws-learn">
+            <Button
+              aria-expanded={learning}
+              iconEnd={
+                <Icon
+                  className="ws-learn__mark"
+                  name="chevron-right"
+                  size="inline"
+                />
+              }
+              onClick={() => setLearning(!learning)}
+              variant="ghost"
+            >
+              How it works
+            </Button>
+            {learning ? <HowItWorks {...film} /> : null}
+          </section>
+        </>
+      ) : (
+        <HowItWorks {...film}>
+          <PlanOffer frame={view} outcome={planOutcome} />
+        </HowItWorks>
+      )}
 
       <PageSection
         aside={

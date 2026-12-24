@@ -44,7 +44,11 @@ interface HouseholdMember {
 }
 
 interface SettingsHouseholdEntry {
-  readonly person: { readonly id: string; readonly displayName: string };
+  readonly person: {
+    readonly id: string;
+    readonly displayName: string;
+    readonly avatarUrl?: string;
+  };
   readonly role: "guardian" | "dependent";
   readonly relationship: string;
   readonly ageBand?: string;
@@ -74,6 +78,17 @@ export function dependentsFrom(input: {
       .filter((member) => member.status === "active")
       .map((member) => [member.person.personId, ageBandOf(member.ageBand)]),
   );
+  // Only the settings household carries photos; the links name people.
+  const photos = new Map(
+    (input.settingsHousehold ?? []).map((entry) => [
+      entry.person.id,
+      entry.person.avatarUrl,
+    ]),
+  );
+  const photoOf = (personId: string) => {
+    const avatarUrl = photos.get(personId);
+    return avatarUrl ? { avatarUrl } : {};
+  };
   const removed = new Set(
     (input.members ?? [])
       .filter((member) => member.status !== "active")
@@ -87,6 +102,7 @@ export function dependentsFrom(input: {
       personId: link.minor.personId,
       displayName: link.minor.displayName,
       firstName: firstNameOf(link.minor.displayName),
+      ...photoOf(link.minor.personId),
       ageBand: memberBand.get(link.minor.personId) ?? "unknown",
       ...(link.relationship ? { relationship: link.relationship } : {}),
     });
@@ -97,6 +113,7 @@ export function dependentsFrom(input: {
       personId: entry.person.id,
       displayName: entry.person.displayName,
       firstName: firstNameOf(entry.person.displayName),
+      ...photoOf(entry.person.id),
       ageBand: ageBandOf(entry.ageBand),
       relationship: entry.relationship,
     });

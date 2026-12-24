@@ -76,6 +76,17 @@ describe("choosing the club's look", () => {
     expect(look?.photo).toBeUndefined();
     expect(look?.colors).toBeUndefined();
   });
+
+  it("says so when no picture can be drawn, instead of choosing blind", async () => {
+    const pick = vi.fn();
+    const broken = async () => {
+      throw new Error("the image library did not load");
+    };
+    await expect(
+      chooseLook({ page, clubName: "Harbor", draw: broken, pick }),
+    ).rejects.toThrow("the image library did not load");
+    expect(pick).not.toHaveBeenCalled();
+  });
 });
 
 describe("pages of other sites", () => {

@@ -265,6 +265,32 @@ export function streamTitle(stream: DeskStream): string {
   );
 }
 
+/** What pressing Watch on a stream does; undefined when nothing can play. */
+export type StreamWatch =
+  | { readonly kind: "camera"; readonly videoId: string }
+  | {
+      readonly kind: "embed";
+      readonly src: string;
+      readonly url: string;
+      readonly service: string;
+    }
+  | {
+      readonly kind: "outside";
+      readonly url: string;
+      readonly service: string;
+    };
+
+export function streamWatch(stream: DeskStream): StreamWatch | undefined {
+  const { play } = stream;
+  if (!play) return undefined;
+  if (play.mode === "duna_capture")
+    return { kind: "camera", videoId: play.videoId };
+  const service = stream.service ?? "the service";
+  return play.mode === "embed"
+    ? { kind: "embed", src: play.embedUrl, url: play.url, service }
+    : { kind: "outside", url: play.url, service };
+}
+
 /** Why viewers do not see a stream now, or undefined when they do. */
 export function streamHiddenWords(
   stream: DeskStream,

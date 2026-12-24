@@ -1,10 +1,14 @@
 "use client";
 
+import { Icon } from "@duna/ui/icons";
 import {
   Button,
   Field,
   Input,
-  Notice,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
   StatusChip,
   useAction,
   useConfirm,
@@ -30,14 +34,16 @@ import {
   type EventStreams,
   type StreamSetting,
 } from "./live-words";
+import { WatchStream } from "./desk-watch";
 import { StreamSettingChoice } from "./studio-live-parts";
 
 /**
  * Streams on the event-day desk (STREAMS, docs/design/duna-live-streams.md):
- * the event's community-streams setting, the reports queue with keep and
- * remove, and on each court's match its streams with who added each, the
- * club's own stream by link and Remove. The server decides who may change
- * any of it; nothing is fetched from a video service.
+ * on each court's match its streams with who added each, Watch, the club's
+ * own stream by link and Remove; the reported ones in "Needs you" with keep
+ * and remove; and the event's community-streams setting in Desk settings.
+ * The server decides who may change any of it; nothing is asked of a video
+ * service until someone presses Watch.
  */
 
 export interface DeskStreamsState {
@@ -113,6 +119,7 @@ export function useDeskStreams(input: {
   };
 }
 
+/** What a stream is, who added it, and anything wrong with it. */
 function StreamLine({
   stream,
   setting,
@@ -121,31 +128,36 @@ function StreamLine({
   readonly setting: StreamSetting;
 }) {
   const hidden = streamHiddenWords(stream, setting);
+  const chips =
+    stream.fan || stream.status !== "live" || hidden ? (
+      <span className="ev-desk__row">
+        {stream.fan ? (
+          <StatusChip size="sm" tone="neutral">
+            Fan video
+          </StatusChip>
+        ) : null}
+        {stream.status === "ended" ? (
+          <StatusChip size="sm" tone="neutral">
+            Ended
+          </StatusChip>
+        ) : stream.status === "lost" ? (
+          <StatusChip size="sm" tone="warn">
+            Camera lost signal
+          </StatusChip>
+        ) : null}
+        {hidden ? (
+          <StatusChip size="sm" tone="warn">
+            {hidden}
+          </StatusChip>
+        ) : null}
+      </span>
+    ) : null;
   return (
-    <>
+    <span className="ev-desk__streamwho">
       <strong>{streamTitle(stream)}</strong>
       <span data-stream-byline>{stream.byline}</span>
-      {stream.link ? (
-        <a
-          className="ev-desk__streamlink"
-          href={stream.link}
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          {stream.link}
-          <span className="td-sr"> (opens in a new tab)</span>
-        </a>
-      ) : null}
-      <span className="ev-desk__row">
-        {stream.fan ? <StatusChip tone="neutral">Fan video</StatusChip> : null}
-        {stream.status === "ended" ? (
-          <StatusChip tone="neutral">Ended</StatusChip>
-        ) : stream.status === "lost" ? (
-          <StatusChip tone="warn">Camera lost signal</StatusChip>
-        ) : null}
-        {hidden ? <StatusChip tone="warn">{hidden}</StatusChip> : null}
-      </span>
-    </>
+      {chips}
+    </span>
   );
 }
 
@@ -251,17 +263,30 @@ export function CourtStreams({
       ) : (
         <ul className="ev-desk__qlist">
           {streams.map((stream) => (
-            <li className="ev-desk__qi" data-stream={stream.id} key={stream.id}>
+            <li
+              className="ev-desk__stream"
+              data-stream={stream.id}
+              key={stream.id}
+            >
               <StreamLine setting={data.setting} stream={stream} />
-              {canManage ? (
-                <Button
-                  onClick={() => void remove(stream)}
-                  size="sm"
-                  variant="ghost"
-                >
-                  Remove
-                </Button>
-              ) : null}
+              <span className="ev-desk__streamacts">
+                <WatchStream stream={stream} />
+                {canManage ? (
+                  <Menu onAction={() => void remove(stream)}>
+                    <MenuTrigger
+                      aria-label={`More for ${streamTitle(stream)}`}
+                      iconOnly
+                      size="sm"
+                      variant="ghost"
+                    >
+                      <Icon name="more" />
+                    </MenuTrigger>
+                    <MenuContent>
+                      <MenuItem value="remove">Remove stream</MenuItem>
+                    </MenuContent>
+                  </Menu>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>
@@ -325,7 +350,12 @@ export function CourtStreams({
             </div>
           </form>
         ) : (
-          <Button onClick={() => setAdding(true)} size="sm" variant="secondary">
+          <Button
+            className="ev-desk__addset"
+            onClick={() => setAdding(true)}
+            size="sm"
+            variant="ghost"
+          >
             Add a stream by link
           </Button>
         )
@@ -335,23 +365,19 @@ export function CourtStreams({
   );
 }
 
-/** The event's setting and the reports queue, under the courts. */
-export function DeskStreams({
+/** Who may add streams to this event's matches, in Desk settings. */
+export function DeskStreamSetting({
   eventId,
   state,
   canManage,
   onDone,
-  onOpenMatch,
 }: {
   readonly eventId: string;
   readonly state: DeskStreamsState;
   readonly canManage: boolean;
   readonly onDone: (words: string) => Promise<void>;
-  /** Selects the court a reported stream's match is on, when it has one. */
-  readonly onOpenMatch?: (matchId: string) => (() => void) | undefined;
 }) {
-  const { data, failure } = state;
-  const confirm = useConfirm();
+  const { data } = state;
   const set = useAction(
     async ({ idempotencyKey }, setting: StreamSetting) => {
       if (!data) return;
@@ -380,17 +406,48 @@ export function DeskStreams({
     },
   );
 
-  if (failure) {
-    return (
-      <Notice role="status" tone="warning">
-        The event's streams could not be read. {failure.message}
-        {failure.reference ? ` Reference: ${failure.reference}` : ""}
-      </Notice>
-    );
-  }
   if (!data) return null;
-  const total = data.matches.reduce((sum, m) => sum + m.streams.length, 0);
+  return (
+    <section
+      aria-labelledby="desk-stream-setting"
+      data-stream-setting={data.setting}
+    >
+      <h3 className="ev-desk__h" id="desk-stream-setting">
+        Who may add streams
+      </h3>
+      <StreamSettingChoice
+        disabled={!canManage || set.pending}
+        onChange={(setting) => {
+          if (setting !== data.setting) void set.run(setting);
+        }}
+        value={data.setting}
+      />
+      <p className="ev-desk__quiet">
+        A stream that {data.limits.reportsToHide} different people report is
+        hidden until you keep or remove it.
+      </p>
+    </section>
+  );
+}
 
+/** Streams viewers reported, as rows of the desk's "Needs you" list. */
+export function ReportedStreams({
+  eventId,
+  state,
+  canManage,
+  onDone,
+  where,
+}: {
+  readonly eventId: string;
+  readonly state: DeskStreamsState;
+  readonly canManage: boolean;
+  readonly onDone: (words: string) => Promise<void>;
+  /** The court a match is on, when it has one: "Court 7". */
+  readonly where: (matchId: string) => string | undefined;
+}) {
+  const { data } = state;
+  const confirm = useConfirm();
+  if (!data) return null;
   const resolve = (stream: DeskStream, decision: "keep" | "remove") =>
     confirm.run({
       tier: "confirm",
@@ -430,93 +487,54 @@ export function DeskStreams({
     });
 
   return (
-    <section
-      aria-labelledby="desk-streams"
-      className="ev-desk__streamsdesk"
-      data-stream-setting={data.setting}
-    >
-      <h2 className="ev-desk__h" id="desk-streams">
-        <span>Streams</span>
-        <span>
-          <span className="ev-num">{total}</span> on this event's matches
-        </span>
-      </h2>
-      <div className="ev-desk__streamcols">
-        <div className="ev-desk__well">
-          <h3 className="ev-desk__h">
-            <span>Reported streams</span>
-            <span className="ev-num">{data.reports.length}</span>
-          </h3>
-          {data.reports.length === 0 ? (
-            <p className="ev-desk__quiet">
-              No reports. A stream that {data.limits.reportsToHide} different
-              people report is hidden until you keep or remove it.
-            </p>
-          ) : (
-            <ul className="ev-desk__qlist">
-              {data.reports.map((stream) => {
-                const open = onOpenMatch?.(stream.matchId);
-                return (
-                  <li
-                    className="ev-desk__qi"
-                    data-reported-stream={stream.id}
-                    key={stream.id}
+    <>
+      {data.reports.map((stream) => {
+        const court = where(stream.matchId);
+        return (
+          <li
+            className="ev-desk__need"
+            data-reported-stream={stream.id}
+            key={stream.id}
+          >
+            <span className="ev-desk__needwords">
+              <strong>
+                Reported stream{court ? ` on ${court}` : ""}: {stream.byline}
+              </strong>
+              <span className="ev-desk__quiet">
+                {[
+                  streamReportWords(stream),
+                  streamHiddenWords(stream, data.setting),
+                ]
+                  .filter(Boolean)
+                  .join(". ")}
+                .
+              </span>
+            </span>
+            <span className="ev-desk__row">
+              <WatchStream stream={stream} />
+              {canManage ? (
+                <>
+                  <Button
+                    onClick={() => void resolve(stream, "keep")}
+                    size="sm"
+                    variant="ghost"
                   >
-                    <StreamLine setting={data.setting} stream={stream} />
-                    <span className="ev-desk__quiet">
-                      {streamReportWords(stream)}
-                    </span>
-                    <span className="ev-desk__row">
-                      {canManage ? (
-                        <>
-                          <Button
-                            onClick={() => void resolve(stream, "keep")}
-                            size="sm"
-                            variant="secondary"
-                          >
-                            Keep
-                          </Button>
-                          <Button
-                            onClick={() => void resolve(stream, "remove")}
-                            size="sm"
-                            variant="ghost"
-                          >
-                            Remove
-                          </Button>
-                        </>
-                      ) : null}
-                      {open ? (
-                        <Button onClick={open} size="sm" variant="ghost">
-                          Open its court
-                        </Button>
-                      ) : null}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-        <div className="ev-desk__well">
-          <h3 className="ev-desk__h">
-            <span>Who may add streams</span>
-          </h3>
-          <StreamSettingChoice
-            disabled={!canManage || set.pending}
-            onChange={(setting) => {
-              if (setting !== data.setting) void set.run(setting);
-            }}
-            value={data.setting}
-          />
-          {canManage ? null : (
-            <p className="ev-desk__quiet">
-              Your role can see streams. The club's owner, a director, a manager
-              or the front desk can change them.
-            </p>
-          )}
-        </div>
-      </div>
+                    Keep
+                  </Button>
+                  <Button
+                    onClick={() => void resolve(stream, "remove")}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    Remove
+                  </Button>
+                </>
+              ) : null}
+            </span>
+          </li>
+        );
+      })}
       {confirm.dialog}
-    </section>
+    </>
   );
 }

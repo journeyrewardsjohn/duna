@@ -205,3 +205,24 @@ export const noticePage = (
     ? `<p><a href="${escape(link.href)}" target="_blank" rel="noopener" style="color:inherit">${escape(link.label)}</a></p>`
     : ""
 }</main></body></html>`;
+
+/**
+ * Whether the club's site opens previews yet: its answer to the address must
+ * be Duna's frame, not the live page. A site that can't be reached now isn't
+ * held against it.
+ */
+export async function opensPreviews(
+  address: string,
+  ask: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const answer = await ask(address, {
+      headers: { accept: "text/html" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    return !answer.ok || (await answer.text()).includes("/site-editor/");
+  } catch {
+    return true;
+  }
+}

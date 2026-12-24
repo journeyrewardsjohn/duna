@@ -14,6 +14,10 @@ import {
   ErrorState,
   Field,
   LiveFrame,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
   Notice,
   NumberInput,
   RadioGroup,
@@ -23,7 +27,6 @@ import {
   Select,
   Skeleton,
   StatusChip,
-  Surface,
   Switch,
   Textarea,
   useAsyncSearch,
@@ -55,10 +58,11 @@ import {
 import { MoneyActionError, unwrap } from "../money/money-action-result";
 import { DeskArrivals } from "./desk-arrivals";
 import { NonMemberEntry } from "./desk-members";
-import { CourtScoring } from "./desk-scoring";
+import { CourtScoring, scoringMenu, type ScoringSheet } from "./desk-scoring";
 import {
   CourtStreams,
-  DeskStreams,
+  DeskStreamSetting,
+  ReportedStreams,
   useDeskStreams,
   type DeskStreamsState,
 } from "./desk-streams";
@@ -85,6 +89,7 @@ import {
   previewWords,
   proposalViews,
   proposalsAffected,
+  queueCourts,
   queueWords,
   scoreWords,
   setsWords,
@@ -103,6 +108,8 @@ import {
 const POLL_MS = 5_000;
 /** A poll shorter than this never shows the updating line. */
 const UPDATING_AFTER_MS = 500;
+/** How many waiting matches show before "Show all". */
+const QUEUE_SHOWN = 5;
 
 export interface DeskLoad {
   readonly desk?: DeskData;
@@ -137,6 +144,12 @@ const mod = (event: KeyboardEvent) => event.metaKey || event.ctrlKey;
  * over, remove, lock to staff, override); decided matches are listed with
  * "Correct result" and the corrections log; a non-member can be let in by
  * hand.
+ *
+ * DESK-CLARITY (the owner, 24 December 2026: "a bit confusing"): what needs
+ * a person is one list at the top; Duna's proposed court is the button on
+ * the waiting match itself; courts in use are cards and free courts are one
+ * row of numbers; a court leads with its score and two or three buttons,
+ * with the rest in its More menu; the settings are in Desk settings.
  */
 export function EventDesk({
   eventId,
@@ -165,7 +178,8 @@ export function EventDesk({
   const [slow, setSlow] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [extra, setExtra] = useState<"settings" | "non-member" | null>(null);
+  const [wholeQueue, setWholeQueue] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const version = useRef(initial.desk?.version);
   const busy = useRef(false);
@@ -256,9 +270,6 @@ export function EventDesk({
   );
   const controls = desk ? deskControls(desk) : undefined;
   const proposals = useMemo(() => (desk ? proposalViews(desk) : []), [desk]);
-  const proposalKey = proposals
-    .map((proposal) => `${proposal.matchId}:${proposal.courtId}`)
-    .join("|");
   const toCall = useMemo(() => (desk ? callable(desk) : []), [desk]);
   const picked = courts.find((court) => court.id === selected);
 
@@ -271,6 +282,13 @@ export function EventDesk({
       (courts.find((court) => court.look === "live") ?? courts[0])?.id ?? null,
     );
   }, [courts, selected]);
+
+  // A phone shows the court in place of the list: start at its top.
+  const panelRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!selected || window.matchMedia("(min-width: 60rem)").matches) return;
+    panelRef.current?.scrollIntoView({ block: "start" });
+  }, [selected]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -332,7 +350,7 @@ export function EventDesk({
         title: `Send ${match.label} to ${court.name}?`,
         description: `${matchTitle(match)}: ${versusWords(match)}.`,
         affected: `Both teams are told "${match.court && match.court.id !== court.id ? `Court changed: ${match.court.name} to ${court.name}` : `You're on ${court.name}`}", and the verified guardian of each junior.`,
-        verb: `Assign to ${court.name}`,
+        verb: `Send to ${court.name}`,
         cancelLabel: "Not yet",
         agentConfirm: `Sends ${match.label} to ${court.name} and tells both teams`,
         perform: async ({ idempotencyKey }) =>
@@ -466,6 +484,28 @@ export function EventDesk({
   const behind = now ? minutesBehind(desk, now) : 0;
   const shownAt = asOf ? timeWords(new Date(asOf).toISOString(), timeZone) : "";
   const openCourts = courts.filter((court) => court.look === "open");
+  const usedCourts = courts.filter((court) => court.look !== "open");
+  // Each ready match is offered its own free court, Duna's choice first.
+  const offered = queueCourts(desk.queue, proposals, openCourts);
+  const queue = wholeQueue ? desk.queue : desk.queue.slice(0, QUEUE_SHOWN);
+  const quiet = courts.flatMap((court) => {
+    const keeper = court.match?.scorekeeper;
+    const view =
+      court.look === "live" && keeper
+        ? scorekeeperView(keeper, timeZone, now ?? undefined)
+        : undefined;
+    return view?.quiet ? [{ court, view }] : [];
+  });
+  const reports = desk.scope === "all" ? (streams.data?.reports ?? []) : [];
+  const needs =
+    (controls?.queue ? desk.needsDecision.length : 0) +
+    quiet.length +
+    reports.length;
+  const streamsOn = (matchId: string | undefined) =>
+    (
+      streams.data?.matches.find((entry) => entry.matchId === matchId)
+        ?.streams ?? []
+    ).filter((stream) => stream.status === "live" && stream.showing).length;
 
   return (
     <div
@@ -512,9 +552,6 @@ export function EventDesk({
               />
             </div>
           ) : null}
-          {controls?.assign && poll ? (
-            <NonMemberEntry eventId={eventId} onDone={done} />
-          ) : null}
           {controls?.call ? (
             <Button
               disabled={toCall.length === 0}
@@ -529,6 +566,25 @@ export function EventDesk({
               Call next matches
               {toCall.length ? ` (${toCall.length})` : ""}
             </Button>
+          ) : null}
+          {controls?.assign ? (
+            <Menu
+              onAction={(value) => setExtra(value as "settings" | "non-member")}
+            >
+              <MenuTrigger
+                aria-label="More for the desk"
+                iconOnly
+                variant="ghost"
+              >
+                <Icon name="more" />
+              </MenuTrigger>
+              <MenuContent>
+                <MenuItem value="settings">Desk settings</MenuItem>
+                {poll ? (
+                  <MenuItem value="non-member">Let a non-member enter</MenuItem>
+                ) : null}
+              </MenuContent>
+            </Menu>
           ) : null}
         </div>
       </div>
@@ -566,6 +622,81 @@ export function EventDesk({
           </Notice>
         ) : null}
 
+        {streams.failure ? (
+          <Notice role="status" tone="warning">
+            The event&apos;s streams could not be read.{" "}
+            {streams.failure.message}
+            {streams.failure.reference
+              ? ` Reference: ${streams.failure.reference}`
+              : ""}
+          </Notice>
+        ) : null}
+
+        {needs > 0 ? (
+          <section aria-labelledby="desk-needs" className="ev-desk__needs">
+            <h2 className="ev-desk__h" id="desk-needs">
+              <span>Needs you</span>
+              <span className="ev-num">{needs}</span>
+            </h2>
+            <ul className="ev-desk__needlist">
+              {controls?.queue
+                ? desk.needsDecision.map((match) => (
+                    <li className="ev-desk__need" key={match.id}>
+                      <span className="ev-desk__needwords">
+                        <strong>
+                          {matchStatus(match).label}: {matchTitle(match)}
+                        </strong>
+                        <span className="ev-desk__quiet">
+                          {versusWords(match)}
+                          {scoreWords(match) ? `, ${scoreWords(match)}` : ""}
+                        </span>
+                      </span>
+                      {match.court ? (
+                        <Button
+                          onClick={() => setSelected(match.court!.id)}
+                          size="sm"
+                          variant="secondary"
+                        >
+                          Open {match.court.name}
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))
+                : null}
+              {quiet.map(({ court, view }) => (
+                <li className="ev-desk__need" key={court.id}>
+                  <span className="ev-desk__needwords">
+                    <strong>
+                      {court.name}: the scorekeeper has gone quiet
+                    </strong>
+                    <span className="ev-desk__quiet">
+                      {view.line}. {view.detail}
+                    </span>
+                  </span>
+                  <Button
+                    onClick={() => setSelected(court.id)}
+                    size="sm"
+                    variant="secondary"
+                  >
+                    Open {court.name}
+                  </Button>
+                </li>
+              ))}
+              {reports.length > 0 ? (
+                <ReportedStreams
+                  canManage={Boolean(controls?.assign)}
+                  eventId={eventId}
+                  onDone={done}
+                  state={streams}
+                  where={(matchId) =>
+                    courts.find((court) => court.match?.id === matchId)?.name
+                  }
+                />
+              ) : null}
+            </ul>
+          </section>
+        ) : null}
+
         {controls?.queue && poll ? (
           <DeskArrivals eventId={eventId} version={desk.version} />
         ) : null}
@@ -573,135 +704,70 @@ export function EventDesk({
         <div className="ev-desk__cols">
           {controls?.queue ? (
             <section aria-labelledby="desk-queue" className="ev-desk__queue">
-              <div className="ev-desk__well">
-                <h2 className="ev-desk__h" id="desk-queue">
-                  <span>Waiting for a court</span>
-                  <span className="ev-num">{desk.queue.length}</span>
-                </h2>
-                {desk.queue.length === 0 ? (
-                  <p className="ev-desk__quiet">
-                    No match is waiting. A match appears here when both its
-                    teams are known.
-                  </p>
-                ) : (
-                  <ol className="ev-desk__qlist">
-                    {desk.queue.map((entry) => {
-                      const proposal = proposals.find(
-                        (candidate) => candidate.matchId === entry.match.id,
-                      );
-                      const court = proposal
-                        ? { id: proposal.courtId, name: proposal.courtName }
-                        : entry.free && openCourts[0]
-                          ? { id: openCourts[0].id, name: openCourts[0].name }
-                          : undefined;
-                      return (
-                        <li className="ev-desk__qi" key={entry.match.id}>
-                          <strong>{matchTitle(entry.match)}</strong>
-                          <span>{versusWords(entry.match)}</span>
-                          <span className="ev-desk__quiet">
-                            {queueWords(entry, desk, timeZone)}
-                          </span>
-                          {controls.assign && entry.free && court ? (
-                            <Button
-                              onClick={() => assign(entry.match, court)}
-                              size="sm"
-                              variant="secondary"
-                            >
-                              Assign to {court.name}
-                            </Button>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              </div>
-
-              {controls.proposals &&
-              proposals.length > 0 &&
-              dismissed !== proposalKey ? (
-                <Surface
-                  as="section"
-                  aria-label="Ask Duna proposes"
-                  className="ev-desk__proposal"
-                  variant="first-light"
+              <h2 className="ev-desk__h" id="desk-queue">
+                <span>Waiting for a court</span>
+                <span className="ev-num">{desk.queue.length}</span>
+              </h2>
+              {desk.autoAssignCourts && desk.queue.length > 0 ? (
+                <p className="ev-desk__quiet">
+                  Duna sends the next match to a free court after each result.
+                </p>
+              ) : controls.proposals && proposals.length > 1 ? (
+                <Button
+                  className="ev-desk__approve"
+                  onClick={approve}
+                  size="sm"
+                  variant="secondary"
                 >
-                  <h2 className="ev-desk__h">
-                    <span>Ask Duna proposes</span>
-                  </h2>
-                  <ul className="ev-desk__lines">
-                    {proposals.map((proposal) => (
-                      <li key={proposal.matchId}>
-                        {proposal.words}{" "}
-                        <span className="ev-desk__quiet">{proposal.why}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="ev-desk__quiet">
-                    {proposalsAffected(proposals)}
-                  </p>
-                  <div className="ev-desk__row">
-                    <Button onClick={approve} size="sm" variant="secondary">
-                      Approve
-                    </Button>
-                    <Button
-                      onClick={() => setDismissed(proposalKey)}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      Not now
-                    </Button>
-                  </div>
-                </Surface>
+                  {proposals.length === 2
+                    ? "Approve both courts below"
+                    : `Approve all ${proposals.length} courts below`}
+                </Button>
               ) : null}
-
-              {desk.needsDecision.length > 0 ? (
-                <div className="ev-desk__well">
-                  <h2 className="ev-desk__h">
-                    <span>Needs a decision</span>
-                    <span className="ev-num">{desk.needsDecision.length}</span>
-                  </h2>
-                  <ul className="ev-desk__qlist">
-                    {desk.needsDecision.map((match) => (
-                      <li className="ev-desk__qi" key={match.id}>
-                        <strong>{matchTitle(match)}</strong>
-                        <span>{versusWords(match)}</span>
+              {desk.queue.length === 0 ? (
+                <p className="ev-desk__quiet">
+                  No match is waiting. A match appears here when both its teams
+                  are known.
+                </p>
+              ) : (
+                <ol className="ev-desk__qlist">
+                  {queue.map((entry) => {
+                    const court = offered.get(entry.match.id);
+                    return (
+                      <li className="ev-desk__qi" key={entry.match.id}>
+                        <strong>{versusWords(entry.match)}</strong>
                         <span className="ev-desk__quiet">
-                          {matchStatus(match).label}
-                          {scoreWords(match) ? `: ${scoreWords(match)}` : ""}
+                          {matchTitle(entry.match)}
                         </span>
-                        {match.court ? (
+                        <span className="ev-desk__quiet">
+                          {queueWords(entry, desk, timeZone)}
+                        </span>
+                        {controls.assign && court ? (
                           <Button
-                            onClick={() => setSelected(match.court!.id)}
+                            onClick={() => assign(entry.match, court)}
                             size="sm"
-                            variant="ghost"
+                            variant="secondary"
                           >
-                            Open {match.court.name}
+                            Send to {court.name}
                           </Button>
                         ) : null}
                       </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {controls.autoAssign ? (
-                <Switch
-                  checked={desk.autoAssignCourts}
-                  className="ev-desk__auto"
-                  description="Off: Duna proposes and you approve. On: after each result the next match goes to a free court by itself."
-                  label="Auto-assign free courts"
-                  onCheckedChange={(checked) => setAuto(Boolean(checked))}
-                />
-              ) : null}
-              {controls.assign &&
-              typeof desk.event.courtsShown === "boolean" ? (
-                <SpectatorCourtsSwitch
-                  eventId={eventId}
-                  onDone={done}
-                  title={title}
-                  visible={desk.event.courtsShown}
-                />
+                    );
+                  })}
+                </ol>
+              )}
+              {desk.queue.length > QUEUE_SHOWN ? (
+                <Button
+                  aria-expanded={wholeQueue}
+                  className="ev-desk__addset"
+                  onClick={() => setWholeQueue((all) => !all)}
+                  size="sm"
+                  variant="ghost"
+                >
+                  {wholeQueue
+                    ? "Show fewer"
+                    : `Show all ${desk.queue.length} waiting`}
+                </Button>
               ) : null}
             </section>
           ) : null}
@@ -723,49 +789,74 @@ export function EventDesk({
                 title="No courts yet"
               />
             ) : (
-              <ul className="ev-desk__grid">
-                {courts.map((court) => (
-                  <li key={court.id}>
-                    <CourtCard
-                      court={court.number}
-                      look={
-                        court.look === "open"
-                          ? "open"
-                          : court.look === "delayed"
-                            ? "delayed"
-                            : "default"
-                      }
-                      note={
-                        court.match?.scorekeeper ? (
-                          <>
-                            {court.note}
-                            <span className="ev-desk__keeper">
-                              {
-                                scorekeeperView(
-                                  court.match.scorekeeper,
-                                  timeZone,
-                                ).short
-                              }
-                            </span>
-                          </>
-                        ) : (
-                          court.note
-                        )
-                      }
-                      onSelect={() => setSelected(court.id)}
-                      selected={court.id === selected}
-                      status={court.status}
-                      teams={court.teams}
-                    />
-                  </li>
-                ))}
-              </ul>
+              <>
+                {usedCourts.length > 0 ? (
+                  <ul className="ev-desk__grid">
+                    {usedCourts.map((court) => {
+                      const watching = streamsOn(court.match?.id);
+                      const facts = [
+                        // Who keeps score is in the court; only its lack shows here.
+                        court.look === "live" && !court.match?.scorekeeper
+                          ? "Nobody keeping score"
+                          : undefined,
+                        watching > 0
+                          ? `${watching} ${watching === 1 ? "stream" : "streams"}`
+                          : undefined,
+                      ].filter(Boolean);
+                      return (
+                        <li key={court.id}>
+                          <CourtCard
+                            court={court.number}
+                            note={
+                              facts.length > 0 ? (
+                                <>
+                                  {court.note}
+                                  <span className="ev-desk__facts">
+                                    {facts.join(" · ")}
+                                  </span>
+                                </>
+                              ) : (
+                                court.note
+                              )
+                            }
+                            onSelect={() => setSelected(court.id)}
+                            selected={court.id === selected}
+                            status={court.status}
+                            teams={court.teams}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+                {openCourts.length > 0 ? (
+                  <div className="ev-desk__open">
+                    <h3 className="ev-desk__h">Free now</h3>
+                    <ul>
+                      {openCourts.map((court) => (
+                        <li key={court.id}>
+                          <Button
+                            aria-label={`${court.name}, free`}
+                            aria-pressed={court.id === selected}
+                            onClick={() => setSelected(court.id)}
+                            size="sm"
+                            variant="secondary"
+                          >
+                            <span className="ev-num">{court.number}</span>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </>
             )}
           </section>
 
           <section
             aria-label={picked ? picked.name : "Selected court"}
             className="ev-desk__panel"
+            ref={panelRef}
           >
             {picked ? (
               <CourtPanel
@@ -799,19 +890,6 @@ export function EventDesk({
           </section>
         </div>
 
-        {desk.scope === "all" ? (
-          <DeskStreams
-            canManage={Boolean(controls?.assign)}
-            eventId={eventId}
-            onDone={done}
-            onOpenMatch={(matchId) => {
-              const court = courts.find((entry) => entry.match?.id === matchId);
-              return court ? () => setSelected(court.id) : undefined;
-            }}
-            state={streams}
-          />
-        ) : null}
-
         {desk.scope === "all" && poll ? (
           <DeskResults
             canCorrect={Boolean(controls?.result)}
@@ -833,6 +911,53 @@ export function EventDesk({
         sheet={sheet}
         timeZone={timeZone}
       />
+      {controls?.assign && poll ? (
+        <NonMemberEntry
+          control={{
+            open: extra === "non-member",
+            onOpenChange: (open) => setExtra(open ? "non-member" : null),
+          }}
+          eventId={eventId}
+          onDone={done}
+        />
+      ) : null}
+      <Dialog
+        onOpenChange={(open) => setExtra(open ? "settings" : null)}
+        open={extra === "settings"}
+      >
+        <DialogContent
+          description="These apply to this event only, and each one is saved as you change it."
+          title="Desk settings"
+        >
+          <div className="ev-form">
+            {controls?.autoAssign ? (
+              <Switch
+                checked={desk.autoAssignCourts}
+                description="Off: Duna suggests a court and you send the match. On: after each result the next match goes to a free court by itself."
+                label="Auto-assign free courts"
+                onCheckedChange={(checked) => setAuto(Boolean(checked))}
+              />
+            ) : null}
+            {typeof desk.event.courtsShown === "boolean" ? (
+              <SpectatorCourtsSwitch
+                eventId={eventId}
+                onDone={done}
+                title={title}
+                visible={desk.event.courtsShown}
+              />
+            ) : null}
+            <DeskStreamSetting
+              canManage={Boolean(controls?.assign)}
+              eventId={eventId}
+              onDone={done}
+              state={streams}
+            />
+          </div>
+          <DialogActions>
+            <DialogClose>Done</DialogClose>
+          </DialogActions>
+        </DialogContent>
+      </Dialog>
       {confirm.dialog}
     </div>
   );
@@ -886,6 +1011,9 @@ function CourtPanel({
   const [checking, setChecking] = useState(false);
   // This browser keeps the score point by point: the sheet is the way in.
   const [keeping, setKeeping] = useState(false);
+  // The final score is typed in only when someone asks to.
+  const [entering, setEntering] = useState(false);
+  const [scoringSheet, setScoringSheet] = useState<ScoringSheet | null>(null);
   const current = sets[index] ?? ([0, 0] as const);
   const onCourt = match
     ? court.look === "live" || match.state !== "ready"
@@ -915,12 +1043,53 @@ function CourtPanel({
     }
   };
 
+  const openEntry = () => {
+    if (!match) return;
+    // From the score as it stands now, not as it was when the court opened.
+    const start = draftSets(match);
+    setSets(start);
+    setIndex(start.length - 1);
+    setEntering(true);
+  };
+  const more = match
+    ? [
+        ...scoringMenu(match, { score: canResult, assign: canAssign }).map(
+          ({ label, sheet }) => ({
+            label,
+            run: () => setScoringSheet(sheet),
+          }),
+        ),
+        ...(canAssign && match.state !== "live"
+          ? [
+              {
+                label: "Move to another court",
+                run: () => onSheet({ kind: "move", match }),
+              },
+            ]
+          : []),
+        ...(canDelay && (match.state === "ready" || match.state === "waiting")
+          ? [{ label: "Delay", run: () => onSheet({ kind: "delay", match }) }]
+          : []),
+        ...(canResult && scorable
+          ? [
+              {
+                label: "Forfeit",
+                run: () => onSheet({ kind: "forfeit", match }),
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const played = (match?.score?.sets.length ?? 0) > 0;
+  const standing = match?.score?.sets.at(-1) ?? ([0, 0] as const);
+  const earlier = match?.score?.sets.slice(0, -1) ?? [];
+
   // Cmd or Ctrl with Enter reviews the end of the match from anywhere in
   // the panel.
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = panel.current;
-    if (!node || !match || !canResult || keeping) return;
+    if (!node || !match || !canResult || keeping || !entering) return;
     const onKey = (event: KeyboardEvent) => {
       if (mod(event) && event.key === "Enter" && canEnd(match, sets)) {
         event.preventDefault();
@@ -945,13 +1114,36 @@ function CourtPanel({
       <div className="ev-desk__panelhead">
         <h2 className="ev-desk__courtname">{court.name}</h2>
         <StatusChip tone={court.status.tone}>{court.status.label}</StatusChip>
+        {more.length > 0 ? (
+          <Menu
+            onAction={(label) =>
+              more.find((entry) => entry.label === label)?.run()
+            }
+          >
+            <MenuTrigger
+              aria-label={`More for ${court.name}`}
+              iconOnly
+              size="sm"
+              variant="ghost"
+            >
+              <Icon name="more" />
+            </MenuTrigger>
+            <MenuContent>
+              {more.map((entry) => (
+                <MenuItem key={entry.label} value={entry.label}>
+                  {entry.label}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+        ) : null}
       </div>
 
       {!match ? (
         <>
           <p className="ev-desk__quiet">
-            No match on this court yet. A match appears when you assign one or
-            approve a proposal.
+            No match on this court yet.
+            {canAssign && waiting.length > 0 ? " Send one here:" : ""}
           </p>
           {canAssign && waiting.length > 0 ? (
             <ul className="ev-desk__qlist">
@@ -964,7 +1156,7 @@ function CourtPanel({
                     size="sm"
                     variant="secondary"
                   >
-                    Assign here
+                    Send here
                   </Button>
                 </li>
               ))}
@@ -974,27 +1166,31 @@ function CourtPanel({
       ) : (
         <>
           <p className="ev-desk__quiet">
-            {court.note}.
-            {scoreWords(match) && sets.length > 1
-              ? ` Sets so far: ${scoreWords(match)}.`
-              : ""}
+            {court.note}.{match.calledAt ? " Called to court." : ""}
           </p>
-          {match.calledAt ? (
-            <p className="ev-desk__quiet">Called to court.</p>
-          ) : null}
 
-          <CourtScoring
-            canAssign={canAssign}
-            canScore={canResult}
-            eventId={eventId}
-            match={match}
-            nowMs={nowMs}
-            onDone={onDone}
-            onKeeping={setKeeping}
-            timeZone={timeZone}
-          />
+          {keeping || entering ? null : scorable && played ? (
+            <div className="ev-desk__read">
+              <dl>
+                {([match.sideA, match.sideB] as const).map((side, i) => (
+                  <div key={i}>
+                    <dt>{sideWords(side)}</dt>
+                    <dd className="ev-num">{standing[i]}</dd>
+                  </div>
+                ))}
+              </dl>
+              {earlier.length > 0 ? (
+                <p className="ev-desk__quiet">
+                  Earlier sets:{" "}
+                  <span className="ev-num">{setsWords(earlier)}</span>
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="ev-desk__versus">{versusWords(match)}</p>
+          )}
 
-          {scorable && canResult && !keeping ? (
+          {scorable && canResult && entering && !keeping ? (
             <section
               aria-label="Enter final score"
               className="ev-desk__finalscore"
@@ -1003,9 +1199,8 @@ function CourtPanel({
                 <span>Enter final score</span>
               </h3>
               <p className="ev-desk__quiet">
-                For a match nobody keeps point by point: enter each set, then
-                end the match. You see what advances and are asked once; both
-                teams are then told their next court.
+                Enter each set, then end the match. You see who advances before
+                anything is saved.
               </p>
               {sets.length > 1 ? (
                 <div aria-label="Set" className="ev-desk__sets" role="group">
@@ -1054,73 +1249,64 @@ function CourtPanel({
                   Add set {sets.length + 1}
                 </Button>
               ) : null}
-              <Button
-                aria-keyshortcuts="Meta+Enter Control+Enter"
-                disabled={!canEnd(match, sets) || checking}
-                onClick={() => void end()}
-                variant="secondary"
-              >
-                {checking ? "Checking what advances" : "End match"}
-              </Button>
+              <div className="ev-desk__row">
+                <Button
+                  aria-keyshortcuts="Meta+Enter Control+Enter"
+                  disabled={!canEnd(match, sets) || checking}
+                  onClick={() => void end()}
+                  size="sm"
+                  variant="secondary"
+                >
+                  {checking ? "Checking what advances" : "End match"}
+                </Button>
+                <Button
+                  onClick={() => setEntering(false)}
+                  size="sm"
+                  variant="ghost"
+                >
+                  Cancel
+                </Button>
+              </div>
             </section>
-          ) : scorable && !keeping ? (
-            <dl className="ev-desk__read">
-              <div>
-                <dt>{sideWords(match.sideA)}</dt>
-                <dd className="ev-num">{current[0]}</dd>
-              </div>
-              <div>
-                <dt>{sideWords(match.sideB)}</dt>
-                <dd className="ev-num">{current[1]}</dd>
-              </div>
-            </dl>
-          ) : keeping ? null : (
-            <p>{versusWords(match)}</p>
-          )}
+          ) : null}
+
+          <CourtScoring
+            actions={
+              keeping || entering ? null : (
+                <>
+                  {canCall && !onCourt && match.court ? (
+                    <Button
+                      onClick={() => onCall(match)}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      Call to court
+                    </Button>
+                  ) : null}
+                  {scorable && canResult ? (
+                    <Button onClick={openEntry} size="sm" variant="secondary">
+                      Enter final score
+                    </Button>
+                  ) : null}
+                </>
+              )
+            }
+            canScore={canResult}
+            eventId={eventId}
+            match={match}
+            nowMs={nowMs}
+            onDone={onDone}
+            onKeeping={setKeeping}
+            onSheet={setScoringSheet}
+            sheet={scoringSheet}
+            timeZone={timeZone}
+          />
 
           {!canResult ? (
             <p className="ev-desk__quiet">
               Your role can&apos;t enter a result, take over scoring or move a
               match from here.
             </p>
-          ) : null}
-
-          {canAssign || canDelay || canResult || canCall ? (
-            <div className="ev-desk__row ev-desk__acts">
-              {canCall && !onCourt && match.court ? (
-                <Button onClick={() => onCall(match)} size="sm" variant="ghost">
-                  Call to court
-                </Button>
-              ) : null}
-              {canAssign && match.state !== "live" ? (
-                <Button
-                  onClick={() => onSheet({ kind: "move", match })}
-                  size="sm"
-                  variant="ghost"
-                >
-                  Move to another court
-                </Button>
-              ) : null}
-              {canDelay &&
-              (match.state === "ready" || match.state === "waiting") ? (
-                <Button
-                  onClick={() => onSheet({ kind: "delay", match })}
-                  size="sm"
-                  variant="ghost"
-                >
-                  Delay
-                </Button>
-              ) : null}
-              {canResult && scorable ? (
-                <Button
-                  onClick={() => onSheet({ kind: "forfeit", match })}
-                  size="sm"
-                  variant="ghost"
-                >
-                  Forfeit
-                </Button>
-              ) : null}
-            </div>
           ) : null}
 
           <CourtStreams

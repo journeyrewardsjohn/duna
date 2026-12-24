@@ -196,6 +196,8 @@ describe("Tideline stylesheet rules", () => {
         "td-ring-arc",
         "td-ring-fade",
         "td-window-drift",
+        // The recruiting season drawing in from its first day (once).
+        "td-season-in",
         // Tideline 5: the updating line (a loop with a resting state) and
         // the pool row's warm (once).
         "td-updating-line",

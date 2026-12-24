@@ -4,6 +4,7 @@ import {
   streamReportWords,
   streamSettingWords,
   streamTitle,
+  streamWatch,
   withDeskChanges,
   type DeskStream,
   type EventStreams,
@@ -68,6 +69,24 @@ describe("streams on the desk, in words", () => {
       "Not showing: only the club's streams show at this event",
     );
     expect(streamSettingWords("club_only")).toBe("Club only");
+  });
+});
+
+describe("what Watch does", () => {
+  it("plays a camera or an accepted link here, else opens the service", () => {
+    const url = "https://www.youtube.com/watch?v=DunaDemo003";
+    const embedUrl = "https://www.youtube-nocookie.com/embed/DunaDemo003";
+    expect(
+      streamWatch(stream({ play: { mode: "duna_capture", videoId: "v1" } })),
+    ).toEqual({ kind: "camera", videoId: "v1" });
+    expect(
+      streamWatch(stream({ play: { mode: "embed", embedUrl, url } })),
+    ).toEqual({ kind: "embed", src: embedUrl, url, service: "YouTube" });
+    expect(
+      streamWatch(stream({ play: { mode: "open-outside", url } })),
+    ).toEqual({ kind: "outside", url, service: "YouTube" });
+    // Its service is no longer accepted: the server sends nothing to play.
+    expect(streamWatch(stream())).toBeUndefined();
   });
 });
 

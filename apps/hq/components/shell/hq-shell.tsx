@@ -7,6 +7,8 @@ import { PageHeader } from "./page-header";
 import { parseSidebarMode, SIDEBAR_STORAGE_KEY } from "./nav-state";
 import { inboxUnreadCount } from "../inbox/inbox-data";
 import { peopleCapabilitiesNow } from "../people/people-data";
+import { pendingClubTerms } from "../terms/pending-terms";
+import { ClubTermsGate } from "../terms/terms-gate";
 import { DemoBanner, DemoBuilding, OpenDemoClubButton } from "./demo-club";
 import { ShellFrame } from "./shell-frame";
 import type { ShellSession } from "./session-types";
@@ -97,6 +99,7 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
     cookies(),
     inboxUnreadCount(),
   ]);
+  const terms = await pendingClubTerms(session);
   const sidebar = parseSidebarMode(jar.get(SIDEBAR_STORAGE_KEY)?.value);
   // People's import and merge appear in the palette only when their
   // procedures exist and this person may change people.
@@ -129,7 +132,16 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
           {demoClub ? <DemoBanner /> : null}
           {/* Every phone field starts at the club's own country code. */}
           <PhoneCountryProvider country={session.organization?.countryCode}>
-            {children}
+            {terms ? (
+              <ClubTermsGate
+                club={session.organization?.name ?? "your club"}
+                pending={terms}
+              >
+                {children}
+              </ClubTermsGate>
+            ) : (
+              children
+            )}
           </PhoneCountryProvider>
         </>
       ) : (

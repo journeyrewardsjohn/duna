@@ -1,0 +1,109 @@
+/*
+ * The public Recruiting pages, beside pages.css. Tokens only, in the `site`
+ * layer; nothing here moves on its own.
+ */
+@layer site {
+  .td {
+    .site-recruit-mini {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: var(--td-space-3) 0 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: flex;
+        align-items: center;
+        gap: var(--td-space-3);
+      }
+
+      li > span:last-child {
+        display: grid;
+        min-width: 0;
+        font: var(--td-type-label);
+      }
+    }
+
+    .site-recruit-side {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--td-space-4);
+
+      > .td-btn {
+        margin-block-start: auto;
+      }
+    }
+
+    .site-recruit-points {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--td-space-2);
+        font: var(--td-type-body);
+      }
+
+      svg {
+        margin-block-start: 3px;
+      }
+    }
+
+    .site-recruit-dates,
+    .site-recruit-list {
+      display: grid;
+      gap: var(--td-space-5);
+      scroll-margin-block-start: 96px;
+    }
+
+    .site-recruit-filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      align-items: end;
+      gap: var(--td-space-3);
+    }
+
+    .site-recruit-rows {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--td-space-2) var(--td-space-4);
+        padding-block: var(--td-space-4);
+        border-block-end: 1px solid var(--td-line);
+      }
+
+      @media (max-width: 599px) {
+        li {
+          grid-template-columns: auto minmax(0, 1fr);
+        }
+      }
+    }
+
+    .site-recruit-rows__text,
+    .site-recruit-rows__facts {
+      display: grid;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .site-recruit-rows__facts {
+      justify-items: end;
+      font: var(--td-type-label);
+
+      @media (max-width: 599px) {
+        grid-column: 2;
+        justify-items: start;
+      }
+    }
+  }
+}

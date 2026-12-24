@@ -9,7 +9,13 @@
  */
 import type { AttendeeNamePolicy } from "@duna/core";
 import { Icon } from "@duna/ui/icons";
-import { Field, FilterChip, IconButton, Input } from "@duna/ui/tideline";
+import {
+  Avatar,
+  Field,
+  FilterChip,
+  IconButton,
+  Input,
+} from "@duna/ui/tideline";
 import {
   setPlaceCount,
   setPlaceName,
@@ -111,8 +117,14 @@ export function PlaceNames({
               }
               pressed={pressed}
             >
-              <Icon name={pressed ? "check" : "plus"} size="chip" />
+              <Avatar
+                decorative
+                name={person.name}
+                size="xs"
+                src={person.avatarUrl}
+              />
               {index === 0 ? "You" : person.name}
+              <Icon name={pressed ? "check" : "plus"} size="chip" />
             </FilterChip>
           );
         })}
@@ -127,9 +139,16 @@ export function PlaceNames({
             <li key={index}>
               {person ? (
                 <div className="ck-between">
-                  <span className="ck-option__text">
-                    <small>{row}</small>
-                    <strong>{person.name}</strong>
+                  <span className="ck-placed">
+                    <Avatar
+                      decorative
+                      name={person.name}
+                      src={person.avatarUrl}
+                    />
+                    <span className="ck-option__text">
+                      <small>{row}</small>
+                      <strong>{person.name}</strong>
+                    </span>
                   </span>
                   <IconButton
                     label={`Take ${person.name} off ${row.toLowerCase()}`}

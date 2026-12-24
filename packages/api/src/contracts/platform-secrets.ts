@@ -1,7 +1,7 @@
 /**
  * Contracts: the video generation service's connection (owner: VAULT),
- * `admin.videoService.*`. A Super Admin pastes the service's token and
- * workspace id in Duna Admin; they are sealed in the platform secrets store
+ * `admin.videoService.*`. A Super Admin pastes the service's API key in
+ * Duna Admin; it is sealed in the platform secrets store
  * (../services/platform-secrets).
  *
  * No output schema here has a field that can hold a credential: a saved
@@ -52,37 +52,31 @@ export const videoServiceDetailSchema = z.object({
   changedByName: z.string().nullable(),
   changedAt: z.string().nullable(),
   lastVerifiedAt: z.string().nullable(),
+  /** The API key. */
   apiToken: fieldStatusSchema,
-  workspaceId: fieldStatusSchema,
-  savedModel: z.string().max(48).nullable(),
-  model: z.string().max(48),
+  savedModel: z.string().max(96).nullable(),
+  model: z.string().max(96),
+  models: z.array(z.string().max(96)),
 });
 export type VideoServiceDetailView = z.infer<typeof videoServiceDetailSchema>;
 
 export const videoServiceSaveInputSchema = z
   .object({
+    /** The API key as copied from the service's console. */
     apiToken: pasted.optional(),
-    workspaceId: pasted.optional(),
-    /** A model name saves it; an empty string clears a saved one. */
-    model: z.string().max(48).optional(),
+    /** A model saves it; an empty string clears a saved one. */
+    model: z.string().max(96).optional(),
     reason,
     confirmed,
     idempotencyKey,
   })
   .refine(
-    (input) =>
-      Boolean(input.apiToken?.trim()) ||
-      Boolean(input.workspaceId?.trim()) ||
-      input.model !== undefined,
+    (input) => Boolean(input.apiToken?.trim()) || input.model !== undefined,
     { message: "Paste a value to save." },
   );
 export type VideoServiceSaveInput = z.infer<typeof videoServiceSaveInputSchema>;
 
-export const videoServiceFieldSchema = z.enum([
-  "apiToken",
-  "workspaceId",
-  "model",
-]);
+export const videoServiceFieldSchema = z.enum(["apiToken", "model"]);
 export type VideoServiceField = z.infer<typeof videoServiceFieldSchema>;
 
 export const videoServiceSaveResultSchema = z.object({
@@ -95,7 +89,6 @@ export type VideoServiceSaveResult = z.infer<
 
 export const videoServiceTestInputSchema = z.object({
   apiToken: pasted.optional(),
-  workspaceId: pasted.optional(),
 });
 
 export const videoServiceTestResultSchema = z.object({

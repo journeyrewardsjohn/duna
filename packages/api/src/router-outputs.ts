@@ -14,6 +14,24 @@ import {
   clubProfileSchema,
 } from "./contracts/club-profiles";
 import {
+  recruitingAccountSchema,
+  recruitingAdminSchema,
+  recruitingClubBoardSchema,
+  recruitingCollegeAccountsSchema,
+  recruitingCollegeResultsSchema,
+  recruitingContactSchema,
+  recruitingDoneSchema,
+  recruitingFilmPlaybackSchema,
+  recruitingListsSchema,
+  recruitingMineSchema,
+  recruitingPlayerSchema,
+  recruitingPublicPlayersSchema,
+  recruitingRulesSchema,
+  recruitingSearchResultsSchema,
+  recruitingTournamentsSchema,
+  recruitingVideosSchema,
+} from "./contracts/recruiting";
+import {
   adminOverviewSchema,
   adminVideoOverviewSchema,
   adminVisionOverviewSchema,
@@ -789,3 +807,129 @@ export const clubProfileOutput: z.ZodType<
   ClubProfileOutput,
   z.input<typeof clubProfileSchema>
 > = clubProfileSchema;
+
+export interface RecruitingAccountOutput extends z.infer<
+  typeof recruitingAccountSchema
+> {}
+export const recruitingAccountOutput: z.ZodType<
+  RecruitingAccountOutput,
+  z.input<typeof recruitingAccountSchema>
+> = recruitingAccountSchema;
+
+export interface RecruitingAdminOutput extends z.infer<
+  typeof recruitingAdminSchema
+> {}
+export const recruitingAdminOutput: z.ZodType<
+  RecruitingAdminOutput,
+  z.input<typeof recruitingAdminSchema>
+> = recruitingAdminSchema;
+
+export interface RecruitingClubBoardOutput extends z.infer<
+  typeof recruitingClubBoardSchema
+> {}
+export const recruitingClubBoardOutput: z.ZodType<
+  RecruitingClubBoardOutput,
+  z.input<typeof recruitingClubBoardSchema>
+> = recruitingClubBoardSchema;
+
+export interface RecruitingCollegeAccountsOutput extends z.infer<
+  typeof recruitingCollegeAccountsSchema
+> {}
+export const recruitingCollegeAccountsOutput: z.ZodType<
+  RecruitingCollegeAccountsOutput,
+  z.input<typeof recruitingCollegeAccountsSchema>
+> = recruitingCollegeAccountsSchema;
+
+export interface RecruitingCollegeResultsOutput extends z.infer<
+  typeof recruitingCollegeResultsSchema
+> {}
+export const recruitingCollegeResultsOutput: z.ZodType<
+  RecruitingCollegeResultsOutput,
+  z.input<typeof recruitingCollegeResultsSchema>
+> = recruitingCollegeResultsSchema;
+
+export interface RecruitingContactOutput extends z.infer<
+  typeof recruitingContactSchema
+> {}
+export const recruitingContactOutput: z.ZodType<
+  RecruitingContactOutput,
+  z.input<typeof recruitingContactSchema>
+> = recruitingContactSchema;
+
+export interface RecruitingDoneOutput extends z.infer<
+  typeof recruitingDoneSchema
+> {}
+export const recruitingDoneOutput: z.ZodType<
+  RecruitingDoneOutput,
+  z.input<typeof recruitingDoneSchema>
+> = recruitingDoneSchema;
+
+export interface RecruitingListsOutput extends z.infer<
+  typeof recruitingListsSchema
+> {}
+export const recruitingListsOutput: z.ZodType<
+  RecruitingListsOutput,
+  z.input<typeof recruitingListsSchema>
+> = recruitingListsSchema;
+
+export interface RecruitingMineOutput extends z.infer<
+  typeof recruitingMineSchema
+> {}
+export const recruitingMineOutput: z.ZodType<
+  RecruitingMineOutput,
+  z.input<typeof recruitingMineSchema>
+> = recruitingMineSchema;
+
+export interface RecruitingPlayerOutput extends z.infer<
+  typeof recruitingPlayerSchema
+> {}
+export const recruitingPlayerOutput: z.ZodType<
+  RecruitingPlayerOutput,
+  z.input<typeof recruitingPlayerSchema>
+> = recruitingPlayerSchema;
+
+export interface RecruitingPublicPlayersOutput extends z.infer<
+  typeof recruitingPublicPlayersSchema
+> {}
+export const recruitingPublicPlayersOutput: z.ZodType<
+  RecruitingPublicPlayersOutput,
+  z.input<typeof recruitingPublicPlayersSchema>
+> = recruitingPublicPlayersSchema;
+
+export interface RecruitingRulesOutput extends z.infer<
+  typeof recruitingRulesSchema
+> {}
+export const recruitingRulesOutput: z.ZodType<
+  RecruitingRulesOutput,
+  z.input<typeof recruitingRulesSchema>
+> = recruitingRulesSchema;
+
+export interface RecruitingSearchResultsOutput extends z.infer<
+  typeof recruitingSearchResultsSchema
+> {}
+export const recruitingSearchResultsOutput: z.ZodType<
+  RecruitingSearchResultsOutput,
+  z.input<typeof recruitingSearchResultsSchema>
+> = recruitingSearchResultsSchema;
+
+export interface RecruitingTournamentsOutput extends z.infer<
+  typeof recruitingTournamentsSchema
+> {}
+export const recruitingTournamentsOutput: z.ZodType<
+  RecruitingTournamentsOutput,
+  z.input<typeof recruitingTournamentsSchema>
+> = recruitingTournamentsSchema;
+
+type RecruitingFilmPlaybackOutput = z.output<
+  typeof recruitingFilmPlaybackSchema
+>;
+export const recruitingFilmPlaybackOutput: z.ZodType<
+  RecruitingFilmPlaybackOutput,
+  z.input<typeof recruitingFilmPlaybackSchema>
+> = recruitingFilmPlaybackSchema;
+
+type RecruitingVideosOutput = z.output<typeof recruitingVideosSchema>;
+export const recruitingVideosOutput: z.ZodType<
+  RecruitingVideosOutput,
+  z.input<typeof recruitingVideosSchema>
+> = recruitingVideosSchema;

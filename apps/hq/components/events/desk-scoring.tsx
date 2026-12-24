@@ -20,7 +20,13 @@ import {
   useAsyncSearch,
   useConfirm,
 } from "@duna/ui/tideline";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { deskPlayersAction } from "@/app/(next)/(hq)/events/live-actions";
 import {
   assignOfficiatingAction,
@@ -81,7 +87,7 @@ export function scoringDeviceId(): string {
   }
 }
 
-type ScoringSheet =
+export type ScoringSheet =
   | { readonly kind: "take-over" }
   | { readonly kind: "remove" }
   | { readonly kind: "lock"; readonly locked: boolean }
@@ -106,6 +112,53 @@ export function CorrectedMark({
   );
 }
 
+/** The match can be scored: both teams known, and it is ready or in play. */
+const isInPlay = (match: DeskMatch) =>
+  match.state === "live" || match.state === "stopped";
+const isPlayable = (match: DeskMatch) =>
+  Boolean(match.sideA.team && match.sideB.team) &&
+  !match.heat &&
+  (isInPlay(match) || match.state === "ready" || match.state === "called");
+
+/** The scoring actions a person needs now and then: the court's More menu. */
+export function scoringMenu(
+  match: DeskMatch,
+  can: { readonly score: boolean; readonly assign: boolean },
+): readonly { readonly label: string; readonly sheet: ScoringSheet }[] {
+  if (!isPlayable(match)) return [];
+  return [
+    ...(can.assign
+      ? [
+          {
+            label: match.officiatingTeam
+              ? "Change officiating team"
+              : "Assign officiating team",
+            sheet: { kind: "officiating" } as const,
+          },
+        ]
+      : []),
+    ...(can.score && isInPlay(match)
+      ? [{ label: "Override score", sheet: { kind: "override" } as const }]
+      : []),
+    ...(can.score && match.scorekeeper
+      ? [{ label: "Remove scorekeeper", sheet: { kind: "remove" } as const }]
+      : []),
+    ...(can.score
+      ? [
+          {
+            label: match.scoringLockedToStaff
+              ? "Remove the staff lock"
+              : "Lock to staff",
+            sheet: {
+              kind: "lock",
+              locked: !match.scoringLockedToStaff,
+            } as const,
+          },
+        ]
+      : []),
+  ];
+}
+
 /**
  * Who is keeping score of the court's match, in what capacity, with the
  * point-by-point log, and what the club can do about it: take over, remove
@@ -124,7 +177,9 @@ export function CourtScoring({
   timeZone,
   nowMs,
   canScore,
-  canAssign,
+  sheet: given,
+  onSheet,
+  actions,
   onDone,
   onKeeping,
 }: {
@@ -136,11 +191,16 @@ export function CourtScoring({
   readonly onKeeping?: (keeping: boolean) => void;
   /** May take over, remove, lock and override (records results). */
   readonly canScore: boolean;
-  /** May assign the officiating team (changes the event). */
-  readonly canAssign: boolean;
+  /** The scoring dialog that is open: the court's More menu opens it too. */
+  readonly sheet?: ScoringSheet | null;
+  readonly onSheet?: (sheet: ScoringSheet | null) => void;
+  /** The court's other main buttons, in the same row. */
+  readonly actions?: ReactNode;
   readonly onDone: (words: string) => Promise<void>;
 }) {
-  const [sheet, setSheet] = useState<ScoringSheet | null>(null);
+  const [own, setOwn] = useState<ScoringSheet | null>(null);
+  const sheet = onSheet ? (given ?? null) : own;
+  const setSheet = onSheet ?? setOwn;
   // This browser claimed or took over the match on this page. The desk's
   // next answer says so too; the demo club's desk never changes.
   const [claimedHere, setClaimedHere] = useState(false);
@@ -152,11 +212,8 @@ export function CourtScoring({
   const keeper = match.scorekeeper
     ? scorekeeperView(match.scorekeeper, timeZone, nowMs ?? undefined)
     : undefined;
-  const inPlay = match.state === "live" || match.state === "stopped";
-  const playable =
-    Boolean(match.sideA.team && match.sideB.team) &&
-    !match.heat &&
-    (inPlay || match.state === "ready" || match.state === "called");
+  const inPlay = isInPlay(match);
+  const playable = isPlayable(match);
   const hq =
     match.scorekeeper?.surface === "hq" &&
     match.scorekeeper.capacity === "staff";
@@ -190,12 +247,9 @@ export function CourtScoring({
 
   return (
     <section aria-label="Scoring" className="ev-scoring">
-      <h3 className="ev-desk__h">
-        <span>Scoring</span>
-        {match.scoringLockedToStaff ? (
-          <StatusChip size="sm">Locked to staff</StatusChip>
-        ) : null}
-      </h3>
+      {match.scoringLockedToStaff ? (
+        <StatusChip size="sm">Scoring locked to staff</StatusChip>
+      ) : null}
       {keeper ? (
         <p className="ev-scoring__who" data-quiet={keeper.quiet || undefined}>
           <Icon name="whistle" size="inline" />
@@ -210,10 +264,11 @@ export function CourtScoring({
         <p className="ev-desk__quiet">
           {inPlay
             ? "Nobody is keeping score right now."
-            : "Nobody is keeping score yet. The first person who may claims the match when it starts."}
+            : "Nobody is keeping score yet."}
         </p>
       )}
-      {match.activity ? (
+      {match.activity &&
+      !(keeper && match.activity.kind === "scorekeeper-started") ? (
         <p className="ev-desk__quiet">
           {activityWords(match.activity, timeZone)}
         </p>
@@ -222,26 +277,11 @@ export function CourtScoring({
         <CorrectedMark corrected={match.corrected} timeZone={timeZone} />
       ) : null}
 
-      <p className="ev-desk__quiet">
-        Officiating team:{" "}
-        {match.officiatingTeam ? (
-          <strong>{match.officiatingTeam.name}</strong>
-        ) : (
-          "none assigned"
-        )}
-        .{" "}
-        {canAssign && playable ? (
-          <button
-            className="ev-linkish"
-            onClick={() => setSheet({ kind: "officiating" })}
-            type="button"
-          >
-            {match.officiatingTeam ? "Change" : "Assign one"}
-          </button>
-        ) : null}
-      </p>
-
-      {inPlay ? <PointLog match={match} timeZone={timeZone} /> : null}
+      {match.officiatingTeam ? (
+        <p className="ev-desk__quiet">
+          Officiating: <strong>{match.officiatingTeam.name}</strong>
+        </p>
+      ) : null}
 
       {(hq || claimedHere) && canScore ? (
         <HqScoreSheetPanel
@@ -263,13 +303,14 @@ export function CourtScoring({
         </Notice>
       ) : null}
 
-      {canScore && playable ? (
+      {actions || (canScore && playable && !claimedHere) ? (
         <div className="ev-desk__row ev-scoring__acts">
-          {claimedHere ? null : keeper ? (
+          {actions}
+          {!canScore || !playable || claimedHere ? null : keeper ? (
             <Button
               onClick={() => setSheet({ kind: "take-over" })}
               size="sm"
-              variant="secondary"
+              variant="ghost"
             >
               Take over scoring
             </Button>
@@ -283,44 +324,10 @@ export function CourtScoring({
               {claiming ? "Claiming the match" : "Keep score here"}
             </Button>
           )}
-          {keeper ? (
-            <Button
-              onClick={() => setSheet({ kind: "remove" })}
-              size="sm"
-              variant="ghost"
-            >
-              Remove scorekeeper
-            </Button>
-          ) : null}
-          <Button
-            onClick={() =>
-              setSheet({ kind: "lock", locked: !match.scoringLockedToStaff })
-            }
-            size="sm"
-            variant="ghost"
-          >
-            {match.scoringLockedToStaff
-              ? "Remove the staff lock"
-              : "Lock to staff"}
-          </Button>
-          {inPlay ? (
-            <Button
-              onClick={() => setSheet({ kind: "override" })}
-              size="sm"
-              variant="ghost"
-            >
-              Override score
-            </Button>
-          ) : null}
         </div>
       ) : null}
 
-      {canScore && playable && !keeper && !claimedHere ? (
-        <p className="ev-desk__quiet">
-          Keep score here: you enter each point from this browser as club staff,
-          and the final score stands at once. Nobody is sent a message.
-        </p>
-      ) : null}
+      {inPlay ? <PointLog match={match} timeZone={timeZone} /> : null}
 
       <ScoringDialog
         eventId={eventId}

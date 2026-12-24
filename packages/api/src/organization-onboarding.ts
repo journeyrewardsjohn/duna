@@ -171,6 +171,7 @@ export async function provisionWorkOSOrganization(input: {
       evidence: {
         termsUrl: input.termsUrl,
         privacyUrl: input.privacyUrl,
+        dunaPayVersion: legalDocument("duna-pay").version,
         selectedPlan: selectedPlan.id,
         pricingSnapshot: {
           name: selectedPlan.name,
@@ -200,6 +201,7 @@ export async function provisionWorkOSOrganization(input: {
 
   return {
     id: organization.id,
+    personId: person.id,
     slug: organization.slug,
     plan: selectedPlan.id,
     legalAcceptanceId: acceptanceId,

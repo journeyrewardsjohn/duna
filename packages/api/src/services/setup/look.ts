@@ -56,6 +56,7 @@ export async function chooseLook(input: {
       }
     return [...notes].slice(0, limit);
   };
+  let failure: { readonly error: unknown } | undefined;
   // Twice as many as are shown: some turn out too small or unreadable.
   const drawAll = async (
     found: readonly (readonly [string, string])[],
@@ -65,7 +66,11 @@ export async function chooseLook(input: {
     (
       await Promise.all(
         found.map(async ([url, note]) => {
-          const copy = await input.draw(url, as).catch(() => undefined);
+          const copy = await input.draw(url, as).catch((error: unknown) => {
+            // An unusable picture is `undefined`. This is Duna's own fault.
+            failure ??= { error };
+            return undefined;
+          });
           return copy ? [{ url, note, copy }] : [];
         }),
       )
@@ -88,6 +93,9 @@ export async function chooseLook(input: {
       setupLimits.maxPhotoChoices,
     ),
   ]);
+  // Nothing drawn because the drawing is broken: say so instead of choosing
+  // blind. The caller logs it and goes on with what the site itself names.
+  if (failure && logos.length === 0 && photos.length === 0) throw failure.error;
   const video = media.videos.map(publicAddress).find(Boolean);
   if (logos.length === 0 && photos.length === 0) return { ...branding, video };
 

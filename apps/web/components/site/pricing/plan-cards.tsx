@@ -8,6 +8,7 @@ import {
   clubPlanCards,
   dollars,
   type PlanCardModel,
+  PROCESSING_FEE_LABEL,
   playerPlanCards,
   yearlySavingMinor,
 } from "./pricing-data";
@@ -100,6 +101,10 @@ function ClubPlan({
         <Price card={card} interval={interval} />
       </p>
       <p className="site-meta">{altLine(card, interval)}</p>
+      <p className="site-fee" data-testid={`fee-${card.id}`}>
+        <b className="td-num">{card.feeRate}</b>{" "}
+        <small>{PROCESSING_FEE_LABEL}</small>
+      </p>
       <LinkButton
         className={free ? "site-wide-only" : undefined}
         href={clubSignupHref(card.id, interval, "pricing")}
@@ -108,10 +113,6 @@ function ClubPlan({
         {card.cta.label}
       </LinkButton>
       <ul className="site-pplan__list">
-        <li>
-          <Icon name="check" size="control" />
-          <span data-testid={`fee-${card.id}`}>{card.feeLine}</span>
-        </li>
         {card.inclusions.map((item) => (
           <li key={item}>
             <Icon name="check" size="control" />
@@ -160,8 +161,9 @@ export function PlayerPlans() {
           <span className="site-row__text">
             <b className="site-h4">{card.name}</b>
             <span className="site-meta">
-              {card.feeLine}
-              {card.monthlyMinor > 0 ? `, ${altLine(card, interval)}` : ""}
+              {card.monthlyMinor > 0
+                ? `${card.inclusions[1]}, ${altLine(card, interval)}`
+                : card.inclusions[0]}
             </span>
           </span>
           <span className="site-row__price">

@@ -47,13 +47,21 @@ export function NonMemberEntry({
   eventId,
   onDone,
   fixture,
+  control,
 }: {
   readonly eventId: string;
   readonly onDone: (words: string) => Promise<void>;
+  /** Opened from the desk's More menu: no button of its own. */
+  readonly control?: {
+    readonly open: boolean;
+    readonly onOpenChange: (open: boolean) => void;
+  };
   /** The component gallery: the rules to show, with nothing read or saved. */
   readonly fixture?: EntryAccess;
 }) {
-  const [open, setOpen] = useState(Boolean(fixture));
+  const [own, setOwn] = useState(Boolean(fixture));
+  const open = control ? control.open : own;
+  const setOpen = control ? control.onOpenChange : setOwn;
   const [load, setLoad] = useState<Load>(
     fixture ? { state: "ready", data: fixture } : { state: "loading" },
   );
@@ -162,9 +170,11 @@ export function NonMemberEntry({
     : [];
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant="ghost">
-        Let a non-member enter
-      </Button>
+      {control ? null : (
+        <Button onClick={() => setOpen(true)} variant="ghost">
+          Let a non-member enter
+        </Button>
+      )}
       <Dialog
         {...inline.hostProps}
         // On a phone this is a bottom sheet that closes when it is swiped or

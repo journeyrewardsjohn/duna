@@ -113,6 +113,29 @@ function GateFrame({
   );
 }
 
+function DocumentLinks({
+  onOpenDocument,
+}: {
+  readonly onOpenDocument: (path: string) => void;
+}) {
+  return (
+    <View style={styles.documents}>
+      {[legalDocument("terms"), legalDocument("privacy")].map((item) => (
+        <Pressable
+          accessibilityRole="link"
+          key={item.key}
+          onPress={() => onOpenDocument(item.path)}
+          style={styles.document}
+        >
+          <Text style={styles.underline} variant="phone-meta" weight={600}>
+            {item.slug === "terms" ? "Terms of Service" : "Privacy Policy"}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /**
  * What creating an account agrees to. The sign-up that follows records it
  * (`termsShown`), so the words here and the record change together.
@@ -130,20 +153,7 @@ function SignUpTerms({
         you. The terms send most disputes to individual arbitration, and you can
         opt out within 30 days.
       </Text>
-      <View style={styles.documents}>
-        {[legalDocument("terms"), legalDocument("privacy")].map((item) => (
-          <Pressable
-            accessibilityRole="link"
-            key={item.key}
-            onPress={() => onOpenDocument(item.path)}
-            style={styles.document}
-          >
-            <Text style={styles.underline} variant="phone-meta" weight={600}>
-              {item.slug === "terms" ? "Terms of Service" : "Privacy Policy"}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <DocumentLinks onOpenDocument={onOpenDocument} />
     </View>
   );
 }
@@ -191,6 +201,74 @@ export function SignedOutGate({
         ) : null}
       </GateFrame>
     </ThemeOverride>
+  );
+}
+
+/**
+ * The one-time screen for a player whose account hasn't agreed to the current
+ * terms. Shown between opening the app and the shell, never over it, so
+ * nothing in progress is interrupted.
+ */
+export function TermsGate({
+  busy,
+  error,
+  onAgree,
+  onOpenDocument,
+  onSignOut,
+}: {
+  readonly busy: boolean;
+  readonly error?: string;
+  readonly onAgree: () => void;
+  readonly onOpenDocument: (path: string) => void;
+  readonly onSignOut: () => void;
+}) {
+  return (
+    <GateFrame
+      footer={
+        <>
+          <Text style={styles.center} tone="text-2" variant="phone-meta">
+            By choosing Agree and continue, you agree to the Terms of Service
+            and confirm you have read the Privacy Policy.
+          </Text>
+          <DocumentLinks onOpenDocument={onOpenDocument} />
+          <GateAction
+            busy={busy}
+            label="Agree and continue"
+            onPress={onAgree}
+          />
+          <GateAction
+            disabled={busy}
+            kind="quiet"
+            label="Sign out"
+            onPress={onSignOut}
+          />
+          <Text style={styles.center} tone="text-2" variant="phone-meta">
+            Not ready? Sign in at duna.coach and open Settings to download your
+            data or close your account.
+          </Text>
+        </>
+      }
+    >
+      <Title>Please agree to our new terms</Title>
+      <Text tone="text-2" variant="phone-body">
+        We’ve rewritten the terms for using Duna. We ask once, and your bookings
+        and results stay as they are.
+      </Text>
+      <Text tone="text-2" variant="phone-body">
+        Most disputes with Duna go to individual arbitration, not a judge, jury
+        or class action. You can opt out within 30 days of agreeing by emailing
+        legal@duna.coach.
+      </Text>
+      <Text tone="text-2" variant="phone-body">
+        If you’re under 18, a parent or guardian has to read these and agree
+        with you.
+      </Text>
+      {error ? (
+        <Text accessibilityRole="alert" tone="danger" variant="phone-meta">
+          {error}
+        </Text>
+      ) : null}
+    </GateFrame>
   );
 }
 

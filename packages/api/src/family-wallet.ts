@@ -42,6 +42,7 @@ export async function loadFamilyWallets(actor: ApiActor) {
     .select({
       dependentId: guardianships.minorId,
       dependentName: people.displayName,
+      dependentAvatarUrl: people.avatarUrl,
       verified: guardianships.verified,
       reviewStatus: guardianships.reviewStatus,
       canApproveSpending: guardianships.canApproveSpending,
@@ -89,6 +90,9 @@ export async function loadFamilyWallets(actor: ApiActor) {
       return {
         dependentPersonId: relationship.dependentId,
         dependentName: relationship.dependentName,
+        ...(relationship.dependentAvatarUrl
+          ? { dependentAvatarUrl: relationship.dependentAvatarUrl }
+          : {}),
         organizationId: guardianWallet.organizationId,
         organizationName: guardianWallet.organizationName,
         organizationSlug: guardianWallet.organizationSlug,

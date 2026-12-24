@@ -3,7 +3,7 @@ title: "Duna Terms of Service"
 slug: "terms"
 audience: "Players, members, parents, guardians and everyone who uses Duna"
 summary: "The agreement between you and Duna for using the Duna websites and apps as a player, member, parent, guardian or spectator."
-version: "2027-01-01"
+version: "2027-01-01.2"
 effectiveDate: "2027-01-01"
 lastUpdated: "2026-12-24"
 ---
@@ -15,6 +15,7 @@ lastUpdated: "2026-12-24"
 > - Duna is a platform. Clubs, coaches and event organizers are independent businesses. They sell and run the sessions, events and goods you book, and their own rules and waivers apply.
 > - You must be 18 to agree to these terms yourself. Teens aged 13 to 17 need a parent or guardian to agree with them. Children under 13 can only use Duna through a guardian.
 > - You see the full price, including any Duna service fee, before you pay. Refunds follow the policy shown when you book, and Duna's minimum standards in the Booking and Refund Policy.
+> - Duna's software, design, ratings and data belong to Duna. Do not copy or scrape them. AI agents may use Duna only through Duna's MCP server or another route Duna provides.
 > - You own what you upload. You give Duna the rights it needs to run the service. Do not upload or record people without the right to do so.
 > - Sport carries real risk of injury. Duna does not run sessions or inspect venues.
 > - Duna's liability is limited.
@@ -98,7 +99,7 @@ Our [Privacy Policy](/privacy), [California Privacy Notice](/ccpa), [Consumer He
 
 6.3 Duna does not run sessions, employ coaches, inspect venues, check backgrounds or certify anyone, unless we say so expressly for a specific Offering.
 
-6.4 Duna processes payments for Organizations through Stripe as described in section 8 and the [Duna Pay Terms](/duna-pay). When we collect your payment, we act as the Organization's limited payment collection agent: once your payment is accepted, your obligation to pay the Organization for that Booking is satisfied.
+6.4 Duna processes payments for Organizations through Stripe as described in section 8 and the [Duna Pay Terms](/duna-pay). When we collect your payment, we act as the Organization's limited payment collection agent: once your payment is accepted, your obligation to pay the Organization for that Booking is satisfied. The Organization, not Duna, is the seller and is responsible for the Offering and for refunds. We may send you a refund for the Organization, as the [Booking and Refund Policy](/booking-and-refunds) describes.
 
 ## 7. Bookings
 
@@ -166,9 +167,15 @@ We send messages needed to run your account and Bookings. Texts, marketing and m
 
 Duna may offer free prediction games using credits that have no cash value, cannot be bought, sold or transferred, and cannot be exchanged for prizes. Prediction credits are not Credits under these Terms.
 
-## 14. Third-party services
+## 14. Duna's technology and third-party services
 
-The Service links to or relies on services run by others, such as payment, maps, weather, calendars, app stores and video streaming. Their terms apply to their services. We list the providers that process personal information for us in our [Service Providers list](/subprocessors).
+14.1 **Third parties.** The Service links to or relies on services run by others, such as payment, maps, weather, calendars, app stores and video streaming. Their terms apply to their services. We list the providers that process personal information for us in our [Service Providers list](/subprocessors).
+
+14.2 **What Duna owns.** Apart from your Content and other people's, Duna and its licensors own the Service: its software, design, features, Duna Rating and its methods, databases, text, and the Duna names and marks. We give you a personal, non-transferable right to use the Service as these Terms allow, and keep every other right.
+
+14.3 **No copying or replicating.** Do not copy, modify, sell or reverse engineer the Service, or use it, its output or its data to build or improve a competing product or to train an AI model. This does not limit a right the law gives you even if we say no.
+
+14.4 **AI agents and automation.** AI agents, AI browsers, bots, scrapers and scripts may use the Service only through Duna's MCP server at `https://duna.coach/api/mcp`, through another interface Duna provides for that purpose, or with our written permission. Any other automated access is unauthorized, even with your own sign-in. Search engines and AI answer services may read our public pages as our robots.txt file allows. Assistive technology you use because of a disability is always allowed. You are responsible for what an assistant you connect does in your account.
 
 ## 15. Assumption of risk
 
@@ -206,7 +213,7 @@ If you are an adult, you will defend and compensate Duna for third-party claims 
 
 19.3 We may suspend or close your account, or remove Content, if you break these Terms, create risk to others, or if the law requires it. We tell you why, unless doing so would create risk or break the law. You can appeal to support@duna.coach.
 
-19.4 Sections 10.2 (for retained copies), 15 to 18, 20 and 22 survive.
+19.4 Sections 10.2 (for retained copies), 14.2 to 14.4, 15 to 18, 20 and 22 survive.
 
 ## 20. Disputes and arbitration
 
