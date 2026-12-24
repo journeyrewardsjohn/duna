@@ -325,7 +325,6 @@ export function SpectatorCourtsSwitch({
     <>
       <Switch
         checked={shown}
-        className="ev-desk__auto"
         description={
           shown
             ? "On: anyone with the link sees which court a match is on."

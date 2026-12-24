@@ -129,6 +129,11 @@ test.describe("Event-day desk", () => {
     await courts.getByRole("button", { name: /Court 4/ }).click();
     const panel = page.getByRole("region", { name: "Court 4" });
     await expect(panel).toContainText("Live, set 2");
+    // The final score is typed in only when someone asks to.
+    await expect(
+      panel.getByRole("button", { name: /^Add a point/ }),
+    ).toHaveCount(0);
+    await panel.getByRole("button", { name: "Enter final score" }).click();
     // The steppers say whose point they change and step the score.
     const group = panel.getByRole("group", { name: /Tess Fox.* score/ });
     await expect(group).toContainText("12");
@@ -148,6 +153,7 @@ test.describe("Event-day desk", () => {
       .getByRole("button", { name: /Court 4/ })
       .click();
     const panel = page.getByRole("region", { name: "Court 4" });
+    await panel.getByRole("button", { name: "Enter final score" }).click();
     const group = panel.getByRole("group", { name: /Tess Fox.* score/ });
     const add = group.getByRole("button", { name: /^Add a point/ });
     for (let point = 12; point < 21; point += 1) await add.click();
@@ -180,9 +186,9 @@ test.describe("Event-day desk", () => {
         .getByRole("region", { name: /^Courts/ })
         .getByRole("button", { name: /Court 12/ })
         .click();
-      const add = page
-        .getByRole("region", { name: "Court 12" })
-        .getByRole("button", { name: /^Add a point for Juno/ });
+      const panel = page.getByRole("region", { name: "Court 12" });
+      await panel.getByRole("button", { name: "Enter final score" }).click();
+      const add = panel.getByRole("button", { name: /^Add a point for Juno/ });
       await add.click();
       // Right after load the panel may not have its listener yet: retry.
       await expect(async () => {
@@ -260,9 +266,11 @@ test.describe("Event-day desk", () => {
     await courts.getByRole("button", { name: /Court 4/ }).click();
     const panel = page.getByRole("region", { name: "Court 4" });
     await expect(panel).toContainText("Your role can't enter a result");
-    await expect(panel.getByRole("button", { name: "End match" })).toHaveCount(
-      0,
-    );
+    await expect(
+      panel.getByRole("button", {
+        name: /^(End match|Enter final score|More for Court 4)$/,
+      }),
+    ).toHaveCount(0);
     await expect(
       panel.getByRole("button", { name: /^Add a point/ }),
     ).toHaveCount(0);
@@ -278,8 +286,8 @@ test.describe("Event-day desk", () => {
     await expect(courts).toBeHidden();
     const panel = page.getByRole("region", { name: "Court 4" });
     await expect(
-      panel.getByRole("button", { name: "End match" }),
-    ).toBeVisible();
+      panel.getByRole("button", { name: "Enter final score" }),
+    ).toBeInViewport();
     await noOverflow(page);
     await panel.getByRole("button", { name: "All courts" }).click();
     await expect(courts).toBeVisible();

@@ -70,6 +70,8 @@ test.describe("LIVE-FINISH in HQ: the tournament day", () => {
   }) => {
     await as(page, "club-owner");
     await open(page, `/events/${live}/desk`);
+    await page.getByRole("button", { name: "More for the desk" }).click();
+    await page.getByRole("menuitem", { name: "Desk settings" }).click();
     const toggle = page.getByRole("switch", {
       name: "Spectators see court numbers",
     });
@@ -90,7 +92,7 @@ test.describe("LIVE-FINISH in HQ: the tournament day", () => {
       ),
     ).toBeVisible();
     await shot(page, "2-spectator-courts-off");
-    // The confirmation closes, and the desk says what changed.
+    // The confirmation closes, and the desk behind says what changed.
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(page.locator(".ev-desk__said")).toContainText(
       "Signed-out visitors won't see court numbers. Players and staff always do.",
@@ -152,6 +154,9 @@ test.describe("LIVE-FINISH in HQ: the tournament day", () => {
     await as(page, "club-owner");
     await open(page, `/events/${live}/desk`);
     const arrivals = page.getByTestId("desk-arrivals");
+    // One line until someone opens it.
+    await expect(arrivals).toContainText(/\d+ of \d+ teams here/);
+    await arrivals.getByText("Team arrivals").click();
     const button = arrivals
       .getByRole("button", { name: /^Message the \d+ teams? not here$/ })
       .first();
@@ -192,7 +197,7 @@ test.describe("LIVE-FINISH in HQ: the tournament day", () => {
       scoring.getByRole("button", { name: "Take over scoring" }),
     ).toHaveCount(0);
     await expect(
-      panel.getByRole("region", { name: "Enter final score" }),
+      panel.getByRole("button", { name: "Enter final score" }),
     ).toBeVisible();
     await shot(page, "3-keep-score-offer");
     await scoring.getByRole("button", { name: "Keep score here" }).click();
@@ -201,9 +206,9 @@ test.describe("LIVE-FINISH in HQ: the tournament day", () => {
     await expect(sheet).toContainText(
       "You are keeping score from this browser.",
     );
-    // The final-score steppers step aside while this browser keeps score.
+    // The final-score entry steps aside while this browser keeps score.
     await expect(
-      panel.getByRole("region", { name: "Enter final score" }),
+      panel.getByRole("button", { name: "Enter final score" }),
     ).toHaveCount(0);
 
     const points = sheet.getByRole("button", { name: /^Point for / });
@@ -257,10 +262,9 @@ test.describe("LIVE-FINISH in HQ: the tournament day", () => {
     await as(page, "club-owner");
     await open(page, `/events/${live}/desk`);
     const panel = await court(page, "Court 4");
+    await panel.getByRole("button", { name: "Enter final score" }).click();
     const final = panel.getByRole("region", { name: "Enter final score" });
-    await expect(final).toContainText(
-      "For a match nobody keeps point by point",
-    );
+    await expect(final).toContainText("before anything is saved");
     // Court 4 is at 21–19, 12–14: finish the second set, then end the match.
     const group = final.getByRole("group", { name: /Tess Fox.* score/ });
     const add = group.getByRole("button", { name: /^Add a point/ });

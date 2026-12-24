@@ -3,8 +3,8 @@ import { waitForHydration } from "./gallery-hydration";
 
 /**
  * The event-day desk with a sixteen-court day (H-LIVE), on the gallery's
- * fixture: the three columns of the approved board, a proposal the person
- * approves or leaves, a call that says who is called, and a role that can
+ * fixture: the three columns of the approved board, the court Duna suggests
+ * for a waiting match, a call that says who is called, and a role that can
  * change nothing. Like the other gallery specs it needs HQ running with
  * TIDELINE_GALLERY=1.
  */
@@ -41,29 +41,29 @@ test("sixteen courts in the board's states, with nothing overflowing", async ({
   await expect(page.locator("main")).not.toContainText(/\$\d/);
 });
 
-test("a proposal is a card: approve asks and says who is told; not now puts it away", async ({
+test("a waiting match carries the court Duna suggests: sending asks and says who is told", async ({
   page,
 }) => {
   await open(page);
-  const card = page.getByRole("region", { name: "Ask Duna proposes" });
-  await expect(card).toContainText(
-    "Send Men's Open · Quarter-final 3 (Tran / Fisher v Okafor / Bell) to Court 5.",
-  );
-  await card.getByRole("button", { name: "Approve" }).click();
+  const queue = page.getByRole("region", { name: "Waiting for a court" });
+  const row = queue
+    .getByRole("listitem")
+    .filter({ hasText: "Quarter-final 3" });
+  await expect(row).toContainText("Tran / Fisher v Okafor / Bell");
+  await row.getByRole("button", { name: "Send to Court 5" }).click();
   const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
-  await expect(dialog).toContainText("The players of 2 teams are told");
-  await dialog.getByRole("button", { name: "Not now" }).click();
+  await expect(dialog).toContainText("Both teams are told");
+  await dialog.getByRole("button", { name: "Not yet" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Not now" }).click();
-  await expect(card).toHaveCount(0);
   // Auto-assign is a setting, off by default, and turning it on asks.
+  await page.getByRole("button", { name: "More for the desk" }).click();
+  await page.getByRole("menuitem", { name: "Desk settings" }).click();
   const auto = page.getByRole("switch", { name: "Auto-assign free courts" });
   await expect(auto).not.toBeChecked();
   await auto.click();
-  await expect(
-    page.getByRole("alertdialog").or(page.getByRole("dialog")),
-  ).toContainText("without asking you first");
+  await expect(page.getByRole("alertdialog")).toContainText(
+    "without asking you first",
+  );
 });
 
 test("calling the next matches names every team that is called", async ({
@@ -88,15 +88,15 @@ test("an open court offers the waiting match; a role without rights gets no cont
   const panel = page.getByRole("region", { name: "Court 5" });
   await expect(panel).toContainText("No match on this court yet.");
   await expect(
-    panel.getByRole("button", { name: "Assign here" }),
+    panel.getByRole("button", { name: "Send here" }).first(),
   ).toBeVisible();
 
   await open(page, "?role=coach");
   await expect(
     page.getByRole("button", { name: /^Call next matches/ }),
   ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Send/ })).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "Ask Duna proposes" }),
+    page.getByRole("button", { name: "More for the desk" }),
   ).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Assign/ })).toHaveCount(0);
 });

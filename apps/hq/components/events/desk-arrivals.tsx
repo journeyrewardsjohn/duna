@@ -1,6 +1,7 @@
 "use client";
 
 import type { EventDeskArrivals } from "@duna/api";
+import { Icon } from "@duna/ui/icons";
 import { Button, Notice, StatusChip, useConfirm } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -27,6 +28,20 @@ export function divisionArrivalLine(division: Division): string {
   ].join(" · ");
 }
 
+/** The whole event in one line: "14 of 22 teams here · 3 on the way". */
+export function arrivalsLine(divisions: readonly Division[]): string {
+  const sum = (count: (division: Division) => number) =>
+    divisions.reduce((total, division) => total + count(division), 0);
+  const total = sum(
+    (division) => division.here + division.onTheWay + division.notYet,
+  );
+  const here = sum((division) => division.here);
+  const onTheWay = sum((division) => division.onTheWay);
+  if (here === total)
+    return `All ${total} ${total === 1 ? "team" : "teams"} here`;
+  return `${here} of ${total} teams here${onTheWay > 0 ? ` · ${onTheWay} on the way` : ""}`;
+}
+
 export function teamArrivalWords(team: Team): string {
   if (team.state === "here") return "Here";
   const partly =
@@ -42,7 +57,8 @@ export function teamArrivalWords(team: Team): string {
 }
 
 /**
- * Team arrivals on the event-day desk (ARRIVAL): per division how many
+ * Team arrivals on the event-day desk (ARRIVAL): one line for the event,
+ * which opens to each division: how many
  * teams are here, on the way and not yet, the missing first, and "Ready to
  * start" when every team of a pool or round is checked in. A director
  * drafts a message to the missing teams only (their ids go with it, so the
@@ -129,19 +145,17 @@ export function DeskArrivals({
   };
 
   return (
-    <section
-      aria-labelledby="desk-arrivals"
-      className="ev-desk__arrivals"
-      data-testid="desk-arrivals"
-    >
-      <div className="ev-desk__arrivalshead">
-        <h2 className="ev-desk__h" id="desk-arrivals">
-          Team arrivals
-        </h2>
+    <details className="ev-desk__arrivals" data-testid="desk-arrivals">
+      <summary>
+        <h2>Team arrivals</h2>
+        <span className="ev-num">{arrivalsLine(divisions)}</span>
         {arrivals.everyoneHere ? (
-          <StatusChip tone="ok">Ready to start: every team is here</StatusChip>
+          <StatusChip size="sm" tone="ok">
+            Ready to start
+          </StatusChip>
         ) : null}
-      </div>
+        <Icon name="chevron-down" size="inline" />
+      </summary>
       <div className="ev-desk__arrivalcols">
         {divisions.map((division) => {
           const missing = missingTeams(division);
@@ -186,6 +200,6 @@ export function DeskArrivals({
         })}
       </div>
       {confirm.dialog}
-    </section>
+    </details>
   );
 }

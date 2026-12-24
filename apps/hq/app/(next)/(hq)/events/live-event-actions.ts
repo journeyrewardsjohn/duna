@@ -1145,6 +1145,64 @@ export async function eventStreamsAction(input: {
   );
 }
 
+/**
+ * What the desk plays when staff press Watch on a camera in the Duna app.
+ * The server applies the same rule as the public match page: a camera its
+ * owner kept private is refused for the club too.
+ */
+export type CameraPlayback =
+  | {
+      readonly state: "ready";
+      readonly kind: "frame" | "video";
+      readonly src: string;
+      readonly poster?: string;
+    }
+  | { readonly state: "not-ready" | "refused" | "demo" };
+
+export async function streamPlaybackAction(input: {
+  readonly videoId: string;
+}): Promise<Result<CameraPlayback>> {
+  return live(
+    "read",
+    "stream_playback",
+    undefined,
+    async (caller): Promise<CameraPlayback> => {
+      if (await isDemoClub()) return { state: "demo" };
+      try {
+        const playback = await caller.public.videoPlayback({
+          videoId: input.videoId,
+          platform: "web",
+        });
+        const poster = playback.posterUrl
+          ? { poster: playback.posterUrl }
+          : undefined;
+        if (playback.embedUrl)
+          return {
+            state: "ready",
+            kind: "frame",
+            src: playback.embedUrl,
+            ...poster,
+          };
+        if (playback.sourceUrl)
+          return {
+            state: "ready",
+            kind: "video",
+            src: playback.sourceUrl,
+            ...poster,
+          };
+        return { state: "not-ready" };
+      } catch (error) {
+        const code = codeOf(error);
+        if (code === "PRECONDITION_FAILED") return { state: "not-ready" };
+        if (code === "FORBIDDEN" || code === "NOT_FOUND")
+          return { state: "refused" };
+        throw error;
+      }
+    },
+    { read: true },
+  );
+}
+
 export async function addClubStreamAction(input: {
   readonly sessionId: string;
   readonly matchId: string;
