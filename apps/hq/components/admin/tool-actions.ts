@@ -678,6 +678,45 @@ export async function setWebsiteCompAction(
   }
 }
 
+/** Points a club's website at its code and hosting (super admins only). */
+export async function connectWebsiteAction(
+  _previous: OrganizationPlanActionState,
+  formData: FormData,
+): Promise<OrganizationPlanActionState> {
+  const text = (name: string) => String(formData.get(name) ?? "").trim();
+  const organizationId = text("organizationId");
+  if (!organizationId || formData.get("confirmed") !== "true")
+    return {
+      status: "error",
+      message: "Confirm that the branch is what the address shows now.",
+    };
+  try {
+    const caller = await getServerCaller();
+    const connected = await caller.admin.websites.connect({
+      organizationSlug: text("organizationSlug"),
+      name: text("name"),
+      repository: text("repository"),
+      directory: text("directory"),
+      branch: text("branch"),
+      hostingProjectId: text("hostingProjectId"),
+      address: text("address").toLowerCase(),
+    });
+    revalidatePath(`/admin/organizations/${organizationId}`);
+    return {
+      status: "success",
+      message: `Connected at version ${connected.commit.slice(0, 7)}, with ${connected.pages} ${connected.pages === 1 ? "page" : "pages"}.`,
+    };
+  } catch (error) {
+    return {
+      status: "error",
+      message:
+        error instanceof Error
+          ? error.message
+          : "The website couldn't be connected.",
+    };
+  }
+}
+
 export async function grantOrganizationVideoAllowanceAction(
   _previous: OrganizationVideoAllowanceActionState,
   formData: FormData,
