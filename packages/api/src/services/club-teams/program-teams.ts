@@ -145,14 +145,14 @@ export async function syncProgramTeams(
   ];
   const wanted = [
     ...players
-      .filter((player) => player.answer === null || player.answer === "accepted")
+      .filter(
+        (player) => player.answer === null || player.answer === "accepted",
+      )
       .map((player) => ({ ...player, role: "player" as Role })),
     ...coaches.map((coach) => ({
       teamId: coach.teamId,
       personId: coach.personId,
-      role: (coach.role === "head"
-        ? "head-coach"
-        : "assistant-coach") as Role,
+      role: (coach.role === "head" ? "head-coach" : "assistant-coach") as Role,
     })),
   ];
   for (const source of sources) {

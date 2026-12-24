@@ -155,3 +155,18 @@ OfferingSessions	offeringsessions-asbuilt-calendar	violates:CalendarFollows	F41	
 OfferingSessions	offeringsessions-asbuilt-nothing-to-book	violates:LiveHasSession	F41	An offering goes on sale with no session to book
 OfferingSessions	offeringsessions-old-plan	violates:CalendarFollows	-	Why the plan is checked: without it, the older of two saves can land last
 OfferingSessions	offeringsessions-witness	violates:WitnessGuestReplaced	-	Witness: a booked offering whose other guest has left the team
+ClubEntry	clubentry-safe	pass	-	Two clubs with up to two teams each, three places, one player on two lists: places, money and rosters stay right
+ClubEntry	clubentry-three-clubs	pass	-	Three clubs and three places, no rosters: held places are kept and nobody pays for nothing
+ClubEntry	clubentry-late-news	pass	-	Payment news later than the hold: the limit, the money and the rosters still hold
+ClubEntry	clubentry-asbuilt-late-news	violates:HeldIsKept	F44	Late news of one payment moves a club that paid in time to the waitlist
+ClubEntry	clubentry-control-unlocked-count	violates:HeldIsKept	-	Why the event is locked: two clubs count the same places, and one that paid in time is left waiting
+ClubEntry	clubentry-control-page-left-open	violates:NoMoneyForNothing	-	Why cancelling closes the payment page first
+ClubEntry	clubentry-asbuilt-roster-race	violates:OnePlayerOneTeam	F43	Two rosters handed in together put one player on two teams
+ClubEntry	clubentry-control-refund-key	violates:RefundedOnce	-	Why a team's refund has one key: a retry would pay twice
+ClubEntry	clubentry-witness-late-news	violates:WitnessLateNewsWaits	-	Witness: payment news after the hold ran out puts a team on the waitlist, never over the limit
+ClubEntry	clubentry-witness-one-out	violates:WitnessOneTeamOut	-	Witness: one team withdrawn, the other still entered with its roster
+ClubInvitation	clubinvitation-safe	pass	-	A corrected address, two accounts and a sender that may die: nobody is written to unasked, one account takes the record
+ClubInvitation	clubinvitation-control-unapproved	violates:OnlyApprovedMail	-	Why the sender skips addresses nobody approved
+ClubInvitation	clubinvitation-control-late-settle	violates:AcceptedStays	-	Why a finished send only settles its own state: it would undo an acceptance
+ClubInvitation	clubinvitation-control-record-unlocked	violates:OneOwner	-	Why accepting checks the record under a lock
+ClubInvitation	clubinvitation-witness-corrected	violates:WitnessCorrected	-	Witness: accepted on a corrected address after a wrong one was mailed

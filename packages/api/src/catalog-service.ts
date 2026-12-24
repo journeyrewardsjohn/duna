@@ -37,6 +37,7 @@ import {
   organizationCommunicationSettings,
   organizationParticipants,
   organizationStaffProfiles,
+  organizationProfiles,
   organizationThemes,
   organizationWallets,
   organizations,
@@ -1982,6 +1983,7 @@ export async function loadPublicOrganizationStorefront(
 
   const [
     themeRow,
+    profileRow,
     itemRows,
     venueRows,
     communicationRow,
@@ -1994,6 +1996,10 @@ export async function loadPublicOrganizationStorefront(
         eq(organizationThemes.organizationId, organization.id),
         sql`${organizationThemes.publishedAt} IS NOT NULL`,
       ),
+    }),
+    database.query.organizationProfiles.findFirst({
+      columns: { tagline: true, about: true },
+      where: eq(organizationProfiles.organizationId, organization.id),
     }),
     database
       .select()
@@ -2236,8 +2242,11 @@ export async function loadPublicOrganizationStorefront(
             : undefined,
         heroMediaUrl: themeRow.heroMediaUrl ?? undefined,
         heroPosterUrl: themeRow.heroPosterUrl ?? undefined,
-        tagline: themeRow.tagline ?? undefined,
-        profileSummary: themeRow.profileSummary ?? undefined,
+        // The club's identity in HQ holds its words; a theme saved before
+        // that screen existed still speaks for a club that has none there.
+        tagline: profileRow?.tagline || themeRow.tagline || undefined,
+        profileSummary:
+          profileRow?.about || themeRow.profileSummary || undefined,
         brandVoice: themeRow.brandVoice ?? undefined,
         palette: normalizeThemePalette(themeRow.palette),
         typography: themeRow.typography,

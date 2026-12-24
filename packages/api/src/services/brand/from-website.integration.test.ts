@@ -35,6 +35,7 @@ import {
   startSetupRun,
 } from "../setup";
 import { emptySetupExtraction } from "../setup/extraction-schema";
+import { loadPublicOrganizationStorefront } from "../../catalog-service";
 import { finishWebsiteIdentities } from "./from-website";
 import { createMemoryBrandStorage } from "./storage";
 import { drawWebsiteLogo, type FetchedImage } from "./website-images";
@@ -237,6 +238,21 @@ describe("a club's identity from its website", () => {
       `${site}/logo.png`,
       expect.anything(),
     );
+  });
+
+  it("puts the club's own words from its identity on its page", async () => {
+    await keepAll();
+    await pg.exec(`
+      UPDATE organization_themes SET tagline = 'An older line', profile_summary = 'Kept';
+      INSERT INTO organization_profiles (organization_id, tagline, about)
+        VALUES ('${org}', 'Indoor volleyball by the harbor', '')
+        ON CONFLICT (organization_id)
+        DO UPDATE SET tagline = EXCLUDED.tagline, about = EXCLUDED.about`);
+    const page = await loadPublicOrganizationStorefront("harbor-test");
+    expect(page?.theme).toMatchObject({
+      tagline: "Indoor volleyball by the harbor",
+      profileSummary: "Kept",
+    });
   });
 });
 

@@ -168,7 +168,9 @@ export function TeamList({
                 ) : null}
               </div>
               <div className="tr-row__side">
-                <span className="ct-count">{plural(team.players, "player")}</span>
+                <span className="ct-count">
+                  {plural(team.players, "player")}
+                </span>
                 {team.players ? (
                   <span className="tr-quiet ct-onduna">
                     <DunaBadge /> {team.onDuna} on Duna

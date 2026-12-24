@@ -142,7 +142,9 @@ function Withdraw({
       description: paid
         ? `Their place opens up and what ${entry.clubName} paid for this team goes back to the card.`
         : "Their place opens up. Nothing was paid for it.",
-      ...(paid ? { amount: formatMoney(team.amountMinor, entry.currency) } : {}),
+      ...(paid
+        ? { amount: formatMoney(team.amountMinor, entry.currency) }
+        : {}),
       recipients: entry.submittedBy.displayName,
       scope: `${team.name}, ${team.divisionName}`,
       consequence: "This cannot be undone.",
