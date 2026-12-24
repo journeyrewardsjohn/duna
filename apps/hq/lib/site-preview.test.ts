@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   atTheEnd,
   noticePage,
+  opensPreviews,
   pageScript,
   redirectPath,
   requestHeaders,
@@ -66,5 +67,28 @@ describe("a club site's preview", () => {
     expect(noticePage("<b>", '"', { href: '">', label: "x" })).not.toMatch(
       /<b>|"">/,
     );
+  });
+});
+
+describe("sending someone to edit on their site", () => {
+  const answers = (body: string, status = 200) =>
+    (async () => new Response(body, { status })) as typeof fetch;
+
+  it("only goes to a site that opens previews", async () => {
+    const url = "https://club.example.com/?preview=k7m2q9x4t6b8n3w5p1ra";
+    expect(
+      await opensPreviews(url, answers('hq + "/site-editor/" + code')),
+    ).toBe(true);
+    expect(await opensPreviews(url, answers("<h1>Our club</h1>"))).toBe(false);
+  });
+
+  it("lets the person try when the site can't answer now", async () => {
+    expect(
+      await opensPreviews("https://club.example.com", answers("", 503)),
+    ).toBe(true);
+    const down = (async () => {
+      throw new Error("offline");
+    }) as typeof fetch;
+    expect(await opensPreviews("https://club.example.com", down)).toBe(true);
   });
 });
