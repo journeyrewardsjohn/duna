@@ -22,7 +22,7 @@ describe("HQ navigation (docs/design/tideline-4.1.1/ia-hq.md)", () => {
       ["Run the day", ["Today", "Schedule", "Inbox"]],
       [
         "People and play",
-        ["People", "Team", "Training", "Events", "Offerings"],
+        ["People", "Team", "Training", "Events", "Recruiting", "Offerings"],
       ],
       ["Money and setup", ["Money", "Club setup"]],
       ["Grow", ["Website", "Marketing", "Reports"]],
