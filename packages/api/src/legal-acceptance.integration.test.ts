@@ -162,6 +162,86 @@ describe("agreeing to the terms at sign-up", () => {
     vi.unstubAllEnvs();
   });
 
+  it("asks a club's owner once, for the whole club, and never its staff", async () => {
+    const people = await pg.query<{ id: string }>(
+      `INSERT INTO people (display_name, handle, email, workos_user_id, age_band)
+       VALUES ('Ona Owner', 'ona-owner', 'ona@example.test', 'user_ona', 'adult'),
+              ('Cody Coach', 'cody-coach', 'cody@example.test', 'user_cody', 'adult') RETURNING id`,
+    );
+    const [ownerId, coachId] = people.rows.map((row) => row.id);
+    const clubs = await pg.query<{ id: string }>(
+      `INSERT INTO organizations (slug, name) VALUES ('terms-a', 'Club A'), ('terms-b', 'Club B') RETURNING id`,
+    );
+    const [clubA, clubB] = clubs.rows.map((row) => row.id);
+    const demo = await pg.query<{ id: string }>(
+      `INSERT INTO organizations (slug, name, demo_kind, demo_owner_person_id)
+       VALUES ('terms-demo', 'Demo', 'instance', $1) RETURNING id`,
+      [ownerId],
+    );
+    await pg.query(
+      `INSERT INTO legal_acceptances (person_id, organization_id, document_key, document_version, evidence)
+       VALUES ($1, $2, 'hq-terms', '2026-08-04', '{"termsUrl":"/hq-terms"}')`,
+      [ownerId, clubA],
+    );
+    const { version } = legalDocument("hq-terms");
+    const as = (role: "owner" | "coach", organizationId: string) =>
+      appRouter.createCaller(
+        createApiContext({
+          actor: {
+            ...createDemoActor([role]),
+            // Every permission: only the owner role may sign.
+            scopes: ["*"],
+            personId: (role === "owner" ? ownerId : coachId)!,
+            organizationId,
+            isDemo: false,
+          },
+          ipAddress: "203.0.113.10",
+          now,
+        }),
+      ).operator.legal;
+    vi.stubEnv("DUNA_DATA_SOURCE", "database");
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+    const owner = as("owner", clubA!);
+    const coach = as("coach", clubA!);
+    expect(await owner.terms()).toMatchObject({ accepted: false, version });
+    expect((await coach.terms()).accepted).toBe(true);
+    await expect(
+      coach.acceptTerms({ version, authority: true }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      owner.acceptTerms({ version: "2026-08-04", authority: true }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    await owner.acceptTerms({ version, authority: true });
+    await owner.acceptTerms({ version, authority: true });
+    expect((await owner.terms()).accepted).toBe(true);
+    expect((await as("owner", clubB!).terms()).accepted).toBe(false);
+    expect((await as("owner", demo.rows[0]!.id).terms()).accepted).toBe(true);
+
+    const rows = await pg.query<Record<string, unknown>>(
+      `SELECT * FROM legal_acceptances WHERE organization_id = $1 AND document_version = $2`,
+      [clubA, version],
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(rows.rows[0]).toMatchObject({
+      person_id: ownerId,
+      accepted_as: "organization-authority",
+      surface: "hq-settings",
+      ip_address: "203.0.113.10",
+      evidence: {
+        termsUrl: "https://duna.coach/hq-terms",
+        dunaPayUrl: "https://duna.coach/duna-pay",
+        dunaPayVersion: legalDocument("duna-pay").version,
+      },
+    });
+    const audit = await pg.query(
+      `SELECT 1 FROM audit_log WHERE organization_id = $1 AND action = 'organization.terms_accepted'`,
+      [clubA],
+    );
+    expect(audit.rows).toHaveLength(1);
+    vi.unstubAllEnvs();
+  });
+
   it("lets the sign-in finish when the record can't be saved", async () => {
     state.db = null;
     await expect(

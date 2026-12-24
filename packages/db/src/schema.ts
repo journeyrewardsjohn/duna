@@ -10661,6 +10661,8 @@ export const legalAcceptances = pgTable(
         termsUrl: string;
         privacyUrl?: string;
         privacyVersion?: string;
+        dunaPayUrl?: string;
+        dunaPayVersion?: string;
         selectedPlan?: string;
         pricingSnapshot?: Record<string, unknown>;
       }>()

@@ -12,7 +12,7 @@
  * The service records IP address, user agent and request id as evidence
  * from the request context, never from input. Every procedure returns its
  * fixture from @duna/core/demo/legal in demo mode and, except for
- * `player.legal.terms` and `acceptTerms` (../legal-acceptance.ts), throws
+ * `terms` and `acceptTerms` on both routers (../legal-acceptance.ts), throws
  * `notImplementedYet` otherwise until L3 lands ../services/legal/.
  */
 import { legalDemo } from "@duna/core/demo/legal";
@@ -28,6 +28,7 @@ import {
 } from "../auth";
 import {
   legalAcceptInputSchema,
+  legalAcceptOrganizationTermsInputSchema,
   legalAcceptTermsInputSchema,
   legalAcceptanceSchema,
   legalDocumentInputSchema,
@@ -38,7 +39,12 @@ import {
   legalRequirementsInputSchema,
   legalTermsStatusSchema,
 } from "../contracts/legal";
-import { saveTermsAcceptance, termsStatus } from "../legal-acceptance";
+import {
+  organizationTermsStatus,
+  saveOrganizationTermsAcceptance,
+  saveTermsAcceptance,
+  termsStatus,
+} from "../legal-acceptance";
 import { usesDemoData } from "../services/data-source";
 import { notImplementedYet } from "./not-implemented";
 import { domainSeamStatus, domainSeamStatusSchema } from "./seam-status";
@@ -237,6 +243,60 @@ export const legalOperatorRouter = router({
         );
       }
       return notImplementedYet(DOMAIN, "acceptances");
+    }),
+
+  /**
+   * Whether the organisation still has to agree to the current HQ Terms. Only
+   * its owner is ever asked: staff can't sign for it, so they see "accepted".
+   */
+  terms: organizationProcedure("members:read")
+    .output(legalTermsStatusSchema)
+    .query(({ ctx }) => {
+      if (
+        usesDemoData() ||
+        ctx.actor.isDemo ||
+        ctx.actor.viewAs ||
+        !ctx.actor.roles.includes("owner")
+      ) {
+        const { version, effectiveDate } = legalDocument("hq-terms");
+        return { accepted: true, version, effectiveDate };
+      }
+      return organizationTermsStatus(ctx.organizationId);
+    }),
+
+  /** The owner agrees to the HQ and Duna Pay Terms for the organisation. */
+  acceptTerms: organizationProcedure("members:write")
+    .use(acceptWrites)
+    .input(legalAcceptOrganizationTermsInputSchema)
+    .output(legalTermsStatusSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { version, effectiveDate } = legalDocument("hq-terms");
+      if (!ctx.actor.roles.includes("owner") || ctx.actor.viewAs) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Only the club’s owner can agree to these terms.",
+        });
+      }
+      if (input.version !== version) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message:
+            "The terms changed while this was open. Reload to read the new version.",
+        });
+      }
+      if (!usesDemoData() && !ctx.actor.isDemo) {
+        await saveOrganizationTermsAcceptance(
+          ctx.actor.personId,
+          ctx.organizationId,
+          {
+            ipAddress: ctx.ipAddress,
+            userAgent: ctx.userAgent,
+            requestId: ctx.requestId,
+            now: ctx.now,
+          },
+        );
+      }
+      return { accepted: true, version, effectiveDate };
     }),
 
   /** Accept for the organisation; the person confirms authority to bind it. */

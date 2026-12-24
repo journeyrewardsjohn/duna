@@ -124,6 +124,13 @@ export const legalAcceptTermsInputSchema = z.object({
   surface: z.enum(["web-settings", "player-app"]),
 });
 
+export const legalAcceptOrganizationTermsInputSchema = z.object({
+  /** The version the screen showed; refused when it is no longer current. */
+  version: legalDocumentVersionStringSchema,
+  /** The owner says they can sign for the organization. */
+  authority: z.literal(true),
+});
+
 export type LegalTermsStatus = z.infer<typeof legalTermsStatusSchema>;
 export type LegalDocumentVersion = z.infer<typeof legalDocumentVersionSchema>;
 export type LegalAcceptance = z.infer<typeof legalAcceptanceSchema>;
