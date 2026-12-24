@@ -101,8 +101,12 @@
       inset: 0;
       width: 100%;
       height: 100%;
-      aspect-ratio: auto;
       border-radius: 0;
+
+      & .site-photo__image {
+        width: 100%;
+        height: 100%;
+      }
     }
 
     .jn-invite__ask {
