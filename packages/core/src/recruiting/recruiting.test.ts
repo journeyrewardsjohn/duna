@@ -7,6 +7,8 @@ import {
   recruitingStatus,
   rulebookKey,
   schoolYearOf,
+  seasonAfter,
+  seasonOn,
   STARTING_RULEBOOKS,
   startingRulebook,
 } from ".";
@@ -131,4 +133,41 @@ it("reads the school year from the class", () => {
   expect(schoolYearOf(2028, new Date("2027-08-01"))).toBe("12th grade");
   expect(schoolYearOf(2030, new Date("2026-12-24"))).toBe("9th grade");
   expect(schoolYearOf(2026, new Date("2026-12-24"))).toBe("Graduated");
+});
+
+describe("two seasons at once", () => {
+  const now = startingRulebook("ncaa-i-womens-indoor")!;
+  const next = {
+    ...now,
+    seasonStart: "2027-08-01",
+    seasonEnd: "2028-07-31",
+    periods: [
+      { kind: "quiet" as const, start: "2027-08-01", end: "2027-08-31" },
+    ],
+  };
+  it("each speaks for its own dates", () => {
+    const seasons = [next, now];
+    expect(seasonOn(seasons, "2027-07-31")).toBe(now);
+    expect(seasonOn(seasons, "2027-08-01")).toBe(next);
+    // Past the last one, the last one answers "unknown" by itself.
+    expect(seasonOn(seasons, "2029-01-01")).toBe(next);
+    expect(seasonOn([next], "2027-01-01")).toBe(next);
+    expect(seasonOn([], "2027-01-01")).toBeUndefined();
+    expect(seasonAfter(seasons, now)).toBe(next);
+    expect(seasonAfter(seasons, next)).toBeUndefined();
+  });
+  it("the next change can be in the season after", () => {
+    const last = nextPeriodChange(now, "2027-07-31");
+    expect(last).toBeUndefined();
+    expect(nextPeriodChange(now, "2027-07-31", next)?.date).toMatch(
+      /^2027-0[89]-01$/,
+    );
+    // A gap between seasons is not a change of period.
+    expect(
+      nextPeriodChange(now, "2027-07-31", {
+        ...next,
+        seasonStart: "2027-09-01",
+      }),
+    ).toBeUndefined();
+  });
 });

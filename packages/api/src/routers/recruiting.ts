@@ -32,6 +32,7 @@ import {
   recruitingListPlayerInputSchema,
   recruitingMineInputSchema,
   recruitingPlayerInputSchema,
+  recruitingPlayFilmInputSchema,
   recruitingPublicPlayersInputSchema,
   recruitingReviewAccountInputSchema,
   recruitingReviewRulesInputSchema,
@@ -56,6 +57,7 @@ import {
   recruitingCollegeResultsOutput,
   recruitingContactOutput,
   recruitingDoneOutput,
+  recruitingFilmPlaybackOutput,
   recruitingListsOutput,
   recruitingMineOutput,
   recruitingPlayerOutput,
@@ -63,6 +65,7 @@ import {
   recruitingRulesOutput,
   recruitingSearchResultsOutput,
   recruitingTournamentsOutput,
+  recruitingVideosOutput,
 } from "../router-outputs";
 import { usesDemoData } from "../services/data-source";
 import * as service from "../services/recruiting";
@@ -132,6 +135,15 @@ export const recruitingPlayerRouter = router({
       usesDemoData()
         ? demo.mine(ctx.now)
         : service.mine(person(ctx), input.personId),
+    ),
+  /** The player's Film section, to pick from. */
+  videos: protectedProcedure
+    .input(recruitingMineInputSchema)
+    .output(recruitingVideosOutput)
+    .query(({ input, ctx }) =>
+      usesDemoData()
+        ? demo.videos(ctx.now)
+        : service.videos(person(ctx), input.personId),
     ),
   saveProfile: protectedProcedure
     .use(familyWrites)
@@ -361,6 +373,16 @@ export const recruitingOperatorRouter = router({
       usesDemoData()
         ? demo.contact(input.personId, ctx.now)
         : service.contact(club(ctx), input.personId),
+    ),
+  /** A mutation too: every play is checked again and written down. */
+  playFilm: coach
+    .use(limit("recruiting-film", "organization", 120))
+    .input(recruitingPlayFilmInputSchema)
+    .output(recruitingFilmPlaybackOutput)
+    .mutation(({ input, ctx }) =>
+      usesDemoData()
+        ? demo.playFilm(input, ctx.now)
+        : service.playFilm(club(ctx), input),
     ),
   favorite: coach
     .use(operatorWrites)

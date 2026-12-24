@@ -21,6 +21,7 @@ import {
   recruitingCollegeResultsSchema,
   recruitingContactSchema,
   recruitingDoneSchema,
+  recruitingFilmPlaybackSchema,
   recruitingListsSchema,
   recruitingMineSchema,
   recruitingPlayerSchema,
@@ -28,6 +29,7 @@ import {
   recruitingRulesSchema,
   recruitingSearchResultsSchema,
   recruitingTournamentsSchema,
+  recruitingVideosSchema,
 } from "./contracts/recruiting";
 import {
   adminOverviewSchema,
@@ -917,3 +919,17 @@ export const recruitingTournamentsOutput: z.ZodType<
   RecruitingTournamentsOutput,
   z.input<typeof recruitingTournamentsSchema>
 > = recruitingTournamentsSchema;
+
+type RecruitingFilmPlaybackOutput = z.output<
+  typeof recruitingFilmPlaybackSchema
+>;
+export const recruitingFilmPlaybackOutput: z.ZodType<
+  RecruitingFilmPlaybackOutput,
+  z.input<typeof recruitingFilmPlaybackSchema>
+> = recruitingFilmPlaybackSchema;
+
+type RecruitingVideosOutput = z.output<typeof recruitingVideosSchema>;
+export const recruitingVideosOutput: z.ZodType<
+  RecruitingVideosOutput,
+  z.input<typeof recruitingVideosSchema>
+> = recruitingVideosSchema;

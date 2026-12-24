@@ -49,6 +49,9 @@ export const recruitingActionSchema = z.enum(values(RECRUITING_ACTIONS));
 export const recruitingUniversityIdSchema = z
   .string()
   .regex(/^[a-z0-9-]{3,96}$/);
+const countrySchema = z
+  .string()
+  .regex(/^[A-Z]{2}$/, "Choose a country from the list.");
 export const recruitingGradYearSchema = z.number().int().min(2020).max(2045);
 
 /* Colleges ----------------------------------------------------------------- */
@@ -162,6 +165,8 @@ export const recruitingRulesInputSchema = z.object({
 export const recruitingRulesSchema = z.object({
   /** Absent when Duna holds no rules for this program. */
   rulebook: recruitingRulebookSchema.optional(),
+  /** The season after it, once its dates are published and approved. */
+  upcoming: recruitingRulebookSchema.optional(),
   on: day,
   gradYear: z.number().int().optional(),
   schoolYear: z.string().optional(),
@@ -186,9 +191,27 @@ export const recruitingPersonSchema = z.object({
   initials: z.string().optional(),
   avatarUrl: z.string().optional(),
 });
-export const recruitingFilmSchema = z.object({
-  title: z.string().trim().min(1).max(80),
-  url: link,
+const filmTitle = z.string().trim().min(1, "Name this film.").max(80);
+/** A video from the Film section, or a page somewhere else. */
+export const recruitingFilmSchema = z.union([
+  z.object({ title: filmTitle, videoId: id }).strict(),
+  z.object({ title: filmTitle, url: link }).strict(),
+]);
+/** One of the family's own recordings, as the picker shows it. */
+export const recruitingVideoSchema = z.object({
+  id,
+  title: z.string(),
+  status: z.enum(["ready", "processing"]),
+  category: z.string(),
+  durationSeconds: z.number().optional(),
+  posterUrl: z.string().optional(),
+  recordedAt: iso,
+  recordedBy: z.string(),
+  /** Whom or what it belongs to: a match, an event. */
+  context: z.string().optional(),
+});
+export const recruitingVideosSchema = z.object({
+  videos: z.array(recruitingVideoSchema).readonly(),
 });
 export const recruitingCommitmentSchema = z.object({
   status: z.enum(["committed", "signed"]),
@@ -211,6 +234,7 @@ export const recruitingPlayerCardSchema = z.object({
   schoolYear: z.string().optional(),
   programs: z.array(recruitingProgramSchema).readonly(),
   positions: z.array(recruitingPositionSchema).readonly(),
+  country: countrySchema.optional(),
   state: z.string().optional(),
   ...measures,
   gpa: z.number().optional(),
@@ -240,6 +264,7 @@ export const recruitingProfileFieldsSchema = z.object({
   gradYear: recruitingGradYearSchema.nullable(),
   programs: z.array(recruitingProgramSchema).max(3),
   positions: z.array(recruitingPositionSchema).max(4),
+  country: z.union([z.literal(""), countrySchema]),
   state: z.string().trim().max(60),
   highSchool: z.string().trim().max(120),
   gpa: z.number().min(0).max(5).nullable(),
@@ -257,14 +282,33 @@ export const recruitingProfileFieldsSchema = z.object({
     })
     .nullable(),
 });
+const mobile = z.union([
+  z.literal(""),
+  z.string().regex(/^\+[1-9]\d{6,14}$/, "Use a whole phone number."),
+]);
+/** A way to reach the family, and who may see each part of it. */
+export const recruitingFamilyContactSchema = z.object({
+  name: z.string().trim().max(120),
+  email: z.union([
+    z.literal(""),
+    z.email("Use a full email address.").max(254),
+  ]),
+  emailToColleges: z.boolean(),
+  emailToClub: z.boolean(),
+  phone: mobile,
+  phoneToColleges: z.boolean(),
+  phoneToClub: z.boolean(),
+});
 /** Only an adult player or a verified guardian changes these. */
 export const recruitingSharingSchema = z.object({
   sharesSchedule: z.boolean(),
   sharesWithClub: z.boolean(),
   listedPublicly: z.boolean(),
   clubOrganizationId: id.nullable(),
-  contactRoute: z.enum(["club", "family"]),
-  contactEmail: z.union([z.literal(""), z.email().max(254)]),
+  /** Who colleges are asked to write to first. */
+  contactRoute: z.enum(["club", "parent", "player"]),
+  parent: recruitingFamilyContactSchema,
+  player: recruitingFamilyContactSchema,
 });
 
 export const recruitingMyCollegeSchema = z.object({
@@ -389,6 +433,17 @@ export const recruitingClubPlayerSchema = z.object({
   interest: recruitingInterestSummarySchema.optional(),
   /** False when the family keeps their list to themselves. */
   sharesWithClub: z.boolean(),
+  /** What the family lets their club see, a parent's first. */
+  contacts: z
+    .array(
+      z.object({
+        whose: z.enum(["parent", "player"]),
+        name: z.string(),
+        email: z.string().optional(),
+        phone: z.string().optional(),
+      }),
+    )
+    .readonly(),
 });
 export const recruitingClubBoardSchema = z.object({
   players: z.array(recruitingClubPlayerSchema).readonly(),
@@ -492,6 +547,7 @@ export const recruitingSearchInputSchema = z.object({
   program: recruitingProgramSchema.optional(),
   gradYears: z.array(recruitingGradYearSchema).max(6).default([]),
   positions: z.array(recruitingPositionSchema).max(9).default([]),
+  countries: z.array(countrySchema).max(12).default([]),
   states: z.array(z.string().trim().min(2).max(60)).max(12).default([]),
   minHeightMm: z.number().int().min(1000).max(2600).optional(),
   minGpa: z.number().min(0).max(5).optional(),
@@ -558,12 +614,28 @@ export const recruitingTournamentsSchema = z.object({
   withoutTournament: z.number().int(),
 });
 
+export const recruitingContactWhoseSchema = z.enum([
+  "club",
+  "parent",
+  "player",
+]);
 export const recruitingPlayerInputSchema = z.object({ personId: id });
 export const recruitingPlayerSchema = recruitingPlayerCardSchema.extend({
   highSchool: z.string().optional(),
   academicInterests: z.string().optional(),
   about: z.string().optional(),
-  films: z.array(recruitingFilmSchema).readonly(),
+  /** A Duna video plays here; a link opens the page it names. */
+  films: z
+    .array(
+      z.object({
+        title: z.string(),
+        url: z.string().optional(),
+        videoId: id.optional(),
+        posterUrl: z.string().optional(),
+        durationSeconds: z.number().optional(),
+      }),
+    )
+    .readonly(),
   note: z.string().optional(),
   duna: z
     .object({ rating: z.number().optional(), confidence: z.string() })
@@ -601,20 +673,50 @@ export const recruitingPlayerSchema = recruitingPlayerCardSchema.extend({
       }),
     )
     .readonly(),
+  /** Whom the look-up would name, first choice first. */
   contact: z.object({
-    route: z.enum(["club", "family", "none"]),
-    clubName: z.string().optional(),
+    people: z
+      .array(
+        z.object({
+          whose: recruitingContactWhoseSchema,
+          name: z.string(),
+          email: z.boolean(),
+          phone: z.boolean(),
+        }),
+      )
+      .readonly(),
+    /** The family shares more, once this college's rules allow it. */
+    later: z.object({ opensOn: day.optional() }).optional(),
   }),
   lists: z.array(recruitingListSchema).readonly(),
 });
 /** Asked for on purpose, and written down. */
 export const recruitingContactSchema = z.object({
-  route: z.enum(["club", "family"]),
-  name: z.string(),
-  title: z.string().optional(),
-  email: z.string(),
-  phone: z.string().optional(),
-  clubName: z.string().optional(),
+  /** First choice first. */
+  people: z
+    .array(
+      z.object({
+        whose: recruitingContactWhoseSchema,
+        name: z.string(),
+        title: z.string().optional(),
+        email: z.string().optional(),
+        phone: z.string().optional(),
+        clubName: z.string().optional(),
+      }),
+    )
+    .min(1)
+    .readonly(),
+});
+export const recruitingPlayFilmInputSchema = z.object({
+  personId: id,
+  videoId: id,
+});
+/** A short-lived way to play one film; nothing here can be shared on. */
+export const recruitingFilmPlaybackSchema = z.object({
+  title: z.string(),
+  sourceUrl: z.string().optional(),
+  embedUrl: z.string().optional(),
+  posterUrl: z.string().optional(),
 });
 export const recruitingContactInputSchema = z.object({
   personId: id,
@@ -654,6 +756,7 @@ export const recruitingPublicPlayersInputSchema = z.object({
   gradYear: recruitingGradYearSchema.optional(),
   program: recruitingProgramSchema.optional(),
   position: recruitingPositionSchema.optional(),
+  country: countrySchema.optional(),
   state: z.string().trim().max(60).optional(),
   page: z.number().int().min(0).max(100).default(0),
 });
@@ -667,6 +770,7 @@ export const recruitingPublicPlayersSchema = z.object({
         gradYear: z.number().int().optional(),
         programs: z.array(recruitingProgramSchema).readonly(),
         positions: z.array(recruitingPositionSchema).readonly(),
+        country: countrySchema.optional(),
         state: z.string().optional(),
         heightMm: z.number().int().optional(),
         committedTo: z.string().optional(),
@@ -788,6 +892,14 @@ export type RecruitingSearchResults = z.infer<
 export type RecruitingTournaments = z.infer<typeof recruitingTournamentsSchema>;
 export type RecruitingTournament = z.infer<typeof recruitingTournamentSchema>;
 export type RecruitingLists = z.infer<typeof recruitingListsSchema>;
+export type RecruitingFilmItem = z.infer<typeof recruitingFilmSchema>;
+export type RecruitingFamilyContact = z.infer<
+  typeof recruitingFamilyContactSchema
+>;
+export type RecruitingVideo = z.infer<typeof recruitingVideoSchema>;
+export type RecruitingFilmPlayback = z.infer<
+  typeof recruitingFilmPlaybackSchema
+>;
 export type RecruitingContact = z.infer<typeof recruitingContactSchema>;
 export type RecruitingAdmin = z.infer<typeof recruitingAdminSchema>;
 export type RecruitingPublicPlayers = z.infer<

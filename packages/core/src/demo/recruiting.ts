@@ -124,6 +124,8 @@ interface DemoRecruit {
   readonly yearsLeft: number;
   readonly programs: readonly RecruitingProgram[];
   readonly positions: readonly RecruitingPosition[];
+  /** Two letters; the United States when left out. */
+  readonly country?: string;
   readonly state: string;
   readonly inches: number;
   readonly touch: number;
@@ -251,7 +253,8 @@ const recruits: readonly DemoRecruit[] = [
     yearsLeft: 3,
     programs: ["womens-indoor"],
     positions: ["outside", "opposite"],
-    state: "WA",
+    country: "CA",
+    state: "British Columbia",
     inches: 71,
     touch: 113,
     gpa: 3.9,
@@ -343,6 +346,7 @@ function card(recruit: DemoRecruit, now: Date) {
     schoolYear: schoolYearOf(gradYear, now),
     programs: recruit.programs,
     positions: recruit.positions,
+    country: recruit.country ?? "US",
     state: recruit.state,
     heightMm: mm(recruit.inches),
     attackTouchMm: mm(recruit.touch),
@@ -393,11 +397,17 @@ export function demoRecruit(personId: string, now: Date) {
       ? [
           {
             title: "Fall season highlights",
-            url: "https://video.example.test/highlights",
+            videoId: demoFilmIds.highlights,
+            durationSeconds: 184,
           },
           {
-            title: "Full match, set by set",
-            url: "https://video.example.test/match",
+            title: "Regional final, all three sets",
+            videoId: demoFilmIds.match,
+            durationSeconds: 4310,
+          },
+          {
+            title: "Club profile reel",
+            url: "https://video.example.test/reel",
           },
         ]
       : [],
@@ -443,19 +453,74 @@ export function demoRecruit(personId: string, now: Date) {
         on: now,
       }),
     })),
-    contact: { route: "club" as const, clubName: recruit.club },
+    contact: {
+      people: demoRecruitContact(recruit.club, recruit.name).people.map(
+        ({ whose, name, ...reach }) => ({
+          whose,
+          name,
+          email: "email" in reach,
+          phone: "phone" in reach,
+        }),
+      ),
+    },
     lists: demoRecruitingLists(),
   };
 }
 
-export const demoRecruitContact = (clubName: string) => ({
-  route: "club" as const,
-  name: "Jordan Pike",
-  title: "Recruiting coordinator",
-  email: "recruiting@club.example.test",
-  phone: "+13105550148",
-  clubName,
+export const demoRecruitContact = (clubName: string, player: string) => ({
+  people: [
+    {
+      whose: "club" as const,
+      name: "Jordan Pike",
+      title: "Recruiting coordinator",
+      email: "recruiting@club.example.test",
+      phone: "+13105550148",
+      clubName,
+    },
+    {
+      whose: "parent" as const,
+      name: `Robin ${player.split(" ").slice(1).join(" ")}`,
+      email: "robin@family.example.test",
+      phone: "+13105550173",
+    },
+  ],
 });
+
+/** Sample recordings in the Film section. Nothing plays behind them. */
+export const demoFilmIds = {
+  highlights: id(401),
+  match: id(402),
+  practice: id(403),
+} as const;
+export const demoRecruitingVideos = (now: Date) => [
+  {
+    id: demoFilmIds.match,
+    title: "Regional final, all three sets",
+    status: "ready" as const,
+    category: "match",
+    durationSeconds: 4310,
+    recordedAt: new Date(now.getTime() - 18 * DAY).toISOString(),
+    recordedBy: demoPlayer.displayName,
+    context: "Tidewater 17 Navy vs Red Rock 17 National",
+  },
+  {
+    id: demoFilmIds.highlights,
+    title: "Fall season highlights",
+    status: "ready" as const,
+    category: "social",
+    durationSeconds: 184,
+    recordedAt: new Date(now.getTime() - 34 * DAY).toISOString(),
+    recordedBy: demoPlayer.displayName,
+  },
+  {
+    id: demoFilmIds.practice,
+    title: "Serve receive, December",
+    status: "processing" as const,
+    category: "practice",
+    recordedAt: new Date(now.getTime() - DAY).toISOString(),
+    recordedBy: demoPlayer.displayName,
+  },
+];
 
 export function demoRecruitingTournaments(
   now: Date,
@@ -548,6 +613,7 @@ export function demoRecruitingMine(now: Date) {
       gradYear,
       programs: ["womens-indoor", "womens-beach"] as RecruitingProgram[],
       positions: ["outside", "defender"] as RecruitingPosition[],
+      country: "US",
       state: "CA",
       highSchool: "Bayview High School",
       gpa: 3.8,
@@ -560,7 +626,7 @@ export function demoRecruitingMine(now: Date) {
       films: [
         {
           title: "Fall season highlights",
-          url: "https://video.example.test/highlights",
+          videoId: demoFilmIds.highlights as string,
         },
       ],
       commitment: null,
@@ -570,8 +636,25 @@ export function demoRecruitingMine(now: Date) {
       sharesWithClub: true,
       listedPublicly: false,
       clubOrganizationId: demoOrganization.id,
-      contactRoute: "club" as const,
-      contactEmail: "",
+      contactRoute: "club" as "club" | "parent" | "player",
+      parent: {
+        name: "Robin Hale",
+        email: "robin@family.example.test",
+        emailToColleges: true,
+        emailToClub: true,
+        phone: "+13105550173",
+        phoneToColleges: false,
+        phoneToClub: true,
+      },
+      player: {
+        name: "",
+        email: "",
+        emailToColleges: false,
+        emailToClub: false,
+        phone: "",
+        phoneToColleges: false,
+        phoneToClub: false,
+      },
     },
     canAllow: true,
     missing: [] as string[],
@@ -672,6 +755,14 @@ export function demoRecruitingBoard(now: Date) {
         ...(unnamed ? { nextNamedOn: `${gradYear - 2}-06-15` } : {}),
       },
       sharesWithClub: true,
+      contacts: [
+        {
+          whose: "parent" as const,
+          name: `Robin ${recruit.name.split(" ").slice(1).join(" ")}`,
+          email: "robin@family.example.test",
+          phone: "+13105550173",
+        },
+      ],
     };
   };
   const quiet = (
@@ -691,6 +782,7 @@ export function demoRecruitingBoard(now: Date) {
     topColleges: [],
     collegeCount: 0,
     sharesWithClub,
+    contacts: [],
   });
   const players = [
     row(
@@ -715,6 +807,14 @@ export function demoRecruitingBoard(now: Date) {
       collegeCount: 4,
       interest: mine.interest,
       sharesWithClub: true,
+      contacts: [
+        {
+          whose: "parent" as const,
+          name: mine.sharing.parent.name,
+          email: mine.sharing.parent.email,
+          phone: mine.sharing.parent.phone,
+        },
+      ],
     },
     row(recruits[3]!, [juniper, lakeshore], [[juniper, "offer"]], 0),
     row(recruits[2]!, [harbor], [], 2),
@@ -803,6 +903,7 @@ export const demoPublicRecruits = (now: Date) =>
       gradYear: seniors(now) + recruit.yearsLeft,
       programs: recruit.programs,
       positions: recruit.positions,
+      country: recruit.country ?? "US",
       state: recruit.state,
       heightMm: mm(recruit.inches),
       ...(recruit.committed ? { committedTo: recruit.committed } : {}),

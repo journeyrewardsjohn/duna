@@ -13,6 +13,11 @@ export async function mergeRecruiting(
 ): Promise<void> {
   const { keepId, mergeId } = input;
   await transaction.execute(sql`
+    update recruiting_family_contacts set person_id = ${keepId}
+      where person_id = ${mergeId}
+        and not exists (select 1 from recruiting_profiles where person_id = ${keepId})
+        and not exists (select 1 from recruiting_family_contacts where person_id = ${keepId})`);
+  await transaction.execute(sql`
     update recruiting_profiles set person_id = ${keepId}, listed_publicly = false,
         status = case when status = 'live' then 'paused' else status end
       where person_id = ${mergeId}

@@ -26,6 +26,7 @@ import type {
   RecruitingMyCollege,
   RecruitingProfileFields,
   RecruitingSharing,
+  RecruitingVideo,
 } from "../../contracts/recruiting";
 import { publicTenantCondition } from "../../demo-workspaces";
 import {
@@ -40,6 +41,13 @@ import {
   staffPersonRef,
 } from "../training-teams/shared";
 import { ensureUniversity, loadCollege, loadColleges } from "./colleges";
+import {
+  contactForm,
+  familyContacts,
+  reachesColleges,
+  saveFamilyContacts,
+} from "./contacts";
+import { requireOwnFilms, videosFor } from "./films";
 import { loadRulebooks, rulebookFor } from "./rulebooks";
 import {
   type ActingPlayer,
@@ -61,6 +69,7 @@ const blank = {
   status: "draft",
   programs: [] as string[],
   positions: [] as string[],
+  homeCountry: null,
   homeState: null,
   gpa: null,
   standingReachMm: null,
@@ -74,7 +83,6 @@ const blank = {
   listedPublicly: false,
   clubOrganizationId: null,
   contactRoute: "club",
-  contactEmail: null,
 } satisfies Partial<ProfileRow>;
 
 /** The clubs a player may send colleges to: their team's, or one they joined. */
@@ -127,7 +135,7 @@ export async function mine(
   const acting = await actingPlayer(context.actor, personId, context.now);
   const id = acting.personId;
   const followed = await followedPeople(context.actor);
-  const [facts, [row], athletics, clubs, listed, interest, books] =
+  const [facts, [row], athletics, clubs, listed, interest, books, family] =
     await Promise.all([
       loadPersonFacts(followed),
       getDatabase()
@@ -143,6 +151,7 @@ export async function mine(
         .orderBy(asc(recruitingProfileColleges.rank)),
       interestIn([id], context.now),
       loadRulebooks(),
+      familyContacts([id]),
     ]);
   const profile = row ?? blank;
   const own = athletics.get(id);
@@ -166,6 +175,7 @@ export async function mine(
       gradYear: gradYear ?? null,
       programs,
       positions: profile.positions as RecruitingPosition[],
+      country: profile.homeCountry ?? "",
       state: profile.homeState ?? "",
       highSchool: own?.highSchoolName ?? "",
       gpa: profile.gpa === null ? null : Number(profile.gpa),
@@ -189,7 +199,8 @@ export async function mine(
       clubOrganizationId:
         profile.clubOrganizationId ?? (row ? null : (clubs[0]?.id ?? null)),
       contactRoute: profile.contactRoute as RecruitingSharing["contactRoute"],
-      contactEmail: profile.contactEmail ?? "",
+      parent: contactForm(family, "parent"),
+      player: contactForm(family, "player"),
     },
     canAllow: acting.canAllow,
     missing: missingFor(acting, profile, gradYear),
@@ -203,7 +214,9 @@ export async function mine(
           college.programs.some((offered) => offered.program === value),
         ) ?? programs[0];
       const messages = recruitingStatus({
-        rulebook: program ? rulebookFor(books, college, program) : undefined,
+        rulebook: program
+          ? rulebookFor(books, college, program, context.now)
+          : undefined,
         gradYear,
         on: context.now,
       }).find((status) => status.action === "messages")!;
@@ -262,6 +275,7 @@ export async function saveProfile(
 ): Promise<RecruitingMine> {
   const acting = await writer(context, input.personId);
   const { fields } = input;
+  await requireOwnFilms(acting.personId, fields.films);
   const college = fields.commitment
     ? await loadCollege(fields.commitment.collegeId)
     : undefined;
@@ -269,6 +283,7 @@ export async function saveProfile(
     const values = {
       programs: [...new Set(fields.programs)],
       positions: [...new Set(fields.positions)],
+      homeCountry: fields.country || null,
       homeState: fields.state || null,
       gpa: fields.gpa === null ? null : fields.gpa.toFixed(2),
       standingReachMm: fields.standingReachMm,
@@ -366,8 +381,13 @@ export async function saveSharing(
   const acting = await writer(context, input.personId);
   requireAllowed(acting);
   const { sharing } = input;
-  if (sharing.contactRoute === "family" && !sharing.contactEmail) {
-    badRequest("Add the email address colleges should write to.");
+  if (
+    sharing.contactRoute !== "club" &&
+    !reachesColleges(sharing[sharing.contactRoute])
+  ) {
+    badRequest(
+      `Add ${sharing.contactRoute === "parent" ? "a parent's" : "the player's"} email or mobile number and let colleges see it.`,
+    );
   }
   if (sharing.clubOrganizationId) {
     const clubs = await clubsOf(acting.personId, context.now);
@@ -381,10 +401,6 @@ export async function saveSharing(
     listedPublicly: sharing.listedPublicly,
     clubOrganizationId: sharing.clubOrganizationId,
     contactRoute: sharing.contactRoute,
-    contactEmail:
-      sharing.contactRoute === "family"
-        ? sharing.contactEmail.toLowerCase()
-        : null,
     updatedAt: context.now,
   };
   await getTransactionalDatabase().transaction(async (transaction) => {
@@ -392,12 +408,31 @@ export async function saveSharing(
       .insert(recruitingProfiles)
       .values({ personId: acting.personId, ...values })
       .onConflictDoUpdate({ target: recruitingProfiles.personId, set: values });
+    await saveFamilyContacts(
+      transaction,
+      acting.personId,
+      sharing,
+      context.now,
+    );
+    const shown = (["parent", "player"] as const).flatMap((whose) =>
+      (
+        [
+          "emailToColleges",
+          "emailToClub",
+          "phoneToColleges",
+          "phoneToClub",
+        ] as const
+      )
+        .filter((part) => sharing[whose][part])
+        .map((part) => `${whose} ${part}`),
+    );
     await record(
       transaction,
       context,
       acting.personId,
       "recruiting.sharing.saved",
-      `Shares: schedule ${sharing.sharesSchedule}, club ${sharing.sharesWithClub}, open listing ${sharing.listedPublicly}, contact ${sharing.contactRoute}.`,
+      // Who sees what, never the address or number itself.
+      `Shares: schedule ${sharing.sharesSchedule}, club ${sharing.sharesWithClub}, open listing ${sharing.listedPublicly}, contact ${sharing.contactRoute}, ${shown.join(", ") || "no family contact"}.`,
     );
   });
   return mine(context, acting.personId);
@@ -505,4 +540,13 @@ export async function saveColleges(
     }
   });
   return mine(context, personId);
+}
+
+/** The player's own Film section, to pick from. */
+export async function videos(
+  context: PlayerContext,
+  personId?: string,
+): Promise<{ videos: RecruitingVideo[] }> {
+  const acting = await actingPlayer(context.actor, personId, context.now);
+  return { videos: await videosFor(context.actor, acting.personId) };
 }

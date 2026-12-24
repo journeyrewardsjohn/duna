@@ -56,6 +56,9 @@ const ids = {
   division: id(42),
   small: id(43),
   past: id(44),
+  ownFilm: id(50),
+  clubFilm: id(51),
+  otherFilm: id(52),
 } as const;
 const D1 = "us-stanford-university";
 const NAIA = "us-alice-lloyd-college";
@@ -97,6 +100,7 @@ const fields = (more: object = {}) => ({
   gradYear: 2027 as number | null,
   programs: ["womens-indoor" as const],
   positions: ["outside" as const],
+  country: "US",
   state: "UT",
   highSchool: "Bayview High",
   gpa: 3.8,
@@ -106,17 +110,38 @@ const fields = (more: object = {}) => ({
   blockTouchMm: null,
   academicInterests: "",
   about: "",
-  films: [{ title: "Highlights", url: "https://video.example.test/a" }],
+  films: [{ title: "Highlights", url: "https://video.example.test/a" }] as (
+    { title: string; url: string } | { title: string; videoId: string }
+  )[],
   commitment: null,
   ...more,
 });
+const reach = (more: object = {}) => ({
+  name: "",
+  email: "",
+  emailToColleges: false,
+  emailToClub: false,
+  phone: "",
+  phoneToColleges: false,
+  phoneToClub: false,
+  ...more,
+});
+const parentReach = (more: object = {}) =>
+  reach({
+    name: "Pat Lovell",
+    email: "Family@people.example.test",
+    emailToColleges: true,
+    phone: "+18015550111",
+    ...more,
+  });
 const sharing = (more: object = {}) => ({
   sharesSchedule: true,
   sharesWithClub: true,
   listedPublicly: false,
   clubOrganizationId: ids.club as string | null,
-  contactRoute: "club" as "club" | "family",
-  contactEmail: "",
+  contactRoute: "club" as "club" | "parent" | "player",
+  parent: reach(),
+  player: reach(),
   ...more,
 });
 const up = { status: "live" as const, confirmed: true as const };
@@ -249,11 +274,22 @@ describe("putting a page up", () => {
       family(ids.stranger).setStatus({ ...up, personId: ids.junior, ...key() }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     const parent = { personId: ids.junior };
+    // Colleges can't be sent to somebody they may not see.
+    await expect(
+      family(ids.parent).saveSharing({
+        ...parent,
+        sharing: sharing({
+          contactRoute: "parent",
+          parent: parentReach({ emailToColleges: false }),
+        }),
+        ...key(),
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await family(ids.parent).saveSharing({
       ...parent,
       sharing: sharing({
-        contactRoute: "family",
-        contactEmail: "family@people.example.test",
+        contactRoute: "parent",
+        parent: parentReach({ phoneToClub: true }),
       }),
       ...key(),
     });
@@ -424,7 +460,12 @@ describe("the club's board", () => {
       gradYear: 2029,
       topColleges: [{ id: D1 }],
       interest: { total: 1, unnamed: 1, named: [] },
+      // The number is for the club; the email is for colleges only.
+      contacts: [
+        { whose: "parent", name: "Pat Lovell", phone: "+18015550111" },
+      ],
     });
+    expect(junior.contacts[0]!.email).toBeUndefined();
     expect(
       (await clubCoach().board()).players.map((p) => p.person.personId),
     ).toEqual([ids.senior]);
@@ -435,8 +476,8 @@ describe("the club's board", () => {
       personId: ids.junior,
       sharing: sharing({
         sharesWithClub: false,
-        contactRoute: "family",
-        contactEmail: "family@people.example.test",
+        contactRoute: "parent",
+        parent: parentReach({ phoneToClub: true }),
       }),
       ...key(),
     });
@@ -448,6 +489,7 @@ describe("the club's board", () => {
       topColleges: [],
       collegeCount: 0,
       sharesWithClub: false,
+      contacts: [],
     });
     expect(row.interest).toBeUndefined();
   });
@@ -466,16 +508,147 @@ describe("the contact", () => {
       phone: "",
       ...key(),
     });
+    expect(await college().contact({ personId: ids.junior, ...key() })).toEqual(
+      {
+        people: [
+          {
+            whose: "club",
+            name: "Jo Pike",
+            title: "Recruiting",
+            email: "recruiting@hive.example.test",
+            clubName: "Hive",
+          },
+        ],
+      },
+    );
     expect(
-      await college().contact({ personId: ids.junior, ...key() }),
-    ).toMatchObject({ route: "club", name: "Jo Pike", clubName: "Hive" });
-    expect(
-      await naia().contact({ personId: ids.junior, ...key() }),
-    ).toMatchObject({ route: "family", email: "family@people.example.test" });
+      (await college().player({ personId: ids.junior })).contact,
+    ).toMatchObject({
+      people: [{ whose: "club" }],
+      later: { opensOn: "2027-06-15" },
+    });
+    // The parent first, as chosen, and without the number nobody shared.
+    const { people } = await naia().contact({ personId: ids.junior, ...key() });
+    expect(people.map((item) => item.whose)).toEqual(["parent", "club"]);
+    expect(people[0]).toEqual({
+      whose: "parent",
+      name: "Pat Lovell",
+      email: "family@people.example.test",
+    });
     const looked = await pg.query<{ n: number }>(
       `select count(*)::int as n from audit_log where action = 'recruiting.contact.viewed'`,
     );
     expect(looked.rows[0]!.n).toBe(2);
+    const written = await pg.query<{ text: string }>(
+      `select string_agg(reason, ' ') as text from audit_log where action like 'recruiting.%'`,
+    );
+    expect(written.rows[0]!.text).not.toMatch(/example\.test|8015550111/);
+  });
+
+  it("gives a mobile number only where it is shared and calls are open", async () => {
+    await family(ids.senior).saveSharing({
+      sharing: sharing({
+        contactRoute: "player",
+        player: reach({ phone: "+18015550122", phoneToColleges: true }),
+      }),
+      ...key(),
+    });
+    const { people } = await college().contact({
+      personId: ids.senior,
+      ...key(),
+    });
+    expect(people[0]).toEqual({
+      whose: "player",
+      name: "Dana Senior",
+      phone: "+18015550122",
+    });
+    await family(ids.senior).saveSharing({ sharing: sharing(), ...key() });
+  });
+});
+
+describe("home", () => {
+  it("is a country first, and colleges can look by it", async () => {
+    expect(await seen(college(), { countries: ["US"] })).toHaveLength(2);
+    await family(ids.senior).saveProfile({
+      fields: fields({ country: "BR", state: "Ceará" }),
+      ...key(),
+    });
+    expect(await seen(college(), { countries: ["BR"] })).toEqual([ids.senior]);
+    expect(await college().player({ personId: ids.senior })).toMatchObject({
+      country: "BR",
+      state: "Ceará",
+    });
+    await expect(
+      family(ids.senior).saveProfile({
+        fields: fields({ country: "Brazil" }),
+        ...key(),
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await family(ids.senior).saveProfile({ fields: fields(), ...key() });
+  });
+});
+
+describe("film", () => {
+  const show = (...films: { title: string; videoId: string }[]) =>
+    family(ids.senior).saveProfile({ fields: fields({ films }), ...key() });
+
+  beforeAll(async () => {
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "test");
+    vi.stubEnv("CF_ACCESS_KEY_ID", "test");
+    vi.stubEnv("CE_SECRET_ACCESS_KEY", "test");
+    await pg.exec(`
+      INSERT INTO videos (id, owner_person_id, title, source, category, status, r2_object_key) VALUES
+        ('${ids.ownFilm}', '${ids.senior}', 'My serve', 'upload', 'practice', 'ready', 'videos/own.mp4'),
+        ('${ids.clubFilm}', '${ids.stranger}', 'Regional final', 'upload', 'practice', 'ready', 'videos/club.mp4'),
+        ('${ids.otherFilm}', '${ids.stranger}', 'Somebody else', 'upload', 'practice', 'ready', 'videos/other.mp4');
+      INSERT INTO video_participants (video_id, person_id, profile_status, decided_at) VALUES
+        ('${ids.clubFilm}', '${ids.senior}', 'included', now());
+    `);
+  });
+  afterAll(() => vi.unstubAllEnvs());
+
+  it("comes from the player's own Film section", async () => {
+    const { videos } = await family(ids.senior).videos({});
+    expect(videos.map((video) => video.id).sort()).toEqual([
+      ids.ownFilm,
+      ids.clubFilm,
+    ]);
+    await expect(
+      show({ title: "Not mine", videoId: ids.otherFilm }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await show(
+      { title: "Serve", videoId: ids.ownFilm },
+      { title: "Final", videoId: ids.clubFilm },
+    );
+    const { films } = await college().player({ personId: ids.senior });
+    expect(films.map((film) => film.title)).toEqual(["Serve", "Final"]);
+  });
+
+  it("plays for a college while it is on the page, and never else", async () => {
+    const play = (videoId: string, caller = college()) =>
+      caller.playFilm({ personId: ids.senior, videoId });
+    const film = await play(ids.clubFilm);
+    expect(film.title).toBe("Final");
+    expect(film.sourceUrl).toMatch(/^https:.*club\.mp4.*X-Amz-Expires/);
+    await expect(play(ids.otherFilm)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(play(ids.clubFilm, club())).rejects.toBeTruthy();
+    // Off the video, off the page, without anyone editing it.
+    await pg.exec(
+      `DELETE FROM video_participants WHERE video_id = '${ids.clubFilm}'`,
+    );
+    await expect(play(ids.clubFilm)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    const { films } = await college().player({ personId: ids.senior });
+    expect(films.map((item) => item.title)).toEqual(["Serve"]);
+    await family(ids.senior).setStatus({ ...down, ...key() });
+    await expect(play(ids.ownFilm)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await family(ids.senior).saveProfile({ fields: fields(), ...key() });
+    await family(ids.senior).setStatus({ ...up, ...key() });
   });
 });
 
@@ -665,12 +838,16 @@ describe("the rules check", () => {
   it("never changes a rule by itself, and a person's approval does", async () => {
     vi.stubEnv("AI_GATEWAY_API_KEY", "test");
     expect(
-      await checkRulebook(current, clock, fetching(answer({ changed: false }))),
+      await checkRulebook(
+        [current],
+        clock,
+        fetching(answer({ changed: false })),
+      ),
     ).toBe("no-change");
     // A recruiting site alone proves nothing.
     expect(
       await checkRulebook(
-        current,
+        [current],
         clock,
         fetching(
           answer({
@@ -687,10 +864,10 @@ describe("the rules check", () => {
       ),
     ).toBe("failed");
     clock = new Date(clock.getTime() + 1000);
-    expect(await checkRulebook(current, clock, fetching(answer()))).toBe(
+    expect(await checkRulebook([current], clock, fetching(answer()))).toBe(
       "change-found",
     );
-    expect((await loadRulebooks()).get(current.key)).toEqual(current);
+    expect((await loadRulebooks()).get(current.key)).toEqual([current]);
     const view = () =>
       open().rules({
         program: "womens-indoor",
@@ -714,12 +891,56 @@ describe("the rules check", () => {
       changePending: false,
       period: { kind: "contact" },
     });
+
+    // Next season's calendar joins this one instead of replacing it.
+    clock = new Date(clock.getTime() + 1000);
+    const seasons = (await loadRulebooks()).get(current.key)!;
+    expect(
+      await checkRulebook(
+        seasons,
+        clock,
+        fetching(
+          answer({
+            seasonStart: "2027-08-01",
+            seasonEnd: "2028-07-31",
+            periods: [
+              {
+                kind: "quiet",
+                start: "2027-08-01",
+                end: "2027-08-31",
+                note: null,
+              },
+            ],
+          }),
+        ),
+      ),
+    ).toBe("change-found");
+    const next = (await admin().overview()).proposals;
+    expect(next).toHaveLength(1);
+    expect(next[0]!.current).toBeUndefined();
+    await admin().reviewRules({
+      id: next[0]!.id,
+      decision: "approve",
+      confirmed: true,
+      ...key(),
+    });
+    expect((await loadRulebooks()).get(current.key)).toHaveLength(2);
+    expect(await view()).toMatchObject({
+      period: { kind: "contact" },
+      upcoming: { seasonStart: "2027-08-01" },
+    });
     vi.unstubAllEnvs();
   });
 });
 
 describe("merging two records of one person", () => {
   it("brings the page across, down", async () => {
+    await family(ids.senior).saveSharing({
+      sharing: sharing({
+        player: reach({ email: "dana@people.example.test" }),
+      }),
+      ...key(),
+    });
     await (
       db as never as {
         transaction: (run: (tx: never) => Promise<void>) => Promise<void>;
@@ -727,7 +948,9 @@ describe("merging two records of one person", () => {
     ).transaction((tx) =>
       mergeRecruiting(tx, { keepId: ids.duplicate, mergeId: ids.senior }),
     );
-    expect((await family(ids.duplicate).mine({})).status).toBe("paused");
+    const page = await family(ids.duplicate).mine({});
+    expect(page.status).toBe("paused");
+    expect(page.sharing.player.email).toBe("dana@people.example.test");
     expect(await seen()).toEqual([]);
   });
 });

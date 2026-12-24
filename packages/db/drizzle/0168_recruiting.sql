@@ -40,6 +40,22 @@ CREATE TABLE "recruiting_club_contacts" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "recruiting_family_contacts" (
+	"person_id" uuid NOT NULL,
+	"whose" varchar(8) NOT NULL,
+	"name" varchar(120),
+	"email" varchar(254),
+	"phone" varchar(20),
+	"email_to_colleges" boolean DEFAULT false NOT NULL,
+	"email_to_club" boolean DEFAULT false NOT NULL,
+	"phone_to_colleges" boolean DEFAULT false NOT NULL,
+	"phone_to_club" boolean DEFAULT false NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "recruiting_family_contacts_person_id_whose_pk" PRIMARY KEY("person_id","whose"),
+	CONSTRAINT "recruiting_family_contact_whose_valid" CHECK ("recruiting_family_contacts"."whose" IN ('parent', 'player')),
+	CONSTRAINT "recruiting_family_contact_shares_something" CHECK (("recruiting_family_contacts"."email" IS NOT NULL OR NOT ("recruiting_family_contacts"."email_to_colleges" OR "recruiting_family_contacts"."email_to_club")) AND ("recruiting_family_contacts"."phone" IS NOT NULL OR NOT ("recruiting_family_contacts"."phone_to_colleges" OR "recruiting_family_contacts"."phone_to_club")))
+);
+--> statement-breakpoint
 CREATE TABLE "recruiting_favorites" (
 	"organization_id" uuid NOT NULL,
 	"person_id" uuid NOT NULL,
@@ -86,6 +102,7 @@ CREATE TABLE "recruiting_profiles" (
 	"status" varchar(8) DEFAULT 'draft' NOT NULL,
 	"programs" text[] DEFAULT '{}'::text[] NOT NULL,
 	"positions" text[] DEFAULT '{}'::text[] NOT NULL,
+	"home_country" varchar(2),
 	"home_state" varchar(60),
 	"gpa" numeric(3, 2),
 	"standing_reach_mm" integer,
@@ -99,7 +116,6 @@ CREATE TABLE "recruiting_profiles" (
 	"listed_publicly" boolean DEFAULT false NOT NULL,
 	"club_organization_id" uuid,
 	"contact_route" varchar(8) DEFAULT 'club' NOT NULL,
-	"contact_email" varchar(254),
 	"allowed_by_person_id" uuid,
 	"allowed_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -108,8 +124,8 @@ CREATE TABLE "recruiting_profiles" (
 	CONSTRAINT "recruiting_profile_programs_valid" CHECK ("recruiting_profiles"."programs" <@ ARRAY['womens-indoor', 'mens-indoor', 'womens-beach']::text[]),
 	CONSTRAINT "recruiting_profile_live_allowed" CHECK ("recruiting_profiles"."status" <> 'live' OR ("recruiting_profiles"."allowed_at" IS NOT NULL AND cardinality("recruiting_profiles"."programs") >= 1)),
 	CONSTRAINT "recruiting_profile_gpa_valid" CHECK ("recruiting_profiles"."gpa" IS NULL OR "recruiting_profiles"."gpa" BETWEEN 0 AND 5),
-	CONSTRAINT "recruiting_profile_contact_valid" CHECK ("recruiting_profiles"."contact_route" IN ('club', 'family')),
-	CONSTRAINT "recruiting_profile_family_contact" CHECK ("recruiting_profiles"."contact_route" <> 'family' OR "recruiting_profiles"."contact_email" IS NOT NULL),
+	CONSTRAINT "recruiting_profile_contact_valid" CHECK ("recruiting_profiles"."contact_route" IN ('club', 'parent', 'player')),
+	CONSTRAINT "recruiting_profile_country_shape" CHECK ("recruiting_profiles"."home_country" IS NULL OR "recruiting_profiles"."home_country" ~ '^[A-Z]{2}$'),
 	CONSTRAINT "recruiting_profile_measures_valid" CHECK (coalesce("recruiting_profiles"."standing_reach_mm", 2000) BETWEEN 1000 AND 4500 AND coalesce("recruiting_profiles"."attack_touch_mm", 2000) BETWEEN 1000 AND 4500 AND coalesce("recruiting_profiles"."block_touch_mm", 2000) BETWEEN 1000 AND 4500)
 );
 --> statement-breakpoint
@@ -127,6 +143,7 @@ CREATE TABLE "recruiting_rule_checks" (
 CREATE TABLE "recruiting_rulebooks" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"key" varchar(40) NOT NULL,
+	"season_start" date NOT NULL,
 	"content" jsonb NOT NULL,
 	"status" varchar(12) DEFAULT 'proposed' NOT NULL,
 	"summary" varchar(2000) NOT NULL,
@@ -178,6 +195,7 @@ ALTER TABLE "college_join_requests" ADD CONSTRAINT "college_join_requests_person
 ALTER TABLE "college_join_requests" ADD CONSTRAINT "college_join_requests_answered_by_person_id_people_id_fk" FOREIGN KEY ("answered_by_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "recruiting_club_contacts" ADD CONSTRAINT "recruiting_club_contacts_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "recruiting_club_contacts" ADD CONSTRAINT "recruiting_club_contacts_updated_by_person_id_people_id_fk" FOREIGN KEY ("updated_by_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "recruiting_family_contacts" ADD CONSTRAINT "recruiting_family_contacts_person_id_people_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."people"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "recruiting_favorites" ADD CONSTRAINT "recruiting_favorites_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "recruiting_favorites" ADD CONSTRAINT "recruiting_favorites_person_id_people_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."people"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "recruiting_favorites" ADD CONSTRAINT "recruiting_favorites_created_by_person_id_people_id_fk" FOREIGN KEY ("created_by_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -204,5 +222,5 @@ CREATE INDEX "recruiting_profile_college_university_idx" ON "recruiting_profile_
 CREATE INDEX "recruiting_profile_live_idx" ON "recruiting_profiles" USING btree ("updated_at") WHERE "recruiting_profiles"."status" = 'live';--> statement-breakpoint
 CREATE INDEX "recruiting_profile_club_idx" ON "recruiting_profiles" USING btree ("club_organization_id");--> statement-breakpoint
 CREATE INDEX "recruiting_rule_check_key_idx" ON "recruiting_rule_checks" USING btree ("key","checked_at");--> statement-breakpoint
-CREATE UNIQUE INDEX "recruiting_rulebook_in_force_unique" ON "recruiting_rulebooks" USING btree ("key") WHERE "recruiting_rulebooks"."status" = 'in-force';--> statement-breakpoint
+CREATE UNIQUE INDEX "recruiting_rulebook_in_force_unique" ON "recruiting_rulebooks" USING btree ("key","season_start") WHERE "recruiting_rulebooks"."status" = 'in-force';--> statement-breakpoint
 CREATE INDEX "recruiting_rulebook_key_idx" ON "recruiting_rulebooks" USING btree ("key","created_at");

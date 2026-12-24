@@ -11,6 +11,8 @@
  * - `college_join_requests`: asking a school's account to let you in.
  * - `recruiting_profiles`: the player's page. `live` needs an adult's own
  *   yes, or a verified guardian's for a junior.
+ * - `recruiting_family_contacts`: a parent's or the player's email and
+ *   mobile number, and who may see each.
  * - `recruiting_profile_colleges`: the player's list of colleges.
  * - `recruiting_club_contacts`: who colleges should call at a club.
  * - `recruiting_favorites`, `recruiting_lists`: a college's own marks.
@@ -24,6 +26,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -65,7 +68,9 @@ export const collegeJoinStatuses = [
   "withdrawn",
 ] as const;
 export const recruitingProfileStatuses = ["draft", "live", "paused"] as const;
-export const recruitingContactRoutes = ["club", "family"] as const;
+/** Who colleges are asked to write to first. */
+export const recruitingContactRoutes = ["club", "parent", "player"] as const;
+export const recruitingContactPeople = ["parent", "player"] as const;
 export const playerCollegeStageValues = [
   "interested",
   "talking",
@@ -94,10 +99,10 @@ export interface RecruitingSource {
   readonly title: string;
   readonly url: string;
 }
-export interface RecruitingFilm {
-  readonly title: string;
-  readonly url: string;
-}
+/** A video from the Film section, or a page somewhere else. */
+export type RecruitingFilm =
+  | { readonly title: string; readonly videoId: string }
+  | { readonly title: string; readonly url: string };
 
 const inPrograms = (column: unknown) =>
   sql`${column} <@ ARRAY['womens-indoor', 'mens-indoor', 'womens-beach']::text[]`;
@@ -266,6 +271,8 @@ export const recruitingProfiles = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    homeCountry: varchar("home_country", { length: 2 }),
+    /** "CA" in the United States; the family's own words elsewhere. */
     homeState: varchar("home_state", { length: 60 }),
     /** On a 4.0 scale, as the family gives it. */
     gpa: numeric("gpa", { precision: 3, scale: 2 }),
@@ -292,7 +299,6 @@ export const recruitingProfiles = pgTable(
     contactRoute: varchar("contact_route", { length: 8 })
       .notNull()
       .default("club"),
-    contactEmail: varchar("contact_email", { length: 254 }),
     /** Who said yes to colleges seeing it, and when. */
     allowedByPersonId: uuid("allowed_by_person_id").references(
       () => people.id,
@@ -325,12 +331,45 @@ export const recruitingProfiles = pgTable(
       oneOf(table.contactRoute, recruitingContactRoutes),
     ),
     check(
-      "recruiting_profile_family_contact",
-      sql`${table.contactRoute} <> 'family' OR ${table.contactEmail} IS NOT NULL`,
+      "recruiting_profile_country_shape",
+      sql`${table.homeCountry} IS NULL OR ${table.homeCountry} ~ '^[A-Z]{2}$'`,
     ),
     check(
       "recruiting_profile_measures_valid",
       sql`coalesce(${table.standingReachMm}, 2000) BETWEEN 1000 AND 4500 AND coalesce(${table.attackTouchMm}, 2000) BETWEEN 1000 AND 4500 AND coalesce(${table.blockTouchMm}, 2000) BETWEEN 1000 AND 4500`,
+    ),
+  ],
+);
+
+/**
+ * The family's own email and mobile number, each with who may see it. A
+ * college still waits for the day its rules let it write to the class.
+ */
+export const recruitingFamilyContacts = pgTable(
+  "recruiting_family_contacts",
+  {
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    whose: varchar("whose", { length: 8 }).notNull(),
+    name: varchar("name", { length: 120 }),
+    email: varchar("email", { length: 254 }),
+    phone: varchar("phone", { length: 20 }),
+    emailToColleges: boolean("email_to_colleges").notNull().default(false),
+    emailToClub: boolean("email_to_club").notNull().default(false),
+    phoneToColleges: boolean("phone_to_colleges").notNull().default(false),
+    phoneToClub: boolean("phone_to_club").notNull().default(false),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.personId, table.whose] }),
+    check(
+      "recruiting_family_contact_whose_valid",
+      oneOf(table.whose, recruitingContactPeople),
+    ),
+    check(
+      "recruiting_family_contact_shares_something",
+      sql`(${table.email} IS NOT NULL OR NOT (${table.emailToColleges} OR ${table.emailToClub})) AND (${table.phone} IS NOT NULL OR NOT (${table.phoneToColleges} OR ${table.phoneToClub}))`,
     ),
   ],
 );
@@ -454,6 +493,8 @@ export const recruitingRulebooks = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     /** "ncaa-i-womens-indoor": see `rulebookKey` in @duna/core. */
     key: varchar("key", { length: 40 }).notNull(),
+    /** This season and the next can be in force side by side. */
+    seasonStart: date("season_start").notNull(),
     /** A RecruitingRulebook, read through its Zod schema. */
     content: jsonb("content").$type<Record<string, unknown>>().notNull(),
     status: varchar("status", { length: 12 }).notNull().default("proposed"),
@@ -472,7 +513,7 @@ export const recruitingRulebooks = pgTable(
   },
   (table) => [
     uniqueIndex("recruiting_rulebook_in_force_unique")
-      .on(table.key)
+      .on(table.key, table.seasonStart)
       .where(sql`${table.status} = 'in-force'`),
     index("recruiting_rulebook_key_idx").on(table.key, table.createdAt),
     check(

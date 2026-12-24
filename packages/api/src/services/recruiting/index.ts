@@ -28,6 +28,7 @@ export {
   saveProfile,
   saveSharing,
   setStatus,
+  videos,
 } from "./player-service";
 export { publicPlayers } from "./public-service";
 export { rulesView } from "./rulebooks";
@@ -37,6 +38,7 @@ export {
   deleteList,
   favorite,
   player,
+  playFilm,
   saveList,
   search,
   setListPlayer,

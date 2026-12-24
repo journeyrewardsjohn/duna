@@ -64,6 +64,28 @@ describe("a proposed rule change", () => {
     }
   });
 
+  it("may be next season's, never a mix of two", () => {
+    const next = {
+      ...answer,
+      seasonStart: "2027-08-01",
+      seasonEnd: "2028-07-31",
+      periods: [
+        {
+          kind: "quiet" as const,
+          start: "2027-08-01",
+          end: "2027-08-31",
+          note: null,
+        },
+      ],
+    };
+    expect(proposalFrom(current, next, now)).toHaveProperty("book");
+    for (const seasonStart of ["2026-12-01", "2026-08-01"]) {
+      expect(
+        proposalFrom(current, { ...next, seasonStart }, now),
+      ).toHaveProperty("problem", "The answer mixes two seasons.");
+    }
+  });
+
   it("is refused when a date is not a date", () => {
     expect(
       proposalFrom(current, { ...answer, seasonStart: "next August" }, now),

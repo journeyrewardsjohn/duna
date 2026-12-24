@@ -50,6 +50,9 @@ export async function publicPlayers(
         input.position
           ? arrayOverlaps(recruitingProfiles.positions, [input.position])
           : undefined,
+        input.country
+          ? eq(recruitingProfiles.homeCountry, input.country)
+          : undefined,
         input.state ? eq(recruitingProfiles.homeState, input.state) : undefined,
       ),
     )
@@ -72,6 +75,7 @@ export async function publicPlayers(
           : {}),
         programs: profile.programs as RecruitingProgram[],
         positions: profile.positions as RecruitingPosition[],
+        ...(profile.homeCountry ? { country: profile.homeCountry } : {}),
         ...(profile.homeState ? { state: profile.homeState } : {}),
         ...(person.heightMillimeters
           ? { heightMm: person.heightMillimeters }

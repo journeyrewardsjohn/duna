@@ -12,6 +12,7 @@ import {
   recruitingDemoIds,
   demoRecruitingLists,
   demoRecruitingMine,
+  demoRecruitingVideos,
   demoRecruitingTournaments,
 } from "@duna/core/demo/recruiting";
 import type { z } from "zod";
@@ -21,6 +22,7 @@ import type {
   RecruitingClubBoard,
   RecruitingCollegeSearch,
   RecruitingContact,
+  RecruitingFilmPlayback,
   RecruitingMine,
   RecruitingPlayerCard,
   RecruitingPlayerDetail,
@@ -83,6 +85,7 @@ export function search(
       (!input.gradYears.length || input.gradYears.includes(card.gradYear!)) &&
       (!input.positions.length ||
         input.positions.some((item) => card.positions.includes(item))) &&
+      (!input.countries.length || input.countries.includes(card.country!)) &&
       (!input.states.length || input.states.includes(card.state!)) &&
       (!input.minHeightMm || card.heightMm! >= input.minHeightMm) &&
       (!input.minGpa || card.gpa! >= input.minGpa) &&
@@ -115,8 +118,25 @@ export function player(personId: string, now: Date): RecruitingPlayerDetail {
   if (!found) notFound("This player's page is not up right now.");
   return found;
 }
-export const contact = (personId: string, now: Date): RecruitingContact =>
-  demoRecruitContact(player(personId, now).clubName ?? "Their club");
+export const contact = (personId: string, now: Date): RecruitingContact => {
+  const found = player(personId, now);
+  return demoRecruitContact(
+    found.clubName ?? "Their club",
+    found.person.displayName,
+  );
+};
+export const videos = (now: Date) => ({ videos: demoRecruitingVideos(now) });
+/** Sample film has a name and a length, and nothing to play. */
+export function playFilm(
+  input: { readonly personId: string; readonly videoId: string },
+  now: Date,
+): RecruitingFilmPlayback {
+  const film = player(input.personId, now).films.find(
+    (item) => item.videoId === input.videoId,
+  );
+  if (!film) notFound("This film isn't on the player's page any more.");
+  return { title: film.title };
+}
 
 export const tournaments = (
   now: Date,
@@ -132,6 +152,7 @@ export function publicPlayers(
       (!input.gradYear || item.gradYear === input.gradYear) &&
       (!input.program || item.programs.includes(input.program)) &&
       (!input.position || item.positions.includes(input.position)) &&
+      (!input.country || item.country === input.country) &&
       (!input.state || item.state === input.state),
   );
   return { players, total: players.length, pageSize: 30 };

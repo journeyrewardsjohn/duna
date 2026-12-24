@@ -376,6 +376,7 @@ export async function playerCards(
         : {}),
       programs: profile.programs as RecruitingProgram[],
       positions: profile.positions as RecruitingPosition[],
+      ...optional("country", profile.homeCountry),
       ...optional("state", profile.homeState),
       ...optional("heightMm", person.heightMillimeters),
       ...optional("standingReachMm", profile.standingReachMm),

@@ -41,6 +41,7 @@ import {
 import type {
   RecruitingCollege,
   RecruitingContact,
+  RecruitingFilmPlayback,
   RecruitingLists,
   RecruitingPlayerDetail,
   RecruitingSearch,
@@ -54,7 +55,8 @@ import {
   forbidden,
   notFound,
 } from "../training-programs/shared";
-import { clubContact } from "./club-service";
+import { contactsForCollege } from "./contacts";
+import { filmsOf, playableFilm } from "./films";
 import { loadCollege, programLabel } from "./colleges";
 import { loadRulebooks, type Rulebooks, rulebookFor } from "./rulebooks";
 import {
@@ -156,6 +158,9 @@ export async function search(
     input.positions.length
       ? arrayOverlaps(recruitingProfiles.positions, input.positions)
       : undefined,
+    input.countries.length
+      ? inArray(recruitingProfiles.homeCountry, input.countries)
+      : undefined,
     input.states.length
       ? inArray(recruitingProfiles.homeState, input.states)
       : undefined,
@@ -227,7 +232,7 @@ function statusOf(
   on: Date,
 ) {
   return recruitingStatus({
-    rulebook: program ? rulebookFor(books, school, program) : undefined,
+    rulebook: program ? rulebookFor(books, school, program, on) : undefined,
     gradYear,
     on,
   }).find((item) => item.action === action)!;
@@ -321,7 +326,7 @@ export async function tournaments(
           WEIGHT[b.interest] - WEIGHT[a.interest] ||
           a.person.displayName.localeCompare(b.person.displayName),
       );
-    const book = rulebookFor(books, school, program);
+    const book = rulebookFor(books, school, program, day);
     const period = book && periodOn(book, day)?.kind;
     return {
       sessionId: first.sessionId,
@@ -419,14 +424,18 @@ export async function player(
   const shared = account.programs.filter((item) =>
     card.programs.includes(item),
   );
-  const route = await contactRoute(
-    account,
-    profile!,
-    books,
-    school,
-    gradYear,
-    context.now,
-  );
+  const [reach, films] = await Promise.all([
+    contactsForCollege({
+      account,
+      profile: profile!,
+      displayName: card.person.displayName,
+      books,
+      school,
+      gradYear,
+      now: context.now,
+    }),
+    filmsOf(personId, profile!.films),
+  ]);
   return {
     ...card,
     ...(facts?.highSchoolName ? { highSchool: facts.highSchoolName } : {}),
@@ -434,7 +443,7 @@ export async function player(
       ? { academicInterests: profile!.academicInterests }
       : {}),
     ...(profile!.about ? { about: profile!.about } : {}),
-    films: profile!.films,
+    films,
     ...(mark?.note ? { note: mark.note } : {}),
     teams: teams.map((team) => ({
       name: team.name,
@@ -468,48 +477,23 @@ export async function player(
         program,
         ...(label ? { label } : {}),
         actions: recruitingStatus({
-          rulebook: rulebookFor(books, school, program),
+          rulebook: rulebookFor(books, school, program, context.now),
           gradYear,
           on: context.now,
         }),
       };
     }),
     contact: {
-      route: route?.route ?? "none",
-      ...(route?.clubName ? { clubName: route.clubName } : {}),
+      people: reach.people.map(({ whose, name, email, phone }) => ({
+        whose,
+        name,
+        email: Boolean(email),
+        phone: Boolean(phone),
+      })),
+      ...(reach.later ? { later: reach.later } : {}),
     },
     lists,
   };
-}
-
-/**
- * The family's own address only once the rules let this program message the
- * class; before that, and by default, the club.
- */
-async function contactRoute(
-  account: CollegeRow,
-  profile: typeof recruitingProfiles.$inferSelect,
-  books: Rulebooks,
-  school: RecruitingCollege,
-  gradYear: number | undefined,
-  now: Date,
-): Promise<RecruitingContact | undefined> {
-  const open = account.programs
-    .filter((program) => profile.programs.includes(program))
-    .some(
-      (program) =>
-        statusOf(books, school, program, "messages", gradYear, now).state ===
-        "open",
-    );
-  if (profile.contactRoute === "family" && profile.contactEmail && open) {
-    return { route: "family", name: "The family", email: profile.contactEmail };
-  }
-  if (!profile.clubOrganizationId) return undefined;
-  const contact = await clubContact(profile.clubOrganizationId);
-  if (!contact) return undefined;
-  const { chosen, ...rest } = contact;
-  void chosen;
-  return rest;
 }
 
 /** Shows the contact and writes down who asked for it. */
@@ -520,7 +504,10 @@ export async function contact(
   const account = await college(context);
   const [[row], athletics, books, school] = await Promise.all([
     getDatabase()
-      .select({ profile: recruitingProfiles })
+      .select({
+        profile: recruitingProfiles,
+        displayName: people.displayName,
+      })
       .from(recruitingProfiles)
       .innerJoin(people, eq(people.id, recruitingProfiles.personId))
       .where(
@@ -531,26 +518,60 @@ export async function contact(
     loadCollege(account.universityId),
   ]);
   if (!row) notFound("This player's page is not up right now.");
-  const found = await contactRoute(
+  const { people: contacts, later } = await contactsForCollege({
     account,
-    row.profile,
+    profile: row.profile,
+    displayName: row.displayName,
     books,
     school,
-    athletics.get(personId)?.hsGraduationYear ?? undefined,
-    context.now,
-  );
-  if (!found) {
-    notFound("Their club hasn't added a contact for colleges yet.");
+    gradYear: athletics.get(personId)?.hsGraduationYear ?? undefined,
+    now: context.now,
+  });
+  if (!contacts.length) {
+    notFound(
+      later
+        ? "The rules don't let your program write to this class yet, and their club hasn't added a contact."
+        : "Neither the family nor their club has added a contact for colleges yet.",
+    );
   }
   await getTransactionalDatabase().transaction((transaction) =>
     audit(transaction, context, {
       action: "recruiting.contact.viewed",
       entityType: "person",
       entityId: personId,
-      reason: `Looked up the ${found.route} contact for this player.`,
+      reason: `Looked up how to reach this player: ${contacts.map((item) => item.whose).join(", ")}.`,
     }),
   );
-  return found;
+  return { people: contacts };
+}
+
+/** Plays one of the page's Duna videos, checked again every time. */
+export async function playFilm(
+  context: RecruitingContext,
+  input: { readonly personId: string; readonly videoId: string },
+): Promise<RecruitingFilmPlayback> {
+  await college(context);
+  const [row] = await getDatabase()
+    .select({ films: recruitingProfiles.films })
+    .from(recruitingProfiles)
+    .innerJoin(people, eq(people.id, recruitingProfiles.personId))
+    .where(
+      and(eq(recruitingProfiles.personId, input.personId), visibleToColleges()),
+    );
+  const film = row?.films.find(
+    (item) => "videoId" in item && item.videoId === input.videoId,
+  );
+  if (!film) notFound("This film isn't on the player's page any more.");
+  const playback = await playableFilm(input.personId, input.videoId);
+  await getTransactionalDatabase().transaction((transaction) =>
+    audit(transaction, context, {
+      action: "recruiting.film.played",
+      entityType: "video",
+      entityId: input.videoId,
+      reason: "Played a film from a player's recruiting page.",
+    }),
+  );
+  return { ...playback, title: film.title };
 }
 
 /* Marks and lists ---------------------------------------------------------- */

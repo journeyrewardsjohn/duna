@@ -14,8 +14,6 @@ import {
   clubTeams,
   getDatabase,
   getTransactionalDatabase,
-  organizationProfiles,
-  organizations,
   people,
   recruitingClubContacts,
   recruitingProfileColleges,
@@ -25,7 +23,6 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type {
   RecruitingClubBoard,
   RecruitingClubPlayer,
-  RecruitingContact,
 } from "../../contracts/recruiting";
 import {
   audit,
@@ -33,7 +30,9 @@ import {
   isTrainingManager,
 } from "../training-programs/shared";
 import { staffPersonRef } from "../training-teams/shared";
+import { clubContact } from "./club-contact";
 import { loadColleges, programLabel } from "./colleges";
+import { contactsForClub, familyContacts } from "./contacts";
 import {
   commitmentOf,
   currentTeams,
@@ -87,63 +86,19 @@ async function boardPeople(context: RecruitingContext): Promise<string[]> {
   ].slice(0, 1000);
 }
 
-export async function clubContact(
-  organizationId: string,
-): Promise<(RecruitingContact & { readonly chosen: boolean }) | undefined> {
-  const [row] = await getDatabase()
-    .select({
-      club: organizations.name,
-      contact: recruitingClubContacts,
-      email: organizationProfiles.email,
-      phone: organizationProfiles.phoneE164,
-    })
-    .from(organizations)
-    .leftJoin(
-      recruitingClubContacts,
-      eq(recruitingClubContacts.organizationId, organizations.id),
-    )
-    .leftJoin(
-      organizationProfiles,
-      eq(organizationProfiles.organizationId, organizations.id),
-    )
-    .where(eq(organizations.id, organizationId));
-  if (row?.contact) {
-    return {
-      route: "club",
-      chosen: true,
-      name: row.contact.name,
-      ...(row.contact.title ? { title: row.contact.title } : {}),
-      email: row.contact.email,
-      ...(row.contact.phone ? { phone: row.contact.phone } : {}),
-      clubName: row.club,
-    };
-  }
-  // The address the club already gives the public.
-  return row?.email
-    ? {
-        route: "club",
-        chosen: false,
-        name: row.club,
-        email: row.email,
-        ...(row.phone ? { phone: row.phone } : {}),
-        clubName: row.club,
-      }
-    : undefined;
-}
-
 export async function clubBoard(
   context: RecruitingContext,
 ): Promise<RecruitingClubBoard> {
   const ids = await boardPeople(context);
   const database = getDatabase();
   const canEdit = isTrainingManager(context.actor);
-  const contact = await clubContact(context.organizationId);
-  const contactForm = contact?.chosen
+  const found = await clubContact(context.organizationId);
+  const contactForm = found?.chosen
     ? {
-        name: contact.name,
-        title: contact.title ?? "",
-        email: contact.email,
-        phone: contact.phone ?? "",
+        name: found.contact.name,
+        title: found.contact.title ?? "",
+        email: found.contact.email ?? "",
+        phone: found.contact.phone ?? "",
       }
     : undefined;
   if (ids.length === 0) {
@@ -169,7 +124,7 @@ export async function clubBoard(
     const profile = profileOf.get(id);
     return Boolean(profile?.sharesWithClub && profile.allowedAt);
   });
-  const [interest, wanted] = await Promise.all([
+  const [interest, wanted, family] = await Promise.all([
     interestIn(open, context.now),
     open.length
       ? database
@@ -178,6 +133,7 @@ export async function clubBoard(
           .where(inArray(recruitingProfileColleges.personId, open))
           .orderBy(asc(recruitingProfileColleges.rank))
       : [],
+    familyContacts(open),
   ]);
   const colleges = await loadColleges(wanted.map((row) => row.universityId));
   const players = rows.map((person): RecruitingClubPlayer => {
@@ -229,6 +185,7 @@ export async function clubBoard(
       collegeCount: list.length,
       ...(shares ? { interest: interest.get(person.id)! } : {}),
       sharesWithClub: profile ? profile.sharesWithClub : true,
+      contacts: contactsForClub(family, person),
     };
   });
   const weight = (player: RecruitingClubPlayer) =>

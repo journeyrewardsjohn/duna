@@ -1,8 +1,9 @@
 /** Duna Admin: confirm colleges, approve rule changes, see the checks. */
-import type {
-  GoverningBody,
-  NcaaDivision,
-  RecruitingProgram,
+import {
+  type GoverningBody,
+  type NcaaDivision,
+  type RecruitingProgram,
+  seasonOn,
 } from "@duna/core";
 import {
   auditLog,
@@ -110,7 +111,10 @@ export async function adminOverview(now: Date): Promise<RecruitingAdmin> {
     }),
     proposals: proposals.flatMap((row) => {
       const proposed = parseRulebook(row.content);
-      const current = books.get(row.key);
+      // Only the same season is replaced; a new one joins it.
+      const current = books
+        .get(row.key)
+        ?.find((book) => book.seasonStart === row.seasonStart);
       return proposed
         ? [
             {
@@ -125,7 +129,9 @@ export async function adminOverview(now: Date): Promise<RecruitingAdmin> {
           ]
         : [];
     }),
-    checks: [...books.values()].map((book) => {
+    checks: [...books.values()].flatMap((seasons) => {
+      const book = seasonOn(seasons, now);
+      if (!book) return [];
       const state = fresh.get(book.key)!;
       return {
         key: book.key,
@@ -165,6 +171,7 @@ export async function reviewRules(
         .where(
           and(
             eq(recruitingRulebooks.key, row.key),
+            eq(recruitingRulebooks.seasonStart, row.seasonStart),
             eq(recruitingRulebooks.status, "in-force"),
           ),
         );
@@ -191,9 +198,9 @@ export async function reviewRules(
 }
 
 export async function checkRulesNow(key: string, now: Date): Promise<void> {
-  const book = (await loadRulebooks()).get(key);
-  if (!book) notFound("Duna holds no rules with this name.");
-  await checkRulebook(book, now);
+  const seasons = (await loadRulebooks()).get(key);
+  if (!seasons) notFound("Duna holds no rules with this name.");
+  await checkRulebook(seasons, now);
 }
 
 /** A person's word on a program; later checks leave it alone. */

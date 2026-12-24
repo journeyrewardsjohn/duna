@@ -16,6 +16,8 @@ import {
   recruitingStatus,
   rulebookKey,
   schoolYearOf,
+  seasonAfter,
+  seasonOn,
   STARTING_RULEBOOKS,
 } from "@duna/core";
 import {
@@ -32,13 +34,14 @@ import {
 } from "../../contracts/recruiting";
 import { usesDemoData } from "../data-source";
 
-export type Rulebooks = ReadonlyMap<string, RecruitingRulebook>;
+/** Every season Duna holds for each key, first season first. */
+export type Rulebooks = ReadonlyMap<string, readonly RecruitingRulebook[]>;
 
 /** A check older than this is overdue; the job runs twice a week. */
 export const RULE_CHECK_OVERDUE_DAYS = 10;
 
 const starting: Rulebooks = new Map(
-  STARTING_RULEBOOKS.map((item) => [item.key, item]),
+  STARTING_RULEBOOKS.map((item) => [item.key, [item]]),
 );
 
 export function parseRulebook(value: unknown): RecruitingRulebook | undefined {
@@ -58,8 +61,18 @@ export async function loadRulebooks(): Promise<Rulebooks> {
   const books = new Map(starting);
   for (const row of rows) {
     const book = parseRulebook(row.content);
-    if (book) books.set(row.key, book);
-    else {
+    if (book) {
+      // A stored season replaces the same season and leaves the others alone.
+      books.set(
+        row.key,
+        [
+          ...(books.get(row.key) ?? []).filter(
+            (item) => item.seasonStart !== book.seasonStart,
+          ),
+          book,
+        ].sort((a, b) => a.seasonStart.localeCompare(b.seasonStart)),
+      );
+    } else {
       report(
         new Error(`The stored recruiting rulebook ${row.key} can't be read.`),
       );
@@ -68,20 +81,24 @@ export async function loadRulebooks(): Promise<Rulebooks> {
   return books;
 }
 
-/** The rules for one program of one school; undefined when nobody knows. */
+/** One program's rules at one school on a day; undefined when nobody knows. */
 export function rulebookFor(
   books: Rulebooks,
   college: RecruitingCollege | undefined,
   program: RecruitingProgram,
+  on: Date | string,
 ): RecruitingRulebook | undefined {
   const row = college?.programs.find((item) => item.program === program);
   return row?.body
-    ? books.get(
-        rulebookKey({
-          body: row.body,
-          ...(row.division ? { division: row.division } : {}),
-          program,
-        }),
+    ? seasonOn(
+        books.get(
+          rulebookKey({
+            body: row.body,
+            ...(row.division ? { division: row.division } : {}),
+            program,
+          }),
+        ),
+        on,
       )
     : undefined;
 }
@@ -99,7 +116,7 @@ export function mayName(
 ): { readonly named: boolean; readonly opensOn?: string } {
   const opens: string[] = [];
   for (const program of programs) {
-    const rulebook = rulebookFor(books, college, program);
+    const rulebook = rulebookFor(books, college, program, on);
     if (mayNameInterest({ rulebook, gradYear, on })) return { named: true };
     const rule = rulebook?.rules.find((item) => item.action === "messages");
     const date = rule && gradYear && openingDate(rule.opens, gradYear);
@@ -144,7 +161,11 @@ export async function loadFreshness(
       const worked = checks.find(
         (row) => row.key === key && row.result !== "failed",
       );
-      const read = books.get(key)?.checkedOn;
+      const read = books
+        .get(key)
+        ?.map((book) => book.checkedOn)
+        .sort()
+        .at(-1);
       const checkedAt = [
         worked?.checkedAt.toISOString(),
         read ? `${read}T00:00:00.000Z` : undefined,
@@ -177,12 +198,14 @@ export async function rulesView(input: {
   const on = input.on ?? input.now.toISOString().slice(0, 10);
   const key = rulebookKey(input);
   const books = await loadRulebooks();
-  const rulebook = books.get(key);
+  const rulebook = seasonOn(books.get(key), on);
+  const upcoming = rulebook && seasonAfter(books.get(key), rulebook);
   const fresh = (await loadFreshness([key], books, input.now)).get(key)!;
   const period = rulebook && periodOn(rulebook, on);
-  const next = rulebook && nextPeriodChange(rulebook, on);
+  const next = rulebook && nextPeriodChange(rulebook, on, upcoming);
   return {
     ...(rulebook ? { rulebook } : {}),
+    ...(upcoming ? { upcoming } : {}),
     on,
     ...(input.gradYear
       ? {

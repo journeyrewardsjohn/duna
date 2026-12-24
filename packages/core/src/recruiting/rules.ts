@@ -146,21 +146,61 @@ export function periodOn(
     )[0];
 }
 
-/** The next day the period changes after a date, within the season. */
+/**
+ * The season that speaks for a date. Duna can hold this season and the next
+ * at once, so that new dates never replace the ones still in force. Between
+ * seasons it is the last one that started, which then answers `unknown`.
+ */
+export function seasonOn(
+  seasons: readonly RecruitingRulebook[] | undefined,
+  on: Date | string,
+): RecruitingRulebook | undefined {
+  const date = typeof on === "string" ? on : day(on);
+  const newestFirst = [...(seasons ?? [])].sort((a, b) =>
+    b.seasonStart.localeCompare(a.seasonStart),
+  );
+  return (
+    newestFirst.find(
+      (item) => item.seasonStart <= date && date <= item.seasonEnd,
+    ) ??
+    newestFirst.find((item) => item.seasonStart <= date) ??
+    newestFirst.at(-1)
+  );
+}
+
+/** The first season that starts after another one ends. */
+export function seasonAfter(
+  seasons: readonly RecruitingRulebook[] | undefined,
+  book: RecruitingRulebook,
+): RecruitingRulebook | undefined {
+  return [...(seasons ?? [])]
+    .filter((item) => item.seasonStart > book.seasonEnd)
+    .sort((a, b) => a.seasonStart.localeCompare(b.seasonStart))[0];
+}
+
+/** The next day the period changes after a date, into the next season too. */
 export function nextPeriodChange(
   rulebook: RecruitingRulebook,
   on: Date | string,
+  upcoming?: RecruitingRulebook,
 ): { readonly date: string; readonly period?: RecruitingPeriod } | undefined {
   const date = typeof on === "string" ? on : day(on);
   const now = periodOn(rulebook, date);
   const plusOne = (value: string) =>
     day(new Date(Date.parse(`${value}T00:00:00Z`) + 86_400_000));
-  const edges = rulebook.periods
+  // Two seasons read as one only when nothing lies between them.
+  const joined =
+    upcoming && plusOne(rulebook.seasonEnd) === upcoming.seasonStart
+      ? upcoming
+      : undefined;
+  const periods = [...rulebook.periods, ...(joined?.periods ?? [])];
+  const end = joined?.seasonEnd ?? rulebook.seasonEnd;
+  const edges = periods
     .flatMap((period) => [period.start, plusOne(period.end)])
-    .filter((edge) => edge > date && edge <= rulebook.seasonEnd)
+    .filter((edge) => edge > date && edge <= end)
     .sort();
   for (const edge of edges) {
-    const period = periodOn(rulebook, edge);
+    const period = periodOn({ periods }, edge);
     if (period?.kind !== now?.kind) {
       return { date: edge, ...(period ? { period } : {}) };
     }
