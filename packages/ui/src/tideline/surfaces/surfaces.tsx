@@ -184,21 +184,34 @@ export function Chip({
 
 export interface FilterChipProps extends Omit<
   ComponentProps<typeof UiToggle>,
-  "className" | "render"
+  "children" | "className" | "render"
 > {
   className?: string;
+  children?: ReactNode;
+  /** How many the filter would show, after the label. */
+  count?: number;
 }
 
 /**
  * A taxonomy chip that filters: it stays pressed. UI SDK Toggle supplies
  * `aria-pressed` and the pressed state.
  */
-export function FilterChip({ className, ...props }: FilterChipProps) {
+export function FilterChip({
+  className,
+  children,
+  count,
+  ...props
+}: FilterChipProps) {
   return (
     <UiToggle
       className={cx("td-chip td-chip--taxonomy td-chip--filter", className)}
       {...props}
-    />
+    >
+      {children}
+      {count === undefined ? null : (
+        <span className="td-chip__count">{count}</span>
+      )}
+    </UiToggle>
   );
 }
 

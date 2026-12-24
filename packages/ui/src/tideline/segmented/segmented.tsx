@@ -9,6 +9,8 @@ import { cx } from "../base/cx";
 export interface SegmentedOption {
   value: string;
   label: ReactNode;
+  /** A count shown beside the label, like how many people a list holds. */
+  count?: number;
   disabled?: boolean;
 }
 
@@ -42,7 +44,7 @@ export function Segmented({
     >
       <UiSegmentedControlIndicator className="td-seg__thumb" />
       {options.map((option) => {
-        const item =
+        const item: SegmentedOption =
           typeof option === "string"
             ? { value: option, label: option }
             : option;
@@ -54,6 +56,9 @@ export function Segmented({
             value={item.value}
           >
             {item.label}
+            {item.count === undefined ? null : (
+              <span className="td-seg__count">{item.count}</span>
+            )}
           </UiSegmentedControlItem>
         );
       })}

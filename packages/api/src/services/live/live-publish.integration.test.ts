@@ -264,8 +264,11 @@ describe("publishing the schedule before going live", () => {
     await expect(
       director().publishSchedulePreview({ sessionId: live.otherSession }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    // No money in the review, for any role.
-    expect(JSON.stringify(preview)).not.toMatch(/minor|amount|price|fee/i);
+    // No money in the review, for any role. The hash is hex, so by chance it
+    // can spell "fee".
+    expect(JSON.stringify({ ...preview, previewHash: "" })).not.toMatch(
+      /minor|amount|price|fee/i,
+    );
     const done = await desk().publishSchedule({
       sessionId: live.session,
       previewHash: preview.previewHash,

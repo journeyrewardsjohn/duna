@@ -18,6 +18,11 @@ export function isPublicHqRoute(pathname: string): boolean {
     // with 401 since they were added, so payouts and reconciliation never ran.
     pathname === "/api/cron/money-payouts" ||
     pathname === "/api/cron/money-reconciliation" ||
+    // The editor a club's own site shows in a frame, where HQ's sign-in can't
+    // reach. It opens with a preview code and edits with its own token
+    // (@duna/api website-workspace/on-site.ts); previews check their address.
+    routeMatches(pathname, "/site-editor") ||
+    routeMatches(pathname, "/api/site-editor") ||
     routeMatches(pathname, "/api/health")
   );
 }

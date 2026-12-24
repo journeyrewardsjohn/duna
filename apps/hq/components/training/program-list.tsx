@@ -67,11 +67,9 @@ export function ProgramList({
             key={item.id}
             onPressedChange={() => setFilter(item.id)}
             pressed={filter === item.id}
+            count={rows.filter((row) => matches(row, item.id)).length}
           >
             {item.label}
-            <span className="tr-filters__count">
-              {rows.filter((row) => matches(row, item.id)).length}
-            </span>
           </FilterChip>
         ))}
       </div>
