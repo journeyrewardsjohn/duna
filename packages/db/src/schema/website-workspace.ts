@@ -122,7 +122,11 @@ export const websitePages = pgTable(
       "website_page_status_valid",
       oneOf(table.status, websitePageStatuses),
     ),
-    check("website_page_path_valid", sql`${table.path} ~ '^/[a-z0-9/_-]*$'`),
+    // Brackets and dots: a page made for each name, such as /coaches/[slug].
+    check(
+      "website_page_path_valid",
+      sql`${table.path} ~ '^/[]A-Za-z0-9/_.[-]*$'`,
+    ),
     check(
       "website_page_not_own_parent",
       sql`${table.parentPageId} IS NULL OR ${table.parentPageId} <> ${table.id}`,

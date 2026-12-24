@@ -21,7 +21,7 @@ import { LookAgain } from "./look-again";
 import { PromptBox } from "./prompt-box";
 import { VersionsList } from "./versions-list";
 import type { WebsiteView } from "./website-data";
-import { isMoving, STATUS, when } from "./website-words";
+import { isMoving, pageAddress, STATUS, when } from "./website-words";
 
 export const changeHref = (changeId: string) =>
   `${hqHref("website")}?change=${changeId}`;
@@ -190,7 +190,7 @@ export function WebsiteHome({
             <li className="ws-row" key={page.pageId}>
               <span className="ws-row__text">
                 <span className="ws-row__title">{page.title}</span>
-                <span className="ws-row__meta">{page.path}</span>
+                <span className="ws-row__meta">{pageAddress(page.path)}</span>
               </span>
               {page.managedBy === "duna" ? (
                 <Chip kind="taxonomy">Run by Duna</Chip>

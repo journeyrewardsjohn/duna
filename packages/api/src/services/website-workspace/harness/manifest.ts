@@ -18,6 +18,8 @@ const glob = z
   .max(200)
   .regex(/^(?!\/)(?!.*\.\.)[A-Za-z0-9._\-[\]()*/]+$/);
 const route = z.string().regex(/^\/[a-z0-9/_-]*$/);
+/** A page's address; `[slug]` stands for a page made for each name. */
+const pageRoute = z.string().regex(/^\/[A-Za-z0-9/_.[\]-]*$/);
 
 export const siteManifestSchema = z.object({
   version: z.literal(1),
@@ -31,7 +33,7 @@ export const siteManifestSchema = z.object({
   pages: z
     .array(
       z.object({
-        path: route,
+        path: pageRoute,
         title: z.string().min(1).max(120),
         file: z.string().min(1).max(200),
         /** Duna's pages (sign-in, checkout, account) can't be edited or removed. */

@@ -888,4 +888,21 @@ describe("attachments, approved websites and connecting", () => {
       ["/book", "duna"],
     ]);
   });
+
+  it("connects a site with one page per coach", async () => {
+    state.repository = new FakeRepository({
+      ...START,
+      "app/coaches/[slug]/page.tsx": BOOK,
+    });
+    await pg.exec("TRUNCATE club_websites CASCADE");
+    const connected = await workspace.connectWebsite(staff, connection);
+    const pages = await db
+      .select()
+      .from(schema.websitePages)
+      .where(eq(schema.websitePages.siteId, connected.siteId));
+    expect(pages.map((page) => [page.path, page.title])).toContainEqual([
+      "/coaches/[slug]",
+      "Coaches, one page each",
+    ]);
+  });
 });
