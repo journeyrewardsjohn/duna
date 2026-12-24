@@ -819,10 +819,10 @@ async function pagesAfterHome(
 ): Promise<readonly { readonly url: string; readonly title: string }[]> {
   const limit = setupLimits.maxPages - 1;
   const { planner } = deps;
+  const listed = await helped(run.id, "sitemap", async () =>
+    deps.reader().readSitemap?.(new URL(page.finalUrl).origin),
+  );
   if (planner) {
-    const listed = await helped(run.id, "sitemap", async () =>
-      deps.reader().readSitemap?.(new URL(page.finalUrl).origin),
-    );
     const choices = readablePages(
       page.finalUrl,
       [
@@ -851,7 +851,11 @@ async function pagesAfterHome(
         title: pageTitle(label, url),
       }));
   }
-  return planPages(page.finalUrl, page.links, robots).map(({ url, topic }) => ({
+  return planPages(
+    page.finalUrl,
+    [...page.links, ...(listed ?? [])],
+    robots,
+  ).map(({ url, topic }) => ({
     url,
     title: topic[0]!.toUpperCase() + topic.slice(1),
   }));

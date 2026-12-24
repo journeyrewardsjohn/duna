@@ -79,6 +79,28 @@ export function normaliseKey(value: string): string {
     .trim();
 }
 
+/** "ERIC HOWARD", set in capitals as a heading, reads as "Eric Howard". */
+function personName(value: string): string {
+  const name = value.replace(/\s+/g, " ").trim();
+  if (name.length < 4 || name !== name.toUpperCase()) return name;
+  return name
+    .toLowerCase()
+    .replace(
+      /(^|[\s'’.-])(\p{L})/gu,
+      (_, before: string, letter: string) => `${before}${letter.toUpperCase()}`,
+    );
+}
+
+/**
+ * "U12-U14 Gold Teams" is a tier with several teams, not a team. "14-1" is a
+ * team: its second number is not a later age.
+ */
+function namesSeveralTeams(name: string): boolean {
+  if (/\bteams\b/i.test(name)) return true;
+  const ages = /\bu?(\d{1,2})u?\s*[-–—/&]\s*u?(\d{1,2})u?\b/i.exec(name);
+  return Boolean(ages && Number(ages[2]) > Number(ages[1]) && +ages[1]! > 7);
+}
+
 function shortQuote(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > setupLimits.maxQuoteChars
@@ -248,6 +270,26 @@ export function validatePageExtraction(
   const inQuote = (quote: string, value: string) => {
     const v = normaliseForMatch(value);
     return v.length > 0 && normaliseForMatch(quote).includes(v);
+  };
+  /**
+   * A staff page sets the name as a heading and the role on a line below it,
+   * and the model may quote only that line. It still names this person when it
+   * follows their name closely; the name is then what is quoted.
+   */
+  const underName = (name: string, quote: string) => {
+    const wanted = normaliseForMatch(name);
+    const said = normaliseForMatch(quote);
+    if (wanted.length < 4 || said.length < 3) return undefined;
+    for (
+      let at = pageText.indexOf(wanted);
+      at >= 0;
+      at = pageText.indexOf(wanted, at + 1)
+    ) {
+      const after = at + wanted.length;
+      if (pageText.slice(after, after + 80 + said.length).includes(said))
+        return name;
+    }
+    return undefined;
   };
   const add = (
     fact: Omit<SetupFact, "quote" | "checks" | "confidence"> & {
@@ -566,8 +608,11 @@ export function validatePageExtraction(
   }
 
   for (const person of raw.staff) {
-    const name = person.name.trim();
-    if (name.split(/\s+/).length > 6 || !inQuote(person.quote, name)) {
+    const name = personName(person.name);
+    const quote = inQuote(person.quote, name)
+      ? person.quote
+      : underName(name, person.quote);
+    if (name.split(/\s+/).length > 6 || !quote) {
       reject();
       continue;
     }
@@ -582,7 +627,7 @@ export function validatePageExtraction(
           role: staffRoleMap[person.role] ?? "coach",
           ...(person.title ? { title: person.title.trim() } : {}),
         },
-        quote: person.quote,
+        quote,
       },
       [name, person.title],
     );
@@ -591,7 +636,7 @@ export function validatePageExtraction(
   const disciplines = { beach: "beach-2s", grass: "grass", indoor: "indoor" };
   for (const team of raw.teams) {
     const name = team.name.replace(/\s+/g, " ").trim();
-    if (!name || !inQuote(team.quote, name)) {
+    if (!name || !inQuote(team.quote, name) || namesSeveralTeams(name)) {
       reject();
       continue;
     }
@@ -604,7 +649,7 @@ export function validatePageExtraction(
     const gender =
       said.gender ?? (team.gender === "unknown" ? undefined : team.gender);
     const level = team.level?.trim();
-    const coach = team.coach?.trim();
+    const coach = team.coach ? personName(team.coach) : undefined;
     add(
       {
         category: "team",
