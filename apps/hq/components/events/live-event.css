@@ -264,24 +264,21 @@
     }
 
     /* ---------- scoring on a court ---------- */
-    .ev-desk__keeper {
-      display: block;
-      color: var(--td-text-2);
-      font: var(--td-type-meta);
-    }
-
     .ev-scoring {
       display: grid;
-      gap: var(--td-space-2);
-      padding: var(--td-space-3);
-      border: 1px solid var(--td-line);
-      border-radius: var(--td-radius-field);
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--td-space-3);
+      justify-items: start;
       min-width: 0;
     }
 
-    .ev-scoring > .ev-desk__h {
-      align-items: center;
-      margin: 0;
+    .ev-scoring > * {
+      max-width: 100%;
+    }
+
+    .ev-scoring > .ev-scoring__sheet,
+    .ev-scoring > .ev-scoring__log {
+      width: 100%;
     }
 
     .ev-scoring__who .ev-desk__quiet {
@@ -634,10 +631,13 @@
     .ev-desk__finalscore {
       display: grid;
       gap: var(--td-space-3);
-      padding: var(--td-space-3);
-      border: 1px solid var(--td-line);
-      border-radius: var(--td-radius-field);
       min-width: 0;
+    }
+
+    /* Whose score it is must be readable in full. */
+    .ev-desk__finalscore .td-scorestep__team {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     .ev-desk__finalscore > .ev-desk__h {
@@ -650,6 +650,7 @@
 
     /* One large target per team: the name, its points, and what a tap does. */
     .ev-scoring__points-in .ev-scoring__point {
+      border-radius: var(--td-radius-field);
       min-height: 96px;
       padding-block: var(--td-space-3);
     }

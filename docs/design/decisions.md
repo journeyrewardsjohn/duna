@@ -381,6 +381,12 @@ everyday UI. Celebrations are the exception the owner asked for:
   segmented control, cards and avatars take it, so every screen that uses them
   changes together; there is no second, opt-in look. Details:
   [`tideline-components.md`](tideline-components.md#fields-chips-and-filters).
+- 24 December, the event-day desk: "This screen looks a bit confusing". What
+  needs a person is one list at the top. Duna's suggested court is the button
+  on the waiting match, not a second card. Courts in use are cards; free
+  courts are one row of numbers. A court leads with its score and two or three
+  buttons; everything rarer is in its More menu, and the event's switches are
+  in Desk settings. The club can watch a match's streams in HQ.
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 

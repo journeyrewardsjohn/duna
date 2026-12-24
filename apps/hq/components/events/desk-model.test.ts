@@ -25,6 +25,7 @@ import {
   previewWords,
   proposalViews,
   proposalsAffected,
+  queueCourts,
   queueWords,
   type DeskData,
   type DeskMatch,
@@ -162,8 +163,30 @@ describe("the queue and proposals", () => {
       free: true,
     };
     expect(queueWords(free, desk({}), zone)).toBe(
-      "Ready. 3:40 PM, Court 5 planned",
+      "Ready. Planned 3:40 PM on Court 5",
     );
+  });
+
+  it("offers each ready match its own free court, Duna's choice first", () => {
+    const entry = (id: string, free = true) => ({
+      position: 1,
+      match: match({ id }),
+      free,
+    });
+    const open = [
+      { id: "c1", name: "Court 1" },
+      { id: "c2", name: "Court 2" },
+    ];
+    const offered = queueCourts(
+      [entry("m1"), entry("m2"), entry("m3", false), entry("m4")],
+      [{ matchId: "m2", courtId: "c1", courtName: "Court 1" }],
+      open,
+    );
+    expect([...offered].map(([id, court]) => [id, court.name])).toEqual([
+      ["m2", "Court 1"],
+      ["m1", "Court 2"],
+    ]);
+    expect(queueCourts([entry("m1")], [], []).size).toBe(0);
   });
 
   it("turns a proposal into a sentence, why, and who is told", () => {

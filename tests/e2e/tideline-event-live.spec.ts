@@ -114,15 +114,12 @@ test("scorekeepers: quiet, hidden, locked to staff, and a coach's view", async (
   await expect(hidden).toContainText(
     "A signed-in Duna member is keeping score",
   );
-  await expect(hidden).toContainText("Officiating team: Mina Lee / Cora Stein");
+  await expect(hidden).toContainText("Officiating: Mina Lee / Cora Stein");
   const locked = page.getByRole("region", {
     name: "Locked to staff, taken over, corrected after play",
   });
-  await expect(locked).toContainText("Locked to staff");
+  await expect(locked).toContainText("Scoring locked to staff");
   await expect(locked).toContainText("Corrected after play");
-  await expect(
-    locked.getByRole("button", { name: "Remove the staff lock" }),
-  ).toBeVisible();
   const coach = page.getByRole("region", {
     name: "A coach: the line, no actions",
   });

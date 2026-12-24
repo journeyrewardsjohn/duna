@@ -4,8 +4,9 @@ import { waitForHydration } from "./gallery-hydration";
 /**
  * Streams on a match in HQ (STREAMS, docs/design/duna-live-streams.md), in
  * demo mode: the community-streams setting in event setup and on the
- * event-day desk, each court's streams with who added each, the club's own
- * stream by link, Remove, and the reports queue with keep and remove.
+ * event-day desk, each court's streams with who added each and Watch, the
+ * club's own stream by link, Remove, and reported streams in Needs you with
+ * keep and remove.
  *
  * The demo day (Golden Hour Open) has the club's stream on Court 4, a Fan
  * video on Court 6 and a Fan video on Court 7 that three viewers reported.
@@ -44,8 +45,14 @@ async function court(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
-const streamsDesk = (page: Page) =>
-  page.getByRole("region", { name: /^Streams/ });
+const needsYou = (page: Page) =>
+  page.getByRole("region", { name: /^Needs you/ });
+
+async function deskSettings(page: Page) {
+  await page.getByRole("button", { name: "More for the desk" }).click();
+  await page.getByRole("menuitem", { name: "Desk settings" }).click();
+  return page.getByRole("dialog", { name: "Desk settings" });
+}
 
 test.describe("Setup", () => {
   test("registration sets who may add streams, and the review says it", async ({
@@ -86,9 +93,24 @@ test.describe("The event-day desk", () => {
       "Second camera, invited by Tess Fox",
     ]);
     await expect(list).toContainText("Court 4 camera");
+    // Watch plays the link here, and Escape closes it.
+    await list.getByRole("button", { name: "Watch Court 4 camera" }).click();
+    const player = page.getByRole("dialog", { name: "Court 4 camera" });
+    await expect(player.locator("iframe")).toHaveAttribute(
+      "src",
+      /youtube-nocookie\.com\/embed\/DunaDemo001/,
+    );
     await expect(
-      list.getByRole("link", { name: /youtube\.com\/watch\?v=DunaDemo001/ }),
+      player.getByRole("link", { name: /^Open on YouTube/ }),
     ).toHaveAttribute("target", "_blank");
+    await page.keyboard.press("Escape");
+    await expect(player).toHaveCount(0);
+    // A camera in the Duna app opens too; the demo's has no video.
+    await list.getByRole("button", { name: "Watch Duna camera" }).click();
+    const camera = page.getByRole("dialog", { name: "Duna camera" });
+    await expect(camera).toContainText("On a real event it plays here.");
+    await page.keyboard.press("Escape");
+    await expect(camera).toHaveCount(0);
 
     // A link from a service that is not accepted is refused in words.
     await list.getByRole("button", { name: "Add a stream by link" }).click();
@@ -106,8 +128,9 @@ test.describe("The event-day desk", () => {
 
     await list
       .locator("[data-stream]", { hasText: "Sideline" })
-      .getByRole("button", { name: "Remove" })
+      .getByRole("button", { name: "More for Sideline" })
       .click();
+    await page.getByRole("menuitem", { name: "Remove stream" }).click();
     const dialog = dialogOf(page);
     await expect(dialog).toContainText("for everyone at once");
     await dialog.getByRole("button", { name: "Remove stream" }).click();
@@ -119,13 +142,7 @@ test.describe("The event-day desk", () => {
   }) => {
     await as(page, "manager");
     await open(page, `/events/${live}/desk`);
-    const fan = (await court(page, "Court 6")).locator("[data-court-streams]");
-    await expect(fan.locator("[data-stream-byline]")).toHaveText([
-      "Fan video from Rosa Ibarra",
-    ]);
-    await expect(fan.getByText("Fan video", { exact: true })).toBeVisible();
-
-    const desk = streamsDesk(page);
+    const desk = needsYou(page);
     const reported = desk.locator("[data-reported-stream]");
     await expect(reported).toHaveCount(1);
     await expect(reported).toContainText("Fan video from Noel Achterberg");
@@ -140,13 +157,18 @@ test.describe("The event-day desk", () => {
     await expect(dialog).toContainText("viewers see it again");
     await dialog.getByRole("button", { name: "Keep stream" }).click();
     await expect(reported).toHaveCount(0);
-    await expect(desk).toContainText("No reports.");
+
+    const fan = (await court(page, "Court 6")).locator("[data-court-streams]");
+    await expect(fan.locator("[data-stream-byline]")).toHaveText([
+      "Fan video from Rosa Ibarra",
+    ]);
+    await expect(fan.getByText("Fan video", { exact: true })).toBeVisible();
   });
 
   test("a reported stream can be removed from the queue", async ({ page }) => {
     await as(page, "manager");
     await open(page, `/events/${live}/desk`);
-    const desk = streamsDesk(page);
+    const desk = needsYou(page);
     await desk
       .locator("[data-reported-stream]")
       .getByRole("button", { name: "Remove" })
@@ -160,7 +182,8 @@ test.describe("The event-day desk", () => {
   }) => {
     await as(page, "manager");
     await open(page, `/events/${live}/desk`);
-    const desk = streamsDesk(page);
+    const settings = await deskSettings(page);
+    const desk = settings.locator("[data-stream-setting]");
     await expect(desk).toHaveAttribute("data-stream-setting", "on");
     await expect(desk.getByRole("radio", { name: /^On/ })).toBeChecked();
     await desk.getByRole("radio", { name: /^Club only/ }).click();
@@ -180,16 +203,19 @@ test.describe("The event-day desk", () => {
   test("a coach sees the streams and can change nothing", async ({ page }) => {
     await as(page, "coach");
     await open(page, `/events/${live}/desk`);
-    const desk = streamsDesk(page);
+    const desk = needsYou(page);
     await expect(desk.locator("[data-reported-stream]")).toHaveCount(1);
     await expect(
       desk.getByRole("button", { name: /^(Keep|Remove)$/ }),
     ).toHaveCount(0);
-    await expect(desk.getByRole("radio", { name: /^On/ })).toBeDisabled();
-    await expect(desk).toContainText("Your role can see streams.");
+    await expect(
+      page.getByRole("button", { name: "More for the desk" }),
+    ).toHaveCount(0);
     const panel = await court(page, "Court 4");
     const list = panel.locator("[data-court-streams]");
     await expect(list.locator("[data-stream]")).toHaveCount(2);
-    await expect(list.getByRole("button")).toHaveCount(0);
+    // Watching is all a coach may do.
+    await expect(list.getByRole("button")).toHaveCount(2);
+    await expect(list.getByRole("button", { name: /^Watch/ })).toHaveCount(2);
   });
 });

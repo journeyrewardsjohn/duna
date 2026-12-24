@@ -190,13 +190,13 @@ test.describe("Desk: scorekeepers", () => {
     await as(page, "club-owner");
     await open(page, `/events/${live}/desk`);
     const courts = page.getByRole("region", { name: /^Courts/ });
-    await expect(courts.getByRole("button", { name: /Court 4/ })).toContainText(
-      "Score: Dana Okafor (club staff)",
+    // A court card says it only when nobody keeps score; the court says who.
+    await expect(courts.getByRole("button", { name: /Court 6/ })).toContainText(
+      "Nobody keeping score",
     );
-    // A player hidden from search would show the capacity alone; here a player is named.
-    await expect(courts.getByRole("button", { name: /Court 7/ })).toContainText(
-      "(a player in the match)",
-    );
+    await expect(
+      courts.getByRole("button", { name: /Court 7/ }),
+    ).not.toContainText("Nobody keeping score");
 
     const panel = await court(page, "Court 7");
     const scoring = panel.getByRole("region", { name: "Scoring" });
@@ -225,13 +225,15 @@ test.describe("Desk: scorekeepers", () => {
     await as(page, "club-owner");
     await open(page, `/events/${live}/desk`);
     const panel = await court(page, "Court 7");
-    const scoring = panel.getByRole("region", { name: "Scoring" });
     for (const [button, words] of [
       ["Remove scorekeeper", "The club removed you as scorekeeper"],
       ["Lock to staff", "The club locked this match to its own staff"],
       ["Override score", "keeps their turn"],
     ] as const) {
-      await scoring.getByRole("button", { name: button }).click();
+      await panel
+        .getByRole("button", { name: "More for Court 7", exact: true })
+        .click();
+      await page.getByRole("menuitem", { name: button }).click();
       const dialog = dialogOf(page);
       await expect(dialog).toContainText(words);
       await expect(
@@ -263,8 +265,10 @@ test.describe("Desk: scorekeepers", () => {
     await open(page, `/events/${live}/desk`);
     const panel = await court(page, "Court 7");
     await panel
-      .getByRole("region", { name: "Scoring" })
-      .getByRole("button", { name: /^(Change|Assign one)$/ })
+      .getByRole("button", { name: "More for Court 7", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: /^(Change|Assign) officiating team$/ })
       .click();
     const dialog = dialogOf(page);
     const search = dialog.getByRole("searchbox", { name: "Find a team" });
@@ -294,14 +298,14 @@ test.describe("Desk: scorekeepers", () => {
     await expect(scoring).toContainText("Dana Okafor is keeping score");
     for (const name of [
       "Take over scoring",
-      "Remove scorekeeper",
-      "Lock to staff",
-      "Override score",
+      "Keep score here",
+      "Enter final score",
     ])
       await expect(scoring.getByRole("button", { name })).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Let a non-member enter" }),
-    ).toHaveCount(0);
+    for (const name of ["More for Court 4", "More for the desk"])
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+        0,
+      );
     await expect(
       page.getByRole("button", { name: /^Correct result/ }),
     ).toHaveCount(0);
@@ -314,7 +318,10 @@ test.describe("Desk: scorekeepers", () => {
   test("a non-member is let in by hand, with a reason", async ({ page }) => {
     await as(page, "club-owner");
     await open(page, `/events/${live}/desk`);
-    await page.getByRole("button", { name: "Let a non-member enter" }).click();
+    await page.getByRole("button", { name: "More for the desk" }).click();
+    await page
+      .getByRole("menuitem", { name: "Let a non-member enter" })
+      .click();
     const dialog = dialogOf(page);
     await expect(dialog).toContainText("Members only: Men's Open");
     await expect(dialog).not.toContainText(/\$\d/);
