@@ -75,7 +75,7 @@ const fetchGuard = vi.fn(() => {
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
   vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
-  vi.stubEnv("HF_API_KEY", "");
+  vi.stubEnv("HF_CREDENTIALS", "");
   vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", "");
   vi.stubGlobal("fetch", fetchGuard);
   fetchGuard.mockClear();
@@ -150,7 +150,7 @@ describe("admin.videoService: save, test, disconnect", () => {
       source: null,
       saving: { available: true },
       apiToken: { saved: false, endingIn: null },
-      model: "bytedance/seedance-2.0/image-to-video",
+      model: "bytedance/seedance-2.5/image-to-video",
     });
     // Test before saving: the pasted values, nothing kept.
     expect(await answer(staff().test({ apiToken: FAKE_TOKEN }))).toEqual({
@@ -237,7 +237,7 @@ describe("admin.videoService: save, test, disconnect", () => {
   });
 
   it("falls back to the server setting on disconnect, and says so", async () => {
-    vi.stubEnv("HF_API_KEY", "fake-server-setting-token-NOT-REAL");
+    vi.stubEnv("HF_CREDENTIALS", "fake-server-setting-token-NOT-REAL");
     expect(await staff().detail()).toMatchObject({
       connected: true,
       source: "server-setting",

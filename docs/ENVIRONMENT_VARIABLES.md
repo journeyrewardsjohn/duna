@@ -180,7 +180,7 @@ be mixed in source.
 | `SAND_SCRAPER_ENGINE`                  | Server config          | Explicit native/scraper selection                                                                                                  |
 | `DUNA_MEDIA_CONCURRENCY`               | Tool config            | Bounded media-generation script concurrency                                                                                        |
 | `HIGGSFIELD_BIN`                       | Tool config            | Optional local Higgsfield CLI path override                                                                                        |
-| `HIGGSFIELD_CARD_VIDEO_MODEL`          | HQ server              | Optional video model for club card backgrounds (default `bytedance/seedance-2.0/image-to-video`); see `docs/product/club-brand.md` |
+| `HIGGSFIELD_CARD_VIDEO_MODEL`          | HQ server              | Optional video model for club card backgrounds (default `bytedance/seedance-2.5/image-to-video`); see `docs/product/club-brand.md` |
 | `SERP_API_KEY`                         | Server secret          | Instagram profile lookup on Duna Rating onboarding; without it the handle still saves, with no photo                               |
 
 Gateway model selectors (server config, provider-qualified values):
@@ -262,9 +262,11 @@ retention period, because it deletes recordings.
 | `PLATFORM_SECRETS_KEY_ID`   | Server config | Optional label of that key, stored with each sealed value (default `k1`)                                                      |
 | `PLATFORM_SECRETS_OLD_KEYS` | Server secret | Optional `id:base64,id:base64`: earlier keys that still open old values during a rotation                                     |
 
-`HF_API_KEY` (the Higgsfield API key as copied, `key-id:secret`) is the
+`HF_CREDENTIALS` (the Higgsfield API key as copied, `key-id:secret`) is the
 fallback when nothing is saved on that page. Optional: `HF_API_BASE_URL`
-(default `https://api.higgsfield.ai`). Higgsfield has no workspace id.
+(default `https://api.higgsfield.ai`). Higgsfield has no workspace id. To try a
+key locally, put it in `.env.local` and run
+`pnpm --filter @duna/api example:higgsfield` (one billed video).
 
 ## Health encryption
 

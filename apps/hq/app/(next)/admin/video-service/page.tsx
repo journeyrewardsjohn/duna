@@ -21,7 +21,7 @@ export default async function VideoServicePage() {
   if (gate) return gate;
   const header = (
     <PageHeader
-      description="The service that makes membership card backgrounds, improved logos and player media. Connect it by pasting the API key copied from open.higgsfield.ai."
+      description="The service that makes membership card backgrounds, improved logos and player media. Connect it by pasting the API key copied from console.higgsfield.ai."
       title="Video service"
     />
   );

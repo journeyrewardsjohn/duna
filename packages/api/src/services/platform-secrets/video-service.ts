@@ -10,7 +10,7 @@
  * There is no workspace id.
  *
  * Order: the key a Super Admin saved in Duna Admin › Video service, then the
- * server setting `HF_API_KEY` (optional `HIGGSFIELD_CARD_VIDEO_MODEL`).
+ * server setting `HF_CREDENTIALS` (optional `HIGGSFIELD_CARD_VIDEO_MODEL`).
  *
  * Saved values that cannot be read fail closed: the service counts as not
  * connected, and the server setting is NOT used in its place.
@@ -41,13 +41,13 @@ export const DEFAULT_VIDEO_SERVICE_API_URL = "https://api.higgsfield.ai";
  * Duna's request onto each one's documented input.
  */
 export const VIDEO_SERVICE_MODELS = [
-  "bytedance/seedance-2.0/image-to-video",
   "bytedance/seedance-2.5/image-to-video",
+  "bytedance/seedance-2.0/image-to-video",
   "kling-video/o3/first-last-frame",
 ] as const;
 export type VideoServiceModel = (typeof VIDEO_SERVICE_MODELS)[number];
 export const DEFAULT_VIDEO_SERVICE_MODEL: VideoServiceModel =
-  "bytedance/seedance-2.0/image-to-video";
+  "bytedance/seedance-2.5/image-to-video";
 
 export function isVideoServiceModel(
   value: string | undefined | null,
@@ -99,7 +99,7 @@ function modelOf(...candidates: (string | undefined)[]): VideoServiceModel {
 function fromServerSettings(
   environment: Environment,
 ): VideoServiceSettings | undefined {
-  const apiKey = normalizeVideoServiceKey(environment.HF_API_KEY);
+  const apiKey = normalizeVideoServiceKey(environment.HF_CREDENTIALS);
   if (!apiKey) return undefined;
   return {
     apiUrl: apiUrl(environment),

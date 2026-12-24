@@ -8,7 +8,7 @@ describe("brand router seam", () => {
   beforeEach(() => {
     vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
-    vi.stubEnv("HF_API_KEY", "");
+    vi.stubEnv("HF_CREDENTIALS", "");
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -36,7 +36,7 @@ describe("brand router seam", () => {
   });
 
   it("is configured only when both settings are present", async () => {
-    vi.stubEnv("HF_API_KEY", "fake-id-NOT-REAL:fake-secret-NOT-REAL");
+    vi.stubEnv("HF_CREDENTIALS", "fake-id-NOT-REAL:fake-secret-NOT-REAL");
     const studio = await as("owner").operator.brand.studio();
     expect(studio.cardBackground.configured).toBe(true);
     expect(studio.logo.improveAvailable).toBe(true);

@@ -48,7 +48,8 @@
     "pretest": "pnpm --workspace-root run knowledge:generate",
     "test": "vitest run --testTimeout=20000",
     "test:watch": "vitest",
-    "verify:firecrawl-parity": "tsx scripts/verify-firecrawl-parity.ts"
+    "verify:firecrawl-parity": "tsx scripts/verify-firecrawl-parity.ts",
+    "example:higgsfield": "node --env-file-if-exists=../../.env.local --import tsx scripts/higgsfield/index.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1102.0",
@@ -76,6 +77,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@higgsfield/client": "0.2.6",
     "vitest": "^4.1.10"
   }
 }

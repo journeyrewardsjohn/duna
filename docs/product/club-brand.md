@@ -261,7 +261,7 @@ The owner connects the service in **Duna Admin › Video service**
 
 1. Open the page (Super Admin only).
 2. **Connect API key**: paste the API key copied from
-   [open.higgsfield.ai](https://open.higgsfield.ai/api-keys) as-is (it is a
+   [console.higgsfield.ai](https://console.higgsfield.ai/api-keys) as-is (it is a
    key id and a secret joined by a colon; there is no workspace id). One
    password field, never pre-filled. A `Key ` prefix pasted with it is
    taken off.
@@ -269,8 +269,8 @@ The owner connects the service in **Duna Admin › Video service**
    request that does not exist; nothing is generated or charged). 401 means
    refused; "Not refused" means the service answered and did not turn the
    key away; the first real generation is the final proof.
-4. Optionally choose the video model (Seedance 2.0, the default; Seedance
-   2.5; Kling O3). Write a reason and **Save**. Duna asks first. From the
+4. Optionally choose the video model (Seedance 2.5, the default; Seedance
+   2.0; Kling O3). Write a reason and **Save**. Duna asks first. From the
    next request, card backgrounds, "Improve it", player media and offer
    covers use the saved key.
 
@@ -316,8 +316,8 @@ Values are never printed or logged.
 | `PLATFORM_SECRETS_KEY`        | yes, once | Seals what is pasted in Duna Admin › Video service (HQ + Web)             |
 | `BLOB_READ_WRITE_TOKEN`       | yes       | Duna Hosting's file storage (already used by every HQ upload)             |
 | `CRON_SECRET`                 | yes       | The once-a-minute job (already used by HQ's other jobs)                   |
-| `HF_API_KEY`                  | fallback  | The API key as copied; used only when nothing is saved in Duna Admin      |
-| `HIGGSFIELD_CARD_VIDEO_MODEL` | optional  | The video model; default Seedance 2.0 image-to-video (or set on the page) |
+| `HF_CREDENTIALS`              | fallback  | The API key as copied; used only when nothing is saved in Duna Admin      |
+| `HIGGSFIELD_CARD_VIDEO_MODEL` | optional  | The video model; default Seedance 2.5 image-to-video (or set on the page) |
 | `HF_API_BASE_URL`             | optional  | The service's address, if it changes (never taken from a form)            |
 
 The kill switch is the feature flag `brand.cardBackgrounds` (on by

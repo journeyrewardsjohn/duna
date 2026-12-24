@@ -745,6 +745,9 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
     devDependencies:
+      '@higgsfield/client':
+        specifier: 0.2.6
+        version: 0.2.6
       vitest:
         specifier: ^4.1.10
         version: 4.1.10(@opentelemetry/api@1.9.1)(@types/node@26.1.2)(@vitest/coverage-v8@4.1.10)(vite@8.1.5(@types/node@26.1.2)(esbuild@0.28.1)(terser@5.49.0)(tsx@4.23.1)(yaml@2.9.0))
@@ -2275,6 +2278,10 @@ packages:
 
   '@hapi/topo@5.1.0':
     resolution: {integrity: sha512-foQZKJig7Ob0BMAYBfcJk8d77QtOe7Wo4ox7ff1lQYoNNAb6jwcY1ncdoy2e9wQZzvNy7ODZCYJkK8kzmcAnAg==}
+
+  '@higgsfield/client@0.2.6':
+    resolution: {integrity: sha512-rO3LjQY9hQIuErFhqsCcxYOGBBP6IqJV5ZhJc/VrC1+bingCWn4KL4EUSODziMjeIDecced2wATZvn2fl5q3nQ==}
+    engines: {node: '>=14.0.0'}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -11555,6 +11562,14 @@ snapshots:
   '@hapi/topo@5.1.0':
     dependencies:
       '@hapi/hoek': 9.3.0
+
+  '@higgsfield/client@0.2.6':
+    dependencies:
+      axios: 1.18.0
+      form-data: 4.0.6
+    transitivePeerDependencies:
+      - debug
+      - supports-color
 
   '@humanfs/core@0.19.2':
     dependencies:

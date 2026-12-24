@@ -183,8 +183,8 @@ export const providerRegistry = {
   imageGeneration: {
     label: "Higgsfield (image and video generation)",
     productionNote:
-      "A Higgsfield API key copied from open.higgsfield.ai, pasted as-is by a Super Admin in Duna Admin › Video service (sealed in Duna Database; needs PLATFORM_SECRETS_KEY on HQ and Web) or, as the fallback, set as HF_API_KEY. Makes club membership card backgrounds, logo improvements, player media and offer covers.",
-    requires: [["HF_API_KEY"]],
+      "A Higgsfield API key copied from console.higgsfield.ai, pasted as-is by a Super Admin in Duna Admin › Video service (sealed in Duna Database; needs PLATFORM_SECRETS_KEY on HQ and Web) or, as the fallback, set as HF_CREDENTIALS. Makes club membership card backgrounds, logo improvements, player media and offer covers.",
+    requires: [["HF_CREDENTIALS"]],
     features: [],
   },
   sentry: {

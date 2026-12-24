@@ -343,8 +343,8 @@ function ConnectForm({
       <Field
         hint={
           saved
-            ? "Paste the API key copied from open.higgsfield.ai. Paste it as-is. Leave it empty to keep the saved one."
-            : "Paste the API key copied from open.higgsfield.ai. Paste it as-is."
+            ? "Paste the API key copied from console.higgsfield.ai. Paste it as-is. Leave it empty to keep the saved one."
+            : "Paste the API key copied from console.higgsfield.ai. Paste it as-is."
         }
         label="API key"
       >

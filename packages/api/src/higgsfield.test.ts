@@ -33,7 +33,7 @@ const call = (mock: FetchMock, index: number) => {
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
   vi.stubEnv("HF_API_BASE_URL", "");
-  vi.stubEnv("HF_API_KEY", KEY);
+  vi.stubEnv("HF_CREDENTIALS", KEY);
 });
 
 afterEach(() => {
@@ -132,7 +132,7 @@ describe("Higgsfield API client", () => {
   });
 
   it("strips a pasted 'Key ' prefix from the server setting", async () => {
-    vi.stubEnv("HF_API_KEY", `Key ${KEY}`);
+    vi.stubEnv("HF_CREDENTIALS", `Key ${KEY}`);
     const fetchMock: FetchMock = vi.fn(async () => Response.json(queued));
     vi.stubGlobal("fetch", fetchMock);
     await getHiggsfieldJob(REQUEST_ID);
@@ -260,7 +260,7 @@ describe("Higgsfield API client", () => {
   });
 
   it("is not configured without a key", async () => {
-    vi.stubEnv("HF_API_KEY", "");
+    vi.stubEnv("HF_CREDENTIALS", "");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     await expect(getHiggsfieldJob(REQUEST_ID)).rejects.toThrow(

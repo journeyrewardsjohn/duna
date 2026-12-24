@@ -50,9 +50,9 @@ afterEach(() => {
 
 describe("the card background maker", () => {
   it("is configured when the server setting holds an API key", async () => {
-    vi.stubEnv("HF_API_KEY", "");
+    vi.stubEnv("HF_CREDENTIALS", "");
     expect(await isCardBackgroundServiceConfigured()).toBe(false);
-    vi.stubEnv("HF_API_KEY", "fake-id-NOT-REAL:fake-secret-NOT-REAL");
+    vi.stubEnv("HF_CREDENTIALS", "fake-id-NOT-REAL:fake-secret-NOT-REAL");
     expect(await isCardBackgroundServiceConfigured()).toBe(true);
   });
 
@@ -86,7 +86,7 @@ describe("the card background maker", () => {
     const looping = await maker.status(ref);
     expect(looping.state).toBe("making");
     expect(provider.createHiggsfieldVideo).toHaveBeenCalledWith({
-      model: "bytedance/seedance-2.0/image-to-video",
+      model: "bytedance/seedance-2.5/image-to-video",
       prompt: composed.prompt,
       startImageUrl: "https://maker.test/frame.png",
       endImageUrl: "https://maker.test/frame.png",
@@ -187,7 +187,7 @@ describe("the card background maker", () => {
       idempotencyKey: "k",
     });
     expect(provider.createHiggsfieldVideo.mock.calls[0]?.[0].model).toBe(
-      "bytedance/seedance-2.0/image-to-video",
+      "bytedance/seedance-2.5/image-to-video",
     );
     vi.stubEnv(
       "HIGGSFIELD_CARD_VIDEO_MODEL",

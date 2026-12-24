@@ -480,7 +480,7 @@ test.describe("Duna Admin: video service (staff)", () => {
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Paste the API key copied from open.higgsfield.ai. Paste it as-is.",
+        "Paste the API key copied from console.higgsfield.ai. Paste it as-is.",
       ),
     ).toBeVisible();
 

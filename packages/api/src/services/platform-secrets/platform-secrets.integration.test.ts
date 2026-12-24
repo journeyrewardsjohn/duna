@@ -62,7 +62,7 @@ const FAKE_TOKEN_2 = "fake-key-id-NOT-REAL:fake-secret-bbbbbbbb-51de";
 const ENV_TOKEN = "fake-server-setting-key-NOT-REAL:0001";
 const fakes = [FAKE_TOKEN, FAKE_TOKEN_2];
 const MODEL = "kling-video/o3/first-last-frame";
-const MODEL_2 = "bytedance/seedance-2.5/image-to-video";
+const MODEL_2 = "bytedance/seedance-2.0/image-to-video";
 
 const key = () => randomBytes(32).toString("base64");
 const KEY_1 = key();
@@ -120,7 +120,7 @@ beforeEach(async () => {
   vi.stubEnv("PLATFORM_SECRETS_KEY", KEY_1);
   vi.stubEnv("PLATFORM_SECRETS_KEY_ID", "");
   vi.stubEnv("PLATFORM_SECRETS_OLD_KEYS", "");
-  vi.stubEnv("HF_API_KEY", "");
+  vi.stubEnv("HF_CREDENTIALS", "");
   vi.stubEnv("HF_API_BASE_URL", "");
   vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", "");
   resetObservability();
@@ -235,7 +235,7 @@ describe("the platform secrets store on the database", () => {
       }),
     ).toEqual({ changed: ["videoService.model"] });
     expect(await videoServiceModel()).toBe(
-      "bytedance/seedance-2.0/image-to-video",
+      "bytedance/seedance-2.5/image-to-video",
     );
     const actions = await pg.query<{ action: string; entity_id: string }>(
       `select action, entity_id from audit_log where entity_type = 'platform_secret' order by created_at, action, entity_id`,
@@ -321,7 +321,7 @@ describe("resolution order for the video service", () => {
   });
 
   it("uses the server setting when nothing is saved, even without a sealing key", async () => {
-    vi.stubEnv("HF_API_KEY", ENV_TOKEN);
+    vi.stubEnv("HF_CREDENTIALS", ENV_TOKEN);
     vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", MODEL_2);
     vi.stubEnv("PLATFORM_SECRETS_KEY", "");
     expect(await resolveVideoServiceSettings()).toEqual({
@@ -345,7 +345,7 @@ describe("resolution order for the video service", () => {
   });
 
   it("prefers what was saved, and falls back to the server setting on disconnect", async () => {
-    vi.stubEnv("HF_API_KEY", ENV_TOKEN);
+    vi.stubEnv("HF_CREDENTIALS", ENV_TOKEN);
     await connect();
     expect(await resolveVideoServiceSettings()).toMatchObject({
       apiKey: FAKE_TOKEN,
@@ -395,12 +395,12 @@ describe("resolution order for the video service", () => {
       }),
     ).toEqual({ removed: [] });
     // Without server settings, disconnecting means not connected.
-    vi.stubEnv("HF_API_KEY", "");
+    vi.stubEnv("HF_CREDENTIALS", "");
     expect(await resolveVideoServiceSettings()).toBeUndefined();
   });
 
   it("fails closed: unreadable saved values are not replaced by the server setting", async () => {
-    vi.stubEnv("HF_API_KEY", ENV_TOKEN);
+    vi.stubEnv("HF_CREDENTIALS", ENV_TOKEN);
     await connect();
 
     // The wrong key.
@@ -459,7 +459,7 @@ describe("resolution order for the video service", () => {
   });
 
   it("fails closed when the database does not answer", async () => {
-    vi.stubEnv("HF_API_KEY", ENV_TOKEN);
+    vi.stubEnv("HF_CREDENTIALS", ENV_TOKEN);
     const real = state.db;
     state.db = {
       select: () => {

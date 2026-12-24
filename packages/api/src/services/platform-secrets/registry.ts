@@ -31,7 +31,7 @@ export const platformSecretRegistry = {
       "The API key copied from the Higgsfield console, pasted as-is (card backgrounds, logo improvement, player media, offer covers).",
     required: true,
     sensitive: true,
-    serverSetting: "HF_API_KEY",
+    serverSetting: "HF_CREDENTIALS",
     // Printable, no spaces: the console's key-id:secret pair fits as copied.
     pattern: /^[\x21-\x7e]{16,512}$/,
   },

@@ -144,7 +144,7 @@ export function createFakeCardBackgroundProvider(
 
 /**
  * Is the video service set up here? What a Super Admin saved in Duna Admin
- * (Video service), else the server setting `HF_API_KEY`; resolved in one
+ * (Video service), else the server setting `HF_CREDENTIALS`; resolved in one
  * place
  * (../platform-secrets/video-service.ts). Never returns a value.
  */
