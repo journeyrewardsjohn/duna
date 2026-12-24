@@ -60,6 +60,8 @@ export interface DemoEventsStore {
   readonly capacity: Readonly<Record<string, number>>;
   /** Team entry id → its players (by their place in the fixtures), captain first. */
   readonly rosters: Readonly<Record<string, readonly number[]>>;
+  /** Team entry id → the name the organizer gave it. */
+  readonly teamNames: Readonly<Record<string, string>>;
 }
 
 export const emptyDemoEvents: DemoEventsStore = {
@@ -79,6 +81,7 @@ export const emptyDemoEvents: DemoEventsStore = {
   fees: {},
   capacity: {},
   rosters: {},
+  teamNames: {},
 };
 
 const record = (value: unknown) =>
@@ -106,6 +109,7 @@ export function parseDemoEvents(value: string | undefined): DemoEventsStore {
       fees: record(parsed.fees) as DemoEventsStore["fees"],
       capacity: record(parsed.capacity) as DemoEventsStore["capacity"],
       rosters: record(parsed.rosters) as DemoEventsStore["rosters"],
+      teamNames: record(parsed.teamNames) as DemoEventsStore["teamNames"],
     };
   } catch {
     return emptyDemoEvents;
@@ -388,6 +392,7 @@ interface DemoTeam {
   readonly id: string;
   readonly registrationId: string;
   readonly name: string;
+  readonly ownName?: string;
   readonly players: readonly [string, ...string[]];
   readonly seed?: number;
   readonly selection: "confirmed" | "waitlisted" | "pending";
@@ -470,13 +475,17 @@ function divisionsOf(
         players[at] ? [players[at]] : [],
       );
       const [captain, ...others] = moved;
-      const current: DemoTeam = captain
+      const ownName = store.teamNames[team.id];
+      const rostered: DemoTeam = captain
         ? {
             ...team,
             players: [captain, ...others],
             name: [captain, ...others.slice(0, 1)].map(surname).join(" / "),
           }
         : team;
+      const current: DemoTeam = ownName
+        ? { ...rostered, name: ownName, ownName }
+        : rostered;
       const changed = store.selection[team.id];
       if (!changed) return current;
       return {
@@ -817,6 +826,7 @@ export function demoEvent(
     divisionName: division.name,
     teamId: team.id,
     name: team.name,
+    ...(team.ownName ? { ownName: team.ownName } : {}),
     captainName: team.players[0],
     registrationStatus:
       team.selection === "waitlisted" ? "waitlisted" : "confirmed",
