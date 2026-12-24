@@ -88,22 +88,22 @@ export function OrganizationPlanControls({
         </Chip>
       </header>
 
-      <div>
+      <dl>
         <div>
-          <small>Effective access</small>
-          <strong>{planName(policy.effectivePlan)}</strong>
+          <dt>Effective access</dt>
+          <dd>{planName(policy.effectivePlan)}</dd>
         </div>
         <div>
-          <small>Billing plan</small>
-          <strong>{planName(policy.configuredPlan)}</strong>
+          <dt>Billing plan</dt>
+          <dd>{planName(policy.configuredPlan)}</dd>
         </div>
         <div>
-          <small>Subscription</small>
-          <strong>{policy.subscriptionStatus.replaceAll("_", " ")}</strong>
+          <dt>Subscription</dt>
+          <dd>{policy.subscriptionStatus.replaceAll("_", " ")}</dd>
         </div>
         <div>
-          <small>Last Duna discount</small>
-          <strong>
+          <dt>Last Duna discount</dt>
+          <dd>
             {policy.discount
               ? `${policy.discount.percentBps / 100}% · ${
                   policy.discount.duration === "repeating"
@@ -111,9 +111,9 @@ export function OrganizationPlanControls({
                     : policy.discount.duration
                 }`
               : "No Duna discount recorded"}
-          </strong>
+          </dd>
         </div>
-      </div>
+      </dl>
 
       {!canManage ? (
         <p>
@@ -138,7 +138,7 @@ export function OrganizationPlanControls({
                 type="radio"
                 value="admin-assigned"
               />
-              <span>
+              <span className="adm-choice">
                 <strong>Comped by Duna</strong>
                 <small>
                   The club gets the plan you pick and pays nothing for it, until
@@ -154,7 +154,7 @@ export function OrganizationPlanControls({
                 type="radio"
                 value="billing-managed"
               />
-              <span>
+              <span className="adm-choice">
                 <strong>Follow card billing</strong>
                 <small>
                   Ends the comp; paid access requires an active or trialing
@@ -184,24 +184,25 @@ export function OrganizationPlanControls({
                     type="radio"
                     value={plan.id}
                   />
-                  <span>{selected && null}</span>
-                  <small>{plan.name}</small>
-                  <strong>{plan.productName}</strong>
-                  <span>
-                    {money(plan.monthlyPriceMinor)}
-                    <small>/ month</small>
+                  <span className="adm-choice">
+                    <strong>{plan.productName}</strong>
+                    <span>
+                      <span className="adm-figure">
+                        {money(plan.monthlyPriceMinor)}
+                      </span>{" "}
+                      <small>a month</small>
+                    </span>
+                    <small>
+                      {plan.id === "coach"
+                        ? "No software subscription"
+                        : `${money(plan.annualPriceMinor)} with annual prepay`}
+                    </small>
+                    <small>
+                      {plan.defaultCommissionBps / 100}% organization fee,{" "}
+                      {plan.monthlyUploadSeconds / 3600} upload hours,{" "}
+                      {plan.monthlyLiveSeconds / 3600} live hours
+                    </small>
                   </span>
-                  <span>
-                    {plan.id === "coach"
-                      ? "No software subscription"
-                      : `${money(plan.annualPriceMinor)} with annual prepay`}
-                  </span>
-                  <p>{plan.tagline}</p>
-                  <ul>
-                    <li>{plan.defaultCommissionBps / 100}% organization fee</li>
-                    <li>{plan.monthlyUploadSeconds / 3600} upload hours</li>
-                    <li>{plan.monthlyLiveSeconds / 3600} live hours</li>
-                  </ul>
                 </label>
               );
             })}
@@ -210,7 +211,7 @@ export function OrganizationPlanControls({
           <section>
             <header>
               <div>
-                <span>
+                <span className="adm-choice">
                   <strong>Billing subscription</strong>
                   <small>
                     {policy.hasStripeSubscription
