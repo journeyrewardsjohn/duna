@@ -57,9 +57,7 @@ export function FeaturePage({
           <>
             {free.name} plan:{" "}
             <span className="td-num">{dollars(free.monthlyPriceMinor)}</span> a
-            month,{" "}
-            {organizationFeeLine(free.defaultCommissionBps).toLowerCase()}, plus
-            card processing.
+            month, {organizationFeeLine(free.defaultCommissionBps)}.
           </>
         }
         stage={

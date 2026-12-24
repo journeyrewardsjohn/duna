@@ -279,8 +279,10 @@ scorer and getting paid (next payout, sessions this week). Duna Pro App Store ba
 Structure works whatever the numbers become: an audience switch (Clubs and coaches / Players), a
 Monthly / Yearly switch, three plan cards rendered from `packages/core` plan tables (name, price, period,
 fee line, three inclusions, CTA), then "Where every dollar of a booking goes": a calculator (booking
-price, club plan, player has Premium, card or bank) that shows player pays, service fee, club receives,
-Duna fee, processing estimate, paid out. Then FAQ. A notice states the terms are in draft until the
+price, club plan, card or bank) that shows the booking price, Duna fee, processing estimate, paid out.
+Club plans read "5% / 2.5% / 0% + processing fee", with the processing part small and regular weight
+(owner, 24 December 2026). Public pages print no player service fee rate until the owner sets one; checkout
+always shows the full total before payment. Then FAQ. A notice states the terms are in draft until the
 owner approves them; it disappears when `ORGANIZATION_FEE_POLICY_VERSION` and the legal documents are
 marked final. Who bears card processing on the service fee portion is an open question (section 16); the
 prototype computes processing on what the player pays.
