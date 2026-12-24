@@ -48,7 +48,7 @@ export interface ReviewBrand {
  * The review (CS-Found): everything a read found, grouped, each a card with
  * Keep / Edit / Skip, a running summary of exactly what Apply will write,
  * and Apply through the kit's confirmation (strong when it touches prices or
- * policies). Apply writes drafts only: nothing is published, nobody is
+ * policies). Apply shows the brand on the club's page and writes the rest as drafts: nobody is
  * invited, no live price changes. The result says what was created, with
  * links. A read still going shows its progress first.
  */
@@ -180,7 +180,7 @@ export function ReviewScreen({
           : undefined,
         affected: summary.strong
           ? undefined
-          : "Nothing is published and nobody is invited or told.",
+          : "Your logo, colors and photo show on your club page. Nothing else is published and nobody is invited or told.",
         verb: `Add ${summary.count} to my club`,
         cancelLabel: "Keep reviewing",
         agentConfirm: `Applies ${summary.count} kept setup proposals as drafts to the club`,
@@ -385,8 +385,8 @@ export function ReviewScreen({
         )}
         <p className="setup-apply__rules">
           <Icon name="verified" size="inline" />
-          Drafts only. Nothing is published, nobody is invited, no live price
-          changes.
+          Your logo, colors and photo show on your club page. The rest is saved
+          as drafts: nobody is invited, no live price changes.
         </p>
         <Button
           disabled={summary.count === 0 || confirm.open}

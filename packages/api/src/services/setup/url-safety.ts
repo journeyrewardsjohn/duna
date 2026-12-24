@@ -1,7 +1,7 @@
 /**
  * URL safety for AI setup (SSRF defence). A club owner types any address;
- * Duna hands it to the hosted reader and checks every address the reader
- * ends up on. Rules:
+ * Duna hands it to a reader and checks every address the reader ends up on.
+ * Rules:
  *
  * - http or https only; no user name or password; no port other than the
  *   scheme's default; at most 2,048 characters;
@@ -15,8 +15,9 @@
  * - redirects: the reader's final address goes through the same checks, and
  *   pages after the home page must stay on the same site.
  *
- * Duna's own servers never open a connection to the address: only a DNS
- * lookup (no connection) runs here; the hosted reader does the fetching.
+ * Only a DNS lookup (no connection) runs here. The hosted reader does most of
+ * the fetching; where Duna fetches itself (./public-fetch.ts) the same rules
+ * are checked again at the moment of connecting.
  */
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
