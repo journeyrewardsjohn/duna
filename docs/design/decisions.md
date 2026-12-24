@@ -360,6 +360,13 @@ everyday UI. Celebrations are the exception the owner asked for:
   **Default (unconfirmed):** they coach offerings on set dates only, players
   see their name, and they have no hours, pay or access. Rules:
   [`team.md`](../product/team.md#guest-coaches).
+- 24 December: the elevated HQ prototype is the look of the design system
+  itself, not of one screen ("fully updating our Tideline design system with
+  our updated Duna HQ design components"; "move everything on to the newer,
+  more rich design system"). Tideline's own fields, chips, dropdowns, tabs,
+  segmented control, cards and avatars take it, so every screen that uses them
+  changes together; there is no second, opt-in look. Details:
+  [`tideline-components.md`](tideline-components.md#fields-chips-and-filters).
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 

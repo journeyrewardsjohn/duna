@@ -88,6 +88,13 @@ export function mergeTidelineAdditions(
       ...merged.reducedMotion,
     };
   }
+  // A zone may repaint more roles than the published file does.
+  for (const [zone, byTheme] of Object.entries(additions.zones ?? {})) {
+    const target = ((merged.zones ??= {})[zone] ??= {});
+    for (const [theme, roles] of Object.entries(byTheme)) {
+      target[theme] = { ...roles, ...target[theme] };
+    }
+  }
   return merged;
 }
 

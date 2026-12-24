@@ -18,6 +18,18 @@ export function initialsOf(name: string): string {
   return `${first}${last}`.toLocaleUpperCase();
 }
 
+/** The gradients a person's initials sit on: the feature surfaces' own. */
+const avatarTones = ["night-court", "tide", "golden-hour"] as const;
+
+/** The same name always lands on the same gradient, on every screen. */
+export function avatarToneOf(name: string): (typeof avatarTones)[number] {
+  let hash = 0;
+  for (const character of name.trim().toLocaleLowerCase()) {
+    hash = (hash * 31 + (character.codePointAt(0) ?? 0)) >>> 0;
+  }
+  return avatarTones[hash % avatarTones.length]!;
+}
+
 export interface AvatarProps {
   /** The person or club. Read by screen readers unless `decorative`. */
   name: string;
@@ -51,6 +63,7 @@ export function Avatar({
         kind === "club" && "td-avatar--club",
         className,
       )}
+      data-tone={kind === "person" ? avatarToneOf(name) : undefined}
     >
       {src ? (
         <UiAvatarImage

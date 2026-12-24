@@ -1,0 +1,187 @@
+/* Tideline FilterBar. Rules: see styles.css and docs/design/tideline-components.md. */
+@layer tideline {
+  .td {
+    .td-filters {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    .td-filters__top,
+    .td-filters__bar,
+    .td-filters__now {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: center;
+      min-width: 0;
+    }
+
+    .td-filters__top {
+      justify-content: space-between;
+    }
+
+    /* Many lists scroll sideways instead of wrapping into a second row. */
+    .td-filters__views {
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      border-radius: var(--td-radius-pill);
+      scrollbar-width: none;
+
+      .td-seg {
+        max-width: none;
+      }
+    }
+
+    .td-filters__actions {
+      display: flex;
+      gap: var(--td-space-2);
+      margin-inline-start: auto;
+    }
+
+    .td-filters__search {
+      flex: 1 1 240px;
+      max-width: 420px;
+      gap: 0;
+    }
+
+    .td-filters__controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      align-items: center;
+      min-width: 0;
+    }
+
+    .td-filters__list {
+      padding-inline-end: var(--td-space-2);
+
+      &[data-open] .td-select__chevron {
+        rotate: 180deg;
+      }
+
+      &[data-active] {
+        background: var(--td-selected);
+        color: var(--td-on-selected);
+
+        .td-select__chevron {
+          color: inherit;
+        }
+      }
+    }
+
+    .td-filters__value {
+      max-width: 14ch;
+      overflow: hidden;
+      font-variant-numeric: tabular-nums;
+      text-overflow: ellipsis;
+
+      &::before {
+        content: "· ";
+      }
+    }
+
+    .td-filters__find {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      margin-block-end: var(--td-space-1);
+      background: var(--td-surface-sunken);
+    }
+
+    .td-filters__result {
+      margin: 0;
+      margin-inline-end: var(--td-space-1);
+      color: var(--td-ink-2);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .td-filters__chip,
+    .td-filters__clear {
+      position: relative;
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      min-height: 32px;
+      margin: 0;
+      padding: 0 var(--td-space-3);
+      border: 0;
+      border-radius: var(--td-radius-pill);
+      font: var(--td-type-meta);
+      font-weight: var(--td-type-label-weight);
+      cursor: pointer;
+      transition:
+        background-color var(--td-duration-quick) var(--td-ease-ui),
+        color var(--td-duration-quick) var(--td-ease-ui);
+
+      /* A 48px target around a 32px chip. */
+      &::before {
+        position: absolute;
+        inset: -8px 0;
+        content: "";
+      }
+
+      &:focus-visible {
+        outline: 2px solid transparent;
+        box-shadow: var(--td-focus-soft);
+      }
+    }
+
+    .td-filters__chip {
+      padding-inline-end: var(--td-space-2);
+      background: var(--td-surface-sunken);
+      color: var(--td-text);
+      --td-rise-x: 0px;
+      --td-rise-y: calc(var(--td-space-1) * var(--td-motion));
+      --td-rise-clip: inset(0 0 0 0);
+      animation: td-rise var(--td-duration-rise) var(--td-ease-rise) backwards;
+
+      &:hover {
+        background: var(--td-action-soft);
+        color: var(--td-on-action-soft);
+      }
+    }
+
+    .td-filters__chiplabel {
+      color: var(--td-text-2);
+      font-weight: var(--td-type-body-weight);
+    }
+
+    .td-filters__clear {
+      background: transparent;
+      color: var(--td-ink);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    /* On a phone the filters are one row that scrolls under the thumb. The
+       padding leaves room for the focus halo inside the scroller. */
+    @media (max-width: 599px) {
+      .td-filters__search {
+        flex-basis: 100%;
+        max-width: none;
+      }
+
+      .td-filters__controls {
+        flex-wrap: nowrap;
+        max-width: 100%;
+        margin: -8px;
+        padding: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        > * {
+          flex: none;
+        }
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .td-filters__chip {
+        animation-duration: var(--td-duration-fade-reduced);
+      }
+    }
+  }
+}

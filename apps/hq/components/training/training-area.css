@@ -218,12 +218,6 @@
       padding: var(--td-space-3) var(--td-space-4) 0;
     }
 
-    .tr-filters__count {
-      margin-inline-start: var(--td-space-1);
-      color: var(--td-text-3);
-      font-variant-numeric: tabular-nums;
-    }
-
     /* Who's coming: a reason is read in full, on a phone too. */
     .tr-coming .td-row__title,
     .tr-coming .td-row__meta {
