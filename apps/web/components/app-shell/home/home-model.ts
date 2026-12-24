@@ -136,6 +136,7 @@ export interface HomeItem {
   readonly participation?: { readonly status: string; readonly line?: string };
   /** The junior it is for ("For Remy"); absent when it is the viewer's own. */
   readonly forName?: string;
+  readonly forAvatarUrl?: string;
   readonly forPersonId?: string;
   readonly people: readonly string[];
   readonly href: string;
@@ -152,6 +153,7 @@ export interface HomeNeed {
   readonly action: string;
   readonly href: string;
   readonly forName?: string;
+  readonly forAvatarUrl?: string;
 }
 
 export interface HomeRating {
@@ -424,7 +426,11 @@ function fromDashboardBooking(
     tone: state.tone,
     countdown: countdownText(start, end, input.now),
     ...(forPerson
-      ? { forName: forPerson.firstName, forPersonId: forPerson.personId }
+      ? {
+          forName: forPerson.firstName,
+          forPersonId: forPerson.personId,
+          ...(forPerson.avatarUrl ? { forAvatarUrl: forPerson.avatarUrl } : {}),
+        }
       : {}),
     people: booking.participantNames.filter(
       (name) => name !== input.person.displayName,
@@ -466,7 +472,11 @@ function fromCatalogBooking(
     countdown: countdownText(start, end, input.now),
     ...(participation ? { participation } : {}),
     ...(forPerson
-      ? { forName: forPerson.firstName, forPersonId: forPerson.personId }
+      ? {
+          forName: forPerson.firstName,
+          forPersonId: forPerson.personId,
+          ...(forPerson.avatarUrl ? { forAvatarUrl: forPerson.avatarUrl } : {}),
+        }
       : {}),
     people: [],
     href: `/app/checkout/${booking.catalogItemSlug}`,
@@ -655,6 +665,7 @@ export function buildHomeModel(input: HomeInput): HomeModel {
         action: item.stateLabel === "Payment due" ? "Pay now" : "Review",
         href: item.href,
         ...(item.forName ? { forName: item.forName } : {}),
+        ...(item.forAvatarUrl ? { forAvatarUrl: item.forAvatarUrl } : {}),
       })),
     ...(acting
       ? []
