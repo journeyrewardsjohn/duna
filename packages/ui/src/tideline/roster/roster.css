@@ -1,0 +1,442 @@
+/* Tideline roster family: RosterReview, RosterSources, RosterPersonDialog, InviteList, DunaBadge.
+   Rules: docs/product/club-entries.md. Tokens only. */
+@layer tideline {
+  .td {
+    .td-dunabadge {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-action);
+      color: var(--td-on-action);
+      vertical-align: -4px;
+
+      & svg {
+        height: 11px;
+        fill: currentColor;
+      }
+    }
+
+    .td-roster,
+    .td-invites,
+    .td-rostersrc {
+      display: grid;
+      gap: var(--td-space-5);
+      min-width: 0;
+    }
+
+    .td-rostersrc {
+      gap: var(--td-space-3);
+    }
+
+    /* ---------- Where rosters come from ---------- */
+
+    .td-rosterdrop {
+      display: grid;
+      gap: var(--td-space-5);
+      justify-items: center;
+      padding: var(--td-space-10) var(--td-space-5);
+      border: 1px dashed var(--td-line-strong);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      text-align: center;
+      transition:
+        background var(--td-duration-hover) var(--td-ease-ui),
+        border-color var(--td-duration-hover) var(--td-ease-ui);
+    }
+
+    .td-rosterdrop--compact {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-3) var(--td-space-5);
+      padding: var(--td-space-4);
+      text-align: start;
+    }
+
+    .td-rosterdrop--over {
+      border-color: var(--td-focus);
+      background: var(--td-surface-sunken);
+    }
+
+    .td-rosterdrop__text {
+      display: grid;
+      gap: var(--td-space-1);
+    }
+
+    .td-rosterdrop__title {
+      margin: 0;
+      font: var(--td-type-heading-18);
+      letter-spacing: var(--td-type-heading-18-tracking);
+
+      .td-rosterdrop--compact & {
+        font: var(--td-type-label);
+        letter-spacing: var(--td-type-label-tracking);
+      }
+    }
+
+    .td-rosterdrop__hint {
+      max-width: 44ch;
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-rosterdrop__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      justify-content: center;
+    }
+
+    .td-rostersrc__list {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .td-rostersrc__item {
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr);
+      gap: var(--td-space-2);
+      align-items: start;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      overflow-wrap: anywhere;
+
+      & strong {
+        color: var(--td-text);
+        font-weight: 500;
+      }
+
+      & > .td-icon {
+        margin-block-start: 1px;
+      }
+    }
+
+    .td-rostersrc__busy {
+      display: grid;
+      place-items: center;
+      height: 18px;
+    }
+
+    /* ---------- The teams ---------- */
+
+    .td-roster__sum,
+    .td-invites__top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2) var(--td-space-5);
+    }
+
+    .td-roster__sumline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-1) var(--td-space-4);
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+
+      & strong {
+        color: var(--td-text);
+        font: var(--td-type-label);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    .td-roster__onduna {
+      display: inline-flex;
+      gap: var(--td-space-2);
+      align-items: center;
+    }
+
+    .td-roster__teams {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .td-rosterteam {
+      min-width: 0;
+      scroll-margin-block-start: 96px;
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+
+      &[data-out] .td-rosterteam__name {
+        color: var(--td-text-2);
+      }
+    }
+
+    .td-rosterteam__head {
+      display: flex;
+      gap: var(--td-space-3);
+      align-items: center;
+      padding-inline-end: var(--td-space-4);
+    }
+
+    .td-rosterteam__toggle {
+      display: flex;
+      flex: 1;
+      gap: var(--td-space-3);
+      align-items: center;
+      min-width: 0;
+      min-height: 64px;
+      padding: var(--td-space-3) var(--td-space-4);
+      border: 0;
+      border-radius: var(--td-radius-card);
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: -2px;
+      }
+    }
+
+    .td-rosterteam__chev {
+      flex: none;
+      color: var(--td-text-2);
+    }
+
+    .td-rosterteam__names {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .td-rosterteam__name {
+      font: var(--td-type-heading-18);
+      letter-spacing: var(--td-type-heading-18-tracking);
+      overflow-wrap: anywhere;
+    }
+
+    .td-rosterteam__meta {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .td-rosterteam__body {
+      display: grid;
+      gap: var(--td-space-4);
+      padding: var(--td-space-1) var(--td-space-4) var(--td-space-4);
+    }
+
+    .td-rosterteam__facts,
+    .td-rosterform__grid {
+      display: grid;
+      gap: var(--td-space-4);
+
+      @media (min-width: 640px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .td-rosterform__wide {
+      grid-column: 1 / -1;
+    }
+
+    /* ---------- One person ---------- */
+
+    .td-rosterlist {
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border-block: 1px solid var(--td-line);
+      list-style: none;
+
+      & > li + li {
+        border-block-start: 1px solid var(--td-line);
+      }
+    }
+
+    .td-rosterrow {
+      display: grid;
+      grid-template-columns: 2.25rem minmax(0, 1fr) auto 16px;
+      gap: var(--td-space-1) var(--td-space-3);
+      align-items: center;
+      width: 100%;
+      min-height: 56px;
+      padding: var(--td-space-2) var(--td-space-1);
+      border: 0;
+      background: none;
+      color: var(--td-text);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+      transition: background var(--td-duration-hover) var(--td-ease-ui);
+
+      @media (hover: hover) {
+        &:hover {
+          background: var(--td-surface-sunken);
+        }
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus);
+        outline-offset: -2px;
+      }
+
+      @media (min-width: 768px) {
+        grid-template-columns:
+          2.25rem minmax(0, 1.3fr) minmax(0, 1fr) auto
+          16px;
+      }
+    }
+
+    .td-rosterrow__no {
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    .td-rosterrow__who {
+      display: grid;
+      min-width: 0;
+    }
+
+    .td-rosterrow__name {
+      display: flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .td-rosterrow__meta,
+    .td-rosterrow__mail {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      overflow-wrap: anywhere;
+    }
+
+    .td-rosterrow__mail {
+      display: none;
+
+      @media (min-width: 768px) {
+        display: block;
+      }
+    }
+
+    .td-rosterrow__flags {
+      display: grid;
+      gap: var(--td-space-1);
+      justify-items: end;
+    }
+
+    .td-rosterrow__quiet {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-rosterrow__chev {
+      color: var(--td-text-2);
+    }
+
+    .td-roster__end {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-4);
+    }
+
+    .td-roster__note {
+      flex: 1 1 18rem;
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-roster__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+
+      @media (max-width: 639px) {
+        display: grid;
+        width: 100%;
+      }
+    }
+
+    .td-rosterform {
+      display: grid;
+      gap: var(--td-space-5);
+      margin-block-start: var(--td-space-4);
+    }
+
+    .td-rosterform__remove {
+      @media (min-width: 640px) {
+        margin-inline-end: auto;
+      }
+    }
+
+    /* ---------- Invitations ---------- */
+
+    .td-invites__team {
+      display: grid;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .td-invites__heading {
+      margin: 0;
+      font: var(--td-type-label);
+    }
+
+    .td-inviterow {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto;
+      gap: var(--td-space-1) var(--td-space-3);
+      align-items: center;
+      min-height: 64px;
+      padding-block: var(--td-space-2);
+
+      & > .td-btn {
+        grid-column: 2 / -1;
+        justify-self: start;
+      }
+
+      @media (min-width: 640px) {
+        grid-template-columns: 28px minmax(0, 1fr) auto 7rem;
+
+        & > .td-btn {
+          grid-column: auto;
+          justify-self: end;
+        }
+      }
+    }
+
+    .td-inviterow__mark {
+      display: grid;
+      place-items: center;
+      color: var(--td-positive);
+    }
+
+    .td-invitepreview {
+      width: min(44rem, 100vw - 2rem);
+      max-width: none;
+    }
+
+    .td-invitepreview__frame {
+      width: 100%;
+      height: min(70vh, 42rem);
+      margin-block-start: var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface);
+    }
+  }
+}
