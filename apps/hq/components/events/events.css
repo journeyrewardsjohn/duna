@@ -120,6 +120,11 @@
       background: var(--td-live-wash);
     }
 
+    /* The More menu stays on phones too: Finish event and the stages live there. */
+    .td-row.ev-row > .td-row__actions {
+      display: flex;
+    }
+
     /* ---------- the open event ---------- */
     .ev-mark {
       display: grid;
