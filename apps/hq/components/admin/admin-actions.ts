@@ -1,5 +1,10 @@
 "use server";
 
+import type {
+  GoverningBody,
+  NcaaDivision,
+  RecruitingProgram,
+} from "@duna/core/recruiting";
 import { log } from "@duna/observability";
 import { revalidatePath } from "next/cache";
 import { getServerCaller, getServerContext } from "@/lib/api";
@@ -362,5 +367,63 @@ export async function updateFeatureFlagAction(input: {
       return { key: result.key, enabled: result.enabled };
     },
     ["CONFLICT", "PRECONDITION_FAILED"],
+  );
+}
+
+/* Recruiting ---------------------------------------------------------------- */
+
+const recruitingPath = "/admin/recruiting";
+const answeredAlready = ["CONFLICT", "NOT_FOUND"] as const;
+
+/** Lets a college account see player pages, or doesn't. */
+export async function reviewCollegeAction(input: {
+  readonly organizationId: string;
+  readonly decision: "verified" | "declined";
+  readonly note: string;
+  readonly idempotencyKey: string;
+}) {
+  return run(
+    "recruiting.reviewAccount",
+    recruitingPath,
+    (caller) =>
+      caller.admin.recruiting.reviewAccount({ ...input, confirmed: true }),
+    answeredAlready,
+  );
+}
+
+/** Puts a proposed rulebook in force, or dismisses it. */
+export async function reviewRulesAction(input: {
+  readonly id: string;
+  readonly decision: "approve" | "dismiss";
+  readonly idempotencyKey: string;
+}) {
+  return run(
+    "recruiting.reviewRules",
+    recruitingPath,
+    (caller) =>
+      caller.admin.recruiting.reviewRules({ ...input, confirmed: true }),
+    answeredAlready,
+  );
+}
+
+export async function checkRecruitingRulesAction(input: {
+  readonly key: string;
+  readonly idempotencyKey: string;
+}) {
+  return run("recruiting.checkRules", recruitingPath, (caller) =>
+    caller.admin.recruiting.checkRules(input),
+  );
+}
+
+export async function confirmProgramAction(input: {
+  readonly universityId: string;
+  readonly program: RecruitingProgram;
+  readonly offered: boolean;
+  readonly body?: GoverningBody;
+  readonly division?: NcaaDivision;
+  readonly idempotencyKey: string;
+}) {
+  return run("recruiting.confirmProgram", recruitingPath, (caller) =>
+    caller.admin.recruiting.confirmProgram(input),
   );
 }

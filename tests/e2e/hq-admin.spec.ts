@@ -597,6 +597,7 @@ test.describe("Duna Admin refuses people who are not staff", () => {
     "/admin/payments",
     "/admin/audit",
     "/admin/health",
+    "/admin/recruiting",
     "/admin/stream-services",
     "/admin/video-service",
     "/admin/flags",

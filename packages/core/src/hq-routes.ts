@@ -162,6 +162,8 @@ export const hqRoutes = {
   reportsDetail: "/reports/[report]",
   setup: "/setup",
   setupStart: "/setup/start",
+  /** A college or university sets its recruiting account up. */
+  setupStartCollege: "/setup/start/college",
   setupStartComplete: "/setup/start/complete",
   setupIdentity: "/setup/identity",
   setupReview: "/setup/review",

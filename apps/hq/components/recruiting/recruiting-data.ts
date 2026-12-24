@@ -45,3 +45,15 @@ export async function loadRecruitingTrips(listId?: string) {
     "recruiting-trips",
   );
 }
+
+/** The college a link arrived with, or nothing when Duna doesn't know it. */
+export async function loadCollegeChoice(universityId: string) {
+  const caller = await getServerCaller();
+  const found = await settle(
+    () => caller.operator.recruiting.collegeAccounts({ universityId }),
+    "recruiting-college-choice",
+  );
+  return found.state === "ok" && found.data.college.programs.length
+    ? found.data.college
+    : undefined;
+}

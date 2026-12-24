@@ -1,6 +1,7 @@
 import { HQ_PLAN_OPTIONS, HQ_TERMS_VERSION, type HqPlan } from "@duna/api";
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { formatMoney, ORGANIZATION_PLANS } from "@duna/core";
+import { hqHref } from "@duna/core/hq-routes";
 import { Button, NotConfigured, PhoneCountryProvider } from "@duna/ui/tideline";
 import { getWorkOS, withAuth } from "@workos-inc/authkit-nextjs";
 import type { Metadata } from "next";
@@ -95,6 +96,12 @@ async function CreateClub({
             : "Name your club. If it has a website, Duna reads it next and proposes the rest."}
         </p>
       </header>
+      <p className="setup-quiet">
+        Recruiting for a college or university?{" "}
+        <a className="setup-link" href={hqHref("setupStartCollege")}>
+          Set up a college account
+        </a>
+      </p>
       {!createOnly && clubs.length > 0 ? (
         <section aria-labelledby="your-clubs" className="setup-clubs">
           <h2 className="setup-clubs__title" id="your-clubs">
