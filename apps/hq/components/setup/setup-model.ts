@@ -696,7 +696,7 @@ const failureCopy: Readonly<Record<SetupFailureReason, RunCopy>> = {
   "robots-disallowed": {
     title: "Your website asks tools not to read it",
     body: "Many website builders add this for every site. It's your club's website, so you can allow Duna to read it.",
-    tone: "info",
+    tone: "warning",
     next: ["allow-reading", "try-another-address", "by-hand"],
   },
   "nothing-readable": {

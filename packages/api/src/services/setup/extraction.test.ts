@@ -148,7 +148,7 @@ describe("validation: the model proposes, code verifies against the page", () =>
     expect(
       brandingFacts(
         {
-          icon: "https://club.example/icon.png",
+          icon: "https://harborsands.club/icon.png",
           colors: { primary: "#FFFFFF", link: "#0A5C8F" },
         },
         "/",
@@ -156,7 +156,7 @@ describe("validation: the model proposes, code verifies against the page", () =>
     ).toMatchObject([
       {
         fieldKey: "identity.logo",
-        value: { url: "https://club.example/icon.png" },
+        value: { url: "https://harborsands.club/icon.png" },
         confidence: "inferred",
       },
       {

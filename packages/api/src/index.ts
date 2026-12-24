@@ -28,6 +28,8 @@ export * from "./contracts/invites";
 export * from "./contracts/check-in";
 export * from "./contracts/arrival";
 export * from "./contracts/training-teams";
+export * from "./contracts/club-teams";
+export * from "./contracts/club-entries";
 export * from "./contracts/club-profiles";
 export * from "./contracts/shared-bookings";
 export * from "./contracts/moments";
