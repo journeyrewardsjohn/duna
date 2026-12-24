@@ -1,0 +1,2 @@
+ALTER TABLE "organization_staff_profiles" ADD COLUMN "guest" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "organization_staff_profiles" ADD CONSTRAINT "organization_staff_guest_is_coach" CHECK (NOT "organization_staff_profiles"."guest" OR "organization_staff_profiles"."staff_role" = 'coach');

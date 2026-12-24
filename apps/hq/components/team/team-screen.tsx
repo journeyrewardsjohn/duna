@@ -15,7 +15,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AccessDeniedState } from "@/lib/access-state";
 import { renderLink } from "../money/money-link";
-import { PageHeader } from "../shell/page-header";
+import { PageHeader, PageSection } from "../shell/page-header";
 import { ShellPage } from "../shell/shell-context";
 import {
   type Loaded,
@@ -23,8 +23,11 @@ import {
   type TeamContext,
   teamContext,
 } from "./team-data";
+import { GuestCoachDetails } from "./guest-coach";
 import {
   classificationLabel,
+  firstName,
+  guestCoachNote,
   memberStateCopy,
   roleLabel,
   type StaffMember,
@@ -250,6 +253,53 @@ export interface MemberPage {
   readonly currency: StaffMember["currency"];
 }
 
+/** A guest coach: a name with no availability, sessions, pay or access tabs. */
+function GuestCoachScreen({
+  context,
+  member,
+}: {
+  readonly context: TeamContext;
+  readonly member: StaffMember;
+}) {
+  return (
+    <div className="team">
+      <ShellPage
+        askLabel={`${member.displayName} (guest coach)`}
+        askStarters={[]}
+        crumb={member.displayName}
+        parentHref={hqHref("team")}
+      />
+      <ObjectHeader
+        back={{ href: hqHref("team"), label: "Team" }}
+        description={guestCoachNote}
+        facts={[]}
+        mark={<Avatar name={member.displayName} size="lg" />}
+        renderLink={renderLink}
+        status={{ label: "Guest coach", tone: "neutral" }}
+        title={member.displayName}
+      />
+      <OfflineBanner writes="refused" />
+      <PageSection id="guest-sessions" title="Sessions">
+        <p className="team-quiet">
+          {`Choose ${firstName(member.displayName)} in an offering's People to have them run it. `}
+          <Link className="team-link" href={hqHref("offerings")}>
+            Offerings
+          </Link>
+        </p>
+      </PageSection>
+      {context.canManage ? (
+        <PageSection id="guest-details" title="Details">
+          <GuestCoachDetails
+            displayName={member.displayName}
+            key={member.displayName}
+            personId={member.personId}
+          />
+        </PageSection>
+      ) : null}
+    </div>
+  );
+}
+
 /** Finds the member for a page, or the state to show instead. */
 export async function memberPage(
   personId: string,
@@ -284,6 +334,12 @@ export async function memberPage(
   }
   const member = workspace.data.staff.find((row) => row.personId === personId);
   if (!member) return { kind: "missing" };
+  if (member.guest) {
+    return {
+      kind: "state",
+      node: <GuestCoachScreen context={context} member={member} />,
+    };
+  }
   return {
     kind: "ok",
     page: {

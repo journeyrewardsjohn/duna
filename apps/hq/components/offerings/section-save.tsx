@@ -14,6 +14,7 @@ import { Icon } from "@duna/ui/icons";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { unwrap } from "../money/money-action-result";
+import { actionError } from "../money/money-client";
 import type { MoneyActionResult } from "../money/money-action-result";
 
 /**
@@ -75,7 +76,11 @@ export function useSectionSave<T>({
       messages: {
         success: (result) =>
           result === "saved" ? `${what} saved` : `${what} not changed`,
-        error: `${what} wasn't saved. Your changes are still here.`,
+        error: (error) =>
+          actionError(
+            error,
+            `${what} wasn't saved. Your changes are still here.`,
+          ),
       },
       report: failed,
       onSuccess: (result) => {

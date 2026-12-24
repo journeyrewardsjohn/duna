@@ -413,6 +413,18 @@ Service functions with no procedure yet: `processPendingSetupRuns` (advance
 waiting or stalled reads, for a cron) and `purgeExpiredSetupRunData` (the
 proposed 180-day retention), both in `packages/api/src/services/setup`.
 
+## Guest coaches (`operator.guestCoaches`)
+
+A coach who has only a name: `add({ displayName })`,
+`rename({ personId, displayName })` and `remove({ personId, confirmed: true })`, each with an
+`idempotencyKey`, needing `members:write`. A guest is a staff profile marked
+`guest` (always the coach role) on a private person record, with no
+membership. They run offerings on set dates only; their hours are never
+checked, and they are left out of availability, coverage, pay, training and
+messages. Removing one is refused (`PRECONDITION_FAILED`, with the reason)
+while an offering names them or a booked session ahead is theirs. Rules:
+[`docs/product/team.md`](product/team.md#guest-coaches).
+
 ## Team pay (`operator.teamPay`, owner B3b)
 
 Shapes are frozen in `packages/api/src/contracts/team-pay.ts`; the product

@@ -142,6 +142,10 @@ function toStaffRow(row: {
   };
 }
 
+/**
+ * One member, or every member, who keeps hours in Duna. A guest coach keeps
+ * none, so they are never here: no schedule, time off, cover or substitution.
+ */
 export async function loadStaff(
   organizationId: string,
   staffProfileId: string,
@@ -154,6 +158,7 @@ export async function loadStaff(
       and(
         eq(organizationStaffProfiles.organizationId, organizationId),
         eq(organizationStaffProfiles.id, staffProfileId),
+        eq(organizationStaffProfiles.guest, false),
       ),
     );
   if (!row) notFound("This team member is not part of the organisation.");
@@ -174,6 +179,7 @@ export async function loadOrganizationStaff(
     .where(
       and(
         eq(organizationStaffProfiles.organizationId, organizationId),
+        eq(organizationStaffProfiles.guest, false),
         options.activeOnly
           ? eq(organizationStaffProfiles.active, true)
           : undefined,

@@ -260,7 +260,8 @@ const loadWorkspace = cache(async () => {
 export const loadStaff = cache(async (): Promise<readonly StaffMember[]> => {
   const workspace = await loadWorkspace();
   if (workspace.state !== "ok") return [];
-  return [...workspace.data.staff]
+  return workspace.data.staff
+    .filter((member) => !member.guest)
     .map((member) => ({
       personId: member.personId,
       name: member.displayName,

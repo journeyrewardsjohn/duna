@@ -12,14 +12,16 @@ import {
 } from "@duna/ui/tideline";
 import { useState } from "react";
 import { saveOfferingAction } from "@/app/(next)/(hq)/offerings/actions";
+import { AddGuestCoach } from "../team/guest-coach";
 import { roleLabel, type StaffRole } from "../team/team-model";
 import { SectionFooter, useSectionSave } from "./section-save";
 
 /**
  * People › Coaches: who can run it (every coach, or chosen people), how many
  * a session needs, and whether players pick their coach. A director or
- * manager who also coaches is chosen by name. With nobody on the team who can
- * run it, the fix is a link to invite a coach.
+ * manager who also coaches is chosen by name, and so is a guest coach. With
+ * nobody on the team who can run it, the fix is right here: add a guest coach
+ * by name, or invite someone.
  */
 export function CoachesForm({
   itemId,
@@ -39,6 +41,7 @@ export function CoachesForm({
     readonly name: string;
     readonly role: StaffRole;
     readonly coaches: boolean;
+    readonly guest: boolean;
   }[];
   readonly canWrite: boolean;
 }) {
@@ -66,6 +69,31 @@ export function CoachesForm({
   );
   const [pick, setPick] = useState(
     configuration.customerCoachSelection !== false,
+  );
+  // A guest is there for the day: while every chosen coach runs each session,
+  // choosing one more keeps it that way.
+  const choose = (id: string, guest: boolean) => {
+    if (ids.includes(id)) return;
+    setIds([...ids, id]);
+    if (guest && ids.length > 0 && required === ids.length) {
+      setRequired(ids.length + 1);
+    }
+  };
+  const unchoose = (id: string) => {
+    const left = ids.filter((entry) => entry !== id);
+    setIds(left);
+    if (required !== null && required > left.length) {
+      setRequired(Math.max(1, left.length));
+    }
+  };
+  const addGuest = (
+    <AddGuestCoach
+      onAdded={(guest) => {
+        setMode("selected");
+        choose(guest.personId, true);
+      }}
+      size="sm"
+    />
   );
   const problems: string[] = [];
   if (mode === "selected" && ids.length === 0)
@@ -101,9 +129,12 @@ export function CoachesForm({
         <p className="pt-quiet">
           No coach is on your team yet, so nobody can run it or be picked.
         </p>
-        <Button href={hqHref("teamInvite")} size="sm" variant="secondary">
-          Invite a coach
-        </Button>
+        <div className="pt-actions">
+          {canWrite ? addGuest : null}
+          <Button href={hqHref("teamInvite")} size="sm" variant="secondary">
+            Invite a coach
+          </Button>
+        </div>
       </div>
     );
   }
@@ -129,7 +160,7 @@ export function CoachesForm({
           value="all"
         />
         <RadioOption
-          description="Pick by name, including a director or manager who coaches."
+          description="Pick by name, including a guest coach, director or manager."
           label="Chosen coaches"
           value="selected"
         />
@@ -143,22 +174,24 @@ export function CoachesForm({
               disabled={disabled}
               key={coach.id}
               label={
-                coach.role === "coach"
-                  ? coach.name
-                  : `${coach.name} (${roleLabel(coach.role)})`
+                coach.guest
+                  ? `${coach.name} (Guest coach)`
+                  : coach.role === "coach"
+                    ? coach.name
+                    : `${coach.name} (${roleLabel(coach.role)})`
               }
               onCheckedChange={(checked) =>
-                setIds((current) =>
-                  checked
-                    ? [...current, coach.id]
-                    : current.filter((id) => id !== coach.id),
-                )
+                checked ? choose(coach.id, coach.guest) : unchoose(coach.id)
               }
             />
           ))}
+          {canWrite ? <div>{addGuest}</div> : null}
         </fieldset>
       ) : null}
-      <Field label="Coaches each session needs">
+      <Field
+        hint="How many of them are on each session, and named on it."
+        label="Coaches each session needs"
+      >
         <NumberInput
           disabled={disabled}
           min={1}

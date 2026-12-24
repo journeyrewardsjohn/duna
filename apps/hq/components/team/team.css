@@ -291,6 +291,22 @@
     }
 
     /* Forms */
+    .team-guests {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      list-style: none;
+    }
+
+    .team-guests li {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-1);
+    }
+
     .team-form,
     .team-details,
     .team-away-form {

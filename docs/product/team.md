@@ -36,6 +36,35 @@ Duna answers "is this coach free?" with one rule everywhere (bookable
 session times, the coverage list, substitute suggestions and the coverage
 grid), so the answer never differs between screens.
 
+## Guest coaches
+
+A guest coach is someone who coaches for you without being on your staff: a
+visiting pro at a clinic, for example.
+
+- **Only a name.** No email, no invitation, no Duna account. Nobody is
+  contacted when you add one. Add them from **Team**, or while you choose the
+  coaches of an offering.
+- **Where they coach.** Offerings on set dates (a clinic, a camp, a group
+  session). They have no hours, so choosing them says they can be there: Duna
+  does not check whether they are free. They can't sell times a player picks,
+  because Duna can't know when they are free.
+- **What players see.** Their name, as the coach of the session.
+- **What they don't have.** Hours, time off, coverage, pay, messages, training
+  programs, or any access to HQ. If they need those, invite them to the team
+  with their email; that is a separate person for now.
+- **Taking one off the team.** Duna asks you to choose someone else first when
+  an offering still names them or somebody has booked a session with them.
+  Adding the same name again brings the same guest back.
+
+## Sessions follow the offering
+
+- An offering on set dates can be **saved as a draft with nothing settled**, a
+  coach included. When you publish, Duna says in plain words what is missing.
+- Change its dates, coaches or places and the calendar follows. A session
+  somebody has booked keeps its time and its coaches; move it from Schedule.
+- Model: [`OfferingSessions.tla`](../state-machines/tla/OfferingSessions.tla),
+  findings F41 and F42.
+
 ## Who can change what
 
 | Action                                           | Who                                                                                         |
@@ -46,6 +75,7 @@ grid), so the answer never differs between screens.
 | Approve or decline time off                      | A manager, director or owner, never for their own time off (the owner may decide their own) |
 | Cancel time off                                  | The member who asked, or a manager                                                          |
 | Ask a substitute, assign, cancel a coverage need | A manager, director or owner                                                                |
+| Add, rename or remove a guest coach              | Anyone who can manage members (managers, directors, owner)                                  |
 
 ## Coverage
 

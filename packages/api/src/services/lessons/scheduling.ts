@@ -24,8 +24,8 @@ import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import {
   fulfillPaidCatalogOrder,
   isHeldForMembership,
-  loadSessionCoaches,
 } from "../../catalog-checkout";
+import { loadSessionCoaches } from "../../session-coaches";
 import type { ApiActor } from "../../context";
 import type {
   LessonBooking,
@@ -128,7 +128,9 @@ async function loadLessonOffer(input: {
   ) {
     return undefined;
   }
-  const { configuration, coaches } = loaded;
+  const { configuration } = loaded;
+  // A guest coach has no hours to book from: only set dates can name them.
+  const coaches = loaded.coaches.filter((coach) => !coach.guest);
   const rules = lessonBookingRules(input.itemConfiguration);
   // The club's notice: nothing sooner than this can be booked.
   const earliest = input.now.getTime() + rules.leadHours * 3_600_000;

@@ -100,6 +100,11 @@ export interface SessionCoachAvailability {
   readonly personId: string;
   readonly displayName: string;
   readonly email?: string;
+  /**
+   * A guest coach keeps no hours in Duna: the club agrees each date with them
+   * itself, so they can run every set date they are named on.
+   */
+  readonly guest?: boolean;
   /** Legacy jsonb, read only while the member has not been copied (B3a). */
   readonly availability: readonly Record<string, unknown>[];
   /** Named schedules, blackouts and time off from the B3a tables. */
@@ -230,7 +235,8 @@ function weekday(date: string): number {
  * availabilityFor (@duna/scheduling). Coaches on the B3a tables use their
  * schedules, blackouts and approved time off; a coach not copied yet uses
  * the legacy jsonb read in the session's time zone, as before. Busy blocks
- * from connected calendars are commitments either way.
+ * from connected calendars are commitments either way. A guest coach has none
+ * of these and is free for the dates the club sets.
  */
 function coachAvailable(input: {
   readonly coach: SessionCoachAvailability;
@@ -238,6 +244,7 @@ function coachAvailable(input: {
   readonly startsAt: Date;
   readonly endsAt: Date;
 }): boolean {
+  if (input.coach.guest) return true;
   const absences = input.coach.staffAvailability ?? {
     ...legacyAvailabilityInputs(
       convertLegacyStaffAvailability({

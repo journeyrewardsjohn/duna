@@ -26,7 +26,7 @@ import {
   createCatalogTestDatabase,
   testActor,
 } from "./catalog-booking.test-support";
-import { loadSessionCoaches } from "./catalog-checkout";
+import { loadSessionCoaches } from "./session-coaches";
 import {
   loadPublicOrganizationStorefront,
   replaceCatalogItem,
