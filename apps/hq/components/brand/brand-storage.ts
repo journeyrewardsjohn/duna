@@ -41,4 +41,9 @@ export const hostedBrandStorage: BrandStorage = {
       return undefined;
     }
   },
+  async read(file) {
+    const response = await fetch(file.url, { cache: "no-store" });
+    if (!response.ok) throw new Error("A stored brand file did not open.");
+    return new Uint8Array(await response.arrayBuffer());
+  },
 };

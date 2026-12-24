@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
   CARD_MOTION_DIRECTION,
@@ -13,11 +14,12 @@ import {
   legacyLogoFields,
   logoSetOf,
 } from "./logo";
+import { readMp4 } from "./mp4";
 import { decodePng, encodePng, resizeRgba, type RgbaImage } from "./png";
 import { sniffMedia } from "./sniff";
 import { brandPath, isOwnBrandPath } from "./storage";
 import { sanitizeSvg } from "./svg";
-import { posterContrast } from "./card-backgrounds";
+import { ownVideoProblem, posterContrast } from "./card-backgrounds";
 import {
   cardConceptFor,
   cardConceptInstructions,
@@ -106,6 +108,43 @@ describe("what a file is, by its own bytes", () => {
         Uint8Array.from([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0, 4, 0, 0, 0, 0xff]),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("a club's own finished video", () => {
+  const loop = () =>
+    new Uint8Array(
+      readFileSync(new URL("./__fixtures__/own-loop.mp4", import.meta.url)),
+    );
+  /** The same file with one header field changed. */
+  const edited = (box: string, offset: number, value: number) => {
+    const bytes = loop();
+    const at = Buffer.from(bytes).lastIndexOf(box);
+    expect(at).toBeGreaterThan(0);
+    new DataView(bytes.buffer).setUint32(at + 4 + offset, value);
+    return bytes;
+  };
+
+  it("reads its length, size and format", () => {
+    expect(readMp4(loop())).toEqual({
+      seconds: 4,
+      width: 1142,
+      height: 720,
+      codec: "avc1",
+    });
+    expect(ownVideoProblem(loop())).toBeUndefined();
+  });
+
+  it("says plainly what is wrong with one that can't be used", () => {
+    // mvhd: version and flags, two dates, the timescale, then the length.
+    expect(ownVideoProblem(edited("mvhd", 16, 60_000))).toMatch(/3 and 30/);
+    expect(ownVideoProblem(edited("mvhd", 16, 1_000))).toMatch(/3 and 30/);
+    // tkhd: the width and height are its last two fields.
+    expect(ownVideoProblem(edited("tkhd", 76, 500 * 65_536))).toMatch(/640/);
+    expect(ownVideoProblem(edited("tkhd", 80, 1142 * 65_536))).toMatch(/wide/);
+    expect(ownVideoProblem(edited("avc1", -4, 0x68766331))).toMatch(/H\.264/);
+    expect(ownVideoProblem(loop().slice(0, 300))).toMatch(/couldn't read/);
+    expect(ownVideoProblem(new Uint8Array(0))).toMatch(/couldn't read/);
   });
 });
 

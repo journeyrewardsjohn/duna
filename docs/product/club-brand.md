@@ -271,6 +271,26 @@ it replaces is kept) or **discarded**. **Go back to the previous
 background** and **Use Duna's art again** are always one confirmed step,
 and what comes off the cards is kept too.
 
+### A finished video of the club's own
+
+An owner or admin can also add a video that is already finished (**Add a
+finished video**). It works when the video service is not set up, and it is
+never counted toward the monthly allowance. The browser takes the opening
+frame; `addCardVideo` checks the file from its own bytes, copies it and
+adds it to the list as **Ready**, marked "Your own video". A person still has
+to publish it, and going back works the same way.
+
+| The file must be | Why                                                               |
+| ---------------- | ----------------------------------------------------------------- |
+| H.264 MP4        | it plays on every phone                                           |
+| 3 to 30 seconds  | a short loop                                                      |
+| Up to 12 MB      | over 1.5 MB it does not play by itself on mobile data; HQ says so |
+| 640 px or wider  | stays sharp on a card                                             |
+| 1.3 to 2 wide    | it is cropped to the card, never stretched; 1142 x 720 fits       |
+
+If the last frame does not match the first, HQ says the video may jump each
+time it starts again; it can still be added.
+
 For every video Duna stores three files under
 `brand/<organization id>/card/<request id>/`: the **loop** (MP4), its
 **poster** (the loop's first frame) and a **reduced-motion still**. The
@@ -289,7 +309,8 @@ into Duna's storage; Duna never links to the video service.
 | A result's loop / poster        | refused over 12 MB / 6 MB                                                                                                        |
 | Time to make                    | stopped after 20 minutes                                                                                                         |
 
-All are constants in `packages/api/src/services/brand/limits.ts`.
+All are constants in `packages/api/src/services/brand/limits.ts`. A club's own
+finished videos are not requests and are never counted.
 
 ## The video service
 

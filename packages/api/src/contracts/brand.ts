@@ -98,6 +98,8 @@ export const cardBackgroundSchema = z.object({
   status: cardBackgroundStatusSchema,
   /** What the card shows, in one sentence; null until Duna has written it. */
   idea: z.string().nullable(),
+  /** The club's own finished video, not one Duna made. */
+  uploaded: z.boolean(),
   prompt: z.string().nullable(),
   requestedAt: z.string(),
   completedAt: z.string().nullable(),

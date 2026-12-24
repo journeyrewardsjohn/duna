@@ -43,6 +43,7 @@ import {
 } from "./card-concept";
 import { cleanCardPrompt, composeCardBackgroundRequest } from "./direction";
 import { CARD_ASPECT_RATIO, brandLimits } from "./limits";
+import { readMp4 } from "./mp4";
 import { cropRgba, decodePng, encodePng, isPng, resizeRgba } from "./png";
 import { sniffMedia } from "./sniff";
 import {
@@ -68,6 +69,9 @@ type Row = typeof organizationCardBackgrounds.$inferSelect;
  */
 const MOTION_STYLE = "abstract-colour";
 
+/** `provider` of a finished video the club added itself; nobody made it. */
+const OWN_VIDEO = "upload";
+
 export type CardBackgroundFailureCode =
   BackgroundFailure | "timed-out" | "storage-failed";
 
@@ -92,6 +96,7 @@ export function cardBackgroundOf(row: Row): CardBackground {
     id: row.id,
     status: row.status as CardBackground["status"],
     idea: row.brandSnapshot.concept?.idea ?? null,
+    uploaded: row.provider === OWN_VIDEO,
     prompt: row.prompt,
     requestedAt: row.requestedAt.toISOString(),
     completedAt: row.completedAt?.toISOString() ?? null,
@@ -121,7 +126,10 @@ export function allowanceWindow(now: Date): { from: Date; resetsAt: Date } {
   };
 }
 
-/** Requests this month that count: every one that did not fail. */
+/**
+ * Requests this month that count: every one that did not fail. A club's own
+ * finished videos are not requests and never count.
+ */
 export async function cardBackgroundAllowance(
   organizationId: string,
   now: Date,
@@ -135,6 +143,7 @@ export async function cardBackgroundAllowance(
         eq(organizationCardBackgrounds.organizationId, organizationId),
         gte(organizationCardBackgrounds.requestedAt, from),
         ne(organizationCardBackgrounds.status, "failed"),
+        ne(organizationCardBackgrounds.provider, OWN_VIDEO),
       ),
     );
   const limit = brandLimits.monthlyGenerations;
@@ -472,6 +481,46 @@ function reducedMotionStill(poster: Uint8Array): Uint8Array {
   }
 }
 
+type CheckedFile = NonNullable<ReturnType<typeof checkedFile>>;
+type StoredCardFiles = Pick<
+  Row,
+  "loopUrl" | "loopBytes" | "posterUrl" | "stillUrl"
+>;
+
+/** Keeps a loop, its poster and its still under the background's own folder. */
+async function storeCardFiles(
+  storage: BrandStorage,
+  row: Pick<Row, "id" | "organizationId">,
+  files: { loop: CheckedFile; poster: CheckedFile; still?: CheckedFile },
+): Promise<StoredCardFiles> {
+  const { loop, poster } = files;
+  const still =
+    files.still ??
+    checkedFile(
+      { bytes: reducedMotionStill(poster.bytes) },
+      "image",
+      brandLimits.posterMaxBytes,
+    ) ??
+    poster;
+  const put = (name: string, file: CheckedFile) =>
+    storage.put(
+      brandPath(row.organizationId, "card", row.id, name),
+      file.bytes,
+      file.contentType,
+    );
+  const [a, b, c] = await Promise.all([
+    put(`loop.${loop.extension}`, loop),
+    put(`poster.${poster.extension}`, poster),
+    put(`still.${still.extension}`, still),
+  ]);
+  return {
+    loopUrl: a.url,
+    loopBytes: loop.bytes.length,
+    posterUrl: b.url,
+    stillUrl: c.url,
+  };
+}
+
 async function finish(
   row: Row,
   provider: CardBackgroundProvider,
@@ -486,31 +535,13 @@ async function finish(
     brandLimits.posterMaxBytes,
   );
   if (!loop || !poster) return fail(row, "result-invalid", now);
-  const still =
-    checkedFile(result.still, "image", brandLimits.posterMaxBytes) ??
-    checkedFile(
-      { bytes: reducedMotionStill(poster.bytes) },
-      "image",
-      brandLimits.posterMaxBytes,
-    ) ??
-    poster;
-  let stored: { loop: string; poster: string; still: string };
+  let stored: StoredCardFiles;
   try {
-    const put = (
-      name: string,
-      file: { bytes: Uint8Array; contentType: string },
-    ) =>
-      storage.put(
-        brandPath(row.organizationId, "card", row.id, name),
-        file.bytes,
-        file.contentType,
-      );
-    const [a, b, c] = await Promise.all([
-      put(`loop.${loop.extension}`, loop),
-      put(`poster.${poster.extension}`, poster),
-      put(`still.${still.extension}`, still),
-    ]);
-    stored = { loop: a.url, poster: b.url, still: c.url };
+    stored = await storeCardFiles(storage, row, {
+      loop,
+      poster,
+      still: checkedFile(result.still, "image", brandLimits.posterMaxBytes),
+    });
   } catch (error) {
     report(error, {
       event: "brand.card_background.storage_failed",
@@ -522,10 +553,7 @@ async function finish(
     .update(organizationCardBackgrounds)
     .set({
       status: "ready",
-      loopUrl: stored.loop,
-      loopBytes: loop.bytes.length,
-      posterUrl: stored.poster,
-      stillUrl: stored.still,
+      ...stored,
       contrast: posterContrast(poster.bytes) as Record<string, unknown> | null,
       completedAt: now,
       updatedAt: now,
@@ -635,6 +663,132 @@ export async function advanceCardBackgrounds(input: {
     }
   }
   return { advanced: rows.length };
+}
+
+// ------------------------------------------------- a club's own finished video
+
+/** What is wrong with a finished video, in plain words; undefined when fine. */
+export function ownVideoProblem(bytes: Uint8Array): string | undefined {
+  const video =
+    sniffMedia(bytes)?.kind === "video" ? readMp4(bytes) : undefined;
+  if (!video) return "Duna couldn't read that video. Use an MP4.";
+  if (video.codec !== "avc1" && video.codec !== "avc3")
+    return "Save the video as H.264 MP4, so it plays on every phone.";
+  const { min, max } = brandLimits.ownLoopSeconds;
+  if (video.seconds < min || video.seconds > max)
+    return `Use a video between ${min} and ${max} seconds long.`;
+  if (video.width < brandLimits.ownLoopMinWidth)
+    return `Use a video at least ${brandLimits.ownLoopMinWidth} pixels wide.`;
+  const shape = video.width / Math.max(video.height, 1);
+  if (
+    shape < brandLimits.ownLoopShape.min ||
+    shape > brandLimits.ownLoopShape.max
+  )
+    return "Use a wide video, close to the shape of a card (1142 by 720 fits exactly).";
+  return undefined;
+}
+
+/**
+ * Adds a finished video the club already uploaded to Duna, with its opening
+ * frame (taken by the browser). It joins the list as ready: nothing is made,
+ * nothing is counted, and a person still has to publish it. `id` is chosen
+ * by the caller, so the same upload sent twice is added once.
+ */
+export async function addCardVideo(input: {
+  readonly writer: BrandWriter;
+  readonly storage: BrandStorage;
+  readonly id: string;
+  readonly url: string;
+  readonly posterUrl: string;
+}): Promise<CardBackground> {
+  const { writer, storage, id } = input;
+  assertBrandEditor(writer);
+  const row = { id, organizationId: writer.organizationId };
+  const existing = async () => {
+    const [found] = await getDatabase()
+      .select()
+      .from(organizationCardBackgrounds)
+      .where(eq(organizationCardBackgrounds.id, id))
+      .limit(1);
+    if (!found) return undefined;
+    if (
+      found.organizationId !== writer.organizationId ||
+      found.provider !== OWN_VIDEO
+    )
+      bad("Duna couldn't add that video. Try again.");
+    return cardBackgroundOf(found);
+  };
+  const before = await existing();
+  if (before) return before;
+
+  const own = async (url: string, maxBytes: number, tooLarge: string) => {
+    const file = await storage.head(url);
+    if (!file || !isOwnBrandPath(file.pathname, writer.organizationId))
+      bad("You can only use a video your club uploaded to Duna.");
+    if (file.size > maxBytes) bad(tooLarge);
+    return storage.read(file);
+  };
+  const [loopBytes, posterBytes] = await Promise.all([
+    own(input.url, brandLimits.loopMaxBytes, "Videos must be under 12 MB."),
+    own(
+      input.posterUrl,
+      brandLimits.posterMaxBytes,
+      "Duna couldn't read a frame of that video. Try another.",
+    ),
+  ]);
+  const problem = ownVideoProblem(loopBytes);
+  if (problem) bad(problem);
+  const loop = checkedFile(
+    { bytes: loopBytes },
+    "video",
+    brandLimits.loopMaxBytes,
+  );
+  const poster = checkedFile(
+    { bytes: posterBytes },
+    "image",
+    brandLimits.posterMaxBytes,
+  );
+  if (!loop || !poster)
+    bad("Duna couldn't read a frame of that video. Try another.");
+  // Copied, so what was checked is what members' cards play.
+  const stored = await storeCardFiles(storage, row, { loop, poster });
+
+  return getTransactionalDatabase().transaction(async (tx) => {
+    const [added] = await tx
+      .insert(organizationCardBackgrounds)
+      .values({
+        ...row,
+        ...stored,
+        status: "ready",
+        motionStyle: MOTION_STYLE,
+        brandSnapshot: { colors: [] },
+        provider: OWN_VIDEO,
+        contrast: posterContrast(poster.bytes) as Record<
+          string,
+          unknown
+        > | null,
+        requestedByPersonId: writer.personId,
+        requestedAt: writer.now,
+        completedAt: writer.now,
+        updatedAt: writer.now,
+      })
+      .onConflictDoNothing({ target: organizationCardBackgrounds.id })
+      .returning();
+    if (!added) return (await existing())!;
+    await tx
+      .insert(auditLog)
+      .values(
+        brandAudit(
+          writer,
+          "card_background.uploaded",
+          "organization_card_background",
+          id,
+          "The club added its own card video.",
+          { id, loopBytes: loop.bytes.length },
+        ),
+      );
+    return cardBackgroundOf(added);
+  });
 }
 
 // ---------------------------------------------------- publish, discard, back

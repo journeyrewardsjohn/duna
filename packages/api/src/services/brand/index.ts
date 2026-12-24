@@ -9,6 +9,7 @@ export * from "./direction";
 export * from "./higgsfield-provider";
 export * from "./limits";
 export * from "./logo";
+export * from "./mp4";
 export * from "./png";
 export * from "./shared";
 export * from "./sniff";

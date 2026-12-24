@@ -25,6 +25,11 @@ export const brandLimits = {
   /** A result larger than this is refused, not stored. */
   loopMaxBytes: 12_000_000,
   posterMaxBytes: 6_000_000,
+  /** A finished video a club adds itself. */
+  ownLoopSeconds: { min: 3, max: 30 },
+  ownLoopMinWidth: 640,
+  /** Width over height: wide enough to fill a card with little cropped. */
+  ownLoopShape: { min: 1.3, max: 2 },
   /** A request the service has not finished after this long fails. */
   generationTimeoutMs: 20 * 60_000,
   /** Long enough for light to rise and fade slowly inside one loop. */
