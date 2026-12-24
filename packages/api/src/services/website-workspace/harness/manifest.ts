@@ -9,6 +9,7 @@
  * change itself, and it is one of the files nobody can edit here.
  */
 import { z } from "zod";
+import { websitePagePathSchema } from "../../../contracts/website-workspace";
 
 export const SITE_MANIFEST_FILE = "duna.site.json";
 
@@ -18,8 +19,6 @@ const glob = z
   .max(200)
   .regex(/^(?!\/)(?!.*\.\.)[A-Za-z0-9._\-[\]()*/]+$/);
 const route = z.string().regex(/^\/[a-z0-9/_-]*$/);
-/** A page's address; `[slug]` stands for a page made for each name. */
-const pageRoute = z.string().regex(/^\/[A-Za-z0-9/_.[\]-]*$/);
 
 export const siteManifestSchema = z.object({
   version: z.literal(1),
@@ -33,7 +32,7 @@ export const siteManifestSchema = z.object({
   pages: z
     .array(
       z.object({
-        path: pageRoute,
+        path: websitePagePathSchema,
         title: z.string().min(1).max(120),
         file: z.string().min(1).max(200),
         /** Duna's pages (sign-in, checkout, account) can't be edited or removed. */
