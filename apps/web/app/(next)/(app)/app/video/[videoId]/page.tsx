@@ -142,9 +142,9 @@ export default async function VideoDetailPage({
         {video?.status === "ready" && canRecruit ? (
           <Button
             href={`/app/recruiting?film=${video.id}#film`}
-            iconLeading="plus"
             variant="secondary"
           >
+            <Icon name="plus" size="inline" />
             Add to recruiting page
           </Button>
         ) : null}

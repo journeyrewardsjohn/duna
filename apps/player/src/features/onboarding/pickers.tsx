@@ -20,7 +20,7 @@ const webUrl = (
   process.env.EXPO_PUBLIC_DUNA_WEB_URL?.trim() || "https://duna.coach"
 ).replace(/\/+$/, "");
 
-/** A school's own mark on white. A cap of its initials stays when it has none. */
+/** A school's own mark. A cap of its initials stays when it has none. */
 function SchoolMark({
   id,
   name,
@@ -46,7 +46,7 @@ function SchoolMark({
         styles.mark,
         {
           borderRadius: tokens.radius.md,
-          backgroundColor: tokens.brand.white,
+          backgroundColor: tokens.brand.salt,
         },
       ]}
     >
