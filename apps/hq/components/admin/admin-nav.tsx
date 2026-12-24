@@ -14,6 +14,7 @@ export const adminAreas = [
   { slug: "overview", label: "Network", group: "Network" },
   { slug: "organizations", label: "Organizations", group: "Network" },
   { slug: "people", label: "People", group: "Network" },
+  { slug: "recruiting", label: "Recruiting", group: "Network" },
   { slug: "trust", label: "Trust and safety", group: "Integrity" },
   { slug: "support", label: "Duna Support", group: "Integrity" },
   { slug: "messaging-safety", label: "Message safety", group: "Integrity" },

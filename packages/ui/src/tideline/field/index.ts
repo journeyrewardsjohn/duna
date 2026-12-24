@@ -18,3 +18,8 @@ export {
   type ContactInputProps,
   type PhoneInputProps,
 } from "./phone-input";
+export {
+  CountryInput,
+  type CountryInputProps,
+  type CountryOption,
+} from "./country-input";

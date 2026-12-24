@@ -1,15 +1,15 @@
 /**
  * A recording's Duna Vision report, server-rendered: where the analysis
- * stands, the four counts, the ball landing map with its uncertainty, what
- * the evidence can prove, the saved moments and the coach-review cues.
- * Everything shown is what the report read returned; a count is never
- * invented and a cell always carries its number as well as its tone.
+ * stands, the four counts, the shot placement map, what the evidence can
+ * prove, the saved moments and the coach-review cues. Everything shown is
+ * what the report read returned; a count is never invented.
  */
 import type { VideoAnalysisReport } from "@duna/api";
 import { formatSessionTimeUs } from "@duna/core";
 import { Button, Card, Chip, Icon, Notice } from "@duna/ui/tideline";
+import { ShotPlacement } from "./shot-placement";
 import { VideoRefresh } from "./video-client";
-import { heatLevel, isAnalysing, runLabel, runTone } from "./video-model";
+import { isAnalysing, runLabel, runTone } from "./video-model";
 
 function Evidence({
   met,
@@ -31,14 +31,10 @@ export function VideoReport({
 }: {
   readonly report: VideoAnalysisReport;
 }) {
-  const maximum = Math.max(
-    1,
-    ...report.heatmap.cells.map((cell) => cell.count),
-  );
   const run = report.run;
   const metrics = [
     ["Scored rallies", report.score.scoredRallies],
-    ["Visible landings", report.heatmap.observedCount],
+    ["Ball landings", report.landings?.length ?? 0],
     ["Saved moments", report.highlights.length],
     ["Review cues", report.reviewQueue.length],
   ] as const;
@@ -97,44 +93,11 @@ export function VideoReport({
       </dl>
 
       <div className="vd-report__grid">
-        <Card className="vd-panel">
-          <div className="vd-panel__head">
-            <Icon name="court" />
-            <div>
-              <h3 className="pp-h3">Ball landing map</h3>
-              <p className="td-meta">Placement, with the uncertainty intact.</p>
-            </div>
-          </div>
-          <div
-            aria-label={report.heatmap.summary}
-            className="vd-court"
-            role="img"
-          >
-            <span aria-hidden="true" className="vd-court__net" />
-            {report.heatmap.cells.map((cell) => (
-              <span
-                className="vd-court__cell"
-                data-heat={heatLevel(cell.count, maximum)}
-                key={`${cell.column}-${cell.row}`}
-                style={{
-                  left: `${(cell.column / report.heatmap.columns) * 100}%`,
-                  top: `${(cell.row / report.heatmap.rows) * 100}%`,
-                  width: `${100 / report.heatmap.columns}%`,
-                  height: `${100 / report.heatmap.rows}%`,
-                }}
-              >
-                <b className="td-num">{cell.count}</b>
-                <small>{cell.confidence}</small>
-              </span>
-            ))}
-            <span className="vd-court__label vd-court__label--far">
-              Opponent court
-            </span>
-            <span className="vd-court__label vd-court__label--near">
-              Your court
-            </span>
-          </div>
-          <p className="vd-panel__text">{report.heatmap.summary}</p>
+        <div className="vd-shots__col">
+          <ShotPlacement
+            court={report.court}
+            landings={report.landings ?? []}
+          />
           <p className="td-meta td-num">
             {report.court.widthMeters}m × {report.court.lengthMeters}m ·{" "}
             {report.court.calibrationSource} calibration
@@ -142,7 +105,7 @@ export function VideoReport({
               ? ` · ${report.court.calibrationQualityScore}/100 quality`
               : ""}
           </p>
-        </Card>
+        </div>
 
         <Card className="vd-panel">
           <div className="vd-panel__head">

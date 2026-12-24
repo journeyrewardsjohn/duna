@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { imageLibraryFiles } from "../../scripts/image-library-files.mjs";
 
 /**
  * Each legal document has its own address at the root of the site (`/terms`,
@@ -30,6 +31,8 @@ const nextConfig = {
   // that runs it (app/(next)/s/[token]/video.mp4), never with the others.
   serverExternalPackages: ["ffmpeg-static"],
   outputFileTracingIncludes: {
+    // Shared pictures and club logos are drawn on the server.
+    "/**": imageLibraryFiles(import.meta.dirname),
     "/s/\\[token\\]/video.mp4": ["./node_modules/ffmpeg-static/ffmpeg"],
   },
   experimental: {

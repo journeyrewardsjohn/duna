@@ -10667,6 +10667,8 @@ export const legalAcceptances = pgTable(
         termsUrl: string;
         privacyUrl?: string;
         privacyVersion?: string;
+        dunaPayUrl?: string;
+        dunaPayVersion?: string;
         selectedPlan?: string;
         pricingSnapshot?: Record<string, unknown>;
       }>()
@@ -13686,3 +13688,5 @@ export * from "./schema/attendees";
 // A club's standing teams, dated rosters, and entering them in tournaments.
 export * from "./schema/club-teams";
 export * from "./schema/club-entries";
+// Recruiting: colleges, player profiles, marks and the NCAA and NAIA rules.
+export * from "./schema/recruiting";

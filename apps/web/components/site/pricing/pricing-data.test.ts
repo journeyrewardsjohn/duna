@@ -1,8 +1,4 @@
-import {
-  DUNA_SERVICE_FEE_BPS,
-  MEMBERSHIP_PLANS,
-  ORGANIZATION_PLANS,
-} from "@duna/core";
+import { MEMBERSHIP_PLANS, ORGANIZATION_PLANS } from "@duna/core";
 import { describe, expect, it } from "vitest";
 import {
   calculateBooking,
@@ -25,21 +21,21 @@ describe("pricing figures come from the plan tables", () => {
       expect(card.name).toBe(plan.name);
       expect(card.monthlyMinor).toBe(plan.monthlyPriceMinor);
       expect(card.annualMinor).toBe(plan.annualPriceMinor);
-      expect(card.feeLine).toBe(organizationFeeLine(plan.defaultCommissionBps));
+      expect(card.feeRate).toBe(`${plan.defaultCommissionBps / 100}%`);
+      expect(organizationFeeLine(plan.defaultCommissionBps)).toBe(
+        `${card.feeRate} + processing fee`,
+      );
     }
   });
 
-  it("prints every player plan from MEMBERSHIP_PLANS and the service fee rate", () => {
+  it("prints every player plan from MEMBERSHIP_PLANS and no service fee rate", () => {
     const cards = playerPlanCards("/premium", "/sign-up");
     for (const card of cards) {
       const plan = MEMBERSHIP_PLANS[card.id as keyof typeof MEMBERSHIP_PLANS];
       expect(card.monthlyMinor).toBe(plan.monthlyPriceMinor);
       expect(card.annualMinor).toBe(plan.annualPriceMinor);
-      expect(card.feeLine).toBe(
-        plan.transactionFeeWaived
-          ? "No service fee on bookings"
-          : `${DUNA_SERVICE_FEE_BPS / 100}% service fee on bookings`,
-      );
+      expect(card.feeRate).toBeUndefined();
+      expect(card.inclusions.join(" ")).not.toMatch(/%|service fee/i);
     }
   });
 
@@ -59,32 +55,26 @@ describe("pricing figures come from the plan tables", () => {
 });
 
 describe("the booking calculator uses the real fee composition", () => {
-  it("adds the service fee for the player and takes the plan fee and processing from the club", () => {
+  it("takes the plan fee and processing from the club", () => {
     const result = calculateBooking({
       priceMinor: 4_000,
       planId: "coach",
-      premium: false,
       tender: "online-card",
     });
-    const serviceFee = Math.round((4_000 * DUNA_SERVICE_FEE_BPS) / 10_000);
     const planFee = Math.round(
       (4_000 * ORGANIZATION_PLANS.coach.defaultCommissionBps) / 10_000,
     );
-    expect(result.serviceFeeMinor).toBe(serviceFee);
-    expect(result.playerPaysMinor).toBe(4_000 + serviceFee);
+    expect(result.bookingMinor).toBe(4_000);
     expect(result.organizationFeeMinor).toBe(planFee);
     expect(result.paidOutMinor).toBe(4_000 - planFee - result.processingMinor);
   });
 
-  it("drops the service fee with Premium and the plan fee on Scale", () => {
+  it("drops the plan fee on Scale", () => {
     const result = calculateBooking({
       priceMinor: 4_000,
       planId: "club",
-      premium: true,
       tender: "ach",
     });
-    expect(result.serviceFeeMinor).toBe(0);
-    expect(result.playerPaysMinor).toBe(4_000);
     expect(result.organizationFeeMinor).toBe(
       Math.round(
         (4_000 * ORGANIZATION_PLANS.club.defaultCommissionBps) / 10_000,
@@ -97,10 +87,9 @@ describe("the booking calculator uses the real fee composition", () => {
     const result = calculateBooking({
       priceMinor: 0,
       planId: "coach",
-      premium: false,
       tender: "online-card",
     });
     expect(result.paidOutMinor).toBe(0);
-    expect(result.playerPaysMinor).toBe(0);
+    expect(result.bookingMinor).toBe(0);
   });
 });

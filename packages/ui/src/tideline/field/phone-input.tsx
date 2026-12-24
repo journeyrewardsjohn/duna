@@ -20,7 +20,6 @@ import { Field as UiField } from "@ui-sdk/react/field";
 import { Input as UiInput } from "@ui-sdk/react/input";
 import {
   createContext,
-  type CSSProperties,
   type ReactNode,
   useContext,
   useEffect,
@@ -44,7 +43,7 @@ import {
   valueOf,
   withCountry,
 } from "./phone-core";
-import { flagCell } from "./phone-flags";
+import { Flag, showChosen } from "./flag";
 
 const CountryContext = createContext<string | null | undefined>(undefined);
 
@@ -73,36 +72,6 @@ const countries = phoneCountries.map((country) => ({
   callingCode: country.callingCode,
 }));
 type CountryItem = (typeof countries)[number];
-
-/** A country's flag. Decoration: the country's name is always beside it. */
-function Flag({ country }: { readonly country: string }) {
-  const cell = flagCell(country);
-  return (
-    <span
-      aria-hidden="true"
-      className="td-phone__flag"
-      style={
-        cell
-          ? ({ "--td-flag-x": cell.x, "--td-flag-y": cell.y } as CSSProperties)
-          : undefined
-      }
-    >
-      {cell ? null : country}
-    </span>
-  );
-}
-
-/** Opens the list with the chosen country in the middle, once it has its size. */
-function showChosen(list: HTMLElement | null) {
-  if (!list) return;
-  requestAnimationFrame(() => {
-    const chosen = list.querySelector('[aria-selected="true"]');
-    if (!chosen) return;
-    const row = chosen.getBoundingClientRect();
-    const box = list.getBoundingClientRect();
-    list.scrollTop += row.top - box.top - (box.height - row.height) / 2;
-  });
-}
 
 function CountrySelect({
   value,

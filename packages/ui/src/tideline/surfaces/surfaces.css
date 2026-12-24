@@ -425,8 +425,11 @@
       background: var(--td-surface-sunken);
       color: var(--td-text);
       min-height: 28px;
-      padding-inline-start: 2px;
       border-radius: var(--td-radius-pill);
+    }
+
+    .td-chip--identity:has(> .td-avatar:first-child) {
+      padding-inline-start: 2px;
     }
 
     .td-chip--metric {

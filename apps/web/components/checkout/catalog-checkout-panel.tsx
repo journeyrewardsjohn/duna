@@ -1505,7 +1505,7 @@ export function CatalogCheckoutPanel({
                 : dunaServiceFeeEligible
                   ? dunaServiceFeeWaived
                     ? "Total · Premium fee waiver"
-                    : "Total · includes 7.5% Duna fee"
+                    : "Total · includes Duna service fee"
                   : "Total"}
             </dt>
             <dd>{totalWords}</dd>

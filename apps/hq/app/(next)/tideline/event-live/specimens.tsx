@@ -313,7 +313,6 @@ export function EventLiveSpecimens({ show }: { readonly show: string }) {
               }
             >
               <CourtScoring
-                canAssign
                 canScore
                 eventId={eventId}
                 match={match}
@@ -325,7 +324,6 @@ export function EventLiveSpecimens({ show }: { readonly show: string }) {
           ))}
           <Specimen title="A coach: the line, no actions">
             <CourtScoring
-              canAssign={false}
               canScore={false}
               eventId={eventId}
               match={fixtureScoring.matches[0]}

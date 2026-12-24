@@ -509,12 +509,19 @@
       width: 100%;
       min-height: 52px;
       align-content: center;
+      align-items: center;
+      column-gap: var(--td-space-3);
+      grid-template-columns: auto minmax(0, 1fr);
       padding: var(--td-space-2) var(--td-space-4);
       border: 0;
       background: var(--td-surface-raised);
       color: var(--td-text);
       text-align: start;
       cursor: pointer;
+    }
+
+    .ro-result > .td-college-mark {
+      grid-row: 1 / span 2;
     }
 
     .ro-result__name {

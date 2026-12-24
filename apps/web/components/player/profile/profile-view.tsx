@@ -268,6 +268,19 @@ export function ProfileView({
         )}
       </section>
 
+      <section aria-labelledby="pp-recruiting" className="pp-section">
+        <div className="pp-section__head">
+          <h2 className="pp-h2" id="pp-recruiting">
+            Recruiting
+          </h2>
+          <AppLink href="/app/recruiting">Open your recruiting page</AppLink>
+        </div>
+        <p className="td-meta">
+          List the colleges you want, and let confirmed college coaches see your
+          film and where you play next.
+        </p>
+      </section>
+
       {clubProfiles?.length === 0 ? null : (
         <section aria-labelledby="pp-club-profiles" className="pp-section">
           <h2 className="pp-h2" id="pp-club-profiles">

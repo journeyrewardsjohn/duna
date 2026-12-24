@@ -3,7 +3,7 @@ title: "Mobile App End User License Agreement"
 slug: "eula"
 audience: "Anyone who installs the Duna or Duna Pro app"
 summary: "Your license to use the Duna apps on your phone, watch and tablet, with the terms Apple and Google ask us to include."
-version: "2027-01-01"
+version: "2027-01-01.2"
 effectiveDate: "2027-01-01"
 lastUpdated: "2026-12-24"
 ---
@@ -42,9 +42,9 @@ You may not:
 
 - copy, sell, rent, lend, sublicense or share the App with others over a network;
 - take the App apart, decompile it or try to get its source code, except where the law gives you that right even if we say no;
-- change the App, make another product from it, or remove its notices;
+- change the App, copy its design or features, use it to build a competing product or train an AI model, or remove its notices;
 - get around its security, age checks, rating or payment controls;
-- use bots or scripts to use the App, or collect data from it in bulk;
+- let an AI agent, bot or script operate the App, or collect data from it in bulk. AI assistants may use Duna only through Duna's MCP server or another route Duna provides. Assistive technology you use because of a disability is always allowed;
 - use the App to break the law, or the [Acceptable Use and Community Rules](/acceptable-use).
 
 ## 4. What the App asks to use

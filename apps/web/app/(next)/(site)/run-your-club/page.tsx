@@ -265,9 +265,7 @@ export default function RunYourClubPage() {
             <p className="site-meta">
               {free.name} plan:{" "}
               <span className="td-num">{dollars(free.monthlyPriceMinor)}</span>{" "}
-              a month,{" "}
-              {organizationFeeLine(free.defaultCommissionBps).toLowerCase()},
-              plus card processing.{" "}
+              a month, {organizationFeeLine(free.defaultCommissionBps)}.{" "}
               <Link className="site-lnk" href={siteLinks.pricing}>
                 See pricing
               </Link>

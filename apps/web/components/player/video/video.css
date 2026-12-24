@@ -306,71 +306,169 @@
       overflow-wrap: anywhere;
     }
 
-    /* The court from above: the far half is the opponent's. */
-    .vd-court {
-      position: relative;
-      overflow: hidden;
-      aspect-ratio: 1 / 2;
-      width: min(100%, 18rem);
-      margin-inline: auto;
-      border: 2px solid var(--td-line-strong);
-      border-radius: var(--td-radius-md);
-      background: var(--td-surface-subtle);
-    }
-
-    .vd-court__net {
-      position: absolute;
-      inset-inline: 0;
-      inset-block-start: 50%;
-      border-block-start: 2px solid var(--td-text-2);
-    }
-
-    .vd-court__cell {
-      position: absolute;
+    /* Shot placement: one side of the court from above, a dot per ball. */
+    .vd-shots__col {
       display: grid;
-      place-content: center;
-      justify-items: center;
-      border: 1px solid var(--td-surface);
+      align-content: start;
+      gap: var(--td-space-3);
+      min-width: 0;
+
+      & > p {
+        margin: 0;
+      }
+    }
+
+    .vd-shots {
+      /* Data colour: the attack dots need to stand clear of the warm Dune. */
+      --vd-attack: #e2934d;
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+      padding: var(--td-space-5);
+    }
+
+    .vd-shots__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+
+      & > h3 {
+        margin: 0;
+      }
+    }
+
+    .vd-shots__court {
+      display: block;
+      width: 100%;
+      max-width: 34rem;
+      height: auto;
+      margin-inline: auto;
+    }
+
+    .vd-shots__line,
+    .vd-shots__net,
+    .vd-shots__zone {
+      fill: none;
+      stroke: var(--td-brand-salt);
+    }
+
+    .vd-shots__line {
+      stroke-width: 4;
+    }
+
+    .vd-shots__net {
+      stroke-width: 9;
+      stroke-linecap: round;
+    }
+
+    .vd-shots__zone {
+      stroke-width: 2;
+      stroke-dasharray: 9 8;
+      opacity: 0.45;
+    }
+
+    .vd-shots__share {
+      fill: var(--td-text);
+      font: 600 24px / 1 var(--td-font-ui);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vd-shots__netname {
+      fill: var(--td-text-2);
+      font: 400 19px / 1 var(--td-font-ui);
+    }
+
+    /* One colour a shot, the same on the court and in its key. */
+    .vd-shots__ball,
+    .vd-shots__key i {
+      --ball: var(--td-brand-salt);
+
+      &[data-shot="attack"] {
+        --ball: var(--vd-attack);
+      }
+
+      &[data-shot="serve"] {
+        --ball: var(--td-tideblue-300);
+      }
+
+      &[data-shot="block"] {
+        --ball: var(--td-positive);
+      }
+
+      &[data-shot="free-ball"] {
+        --ball: var(--td-warning);
+      }
+
+      &[data-shot="other"] {
+        --ball: var(--td-tide-500);
+      }
+
+      &[data-shot="unlabelled"] {
+        --ball: var(--td-tide-200);
+      }
+    }
+
+    .vd-shots__ball {
+      fill: var(--ball);
+
+      &[data-sure="low"] {
+        opacity: 0.55;
+      }
+
+      &[data-call="out"] {
+        fill: none;
+        stroke: var(--ball);
+        stroke-width: 3.5;
+      }
+    }
+
+    .vd-shots__keys {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+      column-gap: var(--td-space-2);
+    }
+
+    .vd-shots__key {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      min-height: 48px;
+      padding: 0;
+      border: 0;
+      background: none;
       color: var(--td-text);
       font: var(--td-type-meta);
+      text-align: start;
+      cursor: pointer;
 
-      &[data-heat="light"] {
-        background: var(--td-surface);
+      & > i {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--ball);
       }
 
-      &[data-heat="medium"] {
-        background: var(--td-action-soft);
+      & > i[data-call="out"] {
+        border: 3px solid var(--ball);
+        background: none;
       }
 
-      &[data-heat="strong"] {
-        background: var(--td-sun);
-        color: var(--td-brand-night-court);
-      }
+      &[aria-pressed="false"] {
+        color: var(--td-text-2);
+        text-decoration: line-through;
 
-      & > b {
-        font-weight: 600;
-      }
-
-      & > small {
-        font: var(--td-type-micro);
+        & > i {
+          opacity: 0.35;
+        }
       }
     }
 
-    .vd-court__label {
-      position: absolute;
-      inset-inline: 0;
+    .vd-shots__text {
+      margin: 0;
       color: var(--td-text-2);
-      font: var(--td-type-micro);
-      text-align: center;
-      pointer-events: none;
-    }
-
-    .vd-court__label--far {
-      inset-block-start: var(--td-space-1);
-    }
-
-    .vd-court__label--near {
-      inset-block-end: var(--td-space-1);
     }
 
     .vd-evidence {

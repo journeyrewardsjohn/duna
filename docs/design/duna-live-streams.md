@@ -207,9 +207,12 @@ players of the accepted services, derived from the shipped allow-list
 (`streamFrameSources`, `apps/web/components/live/stream-frame-policy.ts`).
 
 **HQ.** Events › setup › Registration has "Streams on matches" (on / club
-only / off); the event-day desk has the same setting, the reported-streams
-queue with Keep and Remove, and on each court's match its streams with who
-added each, "Add a stream by link" and Remove.
+only / off); the event-day desk has the same setting in Desk settings,
+reported streams in "Needs you" with Watch, Keep and Remove, and on each
+court's match its streams with who added each, Watch, "Add a stream by link"
+and Remove. Watch plays an accepted link in HQ, and a camera in the Duna app
+under the same rule as the public match page (`public.videoPlayback`): one
+its owner kept private says so to the club too.
 
 **Player.** The event match screen has "Watch": the streams, play in the
 system's in-app browser (opened only on the press), add by link, remove,

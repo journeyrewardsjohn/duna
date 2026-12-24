@@ -417,7 +417,7 @@ interface VideoQuery {
   readonly limit?: number;
 }
 
-async function loadVideoSummaries(
+export async function loadVideoSummaries(
   input: VideoQuery = {},
 ): Promise<VideoSummary[]> {
   const database = getDatabase();
@@ -3461,6 +3461,88 @@ async function reconcileCloudflareRecording(
   }
 }
 
+/** Where a recording plays from. The caller has checked who is asking. */
+export async function playbackSource(
+  video: typeof videos.$inferSelect,
+): Promise<
+  Pick<
+    VideoPlayback,
+    | "provider"
+    | "playbackId"
+    | "playbackToken"
+    | "sourceUrl"
+    | "embedUrl"
+    | "posterUrl"
+  >
+> {
+  let provider: "cloudflare" | "r2";
+  let playbackId: string | undefined;
+  let playbackToken: string | undefined;
+  let sourceUrl: string | undefined;
+  let embedUrl: string | undefined;
+  let posterUrl: string | undefined;
+  if (video.source === "live" && video.liveProvider === "cloudflare") {
+    provider = "cloudflare";
+    playbackId = video.liveProviderPlaybackId ?? undefined;
+    const playbackUrl = video.liveProviderPlaybackUrl ?? undefined;
+    if (!playbackId || !playbackUrl) {
+      throw new VideoServiceError(
+        "PLAYBACK_NOT_READY",
+        "The Cloudflare live recording is still being prepared.",
+      );
+    }
+    if (video.liveProviderPlaybackPolicy === "signed") {
+      playbackToken = await signCloudflarePlayback({
+        playbackId,
+        durationSeconds: video.durationSeconds ?? undefined,
+      });
+      sourceUrl = cloudflareSignedPlaybackUrl(
+        playbackUrl,
+        playbackId,
+        playbackToken,
+      );
+    } else {
+      sourceUrl = playbackUrl;
+    }
+    embedUrl = cloudflareEmbedUrl(playbackUrl, playbackId, playbackToken);
+    posterUrl = video.liveProviderPosterUrl ?? undefined;
+  } else if (video.source === "live") {
+    // A live row without a Cloudflare source was recorded by a retired
+    // provider. Its media no longer exists, so it has nothing to play.
+    throw new VideoServiceError(
+      "VIDEO_NOT_FOUND",
+      "This recording is no longer available.",
+    );
+  } else {
+    provider = "r2";
+    if (!video.r2ObjectKey || video.status !== "ready") {
+      throw new VideoServiceError(
+        "PLAYBACK_NOT_READY",
+        "The uploaded video is still being prepared.",
+      );
+    }
+    sourceUrl = (
+      await presignR2VideoPlayback({
+        objectKey: video.r2ObjectKey,
+        contentType: video.mimeType ?? undefined,
+        title: video.title,
+        expiresInSeconds: Math.max(
+          60 * 60,
+          (video.durationSeconds ?? 0) + 30 * 60,
+        ),
+      })
+    ).url;
+  }
+  return {
+    provider,
+    playbackId,
+    playbackToken,
+    sourceUrl,
+    embedUrl,
+    posterUrl,
+  };
+}
+
 export async function loadVideoPlayback(input: {
   readonly videoId: string;
   readonly accessToken?: string;
@@ -3555,64 +3637,14 @@ export async function loadVideoPlayback(input: {
       );
     }
   }
-  let provider: "cloudflare" | "r2";
-  let playbackId: string | undefined;
-  let playbackToken: string | undefined;
-  let sourceUrl: string | undefined;
-  let embedUrl: string | undefined;
-  let posterUrl: string | undefined;
-  if (video.source === "live" && video.liveProvider === "cloudflare") {
-    provider = "cloudflare";
-    playbackId = video.liveProviderPlaybackId ?? undefined;
-    const playbackUrl = video.liveProviderPlaybackUrl ?? undefined;
-    if (!playbackId || !playbackUrl) {
-      throw new VideoServiceError(
-        "PLAYBACK_NOT_READY",
-        "The Cloudflare live recording is still being prepared.",
-      );
-    }
-    if (video.liveProviderPlaybackPolicy === "signed") {
-      playbackToken = await signCloudflarePlayback({
-        playbackId,
-        durationSeconds: video.durationSeconds ?? undefined,
-      });
-      sourceUrl = cloudflareSignedPlaybackUrl(
-        playbackUrl,
-        playbackId,
-        playbackToken,
-      );
-    } else {
-      sourceUrl = playbackUrl;
-    }
-    embedUrl = cloudflareEmbedUrl(playbackUrl, playbackId, playbackToken);
-    posterUrl = video.liveProviderPosterUrl ?? undefined;
-  } else if (video.source === "live") {
-    // A live row without a Cloudflare source was recorded by a retired
-    // provider. Its media no longer exists, so it has nothing to play.
-    throw new VideoServiceError(
-      "VIDEO_NOT_FOUND",
-      "This recording is no longer available.",
-    );
-  } else {
-    provider = "r2";
-    if (!video.r2ObjectKey || video.status !== "ready") {
-      throw new VideoServiceError(
-        "PLAYBACK_NOT_READY",
-        "The uploaded video is still being prepared.",
-      );
-    }
-    sourceUrl = (
-      await presignR2VideoPlayback({
-        objectKey: video.r2ObjectKey,
-        contentType: video.mimeType ?? undefined,
-        title: video.title,
-        expiresInSeconds: Math.max(
-          60 * 60,
-          (video.durationSeconds ?? 0) + 30 * 60,
-        ),
-      })
-    ).url;
-  }
+  const {
+    provider,
+    playbackId,
+    playbackToken,
+    sourceUrl,
+    embedUrl,
+    posterUrl,
+  } = await playbackSource(video);
   const viewSessionId = randomUUID();
   await database.insert(videoViews).values({
     id: viewSessionId,

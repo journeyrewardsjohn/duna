@@ -19,6 +19,8 @@ export interface PlacePerson {
   readonly key: string;
   readonly personId?: string;
   readonly name: string;
+  /** Their photo; initials show without one. */
+  readonly avatarUrl?: string;
 }
 
 export interface CheckoutPlace {
@@ -32,11 +34,17 @@ export const emptyPlace: CheckoutPlace = { name: "" };
 const isBlank = (place: CheckoutPlace) =>
   !place.key && !cleanAttendeeName(place.name);
 
+interface PersonOnAccount {
+  readonly id: string;
+  readonly displayName: string;
+  readonly avatarUrl?: string;
+}
+
 /** The buyer and the children they may book for. */
 export function placePeople(input: {
-  readonly self?: { readonly id: string; readonly displayName: string };
+  readonly self?: PersonOnAccount;
   readonly household?: readonly {
-    readonly person: { readonly id: string; readonly displayName: string };
+    readonly person: PersonOnAccount;
     readonly role: "guardian" | "dependent";
     readonly verified: boolean;
     readonly canApproveSpending: boolean;
@@ -47,6 +55,7 @@ export function placePeople(input: {
       key: SELF_KEY,
       ...(input.self ? { personId: input.self.id } : {}),
       name: input.self?.displayName ?? "You",
+      ...(input.self?.avatarUrl ? { avatarUrl: input.self.avatarUrl } : {}),
     },
     ...(input.household ?? [])
       .filter(
@@ -59,6 +68,9 @@ export function placePeople(input: {
         key: member.person.id,
         personId: member.person.id,
         name: member.person.displayName,
+        ...(member.person.avatarUrl
+          ? { avatarUrl: member.person.avatarUrl }
+          : {}),
       })),
   ];
 }

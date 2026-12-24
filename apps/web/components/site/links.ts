@@ -15,6 +15,8 @@ export const siteLinks = {
   forClubs: "/run-your-club",
   /** Duna Pro for coaches (the index above `/coaches/[handle]` profiles). */
   forCoaches: "/coaches",
+  /** College recruiting for players, clubs and colleges. */
+  recruiting: "/recruiting",
   proTour: "/pro",
   pricing: "/pricing",
   /** What the rating is and how it moves (absorbs `/methodology`). */
@@ -62,6 +64,7 @@ export const siteNavigation = [
   { label: "Events", href: siteLinks.events },
   { label: "For clubs", href: siteLinks.forClubs },
   { label: "For coaches", href: siteLinks.forCoaches },
+  { label: "Recruiting", href: siteLinks.recruiting },
   { label: "Pricing", href: siteLinks.pricing },
 ] as const;
 

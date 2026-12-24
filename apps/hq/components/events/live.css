@@ -247,13 +247,51 @@
 
     .ev-desk__queue {
       display: grid;
-      gap: var(--td-space-4);
+      align-content: start;
+      gap: var(--td-space-2);
     }
 
-    .ev-desk__well {
-      padding: var(--td-space-3);
-      border-radius: var(--td-radius-field);
+    .ev-desk__approve {
+      justify-self: stretch;
+    }
+
+    /* What needs a person: one list over the courts. */
+    .ev-desk__needs {
+      padding: var(--td-space-4);
+      border-radius: var(--td-radius-card);
       background: var(--td-surface-subtle);
+    }
+
+    .ev-desk__needlist {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-desk__need {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2) var(--td-space-4);
+      padding-block: var(--td-space-2);
+    }
+
+    .ev-desk__need + .ev-desk__need {
+      border-top: 1px solid var(--td-line);
+    }
+
+    .ev-desk__needwords {
+      display: grid;
+      flex: 1 1 260px;
+      gap: 2px;
+      min-width: 0;
+      font: var(--td-type-meta);
+    }
+
+    .ev-desk__needwords strong {
+      font-weight: 600;
     }
 
     .ev-desk__h {
@@ -267,6 +305,16 @@
       font-weight: 500;
     }
 
+    h2.ev-desk__h > span:first-child {
+      color: var(--td-text);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .ev-desk__panel {
+      scroll-margin-block-start: 72px;
+    }
+
     .ev-desk__quiet {
       margin: 0;
       color: var(--td-text-2);
@@ -275,6 +323,7 @@
 
     .ev-desk__qlist {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--td-space-2);
       margin: 0;
       padding: 0;
@@ -301,19 +350,6 @@
       margin-block-start: var(--td-space-1);
     }
 
-    .ev-desk__proposal {
-      display: grid;
-      gap: var(--td-space-2);
-      padding: var(--td-space-4);
-      border-radius: var(--td-radius-field);
-    }
-
-    .ev-desk__proposal .ev-desk__h {
-      margin: 0;
-      color: var(--td-text);
-      font-weight: 600;
-    }
-
     .ev-desk__lines {
       display: grid;
       gap: var(--td-space-1);
@@ -338,18 +374,42 @@
       text-align: start;
     }
 
-    .ev-desk__grid .td-courtcard--open {
-      box-shadow: none;
-    }
-
     .ev-desk__grid .td-courtcard--selected {
       box-shadow:
         inset 0 0 0 1.5px var(--td-action),
         var(--td-shadow-sm);
     }
 
+    .ev-desk__facts {
+      display: block;
+      margin-block-start: 2px;
+    }
+
+    /* Free courts are numbers in one row, not cards. */
+    .ev-desk__open {
+      margin-block-start: var(--td-space-5);
+    }
+
+    .ev-desk__open ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-desk__open .td-btn {
+      min-width: 48px;
+    }
+
+    .ev-desk__open .td-btn[aria-pressed="true"] {
+      box-shadow: inset 0 0 0 1.5px var(--td-action);
+    }
+
     .ev-desk__card {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--td-space-3);
       padding: var(--td-space-5);
       border-radius: var(--td-radius-card);
@@ -370,10 +430,12 @@
 
     .ev-desk__panelhead {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: var(--td-space-2);
+      gap: var(--td-space-3);
+    }
+
+    .ev-desk__panelhead > button {
+      margin-inline-start: auto;
     }
 
     .ev-desk__courtname {
@@ -398,27 +460,36 @@
       justify-self: start;
     }
 
-    .ev-desk__acts {
-      padding-block-start: var(--td-space-3);
-      border-top: 1px solid var(--td-line);
+    .ev-desk__versus {
+      margin: 0;
+      font-weight: 600;
     }
 
-    .ev-desk__read {
+    .ev-desk__read,
+    .ev-desk__read dl {
       display: grid;
       gap: var(--td-space-2);
       margin: 0;
     }
 
-    .ev-desk__read > div {
+    .ev-desk__read dl > div {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: var(--td-space-3);
     }
 
+    .ev-desk__read dt {
+      min-width: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
     .ev-desk__read dd {
       margin: 0;
-      font-size: 28px;
+      font-size: 32px;
+      font-weight: 600;
+      line-height: 1.1;
     }
 
     .ev-desk__said {
@@ -484,6 +555,8 @@
 
       .ev-desk[data-view="court"] .ev-desk__courts,
       .ev-desk[data-view="court"] .ev-desk__queue,
+      .ev-desk[data-view="court"] .ev-desk__needs,
+      .ev-desk[data-view="court"] .ev-desk__arrivals,
       .ev-desk[data-view="courts"] .ev-desk__panel {
         display: none;
       }
@@ -502,9 +575,12 @@
       }
 
       .ev-desk__find,
-      .ev-desk__tools,
-      .ev-desk__tools > .td-btn {
+      .ev-desk__tools {
         width: 100%;
+      }
+
+      .ev-desk__tools > .td-btn--primary {
+        flex: 1;
       }
 
       .ev-stage__now {
@@ -517,25 +593,45 @@
 /* ---------- Streams on the desk (STREAMS) ---------- */
 @layer hq {
   .ev-desk {
-    .ev-desk__streams,
-    .ev-desk__streamsdesk {
+    .ev-desk__streams {
       display: grid;
-      gap: var(--td-space-3);
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--td-space-2);
+      padding-block-start: var(--td-space-3);
+      border-top: 1px solid var(--td-line);
     }
 
-    .ev-desk__streamcols {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      align-items: start;
-      gap: var(--td-space-3);
+    .ev-desk__streams > .ev-desk__h {
+      margin: 0;
     }
 
-    .ev-desk__streamlink {
-      max-width: 100%;
-      color: var(--td-text-2);
+    .ev-desk__stream {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+      font: var(--td-type-meta);
+    }
+
+    .ev-desk__streamwho {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
       overflow-wrap: anywhere;
-      text-decoration: underline;
-      text-underline-offset: 3px;
+    }
+
+    .ev-desk__streamwho strong {
+      font-weight: 600;
+    }
+
+    .ev-desk__streamwho [data-stream-byline] {
+      color: var(--td-text-2);
+    }
+
+    .ev-desk__streamacts {
+      display: flex;
+      flex: none;
+      align-items: center;
     }
 
     .ev-desk__streamform {
@@ -543,26 +639,73 @@
       gap: var(--td-space-3);
     }
   }
+
+  /* The dialog sits outside the desk. */
+  .ev-watch .ev-watch__body {
+    display: grid;
+    justify-items: start;
+    gap: var(--td-space-4);
+    outline: none;
+  }
+
+  .ev-watch .ev-watch__frame {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: var(--td-radius-field);
+    background: var(--td-surface-subtle);
+  }
+
+  .ev-watch .ev-watch__frame > * {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
 }
 
 /* ---------- Team arrivals on the desk (ARRIVAL) ---------- */
 @layer hq {
   .ev-desk {
     .ev-desk__arrivals {
-      display: grid;
-      gap: var(--td-space-3);
+      padding: var(--td-space-3) var(--td-space-4);
+      border-radius: var(--td-radius-card);
+      box-shadow: inset 0 0 0 1px var(--td-line);
     }
 
-    .ev-desk__arrivalshead {
+    .ev-desk__arrivals > summary {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: var(--td-space-2);
+      gap: var(--td-space-1) var(--td-space-3);
+      min-height: 32px;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      cursor: pointer;
+      list-style: none;
     }
 
-    .ev-desk__arrivalshead .ev-desk__h {
+    .ev-desk__arrivals > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .ev-desk__arrivals > summary h2 {
       margin: 0;
+      color: var(--td-text);
+      font: inherit;
+      font-weight: 600;
+    }
+
+    .ev-desk__arrivals > summary > svg {
+      margin-inline-start: auto;
+    }
+
+    .ev-desk__arrivals[open] > summary > svg {
+      rotate: 180deg;
+    }
+
+    .ev-desk__arrivals[open] > summary {
+      margin-block-end: var(--td-space-3);
     }
 
     .ev-desk__arrivalcols {

@@ -202,11 +202,12 @@ export function queueWords(
     entry.match.scheduledAt
       ? timeWords(entry.match.scheduledAt, timeZone)
       : undefined,
-    entry.match.court ? `${entry.match.court.name} planned` : undefined,
+    entry.match.court ? `on ${entry.match.court.name}` : undefined,
   ]
     .filter(Boolean)
-    .join(", ");
-  if (entry.free) return planned ? `Ready. ${planned}` : "Ready for a court";
+    .join(" ");
+  if (entry.free)
+    return planned ? `Ready. Planned ${planned}` : "Ready for a court";
   const blocking = entry.waitingOn?.matchId;
   const court = blocking
     ? desk.courts.find((candidate) => candidate.now?.id === blocking)
@@ -226,7 +227,7 @@ export function queueWords(
     case "held":
       return planned ? `Held until ${planned}` : "Held until its new time";
     default:
-      return planned || "Waiting";
+      return planned ? `Planned ${planned}` : "Waiting";
   }
 }
 
@@ -274,6 +275,29 @@ export function proposalViews(desk: DeskData): readonly ProposalView[] {
 function teamCount(match: DeskMatch): number {
   if (match.heat) return match.heat.teams.length;
   return [match.sideA.team, match.sideB.team].filter(Boolean).length;
+}
+
+/**
+ * The free court each ready match is offered: Duna's proposal first, then
+ * the courts nobody was offered, in order. No two matches get the same one.
+ */
+export function queueCourts(
+  queue: readonly DeskQueueEntry[],
+  proposals: readonly Pick<ProposalView, "matchId" | "courtId" | "courtName">[],
+  openCourts: readonly { readonly id: string; readonly name: string }[],
+): ReadonlyMap<string, { readonly id: string; readonly name: string }> {
+  const offered = new Map<string, { id: string; name: string }>();
+  for (const { matchId, courtId, courtName } of proposals)
+    offered.set(matchId, { id: courtId, name: courtName });
+  const taken = new Set(proposals.map((proposal) => proposal.courtId));
+  const left = openCourts.filter((court) => !taken.has(court.id));
+  for (const { free, match } of queue) {
+    if (!free || offered.has(match.id)) continue;
+    const court = left.shift();
+    if (!court) break;
+    offered.set(match.id, { id: court.id, name: court.name });
+  }
+  return offered;
 }
 
 /** What approving the proposals changes, and who hears about it. */

@@ -17,6 +17,7 @@ import {
 import {
   STANDARD_BEACH_COURT,
   buildCourtHeatmap,
+  buildShotLandings,
   buildVolleyballPerformance,
   confidenceBand,
   evaluateBeachVolleyballRules,
@@ -1402,6 +1403,20 @@ export async function loadVideoAnalysisReport(input: {
         source: entry.source as "human" | "model" | "watch" | "system",
       })),
   });
+  const landings = buildShotLandings({
+    court: dimensions,
+    events: resolvedEvents
+      .filter((entry) => !entry.rejected)
+      .map((entry) => ({
+        id: entry.event.id,
+        eventType: entry.event.eventType,
+        sessionTimeUs: entry.event.sessionTimeUs,
+        confidence: entry.event.confidence,
+        source: entry.source as "human" | "model" | "watch" | "system",
+        courtPoint: entry.courtPoint ?? undefined,
+        payload: entry.event.payload,
+      })),
+  });
   const performance = buildVolleyballPerformance(
     resolvedEvents
       .filter((entry) => !entry.rejected)
@@ -1505,6 +1520,7 @@ export async function loadVideoAnalysisReport(input: {
     run: runs[0] ? serializeRun(runs[0]) : undefined,
     court,
     heatmap,
+    landings,
     score: {
       scoredRallies,
       favoriteMoments: timeline.filter((event) => event.type === "favorite")

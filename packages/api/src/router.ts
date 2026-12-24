@@ -222,6 +222,12 @@ import {
 } from "./routers/club-profiles";
 import { clubTeamsOperatorRouter } from "./routers/club-teams";
 import {
+  recruitingAdminRouter,
+  recruitingOperatorRouter,
+  recruitingPlayerRouter,
+  recruitingPublicRouter,
+} from "./routers/recruiting";
+import {
   conditionsOperatorRouter,
   conditionsPublicRouter,
 } from "./routers/conditions";
@@ -3029,6 +3035,7 @@ const publicRouter = router({
   search: searchPublicRouter,
   conditions: conditionsPublicRouter,
   clubProfiles: clubProfilesPublicRouter,
+  recruiting: recruitingPublicRouter,
   clubEntries: clubEntriesPublicRouter,
   // W3-0 seams (schema steward): legal document versions.
   legal: legalPublicRouter,
@@ -6054,6 +6061,7 @@ const playerRouter = router({
           z.object({
             dependentPersonId: z.string().uuid(),
             dependentName: z.string(),
+            dependentAvatarUrl: z.string().optional(),
             organizationId: z.string().uuid(),
             organizationName: z.string(),
             organizationSlug: z.string(),
@@ -9348,6 +9356,7 @@ const playerRouter = router({
   // R3 domain seams: code lives in ./routers/<domain>.ts (see ./routers/README.md).
   trainingPrograms: trainingProgramsPlayerRouter,
   clubProfiles: clubProfilesPlayerRouter,
+  recruiting: recruitingPlayerRouter,
   // A club enters its teams in a tournament (./routers/club-entries.ts).
   clubEntries: clubEntriesPlayerRouter,
   trainingDrills: trainingDrillsPlayerRouter,
@@ -14999,6 +15008,7 @@ const operatorRouter = router({
   teamPayouts: teamPayoutsOperatorRouter,
   trainingPrograms: trainingProgramsOperatorRouter,
   clubProfiles: clubProfilesOperatorRouter,
+  recruiting: recruitingOperatorRouter,
   // The club's own teams, with or without a program (./routers/club-teams.ts).
   clubTeams: clubTeamsOperatorRouter,
   clubEntries: clubEntriesOperatorRouter,
@@ -15081,6 +15091,7 @@ const agentRouter = router({
 });
 
 const adminRouter = router({
+  recruiting: recruitingAdminRouter,
   overview: adminProcedure
     .output(adminOverviewOutput)
     .query(() => getRepository().admin.overview()),

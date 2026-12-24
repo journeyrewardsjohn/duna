@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import { withEve } from "eve/next";
+import { imageLibraryFiles } from "../../scripts/image-library-files.mjs";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -21,6 +22,10 @@ const nextConfig = {
     "@duna/tideline-core",
     "@duna/ui",
   ],
+  // Club setup and the brand job draw logos and photos.
+  outputFileTracingIncludes: {
+    "/**": imageLibraryFiles(import.meta.dirname),
+  },
   experimental: {
     optimizePackageImports: ["lucide-react"],
     // HQ has two root layouts, app/(legacy) and app/(next)

@@ -23,6 +23,7 @@ export interface AppDependent {
   readonly personId: string;
   readonly displayName: string;
   readonly firstName: string;
+  readonly avatarUrl?: string;
   readonly ageBand: AgeBand;
   readonly relationship?: string;
 }

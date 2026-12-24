@@ -7,10 +7,7 @@ import {
   type Request,
   type TestInfo,
 } from "@playwright/test";
-import {
-  DUNA_SERVICE_FEE_BPS,
-  MEMBERSHIP_PLANS,
-} from "../../packages/core/src/membership-plans";
+import { MEMBERSHIP_PLANS } from "../../packages/core/src/membership-plans";
 import { ORGANIZATION_PLANS } from "../../packages/core/src/organization-plans";
 import { expectAccessible } from "./personas/support/a11y";
 
@@ -76,6 +73,15 @@ const PAGES: readonly FirstScreen[] = [
     path: "/pricing",
     h1: "Free to start, on both sides of the net.",
     cta: (page: Page) => page.getByRole("radio", { name: "Yearly" }),
+  },
+  {
+    path: "/recruiting",
+    h1: "Get seen by college coaches.",
+    cta: (page: Page) =>
+      page
+        .getByRole("main")
+        .getByRole("link", { name: "Make your page" })
+        .first(),
   },
   {
     path: "/apps",
@@ -529,9 +535,7 @@ test.describe("Marketing pages in the new shell", () => {
         dollars(plan.monthlyPriceMinor),
       );
       await expect(page.getByTestId(`fee-${plan.id}`)).toHaveText(
-        plan.defaultCommissionBps === 0
-          ? "No Duna fee on sales"
-          : `${plan.defaultCommissionBps / 100}% fee on sales`,
+        `${plan.defaultCommissionBps / 100}% + processing fee`,
       );
     }
     for (const plan of Object.values(MEMBERSHIP_PLANS)) {
@@ -549,25 +553,17 @@ test.describe("Marketing pages in the new shell", () => {
       );
     }
     // The calculator's example: a $40 card booking on the Free plan.
-    const serviceFee = Math.round((4_000 * DUNA_SERVICE_FEE_BPS) / 10_000);
     const planFee = Math.round(
       (4_000 * ORGANIZATION_PLANS.coach.defaultCommissionBps) / 10_000,
     );
-    await expect(page.getByTestId("calc-service")).toHaveText(
-      `$${(serviceFee / 100).toFixed(2)}`,
-    );
-    await expect(page.getByTestId("calc-pays")).toHaveText(
-      `$${((4_000 + serviceFee) / 100).toFixed(2)}`,
-    );
+    await expect(page.getByTestId("calc-club")).toHaveText("$40.00");
     await expect(page.getByTestId("calc-org")).toHaveText(
       `−$${(planFee / 100).toFixed(2)}`,
     );
-    // Premium removes the player's service fee.
-    await page.getByRole("radio", { name: "Yes" }).click();
-    await expect(page.getByTestId("calc-service")).toHaveText("$0.00");
-    await expect(page.getByTestId("calc-pays")).toHaveText("$40.00");
+    // The player's service fee is not settled: the page prints no rate for it.
+    await expect(page.getByRole("main")).not.toContainText("7.5%");
     // The FAQ answers are on the page and open with a click.
-    await page.getByText("Who pays card processing?").click();
+    await page.getByText("Who pays the processing fee?").click();
     await expect(page.getByText(/out of the booking price/)).toBeVisible();
   });
 
