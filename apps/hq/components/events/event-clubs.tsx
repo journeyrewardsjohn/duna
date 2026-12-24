@@ -64,9 +64,11 @@ export function EventClubs({
                   ) : null}
                 </p>
               </div>
-              <strong className="ev-club__money">
-                {formatMoney(entry.totalMinor, entry.currency)}
-              </strong>
+              {entry.totalMinor === undefined ? null : (
+                <strong className="ev-club__money">
+                  {formatMoney(entry.totalMinor, entry.currency)}
+                </strong>
+              )}
             </header>
             <ul>
               {entry.teams.map((team) => {
@@ -87,7 +89,9 @@ export function EventClubs({
                       </p>
                     </div>
                     <Chip kind="status" tone={status.tone}>
-                      {status.words}
+                      {team.status === "held" && !entry.payment
+                        ? "Place held"
+                        : status.words}
                     </Chip>
                     {active && canRefund ? (
                       <Button
@@ -135,16 +139,15 @@ function Withdraw({
     setTried(true);
     if (reason.trim().length < 3) return;
     const { entry, team } = leaving;
-    const paid = team.amountMinor > 0 && entry.payment === "paid";
+    const amountMinor = team.amountMinor ?? 0;
+    const paid = amountMinor > 0 && entry.payment === "paid";
     const outcome = await inline.run({
       tier: "strong",
       title: `Withdraw ${team.name}?`,
       description: paid
         ? `Their place opens up and what ${entry.clubName} paid for this team goes back to the card.`
         : "Their place opens up. Nothing was paid for it.",
-      ...(paid
-        ? { amount: formatMoney(team.amountMinor, entry.currency) }
-        : {}),
+      ...(paid ? { amount: formatMoney(amountMinor, entry.currency) } : {}),
       recipients: entry.submittedBy.displayName,
       scope: `${team.name}, ${team.divisionName}`,
       consequence: "This cannot be undone.",

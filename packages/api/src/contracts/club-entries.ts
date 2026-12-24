@@ -377,6 +377,14 @@ export const clubEntryHostListSchema = z.object({
         displayName: z.string(),
         email: z.string().optional(),
       }),
+      // Absent for staff who may not see it (money-visibility.ts).
+      totalMinor: clubEntrySchema.shape.totalMinor.optional(),
+      payment: clubEntrySchema.shape.payment.optional(),
+      teams: z.array(
+        clubEntryTeamSchema.extend({
+          amountMinor: clubEntryTeamSchema.shape.amountMinor.optional(),
+        }),
+      ),
     }),
   ),
 });

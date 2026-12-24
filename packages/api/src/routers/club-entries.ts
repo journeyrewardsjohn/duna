@@ -95,6 +95,7 @@ import {
   myClubs,
   myEntries,
 } from "../services/club-entries/read";
+import { redactMoney } from "../money-visibility";
 import { submitRoster } from "../services/club-entries/roster";
 import { withdrawClubPlace } from "../services/club-entries/withdraw";
 import {
@@ -493,23 +494,23 @@ export const clubEntriesOperatorRouter = router({
   list: organizationProcedure("sessions:read")
     .input(clubEntryHostListInputSchema)
     .output(clubEntryHostListSchema)
-    .query(({ ctx, input }) => {
-      if (usesDemoData()) {
-        return {
-          entries: [
-            {
-              ...clubEntriesDemoEntry(ctx.now),
-              submittedBy: {
-                displayName: "Sage Whitlock",
-                email: "sage@example.com",
+    .query(async ({ ctx, input }) => {
+      const list = usesDemoData()
+        ? {
+            entries: [
+              {
+                ...clubEntriesDemoEntry(ctx.now),
+                submittedBy: {
+                  displayName: "Sage Whitlock",
+                  email: "sage@example.com",
+                },
               },
-            },
-          ],
-        };
-      }
-      return answer(() =>
-        hostEntries(ctx.actor!.organizationId!, input.sessionId, ctx.now),
-      );
+            ],
+          }
+        : await answer(() =>
+            hostEntries(ctx.actor!.organizationId!, input.sessionId, ctx.now),
+          );
+      return redactMoney("clubEntriesList", list, ctx.actor!);
     }),
   /** Takes one team out and gives back its share of the payment. */
   withdrawTeam: organizationProcedure("payments:write")
