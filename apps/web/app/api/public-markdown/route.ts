@@ -1,4 +1,10 @@
+import { LEGAL_CENTER_PATH } from "@duna/core/legal-documents";
+import { legalSlugForPath } from "@/components/legal/legal-library";
 import { loadEventLiveExtras } from "@/lib/event-live-extras";
+import {
+  renderLegalCenterMarkdown,
+  renderLegalDocumentMarkdown,
+} from "@/lib/legal-markdown-pages";
 import { createPublicCallerFromRequest } from "@/lib/public-api";
 import {
   canonicalPathFromMarkdownRequest,
@@ -80,6 +86,14 @@ export async function GET(request: Request): Promise<Response> {
       contentPath: "/sitemap.md",
       canonicalType: "application/xml",
     });
+  }
+
+  if (path === LEGAL_CENTER_PATH) {
+    return markdownResponse(renderLegalCenterMarkdown(), path);
+  }
+  const legalSlug = legalSlugForPath(path);
+  if (legalSlug) {
+    return markdownResponse(renderLegalDocumentMarkdown(legalSlug), path);
   }
 
   // Markdown companions are public machine-readable representations. Build an

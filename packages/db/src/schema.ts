@@ -10666,6 +10666,7 @@ export const legalAcceptances = pgTable(
       .$type<{
         termsUrl: string;
         privacyUrl?: string;
+        privacyVersion?: string;
         selectedPlan?: string;
         pricingSnapshot?: Record<string, unknown>;
       }>()

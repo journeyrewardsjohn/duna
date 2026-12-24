@@ -1,24 +1,28 @@
-# Duna legal center: drafting notes
+# Duna legal center
 
-Status: drafts for attorney review, 27 November 2026, version `1.0-draft`. Not legal advice. The drafts live in `apps/web/content/legal/` with a manifest in `index.json`. No page links to them yet; the published documents remain `apps/web/lib/legal-documents.ts` (version `2026-08-04`). The payout spec is `docs/plan/payout-policy.md`.
+Status: the owner asked for the full set on 24 December 2026. Version `2027-01-01`, effective 1 January 2027. **Not reviewed by an attorney**; section (c) lists the questions for one.
 
-Code facts were read from `origin/main` at `a11b21a`. Paths below are relative to the repository root.
+- **Text:** `apps/web/content/legal/*.md`, ordered by `index.json`.
+- **Titles, versions and addresses for the rest of the code:** `packages/core/src/legal-documents.ts` (`@duna/core/legal-documents`). Record an acceptance with the slug and version from this list, never with a copied string.
+- **Addresses:** the legal center is `/legal`. Each document has its own address at the root (`/terms`, `/privacy`, `/eula`, `/ccpa`, `/cookies`, `/marketing` and so on), with a Markdown companion at the same address plus `.md`. `/legal/<slug>` and `/refunds` redirect.
+- **Entity:** Duna, LLC, a North Carolina limited liability company, 9830 Windygap Rd, Charlotte, NC 28278. Notices go to legal@duna.coach. No phone number is published.
 
-## (a) Placeholders the owner must supply
+To change a document, edit its Markdown, then change `version`, `effectiveDate` and `lastUpdated` in its front matter, in `index.json` and in the shared list. The tests in `apps/web/components/legal` fail when they disagree, when a placeholder is left, or when a link leads nowhere.
 
-| Placeholder                                     | Where                                          | Notes                                                                                                                                                                                                     |
-| ----------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[confirm legal entity]`                        | every document                                 | The product says "Beach Elite LLC d/b/a Duna" (`apps/web/app/layout.tsx:77`, `apps/web/lib/legal-documents.ts:31`, `docs/OPERATIONS.md:248`). Confirm the entity, state of formation and the d/b/a filing |
-| `[Duna mailing address]`                        | every document                                 | Also needed for CAN-SPAM, Stripe Tax head office and the DMCA agent. `docs/OPERATIONS.md` says not to invent it                                                                                           |
-| `[State of governing law]`, `[County, State]`   | terms §20–22, hq-terms §20                     |                                                                                                                                                                                                           |
-| Arbitration choice                              | terms §20 (Alternative A or B), hq-terms §20.2 | Current published terms impose no arbitration                                                                                                                                                             |
-| Arbitration forum and fee threshold `$[amount]` | terms §20.4A                                   | AAA or JAMS                                                                                                                                                                                               |
-| `[DMCA agent name]`, phone, copyright email     | copyright §2                                   | Register at the Copyright Office directory ($6, renew every 3 years)                                                                                                                                      |
-| `[SMS program name]`                            | messaging §3.1                                 | Must match the 10DLC campaign registration                                                                                                                                                                |
-| Quiet hours                                     | messaging §6                                   | Code: `packages/api/src/messaging.ts:33-50`                                                                                                                                                               |
-| Toll-free number for privacy requests           | privacy §11.2                                  | Some states require two methods; email plus in-app may be enough (counsel)                                                                                                                                |
-| `[GPU hosting provider]`                        | subprocessors                                  | Vision worker host not identified in the repo                                                                                                                                                             |
-| Contacts                                        |                                                | Existing addresses used: legal@, privacy@, support@duna.coach. Proposed new: copyright@duna.coach                                                                                                         |
+## (a) Before and after the documents take effect
+
+| Item                    | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disputes                | Owner decision, 24 December 2026: individual arbitration (AAA), no class actions, 30-day opt-out, small claims allowed (terms section 20, hq-terms section 20.2). Anything not arbitrated goes to the North Carolina courts. The owner decided not to register the clause with the AAA in advance; the AAA may review it, and charge for that, when a first case is filed. Someone has to record opt-out emails sent to legal@duna.coach                               |
+| Recorded acceptance     | A new account made from the website sign-up page or the Player app saves the agreement in `legal_acceptances` (`packages/api/src/legal-acceptance.ts`): the terms version, addresses, time, IP address and browser. Not recorded: players from before this, older versions of the app, accounts created from the sign-in screen, and an email confirmed more than 30 minutes after sign-up started. How those players are asked to accept is the owner's open decision |
+| Player service fee      | The rate, and whether a Duna Premium plan waives it, is not decided (owner, 24 December 2026). The documents name no rate or waiver. The checkout code, `/pricing` and its Markdown still use the current rate and waive it for Duna Premium                                                                                                                                                                                                                           |
+| Copyright agent         | `/copyright` names legal@duna.coach and the mailing address. The safe harbor also needs the agent registered with the Copyright Office, and that form asks for a phone number                                                                                                                                                                                                                                                                                          |
+| Stripe platform account | Its legal entity must be the entity in the documents (duna-pay section 1)                                                                                                                                                                                                                                                                                                                                                                                              |
+| Under 13                | `recordOwnBirthDate` (`packages/api/src/identity.ts`) lets a person under 13 finish their own sign-up. The documents say a Guardian must do it, so this has to be closed                                                                                                                                                                                                                                                                                               |
+| Duna Premium            | The yearly renewal reminder and the price-change notice are not built. Both are needed before the first yearly renewal in California and New York                                                                                                                                                                                                                                                                                                                      |
+| Marketing email         | Campaign emails do not yet carry a postal address and an unsubscribe link (CAN-SPAM)                                                                                                                                                                                                                                                                                                                                                                                   |
+| Marketing consent       | Built: email, text and WhatsApp marketing needs a recorded yes on the server (`services/marketing/campaigns.ts`)                                                                                                                                                                                                                                                                                                                                                       |
+| Existing users          | Telling them about the new terms is a message the owner has to approve                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## (b) Owner decisions, with the default drafted
 
@@ -50,12 +54,12 @@ Code facts were read from `origin/main` at `a11b21a`. Paths below are relative t
 
 ## (c) Questions for counsel
 
-1. **Arbitration:** Alternative A (arbitration, class waiver, opt-out) or B (courts only), for consumers and for organizations?
+1. **Arbitration:** the owner chose arbitration with a class waiver and an opt-out. Are terms section 20 and hq-terms section 20.2 enforceable as written, including for California consumers, and is notice at sign-up clear enough?
 2. **Minors and arbitration:** given the split (e.g. Pennsylvania 2025 trampoline-park cases), should Juniors' personal-injury claims be carved out as drafted?
 3. **Limited payment collection agent:** does the "limited agent" language, with destination charges where Duna is the platform of record until `on_behalf_of` applies, avoid state money-transmitter licensing?
 4. **Merchant of record:** charges settle on the platform when an organization's card-payments capability is not active (`payments.ts:52-63`). Should Duna block sales until it is active?
 5. **Marketplace facilitator:** in which states is Duna the facilitator for goods, admissions and taxable services? The code sets tax liability to the platform (`packages/api/src/tax-policy.ts:78-83`).
-6. **All-in pricing:** under California SB 478 (and MN, MA, CO, OR, CT, VA), must the 7.5% Service Fee be included in every displayed price, and can a fee included in the price be non-refundable on player cancellation?
+6. **All-in pricing:** under California SB 478 (and MN, MA, CO, OR, CT, VA), must the Service Fee be included in every displayed price, and can a fee included in the price be non-refundable on player cancellation?
 7. **FTC fees rule:** are tournament entries or event tickets "live-event tickets" under 16 CFR 464?
 8. **Auto-renewal:** do the Premium and organization membership flows meet ROSCA, the California ARL (AB 2863) and NY GBL 527-a, including annual reminders and price-change notice timing?
 9. **Apple:** can Duna Premium be sold only on the web and unlocked in the iOS app, or must in-app purchase be offered (Guideline 3.1.1, 3.1.3(b))?
@@ -79,40 +83,42 @@ Code facts were read from `origin/main` at `a11b21a`. Paths below are relative t
 26. **Retention periods:** confirm 7 years for financial records and 6 years for consents and safeguarding reports.
 27. **State privacy notices:** is the single US-wide rights section enough, or are state-specific sections required?
 
-## (d) Engineering gap list (drafts describe behaviour the code does not have)
+## (d) Engineering gap list of 27 November 2026
+
+Kept as a record of the drafts. Much of it has shipped since, and the published text was rewritten to match the code on 24 December 2026. What is still open for the published text is in section (a).
 
 Ordered by importance. "Blocking" means the draft must not take effect until it ships or the draft is changed.
 
-| #   | Gap                                                                                                                                                                                       | Code today                                                                                                                                                                    | Blocking                                               |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| G1  | No acceptance of consumer terms or privacy policy is recorded at player sign-up; sign-up shows no terms link                                                                              | `apps/web/app/sign-up/page.tsx`, `components/branded-auth-entry.tsx`; `legal_acceptances` only written for `hq-terms` (`packages/api/src/organization-onboarding.ts:162-185`) | Yes                                                    |
-| G2  | `legal_acceptances.document_key` CHECK allows only four keys; new documents (duna-pay, guardians-and-youth, fees-and-premium) cannot be recorded                                          | `packages/db/drizzle/0038_dashing_paper_doll.sql:13`                                                                                                                          | Yes                                                    |
-| G3  | Release is tied to event start minus refund window, not delivery (end time); no session-based release for programs                                                                        | `packages/api/src/money-service.ts:313-350`; `schema.ts:9370-9420`                                                                                                            | Yes (payout-policy P1, P2)                             |
-| G4  | Disputes: no transfer reversal, fee handling, ledger journal or evidence; HQ lists disputes from the connected account, where destination-charge disputes do not appear                   | `money-service.ts:1863-1941`; `payments.ts:2099, 2267-2277`                                                                                                                   | Yes (P3)                                               |
-| G5  | No negative-balance recovery, set-off, reserves, first-payout delay, or closure handling                                                                                                  | none                                                                                                                                                                          | Yes (P4, P8, P10, P11)                                 |
-| G6  | Service Fee refunded on every refund; player event cancellation refunds full total; processing estimate returned on refunds                                                               | `catalog-service.ts:8335-8342`; `player-bookings.ts:116-157`                                                                                                                  | Yes if O1/O2 kept (P5)                                 |
-| G7  | Player court-booking cancellation never refunds automatically                                                                                                                             | `player-bookings.ts:306-351`                                                                                                                                                  | Yes (P6)                                               |
-| G8  | Under-13 self-sign-up is possible; no birth date before account creation; no COPPA verifiable consent method; dependant consent is self-attested                                          | `packages/api/src/identity.ts:328-513`                                                                                                                                        | Yes                                                    |
-| G9  | Health: adult-only today (good), but no time-based retention (24/12 months, 12-month inactivity), no teen flow, no US storefront check                                                    | `packages/api/src/health-service.ts`; `auth.ts:75`; health brief D1–D13                                                                                                       | Retention: yes. Teen flow: drafts say "when available" |
-| G10 | Account deletion skips new messaging tables, attachments, push devices, channel bindings, Ask Duna conversations, `playerPublicProfiles`, `playerMediaWorkflows`; `people` row tombstoned | `packages/api/src/account-deletion.ts:381-626`                                                                                                                                | Yes (privacy §8)                                       |
-| G11 | All-in price display including the Service Fee (California etc.)                                                                                                                          | `payments.ts:1181-1205` shows a separate line                                                                                                                                 | Yes for CA users (counsel Q6)                          |
-| G12 | Duna Premium: no annual renewal reminder, no price-change notice, no free-trial reminders; Customer Portal disables cancel (in-app cancel exists)                                         | `packages/api/src/membership.ts:551-593`; `payments.ts:1452-1486`                                                                                                             | Yes for CA/NY                                          |
-| G13 | Premium not offered by in-app purchase in iOS                                                                                                                                             | no StoreKit code in `apps/player`                                                                                                                                             | Apple review risk                                      |
-| G14 | Daily payout schedule hidden in HQ; no 3-business-day monitor                                                                                                                             | `apps/hq/components/money-workspace.tsx:419-423`                                                                                                                              | Yes (P7)                                               |
-| G15 | Goods: no tracking number, ship-by date, auto-cancel offer or fulfilment-driven release                                                                                                   | fulfilment statuses `schema.ts:8806-8812`                                                                                                                                     | Yes (P9)                                               |
-| G16 | Partly used credit packs cannot be refunded; operator can refund to credits without the player's choice; no Unredeemed Credit Reserve                                                     | `catalog-service.ts:8218-8253`                                                                                                                                                | Yes (P8, P14)                                          |
-| G17 | Membership release does not honour `full-within-window` length                                                                                                                            | `workflows.ts:1255-1262`                                                                                                                                                      | Medium (P12)                                           |
-| G18 | Possible double platform fee on native recurring memberships                                                                                                                              | `payments.ts:815-829, 924-944`; `workflows.ts:1117-1133`                                                                                                                      | Defect (P13)                                           |
-| G19 | SMS STOP handled only on the iMessage channel; no HELP auto-reply; no marketing-email unsubscribe handler                                                                                 | `sendblue-ingress.ts:57`; no `List-Unsubscribe`                                                                                                                               | Yes before texts go live                               |
-| G20 | Voice onboarding has no age gate; support agent treats unknown age as allowed                                                                                                             | `apps/web/app/api/livekit/token/route.ts`; `duna-ai-support.ts:421`                                                                                                           | Yes (terms §12, guardians §8)                          |
-| G21 | Cookie Policy says no analytics; but the video player loads playback analytics (Mux Data `envKey`) and map iframes on public pages                                                        | `apps/web/components/duna-video-gallery.tsx:357-362`; `apps/web/app/events/[slug]/page.tsx:873`                                                                               | Disclosed as third parties; consider `disableTracking` |
-| G22 | Guardian removal of Junior video within 7 days: no workflow                                                                                                                               | none                                                                                                                                                                          | Medium                                                 |
-| G23 | Copyright: no DMCA notice intake or repeat-infringer tracking                                                                                                                             | none                                                                                                                                                                          | Yes before relying on safe harbour                     |
-| G24 | Reports exist only for messages; no reporting on profiles, videos or results                                                                                                              | `messaging-service.ts:3815`                                                                                                                                                   | Medium (acceptable-use §7)                             |
-| G25 | Prediction market has no age gate                                                                                                                                                         | `packages/api/src/prediction-market.ts`                                                                                                                                       | Counsel Q11                                            |
-| G26 | Subprocessor change notifications to organization owners                                                                                                                                  | none                                                                                                                                                                          | Medium (hq-terms Annex A.6)                            |
-| G27 | HQ Annex A: export for 30 days after termination and deletion within 60 more days                                                                                                         | no organization closure or deletion flow                                                                                                                                      | Medium                                                 |
-| G28 | Unclaimed imported profiles created with `ageBand unknown`, `isMinor false`; a junior in public results could be misclassified                                                            | `packages/api/src/sand-data/service.ts:957-967`                                                                                                                               | Medium                                                 |
+| #   | Gap                                                                                                                                                                                       | Code today                                                                                                                                                                    | Blocking                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| G1  | No acceptance of consumer terms or privacy policy is recorded at player sign-up; sign-up shows no terms link                                                                              | `apps/web/app/sign-up/page.tsx`, `components/branded-auth-entry.tsx`; `legal_acceptances` only written for `hq-terms` (`packages/api/src/organization-onboarding.ts:162-185`) | Closed for new accounts: see "Recorded acceptance" above |
+| G2  | `legal_acceptances.document_key` CHECK allows only four keys; new documents (duna-pay, guardians-and-youth, fees-and-premium) cannot be recorded                                          | `packages/db/drizzle/0038_dashing_paper_doll.sql:13`                                                                                                                          | Yes                                                      |
+| G3  | Release is tied to event start minus refund window, not delivery (end time); no session-based release for programs                                                                        | `packages/api/src/money-service.ts:313-350`; `schema.ts:9370-9420`                                                                                                            | Yes (payout-policy P1, P2)                               |
+| G4  | Disputes: no transfer reversal, fee handling, ledger journal or evidence; HQ lists disputes from the connected account, where destination-charge disputes do not appear                   | `money-service.ts:1863-1941`; `payments.ts:2099, 2267-2277`                                                                                                                   | Yes (P3)                                                 |
+| G5  | No negative-balance recovery, set-off, reserves, first-payout delay, or closure handling                                                                                                  | none                                                                                                                                                                          | Yes (P4, P8, P10, P11)                                   |
+| G6  | Service Fee refunded on every refund; player event cancellation refunds full total; processing estimate returned on refunds                                                               | `catalog-service.ts:8335-8342`; `player-bookings.ts:116-157`                                                                                                                  | Yes if O1/O2 kept (P5)                                   |
+| G7  | Player court-booking cancellation never refunds automatically                                                                                                                             | `player-bookings.ts:306-351`                                                                                                                                                  | Yes (P6)                                                 |
+| G8  | Under-13 self-sign-up is possible; no birth date before account creation; no COPPA verifiable consent method; dependant consent is self-attested                                          | `packages/api/src/identity.ts:328-513`                                                                                                                                        | Yes                                                      |
+| G9  | Health: adult-only today (good), but no time-based retention (24/12 months, 12-month inactivity), no teen flow, no US storefront check                                                    | `packages/api/src/health-service.ts`; `auth.ts:75`; health brief D1–D13                                                                                                       | Retention: yes. Teen flow: drafts say "when available"   |
+| G10 | Account deletion skips new messaging tables, attachments, push devices, channel bindings, Ask Duna conversations, `playerPublicProfiles`, `playerMediaWorkflows`; `people` row tombstoned | `packages/api/src/account-deletion.ts:381-626`                                                                                                                                | Yes (privacy §8)                                         |
+| G11 | All-in price display including the Service Fee (California etc.)                                                                                                                          | `payments.ts:1181-1205` shows a separate line                                                                                                                                 | Yes for CA users (counsel Q6)                            |
+| G12 | Duna Premium: no annual renewal reminder, no price-change notice, no free-trial reminders; Customer Portal disables cancel (in-app cancel exists)                                         | `packages/api/src/membership.ts:551-593`; `payments.ts:1452-1486`                                                                                                             | Yes for CA/NY                                            |
+| G13 | Premium not offered by in-app purchase in iOS                                                                                                                                             | no StoreKit code in `apps/player`                                                                                                                                             | Apple review risk                                        |
+| G14 | Daily payout schedule hidden in HQ; no 3-business-day monitor                                                                                                                             | `apps/hq/components/money-workspace.tsx:419-423`                                                                                                                              | Yes (P7)                                                 |
+| G15 | Goods: no tracking number, ship-by date, auto-cancel offer or fulfilment-driven release                                                                                                   | fulfilment statuses `schema.ts:8806-8812`                                                                                                                                     | Yes (P9)                                                 |
+| G16 | Partly used credit packs cannot be refunded; operator can refund to credits without the player's choice; no Unredeemed Credit Reserve                                                     | `catalog-service.ts:8218-8253`                                                                                                                                                | Yes (P8, P14)                                            |
+| G17 | Membership release does not honour `full-within-window` length                                                                                                                            | `workflows.ts:1255-1262`                                                                                                                                                      | Medium (P12)                                             |
+| G18 | Possible double platform fee on native recurring memberships                                                                                                                              | `payments.ts:815-829, 924-944`; `workflows.ts:1117-1133`                                                                                                                      | Defect (P13)                                             |
+| G19 | SMS STOP handled only on the iMessage channel; no HELP auto-reply; no marketing-email unsubscribe handler                                                                                 | `sendblue-ingress.ts:57`; no `List-Unsubscribe`                                                                                                                               | Yes before texts go live                                 |
+| G20 | Voice onboarding has no age gate; support agent treats unknown age as allowed                                                                                                             | `apps/web/app/api/livekit/token/route.ts`; `duna-ai-support.ts:421`                                                                                                           | Yes (terms §12, guardians §8)                            |
+| G21 | Cookie Policy says no analytics; but the video player loads playback analytics (Mux Data `envKey`) and map iframes on public pages                                                        | `apps/web/components/duna-video-gallery.tsx:357-362`; `apps/web/app/events/[slug]/page.tsx:873`                                                                               | Disclosed as third parties; consider `disableTracking`   |
+| G22 | Guardian removal of Junior video within 7 days: no workflow                                                                                                                               | none                                                                                                                                                                          | Medium                                                   |
+| G23 | Copyright: no DMCA notice intake or repeat-infringer tracking                                                                                                                             | none                                                                                                                                                                          | Yes before relying on safe harbour                       |
+| G24 | Reports exist only for messages; no reporting on profiles, videos or results                                                                                                              | `messaging-service.ts:3815`                                                                                                                                                   | Medium (acceptable-use §7)                               |
+| G25 | Prediction market has no age gate                                                                                                                                                         | `packages/api/src/prediction-market.ts`                                                                                                                                       | Counsel Q11                                              |
+| G26 | Subprocessor change notifications to organization owners                                                                                                                                  | none                                                                                                                                                                          | Medium (hq-terms Annex A.6)                              |
+| G27 | HQ Annex A: export for 30 days after termination and deletion within 60 more days                                                                                                         | no organization closure or deletion flow                                                                                                                                      | Medium                                                   |
+| G28 | Unclaimed imported profiles created with `ageBand unknown`, `isMinor false`; a junior in public results could be misclassified                                                            | `packages/api/src/sand-data/service.ts:957-967`                                                                                                                               | Medium                                                   |
 
 Conflicts between the current published copy (`apps/web/lib/legal-documents.ts`) and the code, now corrected in the drafts: acceptance on account creation (not recorded); "limited analytics" and a consent banner (neither exists); WhatsApp and RCS marketing (disabled); identity verification for age-restricted features (payouts only); "administrators" as an HQ role (no such role); HQ terms version `2026-08-20` recorded versus `2026-08-04` published.
 
@@ -176,157 +182,6 @@ Arbitration and minors
 - Pennsylvania Supreme Court on parent-signed arbitration (2025): <https://cases.justia.com/pennsylvania/supreme-court/2025-24-eap-2023.pdf>
 
 Items marked unverified in the research: ROSCA text, CA ARL price-change notice timing, NY 527-a effective date, Virginia fee statute, per-state teen opt-in rules, per-state facilitator rules, CTIA 2025 revision, an October 2026 App Review revision.
-
-## (f) Placeholders shown as “To be confirmed” on duna.coach/legal
-
-Added 28 November 2026 with the legal center (`apps/web/app/legal`, work package L2). Every draft above is now published at `/legal/<slug>` (or at `/legal/<slug>/draft` for Terms, Privacy and HQ Terms, whose 2026-08-04 versions stay in effect at their own address). Each index entry has a `status` (`draft` | `in-effect`); drafts show "Draft for review. Not yet in effect.", are `noindex` and stay out of the sitemap.
-
-The page never shows a bracketed field as final text: `apps/web/components/legal/legal-markdown.ts` turns every bracket that is not a link (and TODO / TBD) into a marked "To be confirmed" span, and every drafting-note block quote into a "Note for review. Not part of the text." aside. `legal-library.test.ts` fails if a document marked `in-effect` still has any of them or has no ISO `effectiveDate`. The list below is generated by that scanner (kind | where | text); "frontmatter" is the `effectiveDate: [to be set when approved]` every draft carries.
-
-**Duna Legal Center** (`legal-center`, 2)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, Contact: Duna mailing address
-
-**Duna Terms of Service** (`terms`, 15)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 1. About these terms: Confirm legal entity name: Beach Elite LLC is the name used in the product today.
-- field, 1. About these terms: Duna mailing address
-- note, 5. Ages, Guardians and Juniors: Engineering gap: not built; see `docs/legal/README.md`.
-- note, 6. Duna is a platform; Organizations are independent: Counsel: confirm limited-agent language and state money-transmission position.
-- note, 13. Prediction games: Counsel: confirm no state gambling or sweepstakes issue; decide whether to age-gate.
-- note, 18. Indemnity: Counsel: confirm enforceability against Guardians.
-- review-note, 20. Disputes: Counsel to choose Alternative A or Alternative B. The current published terms impose no arbitration.
-- field, 20. Disputes: American Arbitration Association (AAA) Consumer Arbitration Rules / JAMS Streamlined Rules, counsel to choose
-- field, 20. Disputes: amount
-- note, 20. Disputes: Counsel: state law is split on whether a parent can bind a child to arbitration.
-- field, 20. Disputes: County, State
-- note, 20. Disputes: Counsel: assess enforceability of a class waiver without arbitration.
-- field, 22. General: State of governing law
-- field, 22. General: Duna mailing address
-
-**Guardian and Youth Terms** (`guardians-and-youth`, 5)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 2. How a Guardian is linked: Engineering note: today, review is by Duna staff; see `docs/legal/README.md`.
-- note, 6. Photos and video of Juniors: Owner: confirm 7 days.
-- note, 8. AI features and Juniors: Engineering gap: no age check on voice onboarding today.
-- note, 10. How consent is given and withdrawn: Owner: method to be chosen; see `docs/legal/README.md`.
-
-**Player Fees and Duna Premium** (`fees-and-premium`, 7)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 2. The Service Fee: Owner: confirm the rate; it is set in code at 7.5%.
-- note, 2. The Service Fee: Engineering gap: all-in prices are not shown today.
-- note, 2. The Service Fee: Owner decision; the code today refunds the Service Fee on every refund. California and other all-in pricing laws may limit a non-refundable fee: counsel question.
-- note, 3. Duna Premium: Engineering gap: reminders and price-change notices are not sent today.
-- review-note, 3. Duna Premium: Note for the owner (not part of the published terms): Apple's rules for Duna Premium in the iOS app. Duna Premium unlocks digital feature…
-- note, 4. Credits and credit packs: Engineering gap: partly used packs cannot be refunded today.
-
-**Booking and Refund Policy** (`booking-and-refunds`, 3)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 2. The Duna Floor: Owner: confirm 60 minutes
-- note, 10. Asking for help: Engineering gaps: player cancellation of court bookings does not refund automatically today; the Service Fee is refunded on every refund today; goods ship-by dates are not tracked. See `docs/legal/README.md`.
-
-**Duna HQ Terms** (`hq-terms`, 11)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 1. The agreement: confirm legal entity
-- note, 3. Authorized Users: Owner: confirm; Juniors should not hold staff roles.
-- note, 7. Data: Counsel: controller or processor role for the club when viewing a grant.
-- note, 10. Club websites: Owner: confirm domain ownership model.
-- field, 12. Team features: Not available today.
-- note, 20. Disputes, law and general terms: Counsel to choose: (A) binding arbitration under the [AAA Commercial Arbitration Rules] in [City, State], with no class or consolidated proceedings; or (B) exclusive jurisdiction of the state and federal courts in [County, State].
-- field, 20. Disputes, law and general terms: State of governing law
-- field, 20. Disputes, law and general terms: Duna mailing address
-- review-note, Annex A: Data Processing Addendum: Roles in this Annex are drafted for counsel to confirm (counsel question C7).
-- note, Annex A: Data Processing Addendum: Owner/counsel: confirm 72 hours.
-
-**Duna Pay Terms** (`duna-pay`, 12)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 4. Fees: Owner: these are Duna's estimates, built into code; confirm they are the published rates.
-- note, 5. How payments flow: Counsel: confirm.
-- note, 5. How payments flow: Engineering note: today this applies only when the account's card-payments capability is active.
-- note, 6. When Proceeds are released: Owner: thresholds.
-- note, 7. Holdbacks and reserves: Owner: 7 days.
-- note, 7. Holdbacks and reserves: Owner: defaults.
-- note, 7. Holdbacks and reserves: Owner: 20%.
-- note, 8. Payouts: Engineering gap: daily schedule is hidden in HQ today.
-- note, 9. Refunds: Owner decision; see `docs/legal/README.md`.
-- note, 13. Taxes: Counsel: state-by-state facilitator analysis; the code currently treats Duna as the tax seller for automatic tax.
-- note, 17. Suspension and closure: Owner: confirm 60 and 120 days.
-
-**Duna Privacy Policy** (`privacy`, 7)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 1. Who we are and what this policy covers: confirm legal entity
-- field, 1. Who we are and what this policy covers: Duna mailing address
-- note, 8. How long we keep it: counsel to confirm
-- note, 8. How long we keep it: Engineering gap: account deletion does not yet cover every data type listed; see `docs/legal/README.md`.
-- note, 11. Your rights: Owner: add a toll-free number if required.
-- field, 15. Contact: Duna mailing address
-
-**Consumer Health Data Privacy Policy** (`consumer-health-privacy`, 4)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 1. Scope: confirm legal entity
-- note, 8. How long we keep it: Engineering gap: automatic time-based deletion is not built yet; today data is kept until you disconnect or delete your account. Must ship before this policy takes effect.
-- field, 10. Changes and contact: Duna mailing address
-
-**Children's Privacy Notice** (`childrens-privacy`, 7)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 1. Who this applies to: confirm legal entity
-- field, 1. Who this applies to: Duna mailing address
-- note, 2. How a Child comes to be on Duna: Engineering gap: not built.
-- note, 6. Verifiable parental consent: Owner: choose the method, for example a card verification through Stripe with a small charge or authorization. See `docs/legal/README.md`.
-- note, 8. How long we keep it: Owner: confirm; engineering gap: inactivity deletion not built.
-- field, 10. Contact: Duna mailing address
-
-**Cookie Policy** (`cookies`, 1)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-
-**Service Providers** (`subprocessors`, 8)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- review-note, Introduction: This is the one place in Duna's product copy where providers are named, because privacy law and our customers' contracts expect it.
-- field, 2. Providers: confirm; may be removed
-- field, 2. Providers: confirm hosting
-- field, 2. Providers: confirm sender configured
-- field, 2. Providers: confirm
-- field, 2. Providers: GPU hosting provider, to be confirmed
-- field, 3. Location: Confirm per provider.
-
-**Acceptable Use and Community Rules** (`acceptable-use`, 1)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-
-**Messaging and Notifications Terms** (`messaging`, 4)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 3. Consent to texts: SMS program name
-- note, 4. Opting out and help: Engineering gap: STOP handling today covers only the iMessage channel, and marketing email lacks an unsubscribe link handler. See `docs/legal/README.md`.
-- note, 6. Quiet hours and blocks: Owner: state the hours, for example 9 pm to 8 am
-
-**Content, Video and Likeness Policy** (`content-and-video`, 1)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-
-**Copyright and Takedown Policy** (`copyright`, 7)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 2. Designated agent: DMCA agent name
-- field, 2. Designated agent: confirm legal entity
-- field, 2. Designated agent: Duna mailing address
-- field, 2. Designated agent: Agent phone number
-- field, 2. Designated agent: copyright notice email, proposed copyright@duna.coach
-- note, 2. Designated agent: Owner: register and renew every 3 years.
-
-**Turning a document on.** When the owner and counsel have settled a document: replace its placeholders in the Markdown, set `effectiveDate` (YYYY-MM-DD) and `version` in its front matter, remove the "Draft for attorney review" banner line if wanted (the page ignores it either way), then change that entry's `"status": "draft"` to `"status": "in-effect"` in `index.json`. That one line makes the page indexable, adds it to the sitemap and, for Terms, Privacy and HQ Terms, replaces the 2026-08-04 version at `/legal/<slug>`. Acceptance records (`legal_acceptances`, gap G1/G2) and the HQ onboarding version string are separate work.
 
 ## (g) Cookie Policy against the code (28 November 2026)
 

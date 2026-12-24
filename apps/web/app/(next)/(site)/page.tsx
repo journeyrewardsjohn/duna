@@ -1,3 +1,4 @@
+import { DUNA_LEGAL_ENTITY } from "@duna/core/legal-documents";
 import "./depth.css";
 
 import type { Metadata } from "next";
@@ -58,7 +59,16 @@ function structuredData() {
         "@type": "Organization",
         "@id": `${home}#organization`,
         name: "Duna",
-        legalName: "Beach Elite LLC",
+        legalName: DUNA_LEGAL_ENTITY.name,
+        email: DUNA_LEGAL_ENTITY.email,
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: DUNA_LEGAL_ENTITY.street,
+          addressLocality: DUNA_LEGAL_ENTITY.city,
+          addressRegion: DUNA_LEGAL_ENTITY.region,
+          postalCode: DUNA_LEGAL_ENTITY.postalCode,
+          addressCountry: DUNA_LEGAL_ENTITY.country,
+        },
         url: home,
         description:
           "Duna connects beach and indoor volleyball players, clubs and coaches: find a game, keep score, get a Duna Rating, and run a club.",
