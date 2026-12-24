@@ -155,3 +155,13 @@ OfferingSessions	offeringsessions-asbuilt-calendar	violates:CalendarFollows	F41	
 OfferingSessions	offeringsessions-asbuilt-nothing-to-book	violates:LiveHasSession	F41	An offering goes on sale with no session to book
 OfferingSessions	offeringsessions-old-plan	violates:CalendarFollows	-	Why the plan is checked: without it, the older of two saves can land last
 OfferingSessions	offeringsessions-witness	violates:WitnessGuestReplaced	-	Witness: a booked offering whose other guest has left the team
+Recruiting	recruiting-sight	pass	-	Recruiting: put up, take down, share, confirm a college, mark, look up the contact, rules move either way
+Recruiting	recruiting-control-junior-yes	violates:SeenOnlyWithAYes	-	Control: a junior puts their own page up
+Recruiting	recruiting-control-email-confirms	violates:SeenOnlyWithAYes	-	Control: a school email address confirms a college by itself
+Recruiting	recruiting-control-name-early	violates:NamedOnlyInTime	-	Control: a college is named before it may message the class
+Recruiting	recruiting-control-address-early	violates:ContactOnlyWhenAllowed	-	Control: the family's address is shown before the college may write
+Recruiting	recruiting-control-old-page	violates:ContactOnlyWhenAllowed	-	Control: a page left open still gives the contact after it was taken down
+Recruiting	recruiting-control-still-listed	violates:ListedOnlyWhenAsked	-	Control: putting a page up again lists it openly without being asked
+Recruiting	recruiting-witness-named	violates:WitnessNamed	-	Witness: a live, listed player sees a college by name
+Recruiting	recruiting-witness-family	violates:WitnessFamilyAddress	-	Witness: a college is given the family's address
+Recruiting	recruiting-witness-count	violates:WitnessCountedNotNamed	-	Witness: a college counts before it is named

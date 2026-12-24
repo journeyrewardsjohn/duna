@@ -50,6 +50,7 @@ import type {
   PeopleMergeResult,
 } from "../../contracts/people";
 import { mergeClubProfiles } from "../club-profiles/merge";
+import { mergeRecruiting } from "../recruiting/merge";
 import {
   PeopleError,
   adultBand,
@@ -768,6 +769,7 @@ export async function runPeopleMerge(
       mergeId,
       now: context.now,
     });
+    await mergeRecruiting(transaction, { keepId, mergeId });
     // The kept record joins the club with the merged record's relationship.
     const participants = await transaction
       .select()

@@ -216,6 +216,12 @@ import {
   clubProfilesPublicRouter,
 } from "./routers/club-profiles";
 import {
+  recruitingAdminRouter,
+  recruitingOperatorRouter,
+  recruitingPlayerRouter,
+  recruitingPublicRouter,
+} from "./routers/recruiting";
+import {
   conditionsOperatorRouter,
   conditionsPublicRouter,
 } from "./routers/conditions";
@@ -3023,6 +3029,7 @@ const publicRouter = router({
   search: searchPublicRouter,
   conditions: conditionsPublicRouter,
   clubProfiles: clubProfilesPublicRouter,
+  recruiting: recruitingPublicRouter,
   // W3-0 seams (schema steward): legal document versions.
   legal: legalPublicRouter,
   participation: participationPublicRouter,
@@ -9341,6 +9348,7 @@ const playerRouter = router({
   // R3 domain seams: code lives in ./routers/<domain>.ts (see ./routers/README.md).
   trainingPrograms: trainingProgramsPlayerRouter,
   clubProfiles: clubProfilesPlayerRouter,
+  recruiting: recruitingPlayerRouter,
   trainingDrills: trainingDrillsPlayerRouter,
   concierge: conciergePlayerRouter,
   facility: facilityPlayerRouter,
@@ -14990,6 +14998,7 @@ const operatorRouter = router({
   teamPayouts: teamPayoutsOperatorRouter,
   trainingPrograms: trainingProgramsOperatorRouter,
   clubProfiles: clubProfilesOperatorRouter,
+  recruiting: recruitingOperatorRouter,
   trainingDrills: trainingDrillsOperatorRouter,
   trainingSceneAi: trainingSceneAiOperatorRouter,
   concierge: conciergeOperatorRouter,
@@ -15069,6 +15078,7 @@ const agentRouter = router({
 });
 
 const adminRouter = router({
+  recruiting: recruitingAdminRouter,
   overview: adminProcedure
     .output(adminOverviewOutput)
     .query(() => getRepository().admin.overview()),

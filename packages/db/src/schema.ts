@@ -13684,3 +13684,5 @@ export * from "./schema/attendees";
 // A club's standing teams, dated rosters, and entering them in tournaments.
 export * from "./schema/club-teams";
 export * from "./schema/club-entries";
+// Recruiting: colleges, player profiles, marks and the NCAA and NAIA rules.
+export * from "./schema/recruiting";
