@@ -41,6 +41,7 @@ import type {
 } from "@duna/api";
 import { report } from "@duna/observability";
 import {
+  CollegeMark,
   Avatar,
   Button,
   Field,
@@ -954,8 +955,9 @@ function CollegePicker({
   if (college) {
     return (
       <div className="ro-picked">
-        <Icon name="check" size="control" />
+        <CollegeMark id={college.id} name={college.name} size="sm" />
         <span className="ro-picked__name">{college.name}</span>
+        <Icon name="check" size="control" />
         <Button onClick={() => onChange(null)} size="sm" variant="ghost">
           Change
         </Button>
@@ -985,6 +987,7 @@ function CollegePicker({
                 onClick={() => onChange(row)}
                 type="button"
               >
+                <CollegeMark id={row.id} name={row.name} size="sm" />
                 <span className="ro-result__name">{row.name}</span>
                 <span className="ro-result__meta">
                   {[row.state, row.country].filter(Boolean).join(", ")}

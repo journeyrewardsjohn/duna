@@ -25,6 +25,7 @@
     "./brand-limits": "./src/services/brand/limits.ts",
     "./brand-website": "./src/services/brand/from-website.ts",
     "./brand-router": "./src/routers/brand.ts",
+    "./college-logo": "./src/services/college-logo.ts",
     "./webhooks": "./src/webhooks.ts",
     "./ask-duna-contracts": "./src/ask-duna-contracts.ts",
     "./sendblue-ingress": "./src/sendblue-ingress.ts",

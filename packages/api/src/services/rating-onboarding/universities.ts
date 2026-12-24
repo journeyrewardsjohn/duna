@@ -16,6 +16,7 @@ export interface University {
 interface Indexed extends University {
   readonly folded: string;
   readonly words: readonly string[];
+  readonly domain?: string;
 }
 
 let index: readonly Indexed[] | undefined;
@@ -34,7 +35,7 @@ function load(): readonly Indexed[] {
   if (index) return index;
   const rows: Indexed[] = [];
   for (const line of UNIVERSITIES_TSV.split("\n")) {
-    const [id, name, country, state] = line.split("\t");
+    const [id, name, country, state, domain] = line.split("\t");
     if (!id || !name || !country) continue;
     const folded = foldForSearch(name);
     rows.push({
@@ -44,11 +45,18 @@ function load(): readonly Indexed[] {
       ...(state ? { state } : {}),
       folded,
       words: folded.split(" "),
+      ...(domain ? { domain } : {}),
     });
   }
   index = rows;
   byId = new Map(rows.map((row) => [row.id, row]));
   return rows;
+}
+
+/** The school's own web domain, for its mark. Never sent to a browser. */
+export function universityDomain(id: string): string | undefined {
+  load();
+  return byId?.get(id)?.domain;
 }
 
 export function universityById(id: string): University | undefined {

@@ -28,6 +28,7 @@ Markdown pages include canonical Duna URLs. Return people to the canonical HTML 
 - Public player profiles expose a reviewed biography, nationality, college, career record, Duna Rating history, world ranking, verified match record, model-defined upsets, partnerships, upcoming registered events, broadcast options, videos, and current reporting when those facts have been verified.
 - [Duna Rating](${absolutePublicUrl("/duna-rating")}): how the rating moves, confirmation by both sides, provisional and established ratings, and the audited walk-forward method.
 - [For clubs](${absolutePublicUrl("/run-your-club")}), [Duna Pro for coaches](${absolutePublicUrl("/coaches")}), [Pricing](${absolutePublicUrl("/pricing")}) and [the apps](${absolutePublicUrl("/apps")}): what Duna runs, plans and fees from the plan tables, and Duna and Duna Pro.
+- [College recruiting](${absolutePublicUrl("/recruiting")}): recruiting pages for players, a club board, tools for college coaches, and contact dates by program, division and class with their sources. [Open player listings](${absolutePublicUrl("/recruiting/players")}) hold only players who chose one.
 - [Duna MCP server](${absolutePublicUrl("/api/mcp")}): discovery, events, matches, teams, players, rankings, watch destinations, coaches, clinics, booking entry points, and role-gated authenticated repair.
 - [About Duna](${absolutePublicUrl("/about")}): product and company context.
 

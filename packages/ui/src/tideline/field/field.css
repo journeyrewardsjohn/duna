@@ -335,6 +335,26 @@
       overscroll-behavior: contain;
     }
 
+    /* A country on its own: the flag, then the name. */
+    .td-country__value {
+      display: flex;
+      flex: 1;
+      gap: var(--td-space-3);
+      align-items: center;
+      min-width: 0;
+      text-align: start;
+
+      &[data-placeholder] {
+        color: var(--td-text-3);
+      }
+
+      & > span:last-child:not(.td-phone__flag) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
     .td-phone__optioncode {
       margin-inline-start: auto;
       color: var(--td-text-2);
