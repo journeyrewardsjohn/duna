@@ -78,6 +78,20 @@ function largestOf(srcset: string | undefined): string | undefined {
     .sort((left, right) => right.size - left.size)[0]?.url;
 }
 
+/**
+ * Wix writes a tiny blurred stand-in into the page and swaps it by script.
+ * The same address without that sizing is the picture itself.
+ */
+function fullPicture(url: string): string {
+  const wix =
+    /^(https:\/\/static\.wixstatic\.com\/media\/[^/]+\.(png|jpe?g|webp))\/v1\//i.exec(
+      url,
+    );
+  return wix
+    ? `${decodeURIComponentSafe(wix[1]!)}/v1/fit/w_1600,h_1600,q_85/file.${wix[2]!}`
+    : url;
+}
+
 export function readHtml(html: string, pageUrl: string): HtmlReading {
   const document = parse(html);
   const links = new Map<string, string>();
@@ -104,7 +118,8 @@ export function readHtml(html: string, pageUrl: string): HtmlReading {
     as: SitePicture["as"],
     alt?: string,
   ) => {
-    const url = absolute(value);
+    const found = absolute(value);
+    const url = found && fullPicture(found);
     if (!url || (pictures.has(url) && as !== "logo")) return;
     if (pictures.size >= MAX_PICTURES && as === "photo") return;
     pictures.set(url, { url, as, ...(alt ? { alt: alt.slice(0, 160) } : {}) });
@@ -295,6 +310,7 @@ export function readHtml(html: string, pageUrl: string): HtmlReading {
       .split("\n")
       .map((text) => text.replace(/[ \t]+/g, " ").trim())
       .join("\n")
+      .replace(/^-\n+(?=[^-\n#])/gm, "- ")
       .replace(/\n{3,}/g, "\n\n")
       .trim(),
     links: [...links].map(([url, label]) => ({ url, label })),

@@ -108,6 +108,18 @@ describe("Duna's own reader", () => {
     };
   });
 
+  it("asks a page builder for the picture, not its blurred stand-in", () => {
+    const media = "https://static.wixstatic.com/media";
+    const { markdown, media: found } = readHtml(
+      `<ul><li><p>Teams</p></li></ul><img src="${media}/ab_1~mv2.jpg/v1/fill/w_49,h_74,al_c,blur_2,enc_avif/Team.jpg">`,
+      `${site}/`,
+    );
+    expect(markdown).toBe("- Teams");
+    expect(found.pictures[0]!.url).toBe(
+      `${media}/ab_1~mv2.jpg/v1/fit/w_1600,h_1600,q_85/file.jpg`,
+    );
+  });
+
   it("reads a page with its look, and passes a refusal on", async () => {
     const page = await reader.read(`${site}/`, { discover: true });
     expect(page.branding).toMatchObject({
