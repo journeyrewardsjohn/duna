@@ -17,6 +17,40 @@ export function feetInches(mm: number): string {
   return `${Math.floor(inches / 12)}'${inches % 12}"`;
 }
 
+/**
+ * A length as people type it, in millimetres: `6'1"`, "6-1", "6 ft 1 in",
+ * `73"`, "185 cm", "1.85 m". A bare number up to 140 is inches, more is
+ * centimetres. Undefined when it is none of these.
+ */
+export function parseLength(text: string): number | undefined {
+  const value = text
+    .trim()
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u2033]/g, '"')
+    .replace(/''/g, '"');
+  const metric = /^(\d+(?:[.,]\d+)?)\s*(mm|cm|m)$/.exec(value);
+  if (metric) {
+    const amount = Number(metric[1]!.replace(",", "."));
+    return Math.round(amount * { mm: 1, cm: 10, m: 1000 }[metric[2]!]!);
+  }
+  const feet =
+    /^(\d{1,2})\s*(?:'|-|\s|ft\.?|feet)\s*(?:(\d{1,2}(?:\.\d+)?)\s*(?:"|in\.?|inches)?)?$/.exec(
+      value,
+    );
+  if (feet) {
+    const inches = Number(feet[2] ?? 0);
+    return inches < 12
+      ? Math.round((Number(feet[1]) * 12 + inches) * 25.4)
+      : undefined;
+  }
+  const inches = /^(\d+(?:\.\d+)?)\s*(?:"|in\.?|inches)$/.exec(value);
+  if (inches) return Math.round(Number(inches[1]) * 25.4);
+  const bare = /^\d{2,3}(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
+  if (bare === undefined) return undefined;
+  return Math.round(bare <= 140 ? bare * 25.4 : bare * 10);
+}
+
 /** A calendar day in words: "June 15, 2027". It has no time zone. */
 export function calendarDay(iso: string, style: "long" | "short" = "long") {
   return new Intl.DateTimeFormat("en-US", {

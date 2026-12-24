@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   actionWords,
   feetInches,
+  parseLength,
   seasonMonths,
   seasonParts,
   seasonPlace,
@@ -49,5 +50,26 @@ describe("the season strip", () => {
     expect(seasonPlace(season, "2026-08-01")).toBe(0);
     expect(seasonPlace(season, "2026-09-01")).toBeUndefined();
     expect(seasonMonths(season).map((month) => month.label)).toEqual(["Aug"]);
+  });
+
+  it("reads a length the way people type it", () => {
+    for (const text of [
+      "6'1\"",
+      "6\u20191\u201d",
+      "6-1",
+      "6 1",
+      "6 ft 1 in",
+      '73"',
+      "73",
+    ]) {
+      expect(feetInches(parseLength(text)!)).toBe("6'1\"");
+    }
+    expect(parseLength("185 cm")).toBe(1850);
+    expect(parseLength("1.85 m")).toBe(1850);
+    expect(parseLength("185")).toBe(1850);
+    expect(parseLength("6'")).toBe(1829);
+    for (const text of ["", "tall", "6'13\"", "6.1"]) {
+      expect(parseLength(text)).toBeUndefined();
+    }
   });
 });

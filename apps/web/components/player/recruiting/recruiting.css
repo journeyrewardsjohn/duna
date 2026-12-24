@@ -1,0 +1,231 @@
+/*
+ * Recruiting on the Player web (`pr-*`): a player's page for college
+ * coaches. Imported after player.css. Tokens only, in the `app` layer.
+ */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .pr-people {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+
+      a {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--td-space-2);
+        min-height: 48px;
+        padding-inline: var(--td-space-2) var(--td-space-4);
+        border-radius: var(--td-radius-pill);
+        box-shadow: inset 0 0 0 1px var(--td-line);
+        color: var(--td-text);
+        font: var(--td-type-label);
+        text-decoration: none;
+
+        &[aria-current] {
+          background: var(--td-surface);
+          box-shadow: inset 0 0 0 2px var(--td-text);
+        }
+
+        &:focus-visible {
+          box-shadow: var(--td-focus-ring);
+          outline: none;
+        }
+      }
+    }
+
+    .pr-hero {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: var(--td-space-4);
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-xl);
+
+      p {
+        margin: 0;
+      }
+
+      @media (min-width: 768px) {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        padding: var(--td-space-6);
+      }
+    }
+
+    .pr-hero__text,
+    .pr-rows__text {
+      display: grid;
+      justify-items: start;
+      gap: 2px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .pr-hero__name {
+      margin: 0;
+      font: var(--td-type-heading-20);
+    }
+
+    .pr-hero__chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin-block-start: var(--td-space-2);
+    }
+
+    .pr-hero__act {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+
+      &:empty {
+        display: none;
+      }
+
+      @media (max-width: 767px) {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .pr-hero__note {
+      display: flex;
+      grid-column: 1 / -1;
+      align-items: flex-start;
+      gap: var(--td-space-2);
+      font: var(--td-type-meta);
+
+      svg {
+        flex: none;
+      }
+    }
+
+    .pr-count {
+      color: var(--td-text);
+      font: var(--td-type-heading-20);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pr-rows,
+    .pr-colleges {
+      margin: 0;
+      padding: 0;
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      list-style: none;
+    }
+
+    .pr-rows > li,
+    .pr-colleges > li {
+      display: grid;
+      align-items: center;
+      gap: var(--td-space-3);
+      padding: var(--td-space-4);
+
+      & + li {
+        border-block-start: 1px solid var(--td-line);
+      }
+    }
+
+    .pr-rows > li {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .pr-colleges > li {
+      grid-template-columns: 20px auto minmax(0, 1fr) auto;
+
+      @media (min-width: 1024px) {
+        grid-template-columns: 20px auto minmax(0, 1fr) auto auto;
+      }
+    }
+
+    .pr-colleges__rank {
+      color: var(--td-text-2);
+      font: var(--td-type-label);
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
+
+    .pr-colleges__move {
+      display: flex;
+
+      @media (min-width: 1024px) {
+        order: 1;
+      }
+    }
+
+    .pr-up {
+      display: inline-flex;
+      rotate: 180deg;
+    }
+
+    .pr-colleges__set {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--td-space-3);
+
+      @media (max-width: 1023px) {
+        grid-column: 1 / -1;
+      }
+
+      @media (min-width: 1024px) {
+        width: 21rem;
+      }
+    }
+
+    .pr-empty {
+      margin: 0;
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+    }
+
+    .pr-form {
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+    }
+
+    .pr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+      align-items: start;
+      gap: var(--td-space-4);
+    }
+
+    .pr-set {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      p {
+        margin: 0;
+      }
+
+      legend {
+        margin-block-end: var(--td-space-2);
+        padding: 0;
+      }
+    }
+
+    .pr-film {
+      display: grid;
+      align-items: end;
+      gap: var(--td-space-3);
+
+      @media (min-width: 768px) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+      }
+    }
+  }
+}

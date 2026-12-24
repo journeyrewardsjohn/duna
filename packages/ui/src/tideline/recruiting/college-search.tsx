@@ -51,14 +51,11 @@ export function collegeLine(college: CollegeOption): string {
     .join(" · ");
 }
 
-export interface CollegeSearchProps {
+export interface CollegeSearchProps<T extends CollegeOption = CollegeOption> {
   label: string;
   placeholder?: string;
-  search: (
-    query: string,
-    signal: AbortSignal,
-  ) => Promise<readonly CollegeOption[]>;
-  onPick: (college: CollegeOption) => void;
+  search: (query: string, signal: AbortSignal) => Promise<readonly T[]>;
+  onPick: (college: T) => void;
   /** Already chosen: they show a check and can't be picked again. */
   picked?: ReadonlySet<string>;
   /** What the button at the end of a row says. */
@@ -66,15 +63,15 @@ export interface CollegeSearchProps {
 }
 
 /** Finds a college by name, city or initials, and picks it. */
-export function CollegeSearch({
+export function CollegeSearch<T extends CollegeOption>({
   label,
   placeholder = "Search by college or city",
   search,
   onPick,
   picked,
   action = "Add",
-}: CollegeSearchProps) {
-  const found = useAsyncSearch<CollegeOption>({
+}: CollegeSearchProps<T>) {
+  const found = useAsyncSearch<T>({
     search: async (query, signal) => [...(await search(query, signal))],
     getKey: (college) => college.id,
     minLength: 2,

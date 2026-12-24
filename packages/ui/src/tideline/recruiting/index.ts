@@ -6,6 +6,7 @@ export {
   actionWords,
   calendarDay,
   feetInches,
+  parseLength,
   recruitingPeriods,
   seasonMonths,
   seasonParts,
