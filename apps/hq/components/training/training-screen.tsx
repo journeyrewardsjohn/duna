@@ -29,7 +29,7 @@ import {
 } from "./training-data";
 import { TrainingSubNav } from "./training-subnav";
 
-export type TrainingTab = "programs" | "plans" | "drills";
+export type TrainingTab = "programs" | "teams" | "plans" | "drills";
 export type ProgramTab =
   | "overview"
   | "calendar"
@@ -167,6 +167,7 @@ export function deniedScreen(
 export function trainingTabs(): SubNavItem[] {
   return [
     { id: "programs", label: "Programs", href: hqHref("training") },
+    { id: "teams", label: "Teams", href: hqHref("clubTeams") },
     {
       id: "plans",
       label: "Practice plans",
@@ -178,7 +179,7 @@ export function trainingTabs(): SubNavItem[] {
 
 /**
  * A Training area screen: the one title, its line, the area's tabs
- * (Programs, Practice plans, Drill library), Ask Duna's page context and
+ * (Programs, Teams, Practice plans, Drill library), Ask Duna's page context and
  * the offline banner. Practice plans and drills need training:write
  * (coaches and up); someone without it gets "You need access".
  */

@@ -138,6 +138,11 @@ export const MONEY_PATHS = {
     amounts: ["matches[].payment.amountMinor", "matches[].payment.currency"],
     paidState: ["matches[].payment"],
   },
+  /** What a visiting club paid for the teams it entered. */
+  clubEntriesList: {
+    amounts: ["entries[].totalMinor", "entries[].teams[].amountMinor"],
+    paidState: ["entries[].payment"],
+  },
 } as const satisfies Record<
   string,
   { readonly amounts: readonly string[]; readonly paidState: readonly string[] }
@@ -190,6 +195,7 @@ export const REVIEWED_VISIBLE_PATHS: Record<
   trainingDrillPurchases: [],
   trainingDrillPurchase: [],
   checkInResolve: [],
+  clubEntriesList: [],
 };
 
 function omitPath(value: unknown, segments: readonly string[]): unknown {

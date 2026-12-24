@@ -69,6 +69,7 @@ import {
   reconcileDivisionSelection,
   teamEntryDeadline,
 } from "./event-operations-service";
+import { ownRegistration } from "./services/club-entries/entered-by-club";
 import { hasActiveDunaPlusMembership } from "./membership";
 import { resolveOrganizationCommissionPolicy } from "./organization-billing";
 import { sendTransactionalEmail } from "./resend";
@@ -596,7 +597,7 @@ function checkoutPolicy(
   };
 }
 
-async function loadCheckoutPolicies(
+export async function loadCheckoutPolicies(
   sessionId: string,
 ): Promise<readonly CheckoutPolicy[]> {
   const blueprint = await getDatabase().query.eventBlueprints.findFirst({
@@ -649,7 +650,7 @@ export function validatePolicyAcceptances(input: {
   return input.policies.filter((policy) => accepted.has(policy.id));
 }
 
-async function recordPolicyAcceptances(input: {
+export async function recordPolicyAcceptances(input: {
   readonly policies: readonly CheckoutPolicy[];
   readonly readPolicyIds: readonly string[];
   readonly actor: ApiActor;
@@ -722,7 +723,27 @@ async function recordPolicyAcceptances(input: {
   }
 }
 
-async function loadCheckoutEvent(
+/** What a whole team pays to enter, whichever way the club set its price. */
+export function divisionTeamPrice(input: {
+  readonly entryFeeMinor: number;
+  readonly priceBasis: string | null;
+  readonly teamSize: number;
+  readonly settings: Record<string, unknown> | null;
+}): number {
+  const configured = input.settings?.teamEntryFeeMinor;
+  if (
+    typeof configured === "number" &&
+    Number.isSafeInteger(configured) &&
+    configured >= 0
+  ) {
+    return configured;
+  }
+  return input.priceBasis === "per-person"
+    ? input.entryFeeMinor * input.teamSize
+    : input.entryFeeMinor;
+}
+
+export async function loadCheckoutEvent(
   eventId: string,
   divisionId?: string,
   ticketTypeId?: string,
@@ -925,17 +946,14 @@ async function loadCheckoutEvent(
       );
     }
     const selectedTeamSize = Math.max(1, row.divisionTeamSize ?? 1);
-    const configuredTeamPrice = row.divisionSettings?.teamEntryFeeMinor;
     const configuredPlayerPrice = row.divisionSettings?.playerEntryFeeMinor;
     const basePriceMinor = row.divisionPriceMinor ?? row.priceMinor ?? 0;
-    const teamPriceMinor =
-      typeof configuredTeamPrice === "number" &&
-      Number.isSafeInteger(configuredTeamPrice) &&
-      configuredTeamPrice >= 0
-        ? configuredTeamPrice
-        : row.divisionPriceBasis === "per-person"
-          ? basePriceMinor * selectedTeamSize
-          : basePriceMinor;
+    const teamPriceMinor = divisionTeamPrice({
+      entryFeeMinor: basePriceMinor,
+      priceBasis: row.divisionPriceBasis,
+      teamSize: selectedTeamSize,
+      settings: row.divisionSettings,
+    });
     const playerPriceMinor =
       typeof configuredPlayerPrice === "number" &&
       Number.isSafeInteger(configuredPlayerPrice) &&
@@ -1033,7 +1051,7 @@ async function loadCheckoutEvent(
   };
 }
 
-async function existingCheckoutResult(input: {
+export async function existingCheckoutResult(input: {
   readonly orderId: string;
   readonly registrationId?: string;
   readonly teamClaimToken?: string;
@@ -2845,7 +2863,8 @@ async function loadTeamClaimRecord(claimToken: string) {
       .leftJoin(programs, eq(sessions.programId, programs.id))
       .leftJoin(eventTypes, eq(sessions.eventTypeId, eventTypes.id))
       .leftJoin(venues, eq(sessions.venueId, venues.id))
-      .where(eq(teamEntries.claimToken, claimToken))
+      // A club hands in its own rosters: nobody claims a place on them here.
+      .where(and(eq(teamEntries.claimToken, claimToken), ownRegistration()))
       .limit(1)
   )[0];
   if (!record) return undefined;
@@ -3004,9 +3023,12 @@ export async function reconcileTeamEntryPayment(
         eq(teamEntries.registrationId, registrations.id),
       )
       .where(
-        or(
-          eq(registrations.orderId, orderId),
-          sql`${teamEntries.roster} @> ${JSON.stringify([{ orderId }])}::jsonb`,
+        and(
+          ownRegistration(),
+          or(
+            eq(registrations.orderId, orderId),
+            sql`${teamEntries.roster} @> ${JSON.stringify([{ orderId }])}::jsonb`,
+          ),
         ),
       );
     let changed = false;

@@ -114,9 +114,8 @@ An SVG that is used as it came (not resized, moved or given a ground) keeps
 its safe vector beside the PNG; web surfaces draw the vector, the apps and
 anything that needs pixels draw the PNG. **The PNG is drawn by the browser
 of the person saving** and sent as the slot's master; the server makes every
-size from that. Duna has no image library on the server to draw an SVG
-itself (that needs a dependency), so "rasterised server-side" is true of
-the sizes, not of the first drawing.
+size from that. Only a logo taken from the club's website is drawn on the
+server, with the image library that job brings.
 
 ### What is stored
 
@@ -137,6 +136,29 @@ Sizes made on the server (PNG, under `brand/<organization id>/logo/<version id>/
 | ---------- | ----------- | -------------------- |
 | Square     | 1024 × 1024 | 512, 256, 128, 64    |
 | Horizontal | 1200 × 300  | 800 × 200, 400 × 100 |
+
+## From the club's website
+
+Keeping what Duna found on a club's site ([club-setup.md](club-setup.md))
+fills the whole identity, not only an address. A job (once a minute, with the
+card background job) then:
+
+1. **Logos.** Copies the logo into Duna's storage, trims the empty space
+   around it and draws the slots it can honestly fill: a mark or a wordmark by
+   its shape; clear where it reads, on a dark or light ground where it would
+   not; a logo that came on its own ground keeps it. A wordmark takes the
+   site's icon as its square mark when that is large enough.
+2. **Club photo.** Copies the picture the site shares with its links (800 px
+   wide or more), writes it again without its camera data, and puts it on the
+   club page and among the club's own card inspiration.
+3. **Card background.** Asks for the club's first one, from its colours, logo
+   and photo. It is made once, only within a day of the import and only when
+   the video service is set up. A person still publishes it.
+
+A site that does not answer is asked again for an hour. An address Duna can't
+use is dropped, never left as a broken picture. Logos or photos somebody
+changed since are never touched. Code:
+`packages/api/src/services/brand/from-website.ts`.
 
 ## Membership card background
 
@@ -260,18 +282,23 @@ The owner connects the service in **Duna Admin › Video service**
 (`/admin/video-service`), with no server setting and no redeploy:
 
 1. Open the page (Super Admin only).
-2. Paste the token and the workspace id of the Higgsfield account Duna
-   uses. The fields are password fields, never pre-filled.
-3. **Test connection**: one read-only request (it asks for a job that does
-   not exist; nothing is generated or charged). "Not refused" means the
-   service answered and did not turn the credentials away; the first real
-   generation is the final proof.
-4. Write a reason and **Save**. Duna asks first. From the next request,
-   card backgrounds, "Improve it" and player media use the saved values.
+2. **Connect API key**: paste the API key copied from
+   [console.higgsfield.ai](https://console.higgsfield.ai/api-keys) as-is (it is a
+   key id and a secret joined by a colon; there is no workspace id). One
+   password field, never pre-filled. A `Key ` prefix pasted with it is
+   taken off.
+3. **Test connection**: one read-only request (it asks for the status of a
+   request that does not exist; nothing is generated or charged). 401 means
+   refused; "Not refused" means the service answered and did not turn the
+   key away; the first real generation is the final proof.
+4. Optionally choose the video model (Seedance 2.5, the default; Seedance
+   2.0; Kling O3). Write a reason and **Save**. Duna asks first. From the
+   next request, card backgrounds, "Improve it", player media and offer
+   covers use the saved key.
 
 After saving, the page shows only "ending in" the last four characters,
 who saved them and when, and the last successful check. **Replace** changes
-either value; **Disconnect** deletes them (asked first) and says whether a
+the key or the model; **Disconnect** deletes them (asked first) and says whether a
 server setting takes over. Every change is in the audit log with who, when,
 which value and the reason; never the value. A platform admin who is not a
 Super Admin sees only "Connected" or "Not connected".
@@ -306,28 +333,34 @@ paste them again.
 
 Values are never printed or logged.
 
-| Setting                       | Needed    | For                                                                |
-| ----------------------------- | --------- | ------------------------------------------------------------------ |
-| `PLATFORM_SECRETS_KEY`        | yes, once | Seals what is pasted in Duna Admin › Video service (HQ + Web)      |
-| `BLOB_READ_WRITE_TOKEN`       | yes       | Duna Hosting's file storage (already used by every HQ upload)      |
-| `CRON_SECRET`                 | yes       | The once-a-minute job (already used by HQ's other jobs)            |
-| `HIGGSFIELD_API_TOKEN`        | fallback  | Used only when nothing is saved in Duna Admin                      |
-| `HIGGSFIELD_WORKSPACE_ID`     | fallback  | The same                                                           |
-| `HIGGSFIELD_CARD_VIDEO_MODEL` | optional  | The video model's name; default `seedance1_5` (or set on the page) |
-| `HIGGSFIELD_API_URL`          | optional  | The service's address, if it changes (never taken from a form)     |
+| Setting                       | Needed    | For                                                                       |
+| ----------------------------- | --------- | ------------------------------------------------------------------------- |
+| `PLATFORM_SECRETS_KEY`        | yes, once | Seals what is pasted in Duna Admin › Video service (HQ + Web)             |
+| `BLOB_READ_WRITE_TOKEN`       | yes       | Duna Hosting's file storage (already used by every HQ upload)             |
+| `CRON_SECRET`                 | yes       | The once-a-minute job (already used by HQ's other jobs)                   |
+| `HF_CREDENTIALS`              | fallback  | The API key as copied; used only when nothing is saved in Duna Admin      |
+| `HIGGSFIELD_CARD_VIDEO_MODEL` | optional  | The video model; default Seedance 2.5 image-to-video (or set on the page) |
+| `HF_API_BASE_URL`             | optional  | The service's address, if it changes (never taken from a form)            |
 
 The kill switch is the feature flag `brand.cardBackgrounds` (on by
 default): off, the studio stays visible, nothing is queued and the service
 is not called; published backgrounds keep playing.
 
-**Not yet exercised against the live service.** The video call's path and
-parameter names (`/developer/v2alpha/videos/<model>/generations`,
-`start_image`, `end_image`, `duration`, `aspect_ratio`, `resolution`) follow
-the image call Duna already makes and the service's own command-line tool.
-No request has been sent from Duna: watch the first production request, and
-correct `createHiggsfieldVideo` in `packages/api/src/higgsfield.ts` if the
-service answers differently. The service returns 16 : 9; the card crops it
-to 1.586 : 1 (centre).
+**How Duna calls the service** (`packages/api/src/higgsfield.ts`, from the
+docs at docs.higgsfield.ai, 10 December 2026): `https://api.higgsfield.ai`,
+`Authorization: Key <api key>`, an `Idempotency-Key` on every submission.
+The opening frame is `POST /marketing-studio/image/flare` (`prompt`,
+`image_urls`, `aspect_ratio` 16:9, `resolution`, `quality`,
+`enhance_prompt: false`); the loop is the chosen video model with the
+frame's public URL as both the first and the last frame and no sound
+(Seedance: `image_url`, `end_image_url`, `duration`, `resolution`,
+`generate_audio: false`; Kling O3: `first_frame_url`, `last_frame_url`,
+`duration`, `sound: "off"`). Status is `GET /requests/<id>/status`;
+references go through `POST /files/generate-upload-url`, a PUT to the signed
+URL with the returned headers (never the API key), then the `public_url`.
+**Not yet exercised against the live service from Duna:** the schemas were
+read from the docs, not tried with Duna's account. Watch the first request.
+The frame is 16 : 9; the card crops it to 1.586 : 1 (centre).
 
 ## On the card
 

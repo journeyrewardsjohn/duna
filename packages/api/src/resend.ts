@@ -27,6 +27,8 @@ export async function sendTransactionalEmail(input: {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
+  /** Shown instead of the text by mail apps that can. Says the same. */
+  readonly html?: string;
   readonly idempotencyKey: string;
   readonly replyTo?: string;
   /** The club the email is sent for; a demo club never sends. */
@@ -74,6 +76,7 @@ export async function sendTransactionalEmail(input: {
       to: [input.to],
       subject: input.subject,
       text: input.text,
+      ...(input.html ? { html: input.html } : {}),
       ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       ...(input.replyTo ? { reply_to: input.replyTo } : {}),
     }),

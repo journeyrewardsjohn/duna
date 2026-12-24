@@ -15,11 +15,10 @@ import { useState } from "react";
 import {
   billingAction,
   cancelPlanAction,
-  checkoutAction,
   type DomainResult,
   domainAction,
 } from "@/app/(next)/(hq)/website/actions";
-import { planPrice } from "./website-words";
+import { Needs, usePlanStart } from "./plan-start";
 import { messageOf, reportFailure, unwrap } from "./website-result";
 import type { WebsiteView } from "./website-data";
 
@@ -27,21 +26,6 @@ const dateOf = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone }).format(
     new Date(iso),
   );
-
-/** A requirement still missing, said as what is needed. */
-function Needs({ items }: { readonly items: readonly string[] }) {
-  if (!items.length) return null;
-  return (
-    <ul className="ws-needs">
-      {items.map((item) => (
-        <li key={item}>
-          <Icon name="info" size="inline" />
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /**
  * The site's address (Duna Hosting, and a domain the club owns) and the
@@ -64,6 +48,7 @@ export function AddressAndPlan({
   const [domainProblem, setDomainProblem] = useState<string>();
   const [result, setResult] = useState<DomainResult>();
   const [planProblem, setPlanProblem] = useState<string>();
+  const start = usePlanStart(view);
 
   const connect = useAction(
     async (_context, value: string) =>
@@ -78,21 +63,6 @@ export function AddressAndPlan({
           messageOf(error, "The domain couldn't be checked. Try again."),
         ),
       report: reportFailure("hq.website.domain_failed"),
-    },
-  );
-  const checkout = useAction(
-    async ({ idempotencyKey }) =>
-      unwrap(await checkoutAction({ siteId: site.siteId }, idempotencyKey)),
-    {
-      onSuccess: ({ url }) => window.location.assign(url),
-      onError: (error) =>
-        setPlanProblem(
-          messageOf(
-            error,
-            "The plan couldn't be started. Nothing was charged.",
-          ),
-        ),
-      report: reportFailure("hq.website.checkout_failed"),
     },
   );
   const billing = useAction(
@@ -113,15 +83,6 @@ export function AddressAndPlan({
     ...(owner ? [] : ["A club owner to connect it"]),
   ];
   const canConnect = domainNeeds.length === 0 && !view.demo;
-  const planNeeds = [
-    ...(setup.hosting ? [] : ["Duna Hosting, which Duna sets up for the club"]),
-    ...(plan.checkoutConfigured
-      ? []
-      : ["Billing, which Duna sets up for the club"]),
-    ...(owner ? [] : ["A club owner to start it"]),
-  ];
-  const price = planPrice(plan.priceMinor, plan.currency);
-
   return (
     <div className="ws-cards">
       <article aria-labelledby="ws-address-title" className="ws-card">
@@ -249,7 +210,7 @@ export function AddressAndPlan({
           </Notice>
         ) : null}
         <p className="ws-card__price">
-          {plan.comped ? "Comped by Duna" : price}
+          {plan.comped ? "Comped by Duna" : start.price}
         </p>
         <p className="ws-card__line">
           Hosting on Duna Hosting, a domain you own, and{" "}
@@ -325,28 +286,26 @@ export function AddressAndPlan({
               <Chip tone="neutral">Not active</Chip> Asking Duna for changes
               needs the plan.
             </p>
-            {view.demo ? (
-              <Needs items={["A real club (this is the demo club)"]} />
-            ) : planNeeds.length === 0 ? (
+            {start.needs.length === 0 ? (
               <Button
-                loading={checkout.pending}
-                onClick={() => void checkout.run()}
+                loading={start.pending}
+                onClick={start.run}
                 variant="secondary"
               >
-                Start the plan · {price}
+                Start the plan · {start.price}
               </Button>
             ) : (
               <>
                 <p className="ws-quiet">To start the plan, this needs:</p>
-                <Needs items={planNeeds} />
+                <Needs items={start.needs} />
               </>
             )}
           </>
         )}
-        {planProblem ? (
+        {(planProblem ?? start.problem) ? (
           <p className="ws-error" role="alert">
             <Icon name="alert" size="inline" />
-            {planProblem}
+            {planProblem ?? start.problem}
           </p>
         ) : null}
       </article>

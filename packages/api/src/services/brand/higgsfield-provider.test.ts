@@ -49,13 +49,10 @@ afterEach(() => {
 });
 
 describe("the card background maker", () => {
-  it("is configured only when both settings hold a value", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", "");
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "");
+  it("is configured when the server setting holds an API key", async () => {
+    vi.stubEnv("HF_CREDENTIALS", "");
     expect(await isCardBackgroundServiceConfigured()).toBe(false);
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", "set");
-    expect(await isCardBackgroundServiceConfigured()).toBe(false);
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "set");
+    vi.stubEnv("HF_CREDENTIALS", "fake-id-NOT-REAL:fake-secret-NOT-REAL");
     expect(await isCardBackgroundServiceConfigured()).toBe(true);
   });
 
@@ -70,7 +67,7 @@ describe("the card background maker", () => {
       expect.objectContaining({
         prompt: composed.prompt,
         aspectRatio: "16:9",
-        imageReferenceIds: ["media:https://storage.duna.test/brand/logo.png"],
+        referenceUrls: ["media:https://storage.duna.test/brand/logo.png"],
         idempotencyKey: "request-1-frame",
       }),
     );
@@ -89,11 +86,10 @@ describe("the card background maker", () => {
     const looping = await maker.status(ref);
     expect(looping.state).toBe("making");
     expect(provider.createHiggsfieldVideo).toHaveBeenCalledWith({
-      jobType: "seedance1_5",
+      model: "bytedance/seedance-2.5/image-to-video",
       prompt: composed.prompt,
-      startImageId: "media:https://maker.test/frame.png",
-      endImageId: "media:https://maker.test/frame.png",
-      aspectRatio: "16:9",
+      startImageUrl: "https://maker.test/frame.png",
+      endImageUrl: "https://maker.test/frame.png",
       durationSeconds: 4,
       resolution: "720p",
       idempotencyKey: "request-1-loop",
@@ -176,7 +172,7 @@ describe("the card background maker", () => {
     ).toEqual({ state: "failed", failure: "service-failed" });
   });
 
-  it("uses the named model only when it looks like a model name", async () => {
+  it("uses the named model only when it is a supported one", async () => {
     vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", "../../etc/passwd");
     const maker = createHiggsfieldCardBackgroundProvider();
     provider.getHiggsfieldJob.mockResolvedValue({
@@ -190,18 +186,21 @@ describe("the card background maker", () => {
       prompt: "p",
       idempotencyKey: "k",
     });
-    expect(provider.createHiggsfieldVideo.mock.calls[0]?.[0].jobType).toBe(
-      "seedance1_5",
+    expect(provider.createHiggsfieldVideo.mock.calls[0]?.[0].model).toBe(
+      "bytedance/seedance-2.5/image-to-video",
     );
-    vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", "seedance_2_0");
+    vi.stubEnv(
+      "HIGGSFIELD_CARD_VIDEO_MODEL",
+      "kling-video/o3/first-last-frame",
+    );
     await maker.status({
       stage: "frame",
       frameJobId: "frame-1",
       prompt: "p",
       idempotencyKey: "k",
     });
-    expect(provider.createHiggsfieldVideo.mock.calls[1]?.[0].jobType).toBe(
-      "seedance_2_0",
+    expect(provider.createHiggsfieldVideo.mock.calls[1]?.[0].model).toBe(
+      "kling-video/o3/first-last-frame",
     );
   });
 });

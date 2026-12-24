@@ -114,6 +114,8 @@ export async function startReadAction(
         readonly sourceKind: "website";
         readonly url: string;
         readonly reread?: boolean;
+        /** The person allows Duna to read their club's own website. */
+        readonly allowReading?: boolean;
       }
     | { readonly sourceKind: "description"; readonly text: string },
 ): Promise<SetupResult<SetupRun>> {
@@ -134,7 +136,11 @@ export async function startReadAction(
       const caller = await getServerCaller();
       return caller.operator.setup.startRun(
         input.sourceKind === "website"
-          ? { sourceKind: "website", sourceUrl: input.url }
+          ? {
+              sourceKind: "website",
+              sourceUrl: input.url,
+              allowReading: input.allowReading,
+            }
           : { sourceKind: "description", sourceText: input.text },
       );
     },

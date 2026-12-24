@@ -15,6 +15,9 @@
     "./legal-documents": "./src/legal-documents.ts",
     "./shot-placement": "./src/shot-placement.ts",
     "./stream-links": "./src/stream-links.ts",
+    "./club-roster": "./src/club-roster.ts",
+    "./club-roster-draft": "./src/club-roster-draft.ts",
+    "./marketing-consent": "./src/marketing-consent.ts",
     "./team-list": "./src/team-list.ts",
     "./training-scene": "./src/training-scene/index.ts",
     "./volleyball/*": "./src/volleyball/*.ts"

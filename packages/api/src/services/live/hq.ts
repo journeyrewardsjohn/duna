@@ -10,6 +10,7 @@
  *   `payments:write` only (docs/product/money-visibility.md).
  */
 import {
+  clubEntryTeams,
   divisions,
   getDatabase,
   getTransactionalDatabase,
@@ -21,7 +22,7 @@ import {
   teamMembers,
   teams,
 } from "@duna/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { stableHash } from "../../canonical";
 import type { ApiActor } from "../../context";
 import { operatorEventPaymentTreatment } from "../../event-entry-payment";
@@ -186,10 +187,18 @@ export async function previewDivisionFee(input: {
       orderId: registrations.orderId,
       orderStatus: orders.status,
       subtotalMinor: orders.subtotalMinor,
-      teamName: teams.name,
+      teamName: sql<
+        string | null
+      >`coalesce(${teams.name}, ${teamEntries.teamName})`,
+      // One club order pays for several teams: this is what this one cost.
+      clubAmountMinor: clubEntryTeams.amountMinor,
     })
     .from(registrations)
     .innerJoin(people, eq(people.id, registrations.personId))
+    .leftJoin(
+      clubEntryTeams,
+      eq(clubEntryTeams.registrationId, registrations.id),
+    )
     .leftJoin(orders, eq(orders.id, registrations.orderId))
     .leftJoin(teamEntries, eq(teamEntries.registrationId, registrations.id))
     .leftJoin(teams, eq(teams.id, teamEntries.teamId))
@@ -225,11 +234,15 @@ export async function previewDivisionFee(input: {
     .map((row) => {
       const paid =
         row.orderStatus === "paid" || row.orderStatus === "partially-refunded";
-      const refundedMinor = row.orderId
-        ? (refundedOf.get(row.orderId) ?? 0)
-        : 0;
+      // A refund on a club's order is for a team that left, not this one.
+      const refundedMinor =
+        row.orderId && row.clubAmountMinor === null
+          ? (refundedOf.get(row.orderId) ?? 0)
+          : 0;
       // What they paid for the entry itself, before any service fee or tax.
-      const paidMinor = paid ? (row.subtotalMinor ?? 0) : 0;
+      const paidMinor = paid
+        ? (row.clubAmountMinor ?? row.subtotalMinor ?? 0)
+        : 0;
       const complimentary =
         operatorEventPaymentTreatment(row.decision) === "complimentary";
       const state = paid

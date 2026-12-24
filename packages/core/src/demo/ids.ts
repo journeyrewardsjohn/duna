@@ -36,6 +36,7 @@ export const demoIdPrefixes = {
   "training-teams": "d0250000",
   moments: "d0260000",
   "club-profiles": "d0270000",
+  "club-entries": "d0280000",
 } as const;
 
 export type DemoDomain = keyof typeof demoIdPrefixes;

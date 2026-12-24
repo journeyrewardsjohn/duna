@@ -35,6 +35,10 @@ import type {
   trainingTeamsVersionInputSchema,
 } from "../../contracts/training-teams";
 import {
+  syncMissingProgramTeams,
+  syncProgramTeams,
+} from "../club-teams/program-teams";
+import {
   activateParticipants,
   addProgramCoaches,
   inviteParticipants,
@@ -597,6 +601,10 @@ export async function runScheduledTeamPublishes(input: {
         publishedBy: set.scheduledByPersonId,
         now: input.now,
       });
+      await syncProgramTeams(tx, set.id, {
+        now: input.now,
+        actorPersonId: set.scheduledByPersonId,
+      });
       await tx
         .update(trainingTeamSets)
         .set({ version: sql`${trainingTeamSets.version} + 1` })
@@ -615,6 +623,7 @@ export async function runScheduledTeamPublishes(input: {
       log.warn("training-teams.publish.scheduledRefused", { setId: id });
     }
   }
+  await syncMissingProgramTeams(input.now, limit);
   for (const setId of await setsWithQueuedNotices(limit)) touched.add(setId);
   for (const setId of touched) {
     await deliverTeamNoticesQuietly(setId, input.now);

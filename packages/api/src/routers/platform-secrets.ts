@@ -45,6 +45,8 @@ import {
   describeVideoService,
   fakeVideoServiceChecker,
   hasVideoServiceServerSettings,
+  isVideoServiceModel,
+  normalizeVideoServiceKey,
   removePlatformIntegration,
   savePlatformSecrets,
   testVideoServiceConnection,
@@ -89,7 +91,6 @@ function writer(ctx: Ctx): PlatformSecretWriter {
 
 const fieldOf: Record<PlatformSecretName, VideoServiceField> = {
   "videoService.apiToken": "apiToken",
-  "videoService.workspaceId": "workspaceId",
   "videoService.model": "model",
 };
 
@@ -149,13 +150,17 @@ export const videoServiceAdminRouter = router({
     .input(videoServiceSaveInputSchema)
     .output(videoServiceSaveResultOutput)
     .mutation(({ input, ctx }) => {
-      const apiToken = input.apiToken?.trim() || undefined;
-      const workspaceId = input.workspaceId?.trim() || undefined;
+      const apiToken = normalizeVideoServiceKey(input.apiToken);
       const model =
         input.model === undefined ? undefined : input.model.trim() || null;
+      if (model && !isVideoServiceModel(model)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Choose one of the listed video models.",
+        });
+      }
       const fields = [
         ...(apiToken ? ["apiToken"] : []),
-        ...(workspaceId ? ["workspaceId"] : []),
         ...(model === undefined ? [] : ["model"]),
       ];
       return once(
@@ -171,9 +176,6 @@ export const videoServiceAdminRouter = router({
             integration: "videoService",
             values: {
               ...(apiToken ? { "videoService.apiToken": apiToken } : {}),
-              ...(workspaceId
-                ? { "videoService.workspaceId": workspaceId }
-                : {}),
               ...(model === undefined ? {} : { "videoService.model": model }),
             },
             reason: input.reason,

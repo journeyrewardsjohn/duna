@@ -59,6 +59,7 @@ export const publicWeb: SurfaceContract = {
     "apps/web/components/waiver/",
     "apps/web/components/vision/",
     "apps/web/components/live/",
+    "apps/web/components/club-entry/",
   ],
   checks: [
     // WEB-LAST: the old route group, its layout and its five sheets are gone.
@@ -83,6 +84,7 @@ export const publicWeb: SurfaceContract = {
     ),
     ...[
       "apps/web/components/checkout",
+      "apps/web/components/club-entry",
       "apps/web/components/join",
       "apps/web/components/waiver",
       "apps/web/components/vision",

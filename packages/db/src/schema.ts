@@ -3518,6 +3518,11 @@ export const registrations = pgTable(
       .$type<Record<string, unknown>>(),
     eligibilityRuleVersion: integer("eligibility_rule_version"),
     orderId: uuid("order_id"),
+    /**
+     * A club entered this team (`club_entry_teams`): `person_id` is the
+     * director who sent the entry, not a player on it.
+     */
+    enteredByClub: boolean("entered_by_club").notNull().default(false),
     holdExpiresAt: timestamp("hold_expires_at", {
       withTimezone: true,
       mode: "date",
@@ -3534,13 +3539,14 @@ export const registrations = pgTable(
     updatedAt,
   },
   (table) => [
-    uniqueIndex("registration_session_person_unique").on(
-      table.sessionId,
-      table.personId,
-    ),
+    // One director enters many teams, paid with one order.
+    uniqueIndex("registration_session_person_unique")
+      .on(table.sessionId, table.personId)
+      .where(sql`NOT ${table.enteredByClub}`),
     uniqueIndex("registration_order_unique")
       .on(table.orderId)
-      .where(sql`${table.orderId} IS NOT NULL`),
+      .where(sql`${table.orderId} IS NOT NULL AND NOT ${table.enteredByClub}`),
+    index("registration_order_idx").on(table.orderId),
     check(
       "registration_pending_hold_required",
       sql`${table.status} <> 'pending' OR (${table.orderId} IS NOT NULL AND ${table.holdExpiresAt} IS NOT NULL)`,
@@ -13677,3 +13683,6 @@ export * from "./schema/leagues";
 export * from "./schema/club-profiles";
 // Who each place on a booking is for (docs/product/attendees.md).
 export * from "./schema/attendees";
+// A club's standing teams, dated rosters, and entering them in tournaments.
+export * from "./schema/club-teams";
+export * from "./schema/club-entries";

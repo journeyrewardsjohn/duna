@@ -15,6 +15,7 @@ import {
 } from "@duna/core";
 import { SignJWT, jwtVerify } from "jose";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { ownRegistration } from "./services/club-entries/entered-by-club";
 
 export type PlayerAdmissionPass = {
   readonly id: string;
@@ -261,6 +262,7 @@ async function registrationPassRows(input: {
     .leftJoin(venues, eq(sessions.venueId, venues.id))
     .where(
       and(
+        ownRegistration(),
         input.personId ? eq(registrations.personId, input.personId) : undefined,
         input.registrationId
           ? eq(registrations.id, input.registrationId)

@@ -117,6 +117,7 @@ import { canonicalPublicWebUrl } from "./public-web-url";
 import { isResendConfigured, sendTransactionalEmail } from "./resend";
 import { isSentConfigured, sendTemplateSms } from "./sent";
 import { loadWeatherForecast, resolveWeatherCoordinates } from "./weather";
+import { ownRegistration } from "./services/club-entries/entered-by-club";
 
 type CurrencyCode = OperatorWorkspace["organization"]["currency"];
 type EventKind = OperatorWorkspace["sessions"][number]["kind"];
@@ -4361,6 +4362,7 @@ export async function claimPlayerInvitation(input: {
           and(
             eq(registrations.sessionId, eventSessionId),
             eq(registrations.personId, input.actor.personId),
+            ownRegistration(),
             inArray(registrations.status, [
               "pending",
               "confirmed",

@@ -1,10 +1,32 @@
+/**
+ * The Higgsfield API client (https://docs.higgsfield.ai). Server-side only.
+ *
+ * - Auth: `Authorization: Key <api key>`, the key exactly as copied from the
+ *   console. There is no workspace id.
+ * - Submit: `POST <api>/<model endpoint>` returns a `request_id`.
+ * - Poll: `GET <api>/requests/<id>/status` until `completed`, `failed`,
+ *   `nsfw` or `canceled`; a completed request carries `images[].url` or
+ *   `video.url`.
+ * - Cancel: `POST <api>/requests/<id>/cancel`, only while still queued.
+ * - References: `POST <api>/files/generate-upload-url`, PUT the bytes to the
+ *   signed URL with the returned headers (never the API key), then use the
+ *   `public_url`.
+ *
+ * Settings come only from services/platform-secrets/video-service.ts. No
+ * credential or signed upload URL is ever logged or returned.
+ */
 import { randomUUID } from "node:crypto";
 import {
   resolveVideoServiceSettings,
   type VideoServiceChecker,
+  type VideoServiceModel,
 } from "./services/platform-secrets/video-service";
 
 const MAX_REFERENCE_BYTES = 20 * 1024 * 1024;
+const REQUEST_TIMEOUT_MS = 30_000;
+
+/** The image model for frames, cutouts, posters, logos and covers. */
+export const HIGGSFIELD_IMAGE_MODEL = "marketing-studio/image/flare";
 
 export class HiggsfieldError extends Error {
   constructor(
@@ -22,23 +44,21 @@ export class HiggsfieldError extends Error {
 
 type HiggsfieldConfig = {
   readonly apiUrl: string;
-  readonly token: string;
-  readonly workspaceId: string;
+  readonly apiKey: string;
 };
 
+/** One generation request, as Duna reads it. */
 export type HiggsfieldJob = {
+  /** The service's `request_id`. */
   readonly id: string;
+  /** `queued`, `in_progress`, `completed`, `failed`, `nsfw` or `canceled`. */
   readonly status: string;
-  readonly jobType: string;
+  /** The first image's URL, or the video's. */
   readonly resultUrl?: string;
-  readonly minResultUrl?: string;
   readonly failureReason?: string;
 };
 
-/**
- * The token and workspace in use: what a Super Admin saved in Duna Admin,
- * else the server settings (services/platform-secrets/video-service.ts).
- */
+/** Is a key saved in Duna Admin, or set on the server? */
 export async function isHiggsfieldConfigured(): Promise<boolean> {
   return Boolean(await resolveVideoServiceSettings());
 }
@@ -54,38 +74,34 @@ async function requireConfig(): Promise<HiggsfieldConfig> {
   return value;
 }
 
+const authorization = (apiKey: string) => `Key ${apiKey}`;
+
 /**
- * One read-only call that shows whether the service refuses a token and
- * workspace: it asks for a job that does not exist. Nothing is created,
- * nothing is charged and the answer's body is never read.
+ * One read-only call that shows whether the service refuses a key: it asks
+ * for the status of a request that does not exist. Nothing is created and
+ * nothing is charged.
  *
- * - 401 or 403: the service refused the credentials.
- * - Any other answer below 500 (in practice "no such job"): it did not
- *   refuse them.
+ * - 401: the service refused the key (documented).
+ * - Any other answer below 500 (in practice 404, "no such request"): it
+ *   did not refuse it.
  * - No answer, a time-out, 429 or a 5xx: nothing can be said.
- *
- * Not yet exercised against the live service: if it answers a bad token
- * with something other than 401 / 403, correct this and say so on the page.
  */
 export const checkHiggsfieldCredentials: VideoServiceChecker = async (
   credentials,
 ) => {
   try {
     const response = await fetch(
-      `${credentials.apiUrl}/developer/v2alpha/jobs/00000000-0000-4000-8000-000000000000`,
+      `${credentials.apiUrl}/requests/00000000-0000-4000-8000-000000000000/status`,
       {
         method: "GET",
-        headers: {
-          Authorization: `Bearer ${credentials.token}`,
-          "hf-workspace-id": credentials.workspaceId,
-        },
-        // The credentials go to the service's own address and nowhere else.
+        headers: { Authorization: authorization(credentials.apiKey) },
+        // The key goes to the service's own address and nowhere else.
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
       },
     );
     await response.body?.cancel().catch(() => undefined);
-    if (response.status === 401 || response.status === 403) return "rejected";
+    if (response.status === 401) return "rejected";
     if (response.status === 429 || response.status >= 500) return "unreachable";
     return "accepted";
   } catch {
@@ -93,38 +109,15 @@ export const checkHiggsfieldCredentials: VideoServiceChecker = async (
   }
 };
 
-function camelizeJob(
-  value: Record<string, unknown>,
-  fallbackStatus?: string,
-): HiggsfieldJob {
-  const id = typeof value.id === "string" ? value.id : undefined;
-  const status =
-    typeof value.status === "string" ? value.status : fallbackStatus;
-  const jobType =
-    typeof value.job_type === "string" ? value.job_type : undefined;
-  if (!id || !status || !jobType) {
-    throw new HiggsfieldError(
-      "PROVIDER_RESPONSE_INVALID",
-      "Higgsfield returned an incomplete generation job.",
-    );
+function detailOf(value: unknown): string | undefined {
+  if (!value || typeof value !== "object" || !("detail" in value)) return;
+  const detail = (value as { detail: unknown }).detail;
+  if (typeof detail === "string") return detail.slice(0, 300);
+  if (Array.isArray(detail)) {
+    const first = detail[0] as { msg?: unknown } | undefined;
+    if (typeof first?.msg === "string") return first.msg.slice(0, 300);
   }
-  return {
-    id,
-    status,
-    jobType,
-    resultUrl:
-      typeof value.result_url === "string" ? value.result_url : undefined,
-    minResultUrl:
-      typeof value.min_result_url === "string"
-        ? value.min_result_url
-        : undefined,
-    failureReason:
-      typeof value.failure_reason === "string"
-        ? value.failure_reason
-        : typeof value.error === "string"
-          ? value.error
-          : undefined,
-  };
+  return undefined;
 }
 
 async function providerRequest<T>(input: {
@@ -132,20 +125,31 @@ async function providerRequest<T>(input: {
   readonly method: "GET" | "POST";
   readonly body?: unknown;
   readonly idempotencyKey?: string;
-}): Promise<T> {
+  /** Statuses that are an answer, not a failure. */
+  readonly accept?: readonly number[];
+}): Promise<{ readonly status: number; readonly value: T | undefined }> {
   const config = await requireConfig();
-  const response = await fetch(`${config.apiUrl}${input.path}`, {
-    method: input.method,
-    headers: {
-      Authorization: `Bearer ${config.token}`,
-      "hf-workspace-id": config.workspaceId,
-      ...(input.body ? { "Content-Type": "application/json" } : {}),
-      ...(input.idempotencyKey
-        ? { "Idempotency-Key": input.idempotencyKey }
-        : {}),
-    },
-    ...(input.body ? { body: JSON.stringify(input.body) } : {}),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${config.apiUrl}${input.path}`, {
+      method: input.method,
+      headers: {
+        Authorization: authorization(config.apiKey),
+        ...(input.body ? { "Content-Type": "application/json" } : {}),
+        ...(input.idempotencyKey
+          ? { "Idempotency-Key": input.idempotencyKey }
+          : {}),
+      },
+      ...(input.body ? { body: JSON.stringify(input.body) } : {}),
+      redirect: "error",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch {
+    throw new HiggsfieldError(
+      "PROVIDER_REQUEST_FAILED",
+      "Higgsfield did not answer. Try again in a minute.",
+    );
+  }
   const text = await response.text();
   let value: unknown;
   try {
@@ -153,25 +157,67 @@ async function providerRequest<T>(input: {
   } catch {
     value = undefined;
   }
-  if (!response.ok) {
-    const providerMessage =
-      value && typeof value === "object" && "detail" in value
-        ? String(value.detail)
-        : undefined;
+  if (!response.ok && !input.accept?.includes(response.status)) {
+    const providerMessage = detailOf(value);
     throw new HiggsfieldError(
       "PROVIDER_REQUEST_FAILED",
-      providerMessage
-        ? `Higgsfield could not complete this request: ${providerMessage}`
-        : `Higgsfield could not complete this request (HTTP ${response.status}).`,
+      response.status === 401
+        ? "Higgsfield refused the saved API key. Replace it in Duna Admin › Video service."
+        : providerMessage
+          ? `Higgsfield could not complete this request: ${providerMessage}`
+          : `Higgsfield could not complete this request (HTTP ${response.status}).`,
     );
   }
-  if (!value || typeof value !== "object") {
+  return { status: response.status, value: value as T | undefined };
+}
+
+function jobOf(value: unknown): HiggsfieldJob {
+  const record =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+  const id =
+    typeof record.request_id === "string" ? record.request_id : undefined;
+  const status = typeof record.status === "string" ? record.status : undefined;
+  if (!id || !status) {
     throw new HiggsfieldError(
       "PROVIDER_RESPONSE_INVALID",
-      "Higgsfield returned an unreadable response.",
+      "Higgsfield returned an incomplete generation request.",
     );
   }
-  return value as T;
+  const url = (media: unknown) =>
+    media &&
+    typeof media === "object" &&
+    typeof (media as { url?: unknown }).url === "string"
+      ? (media as { url: string }).url
+      : undefined;
+  const images = Array.isArray(record.images) ? record.images : [];
+  return {
+    id,
+    status,
+    resultUrl: url(images[0]) ?? url(record.video),
+    failureReason:
+      typeof record.error === "string"
+        ? record.error
+        : status === "nsfw"
+          ? "The content check refused this request."
+          : undefined,
+  };
+}
+
+/** Submits one generation. The same idempotency key never makes two. */
+async function submit(
+  endpoint: string,
+  body: Record<string, unknown>,
+  idempotencyKey: string,
+): Promise<HiggsfieldJob> {
+  const { value } = await providerRequest<unknown>({
+    path: `/${endpoint}`,
+    method: "POST",
+    idempotencyKey,
+    body,
+  });
+  return jobOf(value);
 }
 
 function imageContentType(value: string | null): string {
@@ -180,20 +226,28 @@ function imageContentType(value: string | null): string {
     type === "image/jpeg" ||
     type === "image/png" ||
     type === "image/webp" ||
-    type === "image/avif"
+    type === "image/gif"
   ) {
     return type;
   }
   throw new HiggsfieldError(
     "SOURCE_IMAGE_INVALID",
-    "A supplied artwork reference was not a supported image.",
+    "A supplied artwork reference was not a supported image (JPEG, PNG, WebP or GIF).",
   );
 }
 
+/**
+ * Copies one reference image to the service's storage and returns the
+ * public URL models accept. The signed upload URL is used once and never
+ * kept or logged; the API key never goes to it.
+ */
 export async function uploadHiggsfieldReference(
   sourceUrl: string,
 ): Promise<string> {
-  const source = await fetch(sourceUrl, { redirect: "follow" });
+  const source = await fetch(sourceUrl, {
+    redirect: "follow",
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
   if (!source.ok) {
     throw new HiggsfieldError(
       "SOURCE_IMAGE_INVALID",
@@ -221,24 +275,37 @@ export async function uploadHiggsfieldReference(
       "Each artwork reference must be smaller than 20 MB.",
     );
   }
-  const slot = await providerRequest<{
-    readonly id?: string;
-    readonly upload_url?: string;
+  const { value: slot } = await providerRequest<{
+    readonly upload_url?: unknown;
+    readonly upload_headers?: unknown;
+    readonly public_url?: unknown;
   }>({
-    path: "/developer/v2alpha/media?type=image",
+    path: "/files/generate-upload-url",
     method: "POST",
-    idempotencyKey: randomUUID(),
+    body: { content_type: contentType },
   });
-  if (!slot.id || !slot.upload_url) {
+  if (
+    !slot ||
+    typeof slot.upload_url !== "string" ||
+    typeof slot.public_url !== "string"
+  ) {
     throw new HiggsfieldError(
       "PROVIDER_RESPONSE_INVALID",
       "Higgsfield did not return an image-upload slot.",
     );
   }
+  const headers: Record<string, string> = { "Content-Type": contentType };
+  if (slot.upload_headers && typeof slot.upload_headers === "object") {
+    for (const [name, value] of Object.entries(slot.upload_headers)) {
+      if (typeof value === "string") headers[name] = value;
+    }
+  }
   const upload = await fetch(slot.upload_url, {
     method: "PUT",
-    headers: { "Content-Type": contentType },
+    headers,
     body: bytes,
+    credentials: "omit",
+    signal: AbortSignal.timeout(60_000),
   });
   if (!upload.ok) {
     throw new HiggsfieldError(
@@ -246,101 +313,126 @@ export async function uploadHiggsfieldReference(
       "Higgsfield could not receive an artwork reference.",
     );
   }
-  await providerRequest<Record<string, unknown>>({
-    path: `/developer/v2alpha/media/${encodeURIComponent(slot.id)}/confirm?type=image`,
-    method: "POST",
-    idempotencyKey: randomUUID(),
-  });
-  return slot.id;
+  return slot.public_url;
 }
 
+/** Starts one image, from a prompt and up to 16 public reference URLs. */
 export async function createHiggsfieldImage(input: {
-  readonly jobType: "gpt_image_2" | "nano_banana_pro";
   readonly prompt: string;
-  readonly imageReferenceIds: readonly string[];
+  readonly referenceUrls: readonly string[];
   readonly aspectRatio: "1:1" | "4:3" | "16:9";
   readonly resolution: "1k" | "2k";
   readonly quality?: "low" | "medium" | "high";
   readonly idempotencyKey?: string;
 }): Promise<HiggsfieldJob> {
-  const job = await providerRequest<Record<string, unknown>>({
-    path: `/developer/v2alpha/images/${input.jobType}/generations`,
-    method: "POST",
-    idempotencyKey: input.idempotencyKey ?? randomUUID(),
-    body: {
-      params: {
-        prompt: input.prompt,
-        aspect_ratio: input.aspectRatio,
-        resolution: input.resolution,
-        ...(input.quality ? { quality: input.quality } : {}),
-        image_references: input.imageReferenceIds.map((id) => ({
-          id,
-          type: "media_input",
-        })),
-      },
+  return submit(
+    HIGGSFIELD_IMAGE_MODEL,
+    {
+      prompt: input.prompt.slice(0, 5_000),
+      ...(input.referenceUrls.length
+        ? { image_urls: input.referenceUrls.slice(0, 16) }
+        : {}),
+      aspect_ratio: input.aspectRatio,
+      resolution: input.resolution,
+      quality: input.quality ?? "high",
+      enhance_prompt: false,
     },
-  });
-  // The generation endpoint acknowledges accepted work with an id and job type;
-  // detailed lifecycle state is returned by the jobs endpoint.
-  return camelizeJob(job, "queued");
+    input.idempotencyKey ?? randomUUID(),
+  );
 }
 
 /**
- * Starts a video job from a start frame. Passing the same image as the end
- * frame makes the result a loop (the model returns to where it began).
- *
- * The path and parameter names follow the image call above and the
- * provider's command-line tool (`<job_type>`, `aspect_ratio`, `duration`,
- * `resolution`, start and end frame). They have not yet been exercised
- * against the live developer API from Duna: watch the first production run.
+ * Starts a video from a start frame. Passing the same image as the end
+ * frame makes the result a loop. Each supported model's documented input
+ * is used; no sound.
  */
 export async function createHiggsfieldVideo(input: {
-  readonly jobType: string;
+  readonly model: VideoServiceModel;
   readonly prompt: string;
-  readonly startImageId: string;
-  /** The same id as `startImageId` for a seamless loop. */
-  readonly endImageId?: string;
-  readonly aspectRatio: "16:9" | "4:3" | "1:1";
+  readonly startImageUrl: string;
+  /** The same URL as `startImageUrl` for a seamless loop. */
+  readonly endImageUrl?: string;
   readonly durationSeconds: number;
   readonly resolution: "480p" | "720p";
   readonly idempotencyKey?: string;
 }): Promise<HiggsfieldJob> {
-  if (!/^[a-z0-9_]{2,48}$/.test(input.jobType)) {
-    throw new HiggsfieldError(
-      "PROVIDER_REQUEST_FAILED",
-      "The video model name is not valid.",
+  const prompt = input.prompt.trim() || undefined;
+  const idempotencyKey = input.idempotencyKey ?? randomUUID();
+  if (input.model === "kling-video/o3/first-last-frame") {
+    return submit(
+      input.model,
+      {
+        ...(prompt ? { prompt: prompt.slice(0, 2_500) } : {}),
+        first_frame_url: input.startImageUrl,
+        ...(input.endImageUrl ? { last_frame_url: input.endImageUrl } : {}),
+        duration: Math.min(15, Math.max(3, input.durationSeconds)),
+        sound: "off",
+      },
+      idempotencyKey,
     );
   }
-  const reference = (id: string) => ({ id, type: "media_input" });
-  const job = await providerRequest<Record<string, unknown>>({
-    path: `/developer/v2alpha/videos/${input.jobType}/generations`,
-    method: "POST",
-    idempotencyKey: input.idempotencyKey ?? randomUUID(),
-    body: {
-      params: {
-        prompt: input.prompt,
-        aspect_ratio: input.aspectRatio,
-        duration: input.durationSeconds,
-        resolution: input.resolution,
-        with_sound: false,
-        start_image: reference(input.startImageId),
-        ...(input.endImageId ? { end_image: reference(input.endImageId) } : {}),
-      },
+  return submit(
+    input.model,
+    {
+      ...(prompt ? { prompt } : {}),
+      image_url: input.startImageUrl,
+      ...(input.endImageUrl ? { end_image_url: input.endImageUrl } : {}),
+      duration: Math.min(15, Math.max(4, input.durationSeconds)),
+      resolution: input.resolution,
+      generate_audio: false,
     },
-  });
-  return camelizeJob(job, "queued");
+    idempotencyKey,
+  );
 }
 
 export async function getHiggsfieldJob(id: string): Promise<HiggsfieldJob> {
-  const job = await providerRequest<Record<string, unknown>>({
-    path: `/developer/v2alpha/jobs/${encodeURIComponent(id)}`,
+  const { value } = await providerRequest<unknown>({
+    path: `/requests/${encodeURIComponent(id)}/status`,
     method: "GET",
   });
-  return camelizeJob(job);
+  return jobOf(value);
+}
+
+/**
+ * Asks the service to cancel a request. True when it was cancelled; false
+ * when it had already started (the service then finishes it).
+ */
+export async function cancelHiggsfieldJob(id: string): Promise<boolean> {
+  const { status } = await providerRequest<unknown>({
+    path: `/requests/${encodeURIComponent(id)}/cancel`,
+    method: "POST",
+    accept: [400],
+  });
+  return status !== 400;
 }
 
 export function isHiggsfieldTerminal(status: string): boolean {
-  return ["completed", "failed", "cancelled", "canceled"].includes(
+  return ["completed", "failed", "nsfw", "canceled", "cancelled"].includes(
     status.toLowerCase(),
   );
+}
+
+/**
+ * Waits for one request with the documented backoff (2 s rising to 10 s).
+ * On timeout it asks the service to cancel, so nothing keeps running
+ * unseen, and returns the last state.
+ */
+export async function waitForHiggsfieldJob(
+  id: string,
+  timeoutMs: number,
+): Promise<HiggsfieldJob> {
+  const deadline = Date.now() + timeoutMs;
+  let delay = 2_000;
+  for (;;) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, delay + Math.random() * 500),
+    );
+    const job = await getHiggsfieldJob(id);
+    if (isHiggsfieldTerminal(job.status)) return job;
+    if (Date.now() + delay > deadline) {
+      await cancelHiggsfieldJob(id).catch(() => false);
+      return job;
+    }
+    delay = Math.min(delay * 1.5, 10_000);
+  }
 }
