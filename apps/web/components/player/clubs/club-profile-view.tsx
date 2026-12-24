@@ -173,6 +173,11 @@ function Facts({ answers }: { readonly answers: readonly Answer[] }) {
   );
 }
 
+const teamRow = (teams: NonNullable<Shared["teams"]>) => ({
+  label: teams.length > 1 ? "Teams" : "Team",
+  value: teams.map((team) => team.name).join(", "),
+});
+
 /** Exactly what the website shows, or would show after a yes. */
 function Preview({
   content,
@@ -188,6 +193,7 @@ function Preview({
     ...(content.jerseyNumber === undefined
       ? []
       : [{ label: "Number", value: String(content.jerseyNumber) }]),
+    ...(content.teams?.length ? [teamRow(content.teams)] : []),
     ...(content.position
       ? [{ label: "Position", value: content.position }]
       : []),

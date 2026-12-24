@@ -121,6 +121,11 @@ export const clubProfileSharedSchema = z.object({
   headline: z.string().optional(),
   photoUrl: z.string().optional(),
   filmUrl: z.string().optional(),
+  /** The club teams they were on when the club asked. */
+  teams: z
+    .array(z.object({ teamId: id, name: z.string() }))
+    .readonly()
+    .optional(),
   values: z
     .array(z.object({ fieldId: id, label: z.string(), value: z.string() }))
     .readonly(),
@@ -252,6 +257,11 @@ export const clubProfilePublicListSchema = z.object({
         headline: z.string().optional(),
         photoUrl: z.string().optional(),
         filmUrl: z.string().optional(),
+        /**
+         * Team names the family said yes to, while the player is still on
+         * that team. A club site puts the player on that team's page.
+         */
+        teams: z.array(z.string()).readonly(),
         facts: z
           .array(z.object({ label: z.string(), value: z.string() }))
           .readonly(),

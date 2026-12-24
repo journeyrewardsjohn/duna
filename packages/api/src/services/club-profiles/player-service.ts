@@ -31,9 +31,11 @@ import {
   safeUrl,
 } from "../training-teams/shared";
 import {
+  type ClubTeam,
   loadClubPeople,
   loadClubs,
   loadFields,
+  loadTeams,
   loadValues,
   lockFields,
   lockProfile,
@@ -97,6 +99,7 @@ export async function myProfiles(actor: ApiActor): Promise<ClubProfileMine> {
 export async function myProfile(
   actor: ApiActor,
   input: z.output<typeof clubProfileGetInputSchema>,
+  now: Date,
 ): Promise<ClubProfile> {
   const target = await actingFor(actor, input.personId);
   const [row] = await getDatabase()
@@ -109,11 +112,12 @@ export async function myProfile(
       ),
     );
   if (!row) notFound("This club profile was not found.");
-  const [clubs, persons, fields, values] = await Promise.all([
+  const [clubs, persons, fields, values, teams] = await Promise.all([
     loadClubs([row.organizationId]),
     loadClubPeople([row.personId]),
     loadFields([row.organizationId]),
     loadValues([row.id]),
+    loadTeams(row.organizationId, [row.personId], now),
   ]);
   const club = clubs.get(row.organizationId);
   const person = persons.get(row.personId);
@@ -124,6 +128,7 @@ export async function myProfile(
     row,
     fields,
     values: values.get(row.id),
+    teams: teams.get(row.personId),
     reader: "family",
     canAnswer: target.asGuardian || !person.isMinor,
     canEdit: true,
@@ -151,7 +156,7 @@ export async function fillMine(
       now,
     });
   });
-  return myProfile(actor, input);
+  return myProfile(actor, input, now);
 }
 
 /**
@@ -195,7 +200,7 @@ export async function answerSharing(
     answer: input.answer,
     asGuardian: target.asGuardian,
   });
-  return myProfile(actor, input);
+  return myProfile(actor, input, now);
 }
 
 /**
@@ -225,12 +230,13 @@ export async function stopSharing(
       .where(eq(profiles.id, row.id));
   });
   log.info("club-profiles.share.stopped", { asGuardian: target.asGuardian });
-  return myProfile(actor, input);
+  return myProfile(actor, input, now);
 }
 
 /** Players a club's website may show: only the copies families said yes to. */
 export async function publicProfiles(
   organizationSlug: string,
+  now: Date,
 ): Promise<ClubProfilePublicList> {
   const rows = await getDatabase()
     .select({
@@ -269,19 +275,37 @@ export async function publicProfiles(
       asc(profiles.id),
     )
     .limit(PUBLIC_LIMIT);
-  // Read again here, so a field made private is gone even from an old copy.
+  // Read again here, so a field made private or a team they are no longer on
+  // is gone even from an old copy.
+  const clubId = rows[0]?.organizationId;
+  const [fields, onTeams] = clubId
+    ? await Promise.all([
+        loadFields([clubId]),
+        loadTeams(
+          clubId,
+          rows.map((row) => row.personId),
+          now,
+        ),
+      ])
+    : [[], new Map<string, ClubTeam[]>()];
   const open = new Set(
-    (await loadFields([...new Set(rows.map((row) => row.organizationId))]))
+    fields
       .filter((field) => field.audience === "public")
       .map((field) => field.id),
   );
   return {
     players: rows.map((row) => {
-      const { values, ...shared } = row.shared!;
+      const { values, teams = [], ...shared } = row.shared!;
+      const current = new Set(
+        onTeams.get(row.personId)?.map((team) => team.teamId),
+      );
       return {
         id: row.id,
         displayName: row.isMinor ? juniorName(row) : row.displayName,
         ...shared,
+        teams: teams
+          .filter((team) => current.has(team.teamId))
+          .map((team) => team.name),
         facts: values
           .filter((item) => open.has(item.fieldId))
           .map(({ label, value }) => ({ label, value })),
