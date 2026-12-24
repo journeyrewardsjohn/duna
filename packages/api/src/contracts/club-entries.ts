@@ -383,3 +383,4 @@ export const clubEntryRefundInputSchema = z.object({
   reason: text(300),
   idempotencyKey,
 });
+export const clubEntryRefundResultSchema = z.object({ status: z.string() });

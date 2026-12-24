@@ -82,6 +82,8 @@ export * from "./health-intelligence";
 export { runHealthRetention } from "./services/health/retention";
 export { runArrivalRetention } from "./services/arrival";
 export { reconcileAppleSubscriptions } from "./services/premium-iap";
+export { runClubInvitationQueue } from "./services/club-invitations";
+export { clearAbandonedRosterDrafts } from "./services/club-rosters";
 export { runScheduledTeamPublishes } from "./services/training-teams/publish-service";
 export { runSharedBookingJobs } from "./services/shared-bookings";
 export { sweepPartnerPosts } from "./services/partner-board";

@@ -48,10 +48,12 @@ import {
 
 import { accountsFor, saveAddresses } from "../club-invitations/addresses";
 import {
+  assertRunsClub,
   audit,
   type ClubContext,
   ClubError,
   clubToday,
+  type PersonContext,
   type Reader,
   refuseBrokenRule,
   type Transaction,
@@ -149,6 +151,22 @@ async function openImport(
     throw new ClubError("CONFLICT", "These rosters were already kept.");
   }
   return row;
+}
+
+/** The club a review belongs to, so its director need not name it. */
+export async function clubOfImport(
+  context: PersonContext,
+  importId: string,
+): Promise<ClubContext> {
+  const [row] = await getDatabase()
+    .select({ organizationId: clubRosterImports.organizationId })
+    .from(clubRosterImports)
+    .where(eq(clubRosterImports.id, importId))
+    .limit(1);
+  if (!row) throw new ClubError("NOT_FOUND", "This review was not found.");
+  const club = { ...context, organizationId: row.organizationId };
+  await assertRunsClub(club);
+  return club;
 }
 
 async function lockImport(

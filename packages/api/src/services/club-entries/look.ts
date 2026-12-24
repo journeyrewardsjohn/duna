@@ -3,10 +3,11 @@
  * enters teams. It is the club setup run (../setup), started for them; they
  * look at what was found and keep it, and the rest of the run waits in HQ.
  */
-import { clubEntries, getDatabase } from "@duna/db";
+import { clubEntries, clubEntryTeams, getDatabase } from "@duna/db";
 import { and, eq } from "drizzle-orm";
 import type { ClubEntryLook } from "../../contracts/club-entries";
 import {
+  assertRunsClub,
   type ClubContext,
   ClubError,
   type PersonContext,
@@ -39,7 +40,34 @@ export async function clubOfEntry(
   if (!entry.club) {
     throw new ClubError("PRECONDITION_FAILED", "Set up your club first.");
   }
-  return { ...context, organizationId: entry.club.id };
+  const club = { ...context, organizationId: entry.club.id };
+  // Whoever sent the entry may read it; the club itself needs its own staff.
+  await assertRunsClub(club);
+  return club;
+}
+
+/** The registration behind one team's place, for the club running the event. */
+export async function placeRegistration(entryTeamId: string): Promise<string> {
+  const [place] = await getDatabase()
+    .select({ registrationId: clubEntryTeams.registrationId })
+    .from(clubEntryTeams)
+    .where(eq(clubEntryTeams.id, entryTeamId))
+    .limit(1);
+  if (!place) throw new ClubError("NOT_FOUND", "This team was not found.");
+  return place.registrationId;
+}
+
+export async function clubOfPlace(
+  context: PersonContext,
+  entryTeamId: string,
+): Promise<ClubContext> {
+  const [place] = await getDatabase()
+    .select({ entryId: clubEntryTeams.clubEntryId })
+    .from(clubEntryTeams)
+    .where(eq(clubEntryTeams.id, entryTeamId))
+    .limit(1);
+  if (!place) throw new ClubError("NOT_FOUND", "This team was not found.");
+  return clubOfEntry(context, place.entryId);
 }
 
 const ready = (deps?: SetupRunDependencies) =>
