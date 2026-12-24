@@ -11,6 +11,8 @@
  * - Held places go back when the payment page closes, by the same rules as
  *   every other registration.
  */
+import { legalDocument } from "@duna/core/legal-documents";
+import { MARKETING_SENTENCES } from "@duna/core/marketing-consent";
 import {
   appliedFees,
   clubEntries,
@@ -18,6 +20,7 @@ import {
   clubTeams,
   getDatabase,
   getTransactionalDatabase,
+  legalAcceptances,
   orderItems,
   orders,
   orderTaxContexts,
@@ -56,6 +59,7 @@ import {
   reconcileDivisionSelection,
   teamEntryDeadline,
 } from "../../event-operations-service";
+import { recordConsent } from "../../forms-service";
 import { hasActiveDunaPlusMembership } from "../../membership";
 import { resolveOrganizationCommissionPolicy } from "../../organization-billing";
 import {
@@ -64,6 +68,7 @@ import {
   getStripeClient,
   isStripeConfigured,
 } from "../../payments";
+import { canonicalPublicWebUrl } from "../../public-web-url";
 import {
   MARKETPLACE_TAX_POLICY_VERSION,
   resolveEventTaxCode,
@@ -243,6 +248,13 @@ export async function startClubEntry(
     acceptedPolicyIds: input.acceptedPolicyIds,
     readPolicyIds: input.readPolicyIds,
   });
+  const terms = legalDocument("terms");
+  if (input.acceptedTermsVersion !== terms.version) {
+    throw new ClubError(
+      "CONFLICT",
+      "Duna's terms changed while you were here. Reload the page and read them again.",
+    );
+  }
   const { lines, currency, priced } = await priceEntry(event, input.teams, {
     personId: actor.personId,
     now,
@@ -504,6 +516,21 @@ export async function startClubEntry(
         updatedAt: now,
       })),
     );
+    await transaction.insert(legalAcceptances).values({
+      personId: actor.personId,
+      documentKey: terms.key,
+      documentVersion: terms.version,
+      surface: "web-checkout",
+      evidence: {
+        termsUrl: canonicalPublicWebUrl(terms.path),
+        privacyUrl: canonicalPublicWebUrl(legalDocument("privacy").path),
+      },
+      requestId: context.requestId.slice(0, 64),
+      ipAddress: context.ipAddress,
+      userAgent: context.userAgent,
+      acceptedAt: now,
+      createdAt: now,
+    });
     await audit(
       transaction,
       { ...context, organizationId: event.host.id },
@@ -534,6 +561,19 @@ export async function startClubEntry(
     ipAddress: context.ipAddress,
     now,
   });
+  // Only a yes is kept: a box left alone changes nothing they chose before.
+  if (input.marketingEmail) {
+    await recordConsent({
+      actor,
+      scope: "marketing-email",
+      granted: true,
+      disclosureText: MARKETING_SENTENCES["marketing-email"],
+      requestId: context.requestId,
+      ipAddress: context.ipAddress,
+      userAgent: context.userAgent,
+      now,
+    });
+  }
 
   if (!charges) {
     if (demoClub) {

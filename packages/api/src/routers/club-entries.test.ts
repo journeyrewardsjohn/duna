@@ -105,6 +105,7 @@ describe("club entries and club teams without a database", () => {
         sessionId: clubEntriesDemoIds.session,
         teams: [{ divisionId: clubEntriesDemoIds.divisions[0], name: "16s" }],
         clubName: "Example Club",
+        acceptedTermsVersion: "any",
         expectedTotalMinor: 0,
         origin: "https://example.com",
         idempotencyKey: "a-teen-tries-to-pay",

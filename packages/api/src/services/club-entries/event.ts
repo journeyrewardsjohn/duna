@@ -32,7 +32,19 @@ export interface EntryEvent {
   readonly host: typeof organizations.$inferSelect;
   readonly venueName?: string;
   readonly closesAt?: Date;
+  readonly imageUrl?: string;
   readonly divisions: readonly DivisionRow[];
+}
+
+/** What the event page opens with: its first photo, or a film's still. */
+function eventCover(
+  media: readonly Record<string, unknown>[] | null,
+): string | undefined {
+  const cover =
+    media?.find((item) => item.kind === "image") ??
+    media?.find((item) => item.kind === "video");
+  const url = cover?.kind === "video" ? cover.posterUrl : cover?.url;
+  return typeof url === "string" && url ? url : undefined;
 }
 
 export async function loadEntryEvent(
@@ -45,6 +57,7 @@ export async function loadEntryEvent(
       host: organizations,
       venueName: venues.name,
       registrationSettings: eventBlueprints.registrationSettings,
+      media: eventBlueprints.media,
     })
     .from(sessions)
     .leftJoin(programs, eq(programs.id, sessions.programId))
@@ -72,6 +85,7 @@ export async function loadEntryEvent(
     host: row.host,
     venueName: row.venueName ?? undefined,
     closesAt: registrationClose(row.registrationSettings),
+    imageUrl: eventCover(row.media),
     divisions: rows,
   };
 }
@@ -87,6 +101,7 @@ export function describeEvent(event: EntryEvent): ClubEntryEvent {
     timezone: event.session.timezone,
     venue: event.venueName,
     registrationClosesAt: event.closesAt?.toISOString(),
+    imageUrl: event.imageUrl,
   };
 }
 

@@ -32,6 +32,8 @@ export const clubEntryEventSchema = z.object({
   timezone: z.string(),
   venue: z.string().optional(),
   registrationClosesAt: w3DateTimeSchema.optional(),
+  /** The photograph its event page opens with. */
+  imageUrl: z.string().optional(),
 });
 export type ClubEntryEvent = z.infer<typeof clubEntryEventSchema>;
 
@@ -127,6 +129,10 @@ export const clubEntryStartInputSchema = clubEntryQuoteInputSchema.extend({
   clubWebsite: z.string().trim().max(2_000).optional(),
   acceptedPolicyIds: z.array(z.string().max(128)).max(40).default([]),
   readPolicyIds: z.array(z.string().max(128)).max(40).default([]),
+  /** The version of Duna's Terms of Service the person agreed to. */
+  acceptedTermsVersion: z.string().max(32),
+  /** Its own box, unticked: optional email from Duna. */
+  marketingEmail: z.boolean().default(false),
   /** The total the person saw; a different one is refused, never charged. */
   expectedTotalMinor: z.number().int().nonnegative(),
   origin: z.url(),
@@ -226,9 +232,18 @@ export const clubEntrySubmitRosterInputSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
-// The club's look, found on its website
+// The club's look, coaches and teams, found on its website
 // ---------------------------------------------------------------------------
 
+/** A coach or a team the website names, before the director keeps it. */
+export const clubEntryLookItemSchema = z.object({
+  id: w3IdSchema,
+  name: z.string(),
+  detail: z.string().optional(),
+  /** Set when another website said it. */
+  note: z.string().optional(),
+});
+export type ClubEntryLookItem = z.infer<typeof clubEntryLookItemSchema>;
 export const clubEntryLookSchema = z.object({
   status: z.enum([
     "none",
@@ -244,8 +259,15 @@ export const clubEntryLookSchema = z.object({
   logoUrl: z.string().optional(),
   /** For the top of the club's page, and the mood of its card video. */
   photoUrl: z.string().optional(),
+  videoUrl: z.string().optional(),
   primaryColor: z.string().optional(),
   accentColor: z.string().optional(),
+  /** While it reads: pages done, and how many there are so far. */
+  progress: z
+    .object({ read: z.number().int(), total: z.number().int() })
+    .optional(),
+  coaches: z.array(clubEntryLookItemSchema).optional(),
+  teams: z.array(clubEntryLookItemSchema).optional(),
 });
 export type ClubEntryLook = z.infer<typeof clubEntryLookSchema>;
 export const clubEntryFindLookInputSchema = z.object({
@@ -257,7 +279,10 @@ export const clubEntryKeepLookInputSchema = z.object({
   entryId: w3IdSchema,
   logo: z.boolean(),
   photo: z.boolean(),
+  video: z.boolean().default(false),
   colors: z.boolean(),
+  coachIds: z.array(w3IdSchema).max(200).default([]),
+  teamIds: z.array(w3IdSchema).max(200).default([]),
   idempotencyKey,
 });
 

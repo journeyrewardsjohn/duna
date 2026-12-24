@@ -4,7 +4,18 @@
  */
 export const setupLimits = {
   /** Pages read per run, the home page included. */
-  maxPages: 8,
+  maxPages: 14,
+  /** Pages read at the same time, after the home page. */
+  pagesAtOnce: 4,
+  /** Links of the home page (and its sitemap) the page planner chooses from. */
+  maxPlannerLinks: 160,
+  /** Choosing pages, looking at pictures or searching: one short model call. */
+  sideCallTimeoutMs: 25_000,
+  /** Pages of other sites read when the club's own says too little. */
+  maxOutsidePages: 3,
+  /** Pictures shown to the model to choose from. */
+  maxLogoChoices: 6,
+  maxPhotoChoices: 8,
   /** Readable text (Markdown characters) kept from one page. Larger: "too large". A run therefore reads at most maxPages × maxPageChars. */
   maxPageChars: 150_000,
   /** Text from one page handed to the model (the rest is cut). */

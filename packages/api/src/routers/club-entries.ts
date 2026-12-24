@@ -11,6 +11,7 @@
  */
 import {
   clubEntriesDemoEntry,
+  clubEntriesDemoLook,
   clubEntriesDemoEvent,
   clubEntriesDemoIds,
   clubEntriesDemoMyClubs,
@@ -352,7 +353,7 @@ export const clubEntriesPlayerRouter = router({
       .output(clubEntryLookSchema)
       .mutation(({ ctx, input }) =>
         usesDemoData()
-          ? { status: "not-configured" as const }
+          ? clubEntriesDemoLook()
           : answer(async () =>
               findClubLook(
                 await clubOfEntry(personOf(ctx), input.entryId),
@@ -363,12 +364,16 @@ export const clubEntriesPlayerRouter = router({
     keep: protectedProcedure
       .input(clubEntryKeepLookInputSchema)
       .output(clubEntryLookSchema)
-      .mutation(({ ctx, input }) => {
-        refuseInDemo();
-        return answer(async () =>
-          keepClubLook(await clubOfEntry(personOf(ctx), input.entryId), input),
-        );
-      }),
+      .mutation(({ ctx, input }) =>
+        usesDemoData()
+          ? { status: "saved" as const }
+          : answer(async () =>
+              keepClubLook(
+                await clubOfEntry(personOf(ctx), input.entryId),
+                input,
+              ),
+            ),
+      ),
   }),
 
   rosters: router({

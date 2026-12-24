@@ -86,9 +86,7 @@ import { usesDemoData } from "../services/data-source";
 import { canonicalPublicWebUrl } from "../public-web-url";
 
 /** The signed-in person, with what the audit log keeps about the request. */
-export const personOf = (
-  ctx: ApiContext,
-): PersonContext & { readonly userAgent?: string } => ({
+export const personOf = (ctx: ApiContext): PersonContext => ({
   actor: ctx.actor!,
   now: ctx.now,
   requestId: ctx.requestId,

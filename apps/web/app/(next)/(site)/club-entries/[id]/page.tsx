@@ -52,7 +52,7 @@ export default async function ClubEntryPage({
       : undefined,
   ]);
   return (
-    <main className="ck-page" id="main" tabIndex={-1}>
+    <main className="ck-page ce-page" id="main" tabIndex={-1}>
       <EntryPage
         clubs={clubs}
         initial={entry}

@@ -38,6 +38,7 @@ export const clubEntriesDemoEvent = (now: Date) => ({
   timezone: "America/Denver",
   venue: "Harbor Sports Center",
   registrationClosesAt: at(now, 20, 7),
+  imageUrl: "/site/indoor-huddle.webp",
 });
 
 const division = (
@@ -333,3 +334,30 @@ export const clubEntriesDemoTeams = (now: Date) => {
     }),
   };
 };
+
+/** What a read of the demo club's website brings back. */
+export const clubEntriesDemoLook = () => ({
+  status: "found" as const,
+  logoUrl: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#0B5D7A"/><path d="M12 38q10-10 20 0t20 0M12 28q10-10 20 0t20 0" fill="none" stroke="#fff" stroke-width="5"/></svg>')}`,
+  photoUrl: "/site/indoor-huddle.webp",
+  videoUrl: "/site/attack-loop.mp4",
+  primaryColor: "#0B5D7A",
+  accentColor: "#F2C14E",
+  coaches: [
+    { name: "Marlo Quist", detail: "Club director" },
+    { name: "Sage Whitlock", detail: "Head coach, 16 Gold" },
+    { name: "Tamsin Vale", detail: "Head coach, 15 Gold" },
+  ].map((coach, index) => ({
+    id: `d0280000-0000-4000-8000-0000000007${String(index).padStart(2, "0")}`,
+    ...coach,
+  })),
+  teams: [
+    { name: "17 Gold", detail: "17U · girls" },
+    { name: "16 Gold", detail: "16U · girls · Coach Sage Whitlock" },
+    { name: "15 Gold", detail: "15U · girls · Coach Tamsin Vale" },
+    { name: "14 Blue", detail: "14U · girls" },
+  ].map((team, index) => ({
+    id: `d0280000-0000-4000-8000-0000000008${String(index).padStart(2, "0")}`,
+    ...team,
+  })),
+});

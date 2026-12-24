@@ -15,6 +15,8 @@ import {
   catalogItemVersions,
   catalogPrices,
   catalogVariants,
+  clubTeamMembers,
+  clubTeams,
   courts,
   organizationBrandKnowledgeSources,
   organizationProfiles,
@@ -33,6 +35,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { stableHash } from "../../canonical";
 import type { SetupProposal } from "../../contracts/setup";
 import { executeIdempotent } from "../../idempotency";
+import { dateIn } from "../club-teams/access";
 import { SetupDecisionError, validateDecisionPayload } from "./decision-rules";
 import {
   policyNoteTitle,
@@ -557,6 +560,86 @@ async function applyTeamMember(
   return { type: "organization_staff_profile", id: profile!.id };
 }
 
+/**
+ * A team the club fields. One with the same name is left as it is. The
+ * coach the page names joins it when they are among the club's staff, which
+ * the staff items applied just before make sure of.
+ */
+async function applySquad(
+  context: ApplyContext,
+  value: Record<string, unknown>,
+): Promise<AppliedEntity> {
+  const { tx, organizationId, now } = context;
+  const name = String(value.name);
+  const teams = await tx
+    .select({ id: clubTeams.id, name: clubTeams.name })
+    .from(clubTeams)
+    .where(
+      and(
+        eq(clubTeams.organizationId, organizationId),
+        eq(clubTeams.status, "active"),
+      ),
+    );
+  const same = teams.find(
+    (team) => normaliseKey(team.name) === normaliseKey(name),
+  );
+  if (same) return { type: "club-team", id: same.id };
+  const [club] = await tx
+    .select({
+      types: organizations.volleyballTypes,
+      timezone: organizations.timezone,
+    })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId))
+    .limit(1);
+  const beachOnly =
+    club?.types.includes("beach") && !club.types.includes("indoor");
+  const [team] = await tx
+    .insert(clubTeams)
+    .values({
+      organizationId,
+      name,
+      kind: String(value.kind),
+      discipline: value.discipline
+        ? String(value.discipline)
+        : beachOnly
+          ? "beach-2s"
+          : "indoor",
+      gender: value.gender ? String(value.gender) : null,
+      ageLimit: typeof value.ageLimit === "number" ? value.ageLimit : null,
+      level: value.level ? String(value.level) : null,
+      createdByPersonId: context.personId,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning({ id: clubTeams.id });
+  if (value.coach) {
+    const staff = await tx
+      .select({ id: people.id, name: people.displayName })
+      .from(organizationStaffProfiles)
+      .innerJoin(people, eq(people.id, organizationStaffProfiles.personId))
+      .where(eq(organizationStaffProfiles.organizationId, organizationId));
+    const named = staff.filter(
+      (person) =>
+        normaliseKey(person.name) === normaliseKey(String(value.coach)),
+    );
+    // Two people of that name: the club says which.
+    if (named.length === 1)
+      await tx.insert(clubTeamMembers).values({
+        organizationId,
+        teamId: team!.id,
+        personId: named[0]!.id,
+        role: "head-coach",
+        startedOn: dateIn(club?.timezone ?? "America/New_York", now),
+        source: "import",
+        addedByPersonId: context.personId,
+        createdAt: now,
+        updatedAt: now,
+      });
+  }
+  return { type: "club-team", id: team!.id };
+}
+
 async function applyPolicy(
   context: ApplyContext,
   row: SetupProposalRow,
@@ -673,13 +756,35 @@ async function applyOne(
       return { type: "organization_theme", id: context.organizationId };
     }
     case "identity.photo": {
-      await ensureTheme(context);
+      // Behind a video, the photo is the still that shows first.
+      const theme = await ensureTheme(context);
+      const url = String(value.url);
       await context.tx
         .update(organizationThemes)
         .set({
-          heroMediaType: "image",
+          ...(theme.heroMediaType === "video" && theme.heroMediaUrl
+            ? { heroPosterUrl: url }
+            : {
+                heroMediaType: "image",
+                heroMediaUrl: url,
+                heroPosterUrl: null,
+              }),
+          updatedAt: context.now,
+        })
+        .where(eq(organizationThemes.organizationId, context.organizationId));
+      return { type: "organization_theme", id: context.organizationId };
+    }
+    case "identity.video": {
+      const theme = await ensureTheme(context);
+      await context.tx
+        .update(organizationThemes)
+        .set({
+          heroMediaType: "video",
           heroMediaUrl: String(value.url),
-          heroPosterUrl: null,
+          heroPosterUrl:
+            theme.heroMediaType === "image"
+              ? theme.heroMediaUrl
+              : theme.heroPosterUrl,
           updatedAt: context.now,
         })
         .where(eq(organizationThemes.organizationId, context.organizationId));
@@ -724,6 +829,8 @@ async function applyOne(
       return applyOffering(context, row, value);
     case "team.member":
       return applyTeamMember(context, value);
+    case "team.squad":
+      return applySquad(context, value);
     default:
       if (row.fieldKey.startsWith("policies."))
         return applyPolicy(context, row, value);
@@ -750,6 +857,7 @@ export interface SetupApplyReport {
 const BRAND_FIELDS: ReadonlySet<string> = new Set([
   "identity.logo",
   "identity.photo",
+  "identity.video",
   "identity.colors",
 ]);
 
@@ -815,7 +923,8 @@ async function applyRun(input: {
             inArray(setupProposals.decision, ["kept", "edited"]),
           ),
         )
-        .orderBy(asc(setupProposals.createdAt), asc(setupProposals.id))
+        // Staff ("team.member") before the teams they coach ("team.squad").
+        .orderBy(asc(setupProposals.fieldKey), asc(setupProposals.id))
         .for("update");
       const context: ApplyContext = {
         tx,

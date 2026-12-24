@@ -348,6 +348,7 @@ describe("merging across pages", () => {
       socials: { instagram: "https://instagram.com/harborsands_fixture" },
       hours: [],
       venues: new Map([["harbor sands courts", 4]]),
+      squads: new Set(),
       team: new Set(["maya okafor"]),
       offerings: new Map([
         ["private lesson", 9500],

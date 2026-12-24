@@ -38,6 +38,8 @@ const entityConflictField: Readonly<
   "offerings.item": (v) =>
     (v.price as { amountMinor?: number } | null)?.amountMinor ?? undefined,
   "team.member": (v) => v.role,
+  // Pages describe the same team at different length; none contradicts it.
+  "team.squad": () => undefined,
 };
 
 function valueKey(
@@ -245,6 +247,7 @@ export interface SetupCurrentRecords {
   readonly hours: readonly { weekday: number; opens: string; closes: string }[];
   readonly logoUrl?: string;
   readonly photoUrl?: string;
+  readonly videoUrl?: string;
   /** Pictures already taken from the website, which Duna keeps as its own. */
   readonly importedImages?: ReadonlySet<string>;
   readonly palette?: { readonly primary?: string; readonly accent?: string };
@@ -252,6 +255,8 @@ export interface SetupCurrentRecords {
   readonly venues: ReadonlyMap<string, number>;
   /** Normalised person names on the team (staff and draft staff). */
   readonly team: ReadonlySet<string>;
+  /** Normalised names of the club's active teams. */
+  readonly squads: ReadonlySet<string>;
   /** Normalised offering title → card price minor units (undefined: none). */
   readonly offerings: ReadonlyMap<string, number | undefined>;
   /** Policy kind → summary/terms text, refund window. */
@@ -318,6 +323,15 @@ function currentFor(
               same(p.url, current.photoUrl) ||
               current.importedImages?.has(String(p.url)) === true,
           };
+    case "identity.video":
+      return current.videoUrl === undefined
+        ? undefined
+        : {
+            before: current.videoUrl,
+            equal:
+              same(p.url, current.videoUrl) ||
+              current.importedImages?.has(String(p.url)) === true,
+          };
     case "identity.colors":
       return current.palette?.primary === undefined
         ? undefined
@@ -375,6 +389,10 @@ function currentFor(
         ? { before: { displayName: p.displayName }, equal: true }
         : undefined;
     }
+    case "team.squad":
+      return current.squads.has(normaliseKey(String(p.name)))
+        ? { before: { name: p.name }, equal: true }
+        : undefined;
     case "offerings.item": {
       const key = normaliseKey(String(p.title));
       if (!current.offerings.has(key)) return undefined;

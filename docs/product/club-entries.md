@@ -8,7 +8,7 @@ Why (owner, 24 December 2026): in indoor juniors the club director enters severa
 
 1. The director adds teams, picks a division for each and sees the total. A club already on Duna taps its own teams; a new one types names and the club's name and website.
 2. They sign in and pay once for all teams. The club comes after the payment, so nothing stands between a director and their places.
-3. Then four short steps, one open at a time: the free club, its look (from its website), rosters, invitations.
+3. Then four short steps, one open at a time: the free club, its look, coaches and teams (from its website; the director can add players while Duna reads), rosters, invitations.
 
 ## Rules
 
@@ -21,6 +21,7 @@ Why (owner, 24 December 2026): in indoor juniors the club director enters severa
 - An unpaid entry can be cancelled by the director. **A paid team is withdrawn by the host**, with a reason: that team's share goes back to the card and the first team waiting moves up.
 - If the news of a payment arrives after the hold ran out and the places are gone, the teams wait on the waitlist. They are paid, the host sees them, and can make the field bigger or refund.
 - Divisions for members only are not open to clubs.
+- Entering teams asks for Duna's Terms of Service, on their own box, in the version shown (`packages/core/src/legal-documents.ts`); setting up a club asks for the Duna HQ Terms. Both are kept in `legal_acceptances`. Optional email from Duna is a separate box, never ticked beforehand and never needed; only a yes is kept, with the sentence shown (`consents`). Texts are not offered here: they need a mobile number and their own box.
 - A club that is on Duna but whose director isn't one of its people looks new to that director, who may create a second one. Joining the existing club is by invitation from its owner.
 
 ## Code

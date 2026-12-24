@@ -11,7 +11,8 @@ A club owner types the address of the website they already have. Duna reads
 a handful of its pages and **proposes** what it found: the club's name,
 tagline and description, the sports it plays, phone numbers, email, social
 links, places and courts with their addresses, opening hours, logo and brand
-colours, the coaches and staff the site names, lessons, programs, leagues and
+colours, a photo and a video, the coaches and staff the site names, its teams with
+their age group and division, lessons, programs, leagues and
 memberships with their prices as the site states them, and policies
 (cancellation, weather, conduct…). Every proposal shows the page it came from
 and a short quote of the sentence it was read from.
@@ -31,12 +32,25 @@ sentences and Duna proposes facts from that description instead.
    6 reads a day; while one read is running, starting the same read again
    returns it, and a different one is refused until it finishes or is
    cancelled.
-2. **Read**. The home page first (its links, logo and colours too), then at
-   most 7 more pages, one per topic: contact, about, locations, programs and
-   lessons, pricing and membership, staff, policies. Pages on other sites,
-   files (PDFs, images), and pages the site's `robots.txt` disallows are never
-   read. Each page's status is visible while it happens (`run` shows Read /
-   Reading / Queued / Failed / Skipped).
+2. **Read**. The home page first (its links, logo, colours, photos and video
+   too), then at most 13 more pages, four at a time. The model picks them from
+   the site's own links and sitemap, so "16 Elite Gold" is recognised as a team
+   page; without its answer the pages are picked by topic: contact, about,
+   teams, locations, programs, pricing, staff, policies. Pages on other sites,
+   files (PDFs, images), and pages the site's `robots.txt` disallows are not
+   read, unless the person who runs the club allows it for their own site. A
+   site that refuses or asks for a sign-in is never worked around. Each page's
+   status is visible while it happens (`run` shows Read / Reading / Queued /
+   Failed / Skipped).
+   - **The look.** Code finds the pictures, draws small copies and measures
+     their colours; the model looks at those copies and says which is the
+     club's logo and which photo shows it best. A video on the page (MP4) is
+     proposed with that photo as its still.
+   - **Beyond the site.** When the site says too little about teams or
+     coaches, the model searches the web and at most 3 pages that name the
+     club are read. What they add is only teams and coaches, always marked
+     "Found on <site>, not on your website".
+   - These three are helpers: when one fails, the read goes on without it.
 3. **Extract**. Each page's text goes to the model with fixed instructions;
    the model can only answer in a strict form per kind of fact, and every fact
    must carry a short quote from the page.
@@ -78,7 +92,10 @@ marked superseded.
   active). Nobody is invited, emailed or texted.
 - **Places** are created as draft venues; courts are only ever added, never
   removed or renamed. The club's own address is filled only when it has none.
-- The logo, colours and photo a person keeps go on the club's page; a club that
+- **Teams** are created without players. A team the club already has, by name,
+  is left as it is; the coach the site names is linked when that person was
+  kept too.
+- The logo, colours, photo and video a person keeps go on the club's page; a club that
   never published a brand publishes this one, and the confirmation says so.
   Nothing else is published. The card background Duna then asks for waits for
   a person ([club-brand.md](club-brand.md), "From the club's website").
@@ -91,6 +108,8 @@ marked superseded.
 | Tagline, about, phone, email, hours, social links | `organization_profiles` with provenance in `field_sources` ("From your website" until a person confirms it); `website_url` and `website_last_read_at` |
 | Logo, colours                                     | `organization_themes.logo_url`, `organization_themes.palette` (primary, accent)                                                                       |
 | Place                                             | `venues` (draft) and `courts` (draft, "Court 1"…), the club address if empty                                                                          |
+| Photo, video                                      | copied to Duna and set on `organization_themes`; a video that cannot be copied leaves its photo                                                       |
+| Team                                              | `club_teams`, and `club_team_members` for its coach                                                                                                   |
 | Offering                                          | `catalog_items` (draft, private) + `catalog_variants` + `catalog_prices` (card, minor units) + `catalog_item_versions` v1                             |
 | Staff                                             | `people` (unclaimed) + `organization_staff_profiles` (inactive)                                                                                       |
 | Cancellation / refund policy                      | `organization_refund_policies` (inactive, not default)                                                                                                |
@@ -101,9 +120,10 @@ marked superseded.
 
 | Limit                        | Value                                         |
 | ---------------------------- | --------------------------------------------- |
-| Pages per read               | 8 (home + 7)                                  |
+| Pages per read               | 14 (home + 13), 4 at a time                   |
 | Text kept per page           | 150,000 characters (more: "too large")        |
 | Text the model sees per page | 24,000 characters                             |
+| Pages of other sites         | 3                                             |
 | Reads per club               | 6 per rolling 24 hours                        |
 | One reader call / model call | 20 s / 60 s                                   |
 | One background step          | 40 s, then the next step continues            |
@@ -130,15 +150,18 @@ run's `outcome` is `site-unreachable`), with the words in
 | `timed-out`           | Reading your website took too long. Try again, or fill in your club by hand.                                   |
 
 A read that found fewer than 3 facts ends in review with outcome
-`found-very-little`; a description ends with `no-website`. Without the
-reader or the AI gateway configured, `startRun` answers the honest
-not-configured state and makes no outbound call; the profile, review and
+`found-very-little`; a description ends with `no-website`. Only the AI gateway
+is required: without the hosted reader, or when it fails, Duna reads the pages
+itself (`own-reader.ts`; it sees no page that is drawn only by scripts).
+Without the gateway, `startRun` answers the honest not-configured state and makes no outbound call; the profile, review and
 readiness keep working.
 
 ## Safety
 
-**Server-side fetching of a typed address (SSRF).** Duna's servers never open
-a connection to the address; the hosted reader fetches it. Duna still checks
+**Server-side fetching of a typed address (SSRF).** Duna's own reader and the
+picture copies go through one function (`public-fetch.ts`): https only, the
+address is checked again at the moment of connecting, every redirect is
+checked, and size and time are capped. For the hosted reader too, Duna checks
 everything: only http and https; no user name or password; no port other than
 the default; a public DNS name, never an IP address in any spelling (decimal,
 hex, octal, IPv6, mapped) and never an internal name (`localhost`, `.local`,

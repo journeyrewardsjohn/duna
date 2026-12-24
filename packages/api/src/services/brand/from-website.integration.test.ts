@@ -67,6 +67,7 @@ const mark = (width: number, height: number, color: string, ground?: string) =>
     .png()
     .toBuffer();
 
+let video: string | undefined;
 let files: Record<string, FetchedImage>;
 const fetchImage = vi.fn(
   async (url: string): Promise<FetchedImage> =>
@@ -96,6 +97,7 @@ const deps: SetupRunDependencies = {
         logo: `${site}/logo.png`,
         icon: `${site}/icon.png`,
         photo: `${site}/team.jpg`,
+        video,
         colors: { primary: "#0B5D7A", accent: "#F2C14E" },
       },
     }),
@@ -147,6 +149,7 @@ afterAll(() => pg.close());
 beforeEach(async () => {
   storage = createMemoryBrandStorage();
   fetchImage.mockClear();
+  video = undefined;
   files = {
     [`${site}/logo.png`]: ok(await mark(900, 200, "#0B1E3A")),
     [`${site}/icon.png`]: ok(await mark(400, 400, "#0B1E3A")),
@@ -214,6 +217,35 @@ describe("a club's identity from its website", () => {
     expect(
       (await read()).proposals.filter((row) => row.category === "identity"),
     ).toEqual([]);
+  });
+
+  it("puts a kept video on the page with the photo in front of it", async () => {
+    const film = new Uint8Array(64);
+    film.set(new TextEncoder().encode("ftypisom"), 4);
+    files[`${site}/film.mp4`] = { ok: true, bytes: film };
+    video = `${site}/film.mp4`;
+    await keepAll();
+    expect(await theme()).toMatchObject({
+      heroMediaType: "video",
+      heroMediaUrl: `${site}/film.mp4`,
+      heroPosterUrl: `${site}/team.jpg`,
+    });
+    expect((await finish()).finished).toBe(3);
+    const saved = await theme();
+    expect(saved.heroMediaType).toBe("video");
+    expect(saved.heroMediaUrl).toMatch(/storage\.duna\.test.*\.mp4/);
+    expect(saved.heroPosterUrl).toMatch(/storage\.duna\.test.*\.jpg/);
+    expect((await cards())[0]!.inspirationAssetIds).toHaveLength(1);
+  });
+
+  it("shows the photo when the video can't be used", async () => {
+    video = `${site}/gone.mp4`;
+    await keepAll();
+    await finish();
+    const saved = await theme();
+    expect(saved.heroMediaType).toBe("image");
+    expect(saved.heroMediaUrl).toMatch(/storage\.duna\.test.*\.jpg/);
+    expect(saved.heroPosterUrl).toBeNull();
   });
 
   it("asks again while the site is down, then lets go of the address", async () => {

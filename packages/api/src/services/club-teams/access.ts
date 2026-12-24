@@ -47,6 +47,7 @@ export interface PersonContext {
   readonly now: Date;
   readonly requestId: string;
   readonly ipAddress?: string;
+  readonly userAgent?: string;
 }
 
 export interface ClubContext extends PersonContext {

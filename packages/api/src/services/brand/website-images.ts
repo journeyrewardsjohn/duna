@@ -4,8 +4,6 @@
  * "From the club's website"). Its own entry point, because it is the one
  * brand module that needs an image library.
  */
-import { lookup } from "node:dns";
-import { get } from "node:https";
 import {
   CLUB_LOGO_GROUNDS,
   type ClubLogoShape,
@@ -14,7 +12,7 @@ import {
   relativeLuminance,
 } from "@duna/tideline-core";
 import sharp, { type Sharp } from "sharp";
-import { isBlockedAddress, normaliseSetupUrl } from "../setup/url-safety";
+import { fetchPublic } from "../setup/public-fetch";
 import { brandLimits } from "./limits";
 import type { BrandLogoGround } from "../../contracts/brand";
 import { decodePng } from "./png";
@@ -30,90 +28,25 @@ export type FetchImage = (
   maxBytes: number,
 ) => Promise<FetchedImage>;
 
-const TIMEOUT_MS = 15_000;
-const REDIRECTS = 3;
 /** 40 megapixels: more is a mistake or an attack, never a logo. */
 const MAX_PIXELS = 40_000_000;
 
-/**
- * Reads one public https file. The address is checked where the connection
- * is made, so a name can't answer differently the second time it is asked.
- */
+/** Reads one public https file (../setup/public-fetch.ts). */
 export const fetchPublicImage: FetchImage = async (address, maxBytes) => {
-  let url = address;
-  for (let hop = 0; hop <= REDIRECTS; hop += 1) {
-    const checked = normaliseSetupUrl(url);
-    if (!checked.ok || !checked.url.startsWith("https://"))
-      return { ok: false, reason: "gone" };
-    const answer = await request(checked.url, maxBytes);
-    if (!("redirect" in answer)) return answer;
-    url = new URL(answer.redirect, checked.url).toString();
-  }
-  return { ok: false, reason: "gone" };
-};
-
-function request(
-  url: string,
-  maxBytes: number,
-): Promise<FetchedImage | { readonly redirect: string }> {
-  return new Promise((resolve) => {
-    let blocked = false;
-    const call = get(
-      url,
-      {
-        headers: { accept: "image/*", "user-agent": "Duna/1.0" },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        lookup: (hostname, options, done) =>
-          lookup(hostname, { ...options, all: true }, (error, found) => {
-            if (error) return done(error, "", 0);
-            if (
-              found.length === 0 ||
-              found.some((entry) => isBlockedAddress(entry.address))
-            ) {
-              blocked = true;
-              return done(new Error("Address not allowed"), "", 0);
-            }
-            if (options.all) return done(null, found);
-            done(null, found[0]!.address, found[0]!.family);
-          }),
-      },
-      (response) => {
-        const status = response.statusCode ?? 0;
-        const { location } = response.headers;
-        if (status >= 300 && status < 400 && location) {
-          response.destroy();
-          return resolve({ redirect: location });
-        }
-        if (status !== 200) {
-          response.destroy();
-          return resolve({
-            ok: false,
-            reason: status >= 500 || status === 429 ? "unreachable" : "gone",
-          });
-        }
-        const parts: Buffer[] = [];
-        let size = 0;
-        response.on("data", (part: Buffer) => {
-          size += part.length;
-          if (size > maxBytes) {
-            resolve({ ok: false, reason: "gone" });
-            return response.destroy();
-          }
-          parts.push(part);
-        });
-        response.on("end", () =>
-          resolve({ ok: true, bytes: new Uint8Array(Buffer.concat(parts)) }),
-        );
-        response.on("error", () =>
-          resolve({ ok: false, reason: "unreachable" }),
-        );
-      },
-    );
-    call.on("error", () =>
-      resolve({ ok: false, reason: blocked ? "gone" : "unreachable" }),
-    );
+  const answer = await fetchPublic(address, {
+    accept: "image/*,video/mp4;q=0.9",
+    maxBytes,
+    // A film takes longer than a picture.
+    timeoutMs:
+      maxBytes > brandLimits.inspirationImageMaxBytes ? 60_000 : 15_000,
   });
-}
+  if (answer.ok && answer.status === 200)
+    return { ok: true, bytes: answer.bytes };
+  const later = answer.ok
+    ? answer.status >= 500 || answer.status === 429
+    : answer.reason === "no-response" || answer.reason === "timed-out";
+  return { ok: false, reason: later ? "unreachable" : "gone" };
+};
 
 export interface DrawnLogo {
   readonly slot: ClubLogoSlot;
@@ -133,20 +66,26 @@ interface Ink {
   };
 }
 
-/** The logo without the empty space around it, or nothing usable. */
-async function inkOf(bytes: Uint8Array): Promise<Ink | undefined> {
+/** The file as the image library may open it: a vector is cleaned first. */
+function openable(
+  bytes: Uint8Array,
+): { readonly input: Buffer; readonly vector: boolean } | undefined {
   const media = sniffMedia(bytes);
   if (!media || media.kind === "video") return undefined;
-  let input = Buffer.from(bytes);
-  if (media.kind === "svg") {
-    const safe = sanitizeSvg(new TextDecoder().decode(bytes));
-    if (!safe.ok) return undefined;
-    input = Buffer.from(safe.svg);
-  }
+  if (media.kind === "image")
+    return { input: Buffer.from(bytes), vector: false };
+  const safe = sanitizeSvg(new TextDecoder().decode(bytes));
+  return safe.ok ? { input: Buffer.from(safe.svg), vector: true } : undefined;
+}
+
+/** The logo without the empty space around it, or nothing usable. */
+async function inkOf(bytes: Uint8Array): Promise<Ink | undefined> {
+  const file = openable(bytes);
+  if (!file) return undefined;
   try {
-    const whole = await sharp(input, {
+    const whole = await sharp(file.input, {
       limitInputPixels: MAX_PIXELS,
-      ...(media.kind === "svg" ? { density: 288 } : {}),
+      ...(file.vector ? { density: 288 } : {}),
     })
       .rotate()
       .resize({
@@ -264,6 +203,83 @@ export async function drawWebsiteLogo(
   return drawn;
 }
 
+/** Smaller than this at the top of a club page looks broken. */
+const PHOTO_MIN = { width: 800, height: 400 };
+
+/** The colours a logo is drawn in, the largest area first; greys are not. */
+async function inkColors(picture: Sharp): Promise<string[]> {
+  const { data } = await picture
+    .clone()
+    .resize({ width: 64, height: 64, fit: "inside" })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const areas = new Map<string, { count: number; sum: number[] }>();
+  for (let at = 0; at < data.length; at += 4) {
+    const rgb = [data[at]!, data[at + 1]!, data[at + 2]!];
+    if (data[at + 3]! < 200) continue;
+    if (Math.max(...rgb) - Math.min(...rgb) < 32) continue;
+    const key = rgb.map((part) => part >> 5).join();
+    const area = areas.get(key) ?? { count: 0, sum: [0, 0, 0] };
+    area.count += 1;
+    rgb.forEach((part, index) => (area.sum[index]! += part));
+    areas.set(key, area);
+  }
+  return [...areas.values()]
+    .filter((area) => area.count >= 12)
+    .sort((left, right) => right.count - left.count)
+    .slice(0, 4)
+    .map(({ count, sum }) =>
+      `#${sum
+        .map((part) =>
+          Math.round(part / count)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")}`.toUpperCase(),
+    );
+}
+
+/** A small copy of a picture on a website, to choose from (../setup/look). */
+export async function drawSmallCopy(
+  url: string,
+  as: "logo" | "photo",
+  fetchImage: FetchImage = fetchPublicImage,
+) {
+  const found = await fetchImage(url, brandLimits.inspirationImageMaxBytes);
+  const file = found.ok ? openable(found.bytes) : undefined;
+  if (!file || (as === "photo" && file.vector)) return undefined;
+  try {
+    const picture = sharp(file.input, {
+      limitInputPixels: MAX_PIXELS,
+      ...(file.vector ? { density: 144 } : {}),
+    }).rotate();
+    const { width = 0, height = 0 } = await picture.metadata();
+    if (
+      as === "photo"
+        ? width < PHOTO_MIN.width || height < PHOTO_MIN.height
+        : !file.vector && Math.max(width, height) < brandLimits.logoMinEdge
+    )
+      return undefined;
+    const small = await picture
+      .clone()
+      .resize({ width: 384, height: 384, fit: "inside" })
+      // Mid grey: a white logo and a black one both show on it.
+      .flatten({ background: "#8c8c8c" })
+      .toColourspace("srgb")
+      .jpeg({ quality: 72 })
+      .toBuffer();
+    return {
+      dataUrl: `data:image/jpeg;base64,${small.toString("base64")}`,
+      width,
+      height,
+      colors: as === "logo" ? await inkColors(picture) : [],
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /** A photo wide enough for the top of a club page. */
 export async function readWebsitePhoto(bytes: Uint8Array): Promise<
   | {
@@ -274,7 +290,8 @@ export async function readWebsitePhoto(bytes: Uint8Array): Promise<
 > {
   const media = sniffMedia(bytes);
   if (!media || media.kind !== "image") return undefined;
-  if (media.width < 800 || media.height < 400) return undefined;
+  if (media.width < PHOTO_MIN.width || media.height < PHOTO_MIN.height)
+    return undefined;
   try {
     const photo = await sharp(Buffer.from(bytes), {
       limitInputPixels: MAX_PIXELS,
