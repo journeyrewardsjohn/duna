@@ -520,7 +520,7 @@ A club's own page about its player, under the Duna profile. Rules:
 | `player.clubProfiles.mine`, `get`, `fill`                                 | the player, or a junior's verified guardian      | Past clubs are read only                                                                                      |
 | `player.clubProfiles.answerSharing`                                       | an adult player, or a junior's verified guardian | Names the ask on screen (`askedAt`); an older one is `CONFLICT`                                               |
 | `player.clubProfiles.stopSharing`                                         | anyone the page is about                         | Takes it off the website now                                                                                  |
-| `public.clubProfiles.list`                                                | anyone                                           | Only what a family said yes to; juniors as first name and last initial                                        |
+| `public.clubProfiles.list`                                                | anyone                                           | Only what a family said yes to, and their team while they are on it; juniors as first name and last initial   |
 
 ## Training programs and practice plans (`operator.trainingPrograms`, `player.trainingPrograms`, owner B4)
 
@@ -599,7 +599,8 @@ no-store`, no CORS): `authorization_code` (60 s, single use, hashed) and
   `player.startCatalogCheckout`, `player.catalogCheckoutStatus`,
   `player.bookCatalogSessions`, `player.catalogSessionBookings` (rows keep
   their `soloPrivateOffer`), `player.cancelCatalogSessionBooking`,
-  `player.answerSoloPrivateOffer` and `player.transferFamilyCredits`. A
+  `player.answerSoloPrivateOffer`, `player.clubProfiles.mine` and
+  `player.transferFamilyCredits`. A
   booking, offering, session, order or wallet at another club answers
   `NOT_FOUND`.
 - `operator.connect.origins` / `addOrigin` / `removeOrigin`

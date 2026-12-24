@@ -46,6 +46,11 @@ export interface ClubProfileSharedContent {
   readonly headline?: string;
   readonly photoUrl?: string;
   readonly filmUrl?: string;
+  /** The club teams they were on when the club asked. */
+  readonly teams?: readonly {
+    readonly teamId: string;
+    readonly name: string;
+  }[];
   readonly values: readonly {
     readonly fieldId: string;
     readonly label: string;

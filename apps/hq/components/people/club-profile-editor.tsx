@@ -439,6 +439,7 @@ function SharedFacts({
   ].filter(Boolean);
   const facts = [
     { label: "Number", value: content.jerseyNumber?.toString() },
+    { label: "Team", value: content.teams?.map((t) => t.name).join(", ") },
     { label: "Position", value: content.position },
     { label: "Introduction", value: content.headline },
     { label: "Media", value: media.join(" and ") },
