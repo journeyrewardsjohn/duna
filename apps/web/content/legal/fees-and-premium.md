@@ -25,7 +25,7 @@ This document is part of the [Duna Terms of Service](/terms) and uses its defini
 
 2.1 **What it is.** A fee Duna charges the buyer for using Duna to find, book and pay. It is Duna's fee, not the Organization's.
 
-2.2 **When it applies.** On card payments for Bookings, event registrations and tickets, Organization memberships and packages. It does not apply to physical goods, payments made with Credits, cash payments, in-person card payments taken by an Organization, or loading a wallet.
+2.2 **When it applies.** It may apply to card payments for Bookings, event registrations and tickets, Organization memberships and packages. It does not apply to physical goods, payments made with Credits, cash payments, in-person card payments taken by an Organization, or loading a wallet.
 
 2.3 **How much.** The amount can differ between Bookings and plans. Checkout shows the amount for yours. When a recurring membership carries a Service Fee, it is charged again with each renewal.
 

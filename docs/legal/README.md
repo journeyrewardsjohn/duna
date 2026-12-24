@@ -11,16 +11,17 @@ To change a document, edit its Markdown, then change `version`, `effectiveDate` 
 
 ## (a) Before and after the documents take effect
 
-| Item                    | State                                                                                                                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Disputes                | North Carolina law and the courts of Mecklenburg County, no arbitration. The owner may still choose arbitration (terms section 20)                                            |
-| Copyright agent         | `/copyright` names legal@duna.coach and the mailing address. The safe harbor also needs the agent registered with the Copyright Office, and that form asks for a phone number |
-| Stripe platform account | Its legal entity must be the entity in the documents (duna-pay section 1)                                                                                                     |
-| Under 13                | `recordOwnBirthDate` (`packages/api/src/identity.ts`) lets a person under 13 finish their own sign-up. The documents say a Guardian must do it, so this has to be closed      |
-| Duna Premium            | The yearly renewal reminder and the price-change notice are not built. Both are needed before the first yearly renewal in California and New York                             |
-| Marketing email         | Campaign emails do not yet carry a postal address and an unsubscribe link (CAN-SPAM)                                                                                          |
-| Marketing consent       | Built: email, text and WhatsApp marketing needs a recorded yes on the server (`services/marketing/campaigns.ts`)                                                              |
-| Existing users          | Telling them about the new terms is a message the owner has to approve                                                                                                        |
+| Item                    | State                                                                                                                                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disputes                | North Carolina law and the courts of Mecklenburg County, no arbitration. The owner may still choose arbitration (terms section 20)                                                                                                           |
+| Player service fee      | The rate, and whether a Duna Premium plan waives it, is not decided (owner, 24 December 2026). The documents name no rate or waiver. The checkout code, `/pricing` and its Markdown still use the current rate and waive it for Duna Premium |
+| Copyright agent         | `/copyright` names legal@duna.coach and the mailing address. The safe harbor also needs the agent registered with the Copyright Office, and that form asks for a phone number                                                                |
+| Stripe platform account | Its legal entity must be the entity in the documents (duna-pay section 1)                                                                                                                                                                    |
+| Under 13                | `recordOwnBirthDate` (`packages/api/src/identity.ts`) lets a person under 13 finish their own sign-up. The documents say a Guardian must do it, so this has to be closed                                                                     |
+| Duna Premium            | The yearly renewal reminder and the price-change notice are not built. Both are needed before the first yearly renewal in California and New York                                                                                            |
+| Marketing email         | Campaign emails do not yet carry a postal address and an unsubscribe link (CAN-SPAM)                                                                                                                                                         |
+| Marketing consent       | Built: email, text and WhatsApp marketing needs a recorded yes on the server (`services/marketing/campaigns.ts`)                                                                                                                             |
+| Existing users          | Telling them about the new terms is a message the owner has to approve                                                                                                                                                                       |
 
 ## (b) Owner decisions, with the default drafted
 
@@ -57,7 +58,7 @@ To change a document, edit its Markdown, then change `version`, `effectiveDate` 
 3. **Limited payment collection agent:** does the "limited agent" language, with destination charges where Duna is the platform of record until `on_behalf_of` applies, avoid state money-transmitter licensing?
 4. **Merchant of record:** charges settle on the platform when an organization's card-payments capability is not active (`payments.ts:52-63`). Should Duna block sales until it is active?
 5. **Marketplace facilitator:** in which states is Duna the facilitator for goods, admissions and taxable services? The code sets tax liability to the platform (`packages/api/src/tax-policy.ts:78-83`).
-6. **All-in pricing:** under California SB 478 (and MN, MA, CO, OR, CT, VA), must the 7.5% Service Fee be included in every displayed price, and can a fee included in the price be non-refundable on player cancellation?
+6. **All-in pricing:** under California SB 478 (and MN, MA, CO, OR, CT, VA), must the Service Fee be included in every displayed price, and can a fee included in the price be non-refundable on player cancellation?
 7. **FTC fees rule:** are tournament entries or event tickets "live-event tickets" under 16 CFR 464?
 8. **Auto-renewal:** do the Premium and organization membership flows meet ROSCA, the California ARL (AB 2863) and NY GBL 527-a, including annual reminders and price-change notice timing?
 9. **Apple:** can Duna Premium be sold only on the web and unlocked in the iOS app, or must in-app purchase be offered (Guideline 3.1.1, 3.1.3(b))?
