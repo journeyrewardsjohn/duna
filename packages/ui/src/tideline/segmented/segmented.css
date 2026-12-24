@@ -86,6 +86,11 @@
       &:hover:not([data-checked], [data-disabled]) {
         color: var(--td-text);
       }
+
+      /* Four short options fit a phone. */
+      @media (max-width: 480px) {
+        padding-inline: var(--td-space-3);
+      }
     }
   }
 }
