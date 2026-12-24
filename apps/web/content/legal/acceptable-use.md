@@ -3,7 +3,7 @@ title: "Acceptable Use and Community Rules"
 slug: "acceptable-use"
 audience: "Everyone who uses Duna, including organizations and their staff"
 summary: "The rules for how everyone behaves on Duna: safeguarding, respect, fair results and ratings, content standards and platform integrity."
-version: "2027-01-01"
+version: "2027-01-01.2"
 effectiveDate: "2027-01-01"
 lastUpdated: "2026-12-24"
 ---
@@ -16,7 +16,7 @@ lastUpdated: "2026-12-24"
 > - Treat people with respect. No harassment, hate or threats.
 > - Play fair: real results, real names, no rating manipulation.
 > - Only post what you have the right to post.
-> - Don't misuse or attack the platform.
+> - Don't misuse, scrape or copy the platform. AI agents and bots may use Duna only through its MCP server or another route Duna provides.
 
 ## 1. Scope
 
@@ -54,10 +54,14 @@ These rules apply to everyone who uses Duna, including Organizations and their A
 
 ## 6. Platform integrity
 
-- Do not scrape or harvest data from Duna in bulk without our written permission. Search engines and AI answer services may read the public pages we make available to them.
+- Do not scrape or harvest data from Duna without our written permission.
+- **AI agents, AI browsers, bots and scripts may use Duna only** through Duna's MCP server at `https://duna.coach/api/mcp`, through another interface Duna provides for that purpose, or with our written permission. Using your own sign-in does not make another route allowed.
+- Search engines and AI answer services may read our public pages as our robots.txt file allows, to index them or to answer a question with a link to the page.
+- Do not use Duna, or data from it, to train or improve an AI model.
+- Do not copy Duna's software, design, features, Duna Rating or data, reverse engineer them, or use them to build a competing product.
+- Assistive technology you use because of a disability is always allowed.
 - Do not try to get around security, rate limits, age gates, Guardian controls or payment rules.
 - Do not upload malware or interfere with the Service.
-- Do not use bots or automation in ways that are not authorized.
 - Do not resell access to Duna or use it to run gambling or betting.
 - Do not move payments off Duna for Bookings made through Duna in order to avoid fees.
 
