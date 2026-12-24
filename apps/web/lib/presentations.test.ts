@@ -1,7 +1,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import nextConfig from "../next.config.mjs";
+
+/** The config is plain JavaScript with no types, so name the part used here. */
+interface HeaderRule {
+  readonly source: string;
+  readonly headers: readonly { readonly key: string; readonly value: string }[];
+}
+const configPath: string = "../next.config.mjs";
+const { default: nextConfig } = (await import(configPath)) as {
+  default: { headers?: () => Promise<readonly HeaderRule[]> };
+};
 
 const publicDir = resolve(import.meta.dirname, "../public");
 const page = readFileSync(
