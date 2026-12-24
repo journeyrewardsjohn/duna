@@ -45,7 +45,7 @@ test("marketing and player discovery stay usable", async ({ page }) => {
   await expect(page.getByRole("search", { name: "Find a game" })).toBeVisible();
   await expect(
     page.getByRole("img", {
-      name: /Two players at sunset/,
+      name: /One net runs from a beach court/,
     }),
   ).toBeVisible();
   await expectNoHorizontalOverflow(page);

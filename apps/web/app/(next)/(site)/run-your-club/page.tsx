@@ -278,7 +278,7 @@ export default function RunYourClubPage() {
           className="site-hero__photo site-hero__photo--tall td-rise"
           image={
             <SitePicture
-              photo={sitePhotos.communityHuddle}
+              photo={sitePhotos.indoorLeagueNight}
               priority
               sizes="(max-width: 1360px) 100vw, 1296px"
             />
@@ -439,7 +439,7 @@ export default function RunYourClubPage() {
           { href: feature("training"), label: "Practice plans and drills" },
         ]}
         stage={
-          <ChapterStage photo={sitePhotos.eliteClinic} place="start">
+          <ChapterStage photo={sitePhotos.indoorTeamTalk} place="start">
             <LaterConceptRoster />
           </ChapterStage>
         }
@@ -469,7 +469,7 @@ export default function RunYourClubPage() {
           { href: siteLinks.forCoaches, label: "Duna Pro for coaches" },
         ]}
         stage={
-          <ChapterStage photo={sitePhotos.privateCoaching}>
+          <ChapterStage photo={sitePhotos.indoorLesson}>
             <LaterConceptLesson />
           </ChapterStage>
         }

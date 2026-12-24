@@ -79,7 +79,7 @@ test.describe("Home page and site shell", () => {
       for (const heading of [
         "Coming up on Duna",
         "Book the last hour of light.",
-        "Three ways onto the sand",
+        "Three ways onto the court",
         "Follow every point from the sand.",
         "Run a club, or coach?",
       ]) {
