@@ -1,6 +1,6 @@
 /**
  * Contract: the team board (`operator.teamBoard.*`), where an organizer moves
- * players between a division's teams and adds teams from a pasted list.
+ * players between a division's teams, names teams and adds teams from a list.
  * Rules: docs/product/team-board.md. Nothing here charges, refunds or tells
  * anyone.
  */
@@ -43,6 +43,23 @@ export const teamBoardMoveResultSchema = z.object({
 
 const name = z.string().trim().min(2).max(80);
 const position = z.string().trim().min(1).max(40);
+
+export const teamBoardRenameInputSchema = z.object({
+  divisionId: id,
+  teamEntryId: id,
+  /** Null: the team goes by its players' names. */
+  name: name.nullable(),
+  /** The own name the organizer saw, so nobody's newer change is lost. */
+  previousName: z.string().max(80).nullable(),
+  idempotencyKey: id,
+});
+
+export const teamBoardRenameResultSchema = z.object({
+  divisionId: id,
+  teamEntryId: id,
+  /** What the team is called now. */
+  name: z.string(),
+});
 
 export const teamListPreviewInputSchema = z.object({
   divisionId: id,
@@ -116,6 +133,8 @@ export const teamListImportResultSchema = z.object({
 
 export type TeamBoardMoveInput = z.infer<typeof teamBoardMoveInputSchema>;
 export type TeamBoardMoveResult = z.infer<typeof teamBoardMoveResultSchema>;
+export type TeamBoardRenameInput = z.infer<typeof teamBoardRenameInputSchema>;
+export type TeamBoardRenameResult = z.infer<typeof teamBoardRenameResultSchema>;
 export type TeamListMatch = z.infer<typeof teamListMatchSchema>;
 export type TeamListPreview = z.infer<typeof teamListPreviewSchema>;
 export type TeamListImportInput = z.infer<typeof teamListImportInputSchema>;

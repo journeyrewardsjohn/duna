@@ -65,6 +65,11 @@ import { sendTemplateSms } from "./sent";
 import { onTournamentPublished } from "./services/live/hooks";
 import { teamsHeldByEntryAccess } from "./services/live/entry-access";
 import { playoffMatchesFor } from "./services/live/playoff";
+import {
+  ownRegistration,
+  rosterPending,
+} from "./services/club-entries/entered-by-club";
+import { withdrawClubPlace } from "./services/club-entries/withdraw";
 
 interface MutationContext {
   readonly actor: ApiActor;
@@ -224,7 +229,7 @@ async function ownedDivision(organizationId: string, divisionId: string) {
   return row;
 }
 
-function registrationClose(
+export function registrationClose(
   settings: Record<string, unknown> | null,
 ): Date | undefined {
   const value =
@@ -917,6 +922,8 @@ interface TeamOperationalSummary {
   readonly divisionId: string;
   readonly divisionName: string;
   readonly name: string;
+  /** The name the organizer gave it; without one, `name` is its players. */
+  readonly ownName?: string;
   readonly captainName: string;
   readonly registrationStatus:
     | "pending"
@@ -930,6 +937,8 @@ interface TeamOperationalSummary {
   readonly selectionReason?: string;
   readonly seed?: number;
   readonly expectedTeamSize: number;
+  /** A club entered this team; its players come from the club's roster. */
+  readonly enteredByClub: boolean;
   readonly playersAdded: number;
   readonly claimedPlayers: number;
   readonly paidPlayers: number;
@@ -1006,6 +1015,8 @@ async function loadDivisionRecord(
       registrationStatus: registrations.status,
       eligibilityDecision: registrations.eligibilityDecision,
       registeredAt: registrations.createdAt,
+      enteredByClub: registrations.enteredByClub,
+      rosterPending: rosterPending(),
       orderId: registrations.orderId,
       orderStatus: orders.status,
       orderUpdatedAt: orders.updatedAt,
@@ -1032,7 +1043,7 @@ async function loadDivisionRecord(
   const personIds = [
     ...new Set(
       rows.flatMap((row) => [
-        row.captainId,
+        ...(row.rosterPending ? [] : [row.captainId]),
         ...row.roster.flatMap((member) =>
           member.personId ? [member.personId] : [],
         ),
@@ -1141,17 +1152,22 @@ async function loadDivisionRecord(
         : (captainPaid ? 1 : 0) +
           row.roster.filter((member) => Boolean(member.paidAt)).length;
     const roster = [
-      {
-        personId: row.captainId,
-        orderId: row.orderId ?? undefined,
-        displayName: row.captainName,
-        avatarUrl: row.captainAvatarUrl ?? undefined,
-        status: "captain" as const,
-        paid: captainPaid,
-        position: row.positions[row.captainId],
-        ratingDisplay: ratingById.get(row.captainId)?.display,
-        qualificationRating: qualificationRatingById.get(row.captainId),
-      },
+      // A club that has not said who plays yet: nobody is on the team.
+      ...(row.rosterPending
+        ? []
+        : [
+            {
+              personId: row.captainId,
+              orderId: row.orderId ?? undefined,
+              displayName: row.captainName,
+              avatarUrl: row.captainAvatarUrl ?? undefined,
+              status: "captain" as const,
+              paid: captainPaid,
+              position: row.positions[row.captainId],
+              ratingDisplay: ratingById.get(row.captainId)?.display,
+              qualificationRating: qualificationRatingById.get(row.captainId),
+            },
+          ]),
       ...row.roster.map((member) => {
         const person = member.personId
           ? personById.get(member.personId)
@@ -1230,6 +1246,7 @@ async function loadDivisionRecord(
           .slice(0, 2)
           .map((member) => member.displayName)
           .join(" / "),
+      ownName: row.teamName ?? undefined,
       captainName: row.captainName,
       registrationStatus:
         row.registrationStatus === "invited"
@@ -1241,8 +1258,14 @@ async function loadDivisionRecord(
       seed: row.seed ?? undefined,
       expectedTeamSize: row.expectedTeamSize,
       playersAdded: Math.min(row.expectedTeamSize, roster.length),
-      claimedPlayers:
-        1 + row.roster.filter((member) => member.status === "claimed").length,
+      enteredByClub: row.enteredByClub,
+      claimedPlayers: row.rosterPending
+        ? 0
+        : Math.min(
+            row.expectedTeamSize,
+            1 +
+              row.roster.filter((member) => member.status === "claimed").length,
+          ),
       paidPlayers,
       fullyPaid,
       fullyPaidAt: fullyPaidAt?.toISOString(),
@@ -2462,8 +2485,14 @@ async function reconcileDivisionSelectionOnce(
           registrationId: teamEntries.registrationId,
           payingPersonId: teamEntries.payingPersonId,
           roster: teamEntries.roster,
+          rosterPending: rosterPending(),
+          teamName: teamEntries.teamName,
         })
         .from(teamEntries)
+        .innerJoin(
+          registrations,
+          eq(teamEntries.registrationId, registrations.id),
+        )
         .where(
           inArray(
             teamEntries.id,
@@ -2471,16 +2500,27 @@ async function reconcileDivisionSelectionOnce(
           ),
         )
         .orderBy(teamEntries.id)
-        .for("update");
+        .for("update", { of: teamEntries });
       const readPlayers = new Map(
         record.teams.map((team) => [team.id, teamPlayersKey(team)]),
+      );
+      const readNames = new Map(
+        record.teams.map((team) => [team.id, team.ownName]),
       );
       for (const entry of current) {
         const now = teamPlayersKey({
           registrationId: entry.registrationId,
-          roster: [{ personId: entry.payingPersonId }, ...entry.roster],
+          roster: [
+            ...(entry.rosterPending
+              ? []
+              : [{ personId: entry.payingPersonId }]),
+            ...entry.roster,
+          ],
         });
-        if (now !== readPlayers.get(entry.id))
+        if (
+          now !== readPlayers.get(entry.id) ||
+          (entry.teamName ?? undefined) !== readNames.get(entry.id)
+        )
           throw new TeamsChangedMeanwhile();
       }
     }
@@ -3173,6 +3213,13 @@ export async function refundEventRegistration(
     .then((rows) => rows[0]);
   if (!row || row.organizationId !== organizationId) {
     throw new Error("A paid registration was not found.");
+  }
+  if (row.registration.enteredByClub) {
+    // One order paid for several of the club's teams: refund this one only.
+    return withdrawClubPlace(
+      { ...input, organizationId },
+      { registrationId: input.registrationId, reason: input.reason },
+    );
   }
   const associatedOrderIds = collectRegistrationOrderIds(
     row.registration.orderId,
@@ -4823,6 +4870,7 @@ export async function searchEventPlayers(input: {
           SELECT 1 FROM ${registrations}
           WHERE ${registrations.sessionId} = ${input.sessionId}::uuid
             AND ${registrations.personId} = ${people.id}
+            AND NOT ${registrations.enteredByClub}
             AND ${registrations.status} IN ('pending', 'confirmed', 'waitlisted', 'checked-in')
         )`,
       ),
@@ -4989,6 +5037,7 @@ export async function addEventPlayerEntry(
       and(
         eq(registrations.sessionId, input.sessionId),
         eq(registrations.personId, personId),
+        ownRegistration(),
         inArray(registrations.status, [
           "pending",
           "confirmed",
@@ -5327,6 +5376,7 @@ export async function addManualDivisionEntry(
       and(
         eq(registrations.sessionId, record.session.id),
         eq(registrations.personId, captain.id),
+        ownRegistration(),
       ),
     )
     .limit(1)

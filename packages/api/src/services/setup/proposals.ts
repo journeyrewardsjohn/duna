@@ -29,7 +29,7 @@ import {
 } from "@duna/db";
 import { log } from "@duna/observability";
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { stableHash } from "../../canonical";
 import type { SetupProposal } from "../../contracts/setup";
 import { executeIdempotent } from "../../idempotency";
@@ -672,6 +672,19 @@ async function applyOne(
         .where(eq(organizationThemes.organizationId, context.organizationId));
       return { type: "organization_theme", id: context.organizationId };
     }
+    case "identity.photo": {
+      await ensureTheme(context);
+      await context.tx
+        .update(organizationThemes)
+        .set({
+          heroMediaType: "image",
+          heroMediaUrl: String(value.url),
+          heroPosterUrl: null,
+          updatedAt: context.now,
+        })
+        .where(eq(organizationThemes.organizationId, context.organizationId));
+      return { type: "organization_theme", id: context.organizationId };
+    }
     case "identity.colors": {
       const theme = await ensureTheme(context);
       await context.tx
@@ -732,6 +745,44 @@ export interface SetupApplyReport {
   readonly applied: number;
   readonly skipped: number;
   readonly proposals: SetupProposal[];
+}
+
+const BRAND_FIELDS: ReadonlySet<string> = new Set([
+  "identity.logo",
+  "identity.photo",
+  "identity.colors",
+]);
+
+/**
+ * A club that has never published a brand shows this one on its page: the
+ * person who confirmed was told so. A published brand shows changes at once.
+ */
+async function showBrand(
+  context: ApplyContext,
+  requestId: string,
+): Promise<void> {
+  const [shown] = await context.tx
+    .update(organizationThemes)
+    .set({ publishedAt: context.now, updatedAt: context.now })
+    .where(
+      and(
+        eq(organizationThemes.organizationId, context.organizationId),
+        isNull(organizationThemes.publishedAt),
+      ),
+    )
+    .returning({ id: organizationThemes.organizationId });
+  if (!shown) return;
+  await context.tx.insert(auditLog).values({
+    organizationId: context.organizationId,
+    actorPersonId: context.personId,
+    actorType: "person",
+    action: "organization.theme_published",
+    entityType: "organization-theme",
+    entityId: context.organizationId,
+    reason: `Club setup: run ${context.run.id} put the club's brand on its page.`,
+    traceId: requestId.slice(0, 128),
+    createdAt: context.now,
+  });
 }
 
 async function applyRun(input: {
@@ -816,6 +867,8 @@ async function applyRun(input: {
           createdAt: input.now,
         });
       }
+      if (rows.some((row) => BRAND_FIELDS.has(row.fieldKey)))
+        await showBrand(context, input.requestId);
       return rows.length;
     });
   }

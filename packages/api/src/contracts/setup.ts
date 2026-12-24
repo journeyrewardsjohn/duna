@@ -118,7 +118,15 @@ export const setupRunSchema = z.object({
 });
 
 export const setupStartRunInputSchema = z.discriminatedUnion("sourceKind", [
-  z.object({ sourceKind: z.literal("website"), sourceUrl: z.url() }),
+  z.object({
+    sourceKind: z.literal("website"),
+    sourceUrl: z.url(),
+    /**
+     * The person speaks for the club and asks Duna to read its own website
+     * although its robots.txt asks tools not to. Kept with the run.
+     */
+    allowReading: z.boolean().optional(),
+  }),
   z.object({
     sourceKind: z.literal("google-listing"),
     sourceUrl: z.url().optional(),

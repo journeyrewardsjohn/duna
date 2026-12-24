@@ -75,7 +75,7 @@ const playerMatch = "7e000000-0000-4000-8000-000000000004";
 const offering = "d0130000-0000-4000-8000-000000000102";
 
 /** Concrete paths for every dynamic template (static ones walk as written). */
-const recruitPath = "/recruiting/players/d0280000-0000-4000-8000-000000000101";
+const recruitPath = "/recruiting/players/d0290000-0000-4000-8000-000000000101";
 const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.ask]: ["/ask", "/ask/history"],
   // League seasons: the demo season (in memory, week 4 of 8).

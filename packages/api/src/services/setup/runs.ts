@@ -155,6 +155,8 @@ export async function startSetupRun(input: {
     }
     sourceUrl = checked.url;
   }
+  const readingAllowed =
+    request.sourceKind === "website" && request.allowReading === true;
   const sourceText =
     request.sourceKind === "description" ? request.sourceText.trim() : null;
   const deps = resolveDependencies(input.deps);
@@ -226,6 +228,8 @@ export async function startSetupRun(input: {
         pagesTotal: sourceUrl ? 1 : 0,
         previousRunId: previous?.id ?? null,
         startedByPersonId: input.personId,
+        readingAllowedByPersonId: readingAllowed ? input.personId : null,
+        readingAllowedAt: readingAllowed ? input.now : null,
         createdAt: input.now,
         updatedAt: input.now,
       })
@@ -772,11 +776,16 @@ export async function advanceSetupRun(
       if (isHome) {
         const syntax = await checkSetupUrl(claimedPage.url, deps.resolveHost);
         if (!syntax.ok) throw new SetupReadError(syntax.reason);
-        robots = parseRobots(
-          await deps.reader().readRobots(new URL(syntax.url).origin),
-        );
-        if (!isAllowedByRobots(robots, new URL(syntax.url).pathname)) {
-          throw new SetupReadError("blocked-by-site");
+        // The club asked for its own site to be read: its word replaces the
+        // site's standing request to tools. A site that refuses the read
+        // itself (401, 403) still ends the run.
+        if (!run.readingAllowedAt) {
+          robots = parseRobots(
+            await deps.reader().readRobots(new URL(syntax.url).origin),
+          );
+          if (!isAllowedByRobots(robots, new URL(syntax.url).pathname)) {
+            throw new SetupReadError("robots-disallowed");
+          }
         }
       }
       const page = await readCheckedPage({

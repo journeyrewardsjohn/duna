@@ -14,6 +14,8 @@
     "./hq-routes": "./src/hq-routes.ts",
     "./recruiting": "./src/recruiting/index.ts",
     "./stream-links": "./src/stream-links.ts",
+    "./club-roster": "./src/club-roster.ts",
+    "./club-roster-draft": "./src/club-roster-draft.ts",
     "./team-list": "./src/team-list.ts",
     "./training-scene": "./src/training-scene/index.ts",
     "./volleyball/*": "./src/volleyball/*.ts"

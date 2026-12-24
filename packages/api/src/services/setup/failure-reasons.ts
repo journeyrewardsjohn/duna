@@ -8,6 +8,8 @@ export const setupFailureReasons = [
   "no-such-host",
   "address-not-allowed",
   "blocked-by-site",
+  /** robots.txt: a request, which the club itself can lift. */
+  "robots-disallowed",
   "nothing-readable",
   "too-large",
   "timed-out",
@@ -25,7 +27,9 @@ export const setupFailureMessages: Readonly<
   "address-not-allowed":
     "Duna can only read a public website address (http or https, no special ports).",
   "blocked-by-site":
-    "Your website asked not to be read by tools like Duna. You can fill in your club by hand.",
+    "Your website turned Duna away. You can fill in your club by hand, or ask whoever runs the site to let Duna in.",
+  "robots-disallowed":
+    "Your website asks tools like Duna not to read it. It's your club's website, so you can allow Duna to read it.",
   "nothing-readable":
     "Duna could not find readable text on your website. You can fill in your club by hand.",
   "too-large":

@@ -77,7 +77,9 @@ const rules: Readonly<
         .min(1)
         .max(2),
     }),
-  "identity.logo": () => z.object({ url: publicHttpsUrl }),
+  "identity.logo": () =>
+    z.object({ url: publicHttpsUrl, icon: publicHttpsUrl.optional() }),
+  "identity.photo": () => z.object({ url: publicHttpsUrl }),
   "identity.colors": () =>
     z.object({ primary: hex, accent: hex.optional() }).transform((value) => {
       const contrast = foregroundFor(value.primary);

@@ -28,6 +28,8 @@ export const hq: SurfaceContract = {
     "apps/hq/components/schedule/",
     "apps/hq/app/(next)/(hq)/training/",
     "apps/hq/components/training/",
+    // A club's teams (docs/product/club-teams.md), under Training.
+    "apps/hq/components/club-teams/",
     "apps/hq/app/(next)/(hq)/events/",
     "apps/hq/components/events/",
     // Recruiting for clubs and colleges (docs/product/recruiting.md).

@@ -34,6 +34,10 @@ import {
 } from "./move";
 import { rosterLimit } from "./plan";
 import { TeamBoardError, type TeamBoardContext } from "./shared";
+import {
+  ownRegistration,
+  rosterPending,
+} from "../club-entries/entered-by-club";
 
 const ACTIVE = ["pending", "confirmed", "waitlisted", "checked-in"] as const;
 
@@ -46,7 +50,11 @@ async function enteredPeople(
 ): Promise<ReadonlySet<string>> {
   const rows = await database
     .select({
-      personId: registrations.personId,
+      // Who plays, not who paid: a club's director holds no place.
+      personId: sql<string | null>`case
+        when ${rosterPending()} then null
+        when ${registrations.enteredByClub} then ${teamEntries.payingPersonId}
+        else ${registrations.personId} end`,
       roster: teamEntries.roster,
     })
     .from(registrations)
@@ -59,7 +67,7 @@ async function enteredPeople(
     );
   return new Set(
     rows.flatMap((row) => [
-      row.personId,
+      ...(row.personId ? [row.personId] : []),
       ...(row.roster ?? []).flatMap((slot) =>
         slot.personId ? [slot.personId] : [],
       ),
@@ -67,9 +75,10 @@ async function enteredPeople(
   );
 }
 
-async function divisionTeams(database: Reader, divisionId: string) {
+export async function divisionTeams(database: Reader, divisionId: string) {
   const rows = await database
     .select({
+      id: teamEntries.id,
       seed: teamEntries.seed,
       teamName: teamEntries.teamName,
       roster: teamEntries.roster,
@@ -89,6 +98,7 @@ async function divisionTeams(database: Reader, divisionId: string) {
   return {
     seeds: new Set(rows.flatMap((row) => (row.seed ? [row.seed] : []))),
     names: rows.map((row) => shownTeamName(row)),
+    named: rows.map((row) => ({ id: row.id, name: shownTeamName(row) })),
     placed: rows.filter(
       (row) =>
         row.selectionStatus === "confirmed" ||
@@ -289,6 +299,7 @@ export async function importTeamList(
               .where(
                 and(
                   eq(registrations.sessionId, session.id),
+                  ownRegistration(),
                   inArray(registrations.personId, chosen),
                 ),
               )

@@ -677,6 +677,13 @@ export function validatePageExtraction(
   return { facts, dropped };
 }
 
+function isNeutral(colour: string): boolean {
+  const rgb = parseHexColor(colour);
+  return (
+    !rgb || Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b) < 24
+  );
+}
+
 /** Logo and colours come from the site's own styles (the reader's branding), not the model. */
 export function brandingFacts(
   branding: SetupReaderBranding | undefined,
@@ -684,28 +691,71 @@ export function brandingFacts(
 ): SetupFact[] {
   if (!branding) return [];
   const facts: SetupFact[] = [];
-  if (branding.logo) {
-    const checked = normaliseSetupUrl(branding.logo);
-    if (checked.ok && checked.url.startsWith("https://")) {
+  const logo = [branding.logo, branding.icon].find((candidate) => {
+    const checked = candidate ? normaliseSetupUrl(candidate) : undefined;
+    return checked?.ok && checked.url.startsWith("https://");
+  });
+  if (logo) {
+    const checked = normaliseSetupUrl(logo);
+    const icon = logo !== branding.logo;
+    // The icon rides along: a wordmark has no square mark of its own.
+    const mark =
+      !icon && branding.icon ? normaliseSetupUrl(branding.icon) : undefined;
+    if (checked.ok) {
       facts.push({
         category: "identity",
         fieldKey: "identity.logo",
         mergeKey: "identity.logo",
         label: "Logo",
-        value: { url: checked.url },
-        quote: { page, text: "Logo on your home page" },
-        confidence: "stated",
-        checks: [],
+        value: {
+          url: checked.url,
+          ...(mark?.ok && mark.url.startsWith("https://")
+            ? { icon: mark.url }
+            : {}),
+        },
+        quote: {
+          page,
+          text: icon ? "Your website's icon" : "Logo on your home page",
+        },
+        confidence: icon ? "inferred" : "stated",
+        checks: icon
+          ? ["This is your website's small icon: upload your full logo later"]
+          : [],
       });
     }
+  }
+  const photo = branding.photo ? normaliseSetupUrl(branding.photo) : undefined;
+  if (
+    photo?.ok &&
+    photo.url.startsWith("https://") &&
+    photo.url !== facts[0]?.value.url
+  ) {
+    facts.push({
+      category: "identity",
+      fieldKey: "identity.photo",
+      mergeKey: "identity.photo",
+      label: "Club photo",
+      value: { url: photo.url },
+      quote: { page, text: "The picture your website shares with its links" },
+      confidence: "inferred",
+      checks: ["Keep it only if your club may use this photo"],
+    });
   }
   const hex = (value: string | undefined) => {
     const rgb = value ? parseHexColor(value) : null;
     if (!rgb) return undefined;
     return `#${[rgb.r, rgb.g, rgb.b].map((c) => c.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
   };
-  const primary = hex(branding.colors?.primary);
-  const accent = hex(branding.colors?.accent ?? branding.colors?.secondary);
+  // Not every site names a primary colour: the first that carries the club.
+  // White, black and grey are a page's ground, never its identity.
+  const colours = branding.colors ?? {};
+  const [primary, accent] = [
+    ...new Set(
+      [colours.primary, colours.accent, colours.secondary, colours.link]
+        .map(hex)
+        .filter((value): value is string => value !== undefined),
+    ),
+  ].sort((left, right) => Number(isNeutral(left)) - Number(isNeutral(right)));
   if (primary) {
     const contrast = foregroundFor(primary);
     facts.push({

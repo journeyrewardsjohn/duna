@@ -37,6 +37,7 @@ import {
   organizationCommunicationSettings,
   organizationParticipants,
   organizationStaffProfiles,
+  organizationProfiles,
   organizationThemes,
   organizationWallets,
   organizations,
@@ -149,6 +150,7 @@ import {
 } from "./catalog-session-fit";
 import { resolveCatalogTaxCode } from "./tax-policy";
 import { notHiddenOffer } from "./services/hidden-offers";
+import { ownRegistration } from "./services/club-entries/entered-by-club";
 
 type CatalogItemType = OperatorWorkspace["catalog"][number]["type"];
 type CatalogItemSubtype = string;
@@ -1205,6 +1207,7 @@ export async function loadOperatorCommerceWorkspace(
             .where(
               and(
                 inArray(registrations.personId, personIds),
+                ownRegistration(),
                 gt(sessions.startsAt, now),
               ),
             )
@@ -1220,6 +1223,7 @@ export async function loadOperatorCommerceWorkspace(
             .where(
               and(
                 inArray(registrations.personId, personIds),
+                ownRegistration(),
                 lt(sessions.startsAt, now),
               ),
             )
@@ -1463,6 +1467,7 @@ export async function loadOperatorCommerceWorkspace(
         .where(
           and(
             inArray(registrations.sessionId, sessionIds),
+            ownRegistration(),
             inArray(registrations.status, [
               "pending",
               "confirmed",
@@ -1978,6 +1983,7 @@ export async function loadPublicOrganizationStorefront(
 
   const [
     themeRow,
+    profileRow,
     itemRows,
     venueRows,
     communicationRow,
@@ -1990,6 +1996,10 @@ export async function loadPublicOrganizationStorefront(
         eq(organizationThemes.organizationId, organization.id),
         sql`${organizationThemes.publishedAt} IS NOT NULL`,
       ),
+    }),
+    database.query.organizationProfiles.findFirst({
+      columns: { tagline: true, about: true },
+      where: eq(organizationProfiles.organizationId, organization.id),
     }),
     database
       .select()
@@ -2232,8 +2242,11 @@ export async function loadPublicOrganizationStorefront(
             : undefined,
         heroMediaUrl: themeRow.heroMediaUrl ?? undefined,
         heroPosterUrl: themeRow.heroPosterUrl ?? undefined,
-        tagline: themeRow.tagline ?? undefined,
-        profileSummary: themeRow.profileSummary ?? undefined,
+        // The club's identity in HQ holds its words; a theme saved before
+        // that screen existed still speaks for a club that has none there.
+        tagline: profileRow?.tagline || themeRow.tagline || undefined,
+        profileSummary:
+          profileRow?.about || themeRow.profileSummary || undefined,
         brandVoice: themeRow.brandVoice ?? undefined,
         palette: normalizeThemePalette(themeRow.palette),
         typography: themeRow.typography,
@@ -6745,7 +6758,8 @@ async function queueCalendarNotifications(input: {
           .from(people)
           .where(inArray(people.id, [...new Set(input.personIds)]))
       : await database
-          .select({
+          // A director who entered several teams is told once.
+          .selectDistinct({
             personId: people.id,
             isMinor: people.isMinor,
           })

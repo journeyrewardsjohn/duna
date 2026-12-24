@@ -36,6 +36,7 @@ import {
 import { live, playerName, seedTournament } from "../live/live.test-support";
 import { moveTeamPlayer, type MoveTeamPlayerInput } from "./move";
 import type { RosterSlot } from "./plan";
+import { renameTeam } from "./rename";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 180_000 });
 
@@ -573,5 +574,85 @@ describe("at the same moment as something else", () => {
     });
     expect(await members(2)).toContain(`${extra(1)}:player`);
     expect(await members(1)).not.toContain(`${extra(1)}:player`);
+  });
+});
+
+describe("naming a team", () => {
+  const rename = (
+    seed: number,
+    name: string | null,
+    previousName: string | null = null,
+    on: typeof context = context,
+  ) =>
+    renameTeam(on, {
+      divisionId: live.open,
+      teamEntryId: entryIds.get(seed)!,
+      name,
+      previousName,
+    });
+  const teamRow = async (seed: number) =>
+    (
+      await db
+        .select()
+        .from(schema.teams)
+        .where(eq(schema.teams.id, live.team("open", seed)))
+    )[0]!.name;
+
+  it("changes it everywhere, survives a move, and gives the players back", async () => {
+    await team({ seed: 1, slots: [paid(1), paid(2)] });
+    await team({ seed: 2, slots: [paid(4)] });
+    const players = (await board())(1).name;
+    await rename(1, "Twin Palms");
+    expect((await board())(1)).toMatchObject({
+      name: "Twin Palms",
+      ownName: "Twin Palms",
+    });
+    expect(await drawName(1)).toBe("Twin Palms");
+    expect(await teamRow(1)).toBe("Twin Palms");
+    await move({
+      personId: extra(2),
+      fromTeamEntryId: entryIds.get(1)!,
+      toTeamEntryId: entryIds.get(2)!,
+    });
+    expect((await board())(1).name).toBe("Twin Palms");
+    expect(await rename(1, null, "Twin Palms")).toMatchObject({
+      name: players,
+    });
+    expect((await board())(1).ownName).toBeUndefined();
+    expect(await drawName(1)).toBe(players);
+    expect(await teamRow(1)).toBe(players);
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, "tournament.team_renamed"));
+    expect(audit).toHaveLength(2);
+    expect(await db.select().from(schema.messages)).toHaveLength(0);
+  });
+
+  it("is allowed while the team is playing", async () => {
+    await team({ seed: 1, slots: [paid(1)] });
+    await db
+      .update(schema.matches)
+      .set({ status: "live", startedAt: live.now })
+      .where(eq(schema.matches.teamAId, live.team("open", 1)));
+    await rename(1, "Twin Palms");
+    expect(await drawName(1)).toBe("Twin Palms");
+  });
+
+  it("refuses a taken name, a stale screen, another club and a finished event", async () => {
+    await team({ seed: 1, slots: [paid(1)], teamName: "Twin Palms" });
+    await team({ seed: 2, slots: [paid(4)] });
+    await expect(rename(2, "twin palms")).rejects.toThrow(/already a team/);
+    await expect(rename(1, "Sand Dogs")).rejects.toThrow(/Someone else/);
+    await expect(
+      rename(2, "Sand Dogs", null, {
+        ...context,
+        organizationId: extra(24),
+      }),
+    ).rejects.toThrow(/was not found/);
+    await db.update(schema.sessions).set({ status: "completed" });
+    await expect(rename(2, "Sand Dogs")).rejects.toThrow(/is over/);
+    expect((await board())(1).name).toBe("Twin Palms");
+    expect((await board())(2).ownName).toBeUndefined();
   });
 });

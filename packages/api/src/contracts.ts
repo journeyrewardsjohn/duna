@@ -5419,6 +5419,8 @@ export const operatorSessionDetailSchema = z.object({
         divisionName: z.string(),
         teamId: z.string().uuid().optional(),
         name: z.string(),
+        /** The name the organizer gave it, if any. */
+        ownName: z.string().optional(),
         captainName: z.string(),
         registrationStatus: z.enum([
           "pending",
@@ -5445,8 +5447,10 @@ export const operatorSessionDetailSchema = z.object({
         averageRating: z.number().min(1).max(8).optional(),
         qualificationScore: z.number().optional(),
         expectedTeamSize: expectedTeamSizeSchema,
-        playersAdded: z.number().int().min(1).max(6),
-        claimedPlayers: z.number().int().min(1).max(6),
+        enteredByClub: z.boolean().optional(),
+        /** 0 while a club has not said who plays. */
+        playersAdded: z.number().int().min(0).max(6),
+        claimedPlayers: z.number().int().min(0).max(6),
         paidPlayers: z.number().int().min(0).max(6).optional(),
         paymentMode: z.enum(["self", "team"]),
         status: z.enum([

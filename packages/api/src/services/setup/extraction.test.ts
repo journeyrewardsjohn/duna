@@ -144,6 +144,29 @@ describe("validation: the model proposes, code verifies against the page", () =>
       accent: "#F2C14E",
       contrast: { foreground: "#F4F2EC", passesGraphics: true },
     });
+    // A site that names no primary colour still has one.
+    expect(
+      brandingFacts(
+        {
+          icon: "https://harborsands.club/icon.png",
+          colors: { primary: "#FFFFFF", link: "#0A5C8F" },
+        },
+        "/",
+      ),
+    ).toMatchObject([
+      {
+        fieldKey: "identity.logo",
+        value: { url: "https://harborsands.club/icon.png" },
+        confidence: "inferred",
+      },
+      {
+        fieldKey: "identity.colors",
+        value: expect.objectContaining({
+          primary: "#0A5C8F",
+          accent: "#FFFFFF",
+        }),
+      },
+    ]);
     const pale = brandingFacts({ colors: { primary: "#777777" } }, "/");
     expect(pale[0]?.checks[0]).toMatch(/hard to read/);
     expect(brandingFacts({ logo: "http://10.0.0.1/logo.png" }, "/")).toEqual(

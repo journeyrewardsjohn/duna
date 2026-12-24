@@ -332,6 +332,7 @@ export function valueText(
       return values.map((v) => sportWords[v] ?? v).join(" and ");
     }
     case "identity.logo":
+    case "identity.photo":
       return str("url") ?? "";
     case "identity.colors":
       return [str("primary"), str("accent")].filter(Boolean).join(" and ");
@@ -452,6 +453,8 @@ export function editFields(fieldKey: string): readonly EditField[] {
       return [{ key: "values", label: "Sports", kind: "sports" }];
     case "identity.logo":
       return [{ key: "url", label: "Logo address", kind: "url" }];
+    case "identity.photo":
+      return [{ key: "url", label: "Photo address", kind: "url" }];
     case "identity.colors":
       return [
         { key: "primary", label: "Club colour", kind: "color" },
@@ -643,6 +646,7 @@ export const setupFailureReasons = [
   "no-such-host",
   "address-not-allowed",
   "blocked-by-site",
+  "robots-disallowed",
   "nothing-readable",
   "too-large",
   "timed-out",
@@ -655,6 +659,7 @@ export type RunNextStep =
   | "review"
   | "try-another-address"
   | "try-again"
+  | "allow-reading"
   | "by-hand"
   | "setup-home";
 
@@ -686,10 +691,16 @@ const failureCopy: Readonly<Record<SetupFailureReason, RunCopy>> = {
     next: ["try-another-address", "by-hand"],
   },
   "blocked-by-site": {
-    title: "Your website asked not to be read",
-    body: "Your website asked not to be read by tools like Duna. You can fill in your club by hand.",
+    title: "Your website turned Duna away",
+    body: "Your website turned Duna away. You can fill in your club by hand, or ask whoever runs the site to let Duna in.",
     tone: "warning",
     next: ["by-hand", "try-another-address"],
+  },
+  "robots-disallowed": {
+    title: "Your website asks tools not to read it",
+    body: "Many website builders add this for every site. It's your club's website, so you can allow Duna to read it.",
+    tone: "warning",
+    next: ["allow-reading", "try-another-address", "by-hand"],
   },
   "nothing-readable": {
     title: "Nothing readable on your website",
@@ -823,6 +834,7 @@ export const runNextLabels: Readonly<Record<RunNextStep, string>> = {
   review: "Review what Duna found",
   "try-another-address": "Try another address",
   "try-again": "Try again",
+  "allow-reading": "Allow Duna to read it",
   "by-hand": "Fill it in by hand",
   "setup-home": "See what's next",
 };
@@ -890,9 +902,11 @@ export function applyLine(proposal: SetupProposal): string {
     case "identity.sports":
       return `Adds ${text.toLowerCase()} to your club's sports`;
     case "identity.logo":
-      return "Sets your logo (your club page is not republished)";
+      return "Sets your logos everywhere, your club page included, and asks for a card background video you approve later";
+    case "identity.photo":
+      return "Puts this photo at the top of your club page";
     case "identity.colors":
-      return `Sets your club colour to ${String(value.primary ?? "")}`;
+      return `Sets your club colour to ${String(value.primary ?? "")}, your club page included`;
     case "contact.phone":
       return `${changes ? "Changes" : "Sets"} your phone to ${text}`;
     case "contact.email":
@@ -983,6 +997,8 @@ export function appliedEntityLink(
     case "organization_profile":
     case "organization":
     case "organization_theme":
+    case "organization_logo_version":
+    case "organization_brand_asset":
       return { href: hqHref("setupIdentity"), label: "Open identity" };
     default:
       return undefined;

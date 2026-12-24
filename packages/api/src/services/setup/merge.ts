@@ -244,6 +244,9 @@ export interface SetupCurrentRecords {
   readonly socials: Readonly<Record<string, string>>;
   readonly hours: readonly { weekday: number; opens: string; closes: string }[];
   readonly logoUrl?: string;
+  readonly photoUrl?: string;
+  /** Pictures already taken from the website, which Duna keeps as its own. */
+  readonly importedImages?: ReadonlySet<string>;
   readonly palette?: { readonly primary?: string; readonly accent?: string };
   /** Normalised venue name → court count. */
   readonly venues: ReadonlyMap<string, number>;
@@ -300,7 +303,21 @@ function currentFor(
     case "identity.logo":
       return current.logoUrl === undefined
         ? undefined
-        : { before: current.logoUrl, equal: same(p.url, current.logoUrl) };
+        : {
+            before: current.logoUrl,
+            equal:
+              same(p.url, current.logoUrl) ||
+              current.importedImages?.has(String(p.url)) === true,
+          };
+    case "identity.photo":
+      return current.photoUrl === undefined
+        ? undefined
+        : {
+            before: current.photoUrl,
+            equal:
+              same(p.url, current.photoUrl) ||
+              current.importedImages?.has(String(p.url)) === true,
+          };
     case "identity.colors":
       return current.palette?.primary === undefined
         ? undefined

@@ -28,6 +28,8 @@ export * from "./contracts/invites";
 export * from "./contracts/check-in";
 export * from "./contracts/arrival";
 export * from "./contracts/training-teams";
+export * from "./contracts/club-teams";
+export * from "./contracts/club-entries";
 export * from "./contracts/club-profiles";
 export * from "./contracts/recruiting";
 export * from "./contracts/shared-bookings";
@@ -81,6 +83,8 @@ export * from "./health-intelligence";
 export { runHealthRetention } from "./services/health/retention";
 export { runArrivalRetention } from "./services/arrival";
 export { reconcileAppleSubscriptions } from "./services/premium-iap";
+export { runClubInvitationQueue } from "./services/club-invitations";
+export { clearAbandonedRosterDrafts } from "./services/club-rosters";
 export { runScheduledTeamPublishes } from "./services/training-teams/publish-service";
 export { runRecruitingJobs } from "./services/recruiting/jobs";
 export {

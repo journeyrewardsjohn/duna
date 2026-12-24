@@ -1238,6 +1238,38 @@ export async function moveTeamPlayerAction(input: {
   });
 }
 
+/** Names a team; `name: null` lets it go by its players again. */
+export async function renameTeamAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly teamEntryId: string;
+  readonly name: string | null;
+  readonly previousName: string | null;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ id: string }>> {
+  return run("rename_team", input.sessionId, async () => {
+    if (await isDemo()) {
+      if (!isDemoEventId(input.sessionId)) throw new NotAvailableYet(demoOnly);
+      await updateDemo((store) => {
+        const teamNames = { ...store.teamNames };
+        if (input.name) teamNames[input.teamEntryId] = input.name.slice(0, 80);
+        else delete teamNames[input.teamEntryId];
+        return { ...store, teamNames };
+      });
+      return { id: input.teamEntryId };
+    }
+    const caller = await getServerCaller();
+    const result = await caller.operator.teamBoard.rename({
+      divisionId: input.divisionId,
+      teamEntryId: input.teamEntryId,
+      name: input.name,
+      previousName: input.previousName,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { id: result.teamEntryId };
+  });
+}
+
 /** Looks a pasted list's names up in the club and on Duna; writes nothing. */
 export async function previewTeamListAction(input: {
   readonly sessionId: string;
@@ -1322,4 +1354,24 @@ export async function markMatchAttendanceAction(input: {
   });
   if (result.ok) revalidatePath(`/events/matches/${input.activityId}`);
   return result;
+}
+
+/** Takes a club's team out of the event and returns its share of the payment. */
+export async function withdrawClubTeamAction(input: {
+  readonly sessionId: string;
+  readonly entryTeamId: string;
+  readonly reason: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ status: string }>> {
+  return run(
+    "club_team_withdraw",
+    input.sessionId,
+    async () =>
+      (await getServerCaller()).operator.clubEntries.withdrawTeam({
+        entryTeamId: input.entryTeamId,
+        reason: input.reason.trim(),
+        idempotencyKey: key(input.idempotencyKey),
+      }),
+    { denied: "money" },
+  );
 }

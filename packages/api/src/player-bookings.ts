@@ -12,6 +12,7 @@ import {
   teamEntries,
 } from "@duna/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { ownRegistration } from "./services/club-entries/entered-by-club";
 import { stableHash } from "./canonical";
 import { refundOrganizationOrder } from "./catalog-service";
 import { CommerceError } from "./commerce";
@@ -51,6 +52,8 @@ export async function cancelPlayerBooking(input: {
       and(
         eq(registrations.id, input.bookingId),
         eq(registrations.personId, input.actor.personId),
+        // A club's entry is cancelled as an entry, not as someone's booking.
+        ownRegistration(),
       ),
     )
     .limit(1);
