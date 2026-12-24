@@ -27,11 +27,11 @@ This document is part of the [Duna Terms of Service](/terms) and uses its defini
 
 2.2 **When it applies.** On card payments for Bookings, event registrations and tickets, Organization memberships and packages. It does not apply to physical goods, payments made with Credits, cash payments, in-person card payments taken by an Organization, or loading a wallet.
 
-2.3 **How much.** 7.5% of the price of the items it applies to, before tax. For recurring memberships it is charged again with each renewal.
+2.3 **How much.** The amount can differ between Bookings and plans. Checkout shows the amount for yours. When a recurring membership carries a Service Fee, it is charged again with each renewal.
 
 2.4 **Shown before you pay.** We show the total, including the Service Fee, before you confirm payment. No fee is added after that.
 
-2.5 **Duna Premium.** Duna Premium members pay no Service Fee.
+2.5 **Duna Premium.** Some Duna Premium plans may reduce or remove the Service Fee. The plan page says what each plan includes, and checkout shows what you pay.
 
 2.6 **When it is refunded.** The Service Fee follows the refund. If all of a Booking is refunded, all of its Service Fee is refunded. If part of it is refunded, the same part of the Service Fee is refunded. If a Booking is not refundable under the Organization's policy, the Service Fee is not refunded either, unless Duna made an error or the law requires it.
 
@@ -48,7 +48,7 @@ Tax is added where it applies. Prices in an app store are shown there and may di
 
 3.2 **What it includes.** The features listed on the plan page when you subscribe. On January 1, 2027:
 
-- no Service Fee on eligible Bookings;
+- any Service Fee benefit the plan page lists;
 - more video storage and live streaming each month (Premium: 8 hours upload, 2 hours live; Premium+: 30 hours upload, 8 hours live);
 - live broadcasting;
 - full Duna Rating history and partner insights;
