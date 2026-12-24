@@ -45,6 +45,26 @@ describe("checkout places", () => {
     ).toEqual(["ana", "mia"]);
   });
 
+  it("carries each person's photo, and leaves it out when there is none", () => {
+    const [ana, mia, leo] = placePeople({
+      self: { id: "ana", displayName: "Ana", avatarUrl: "https://x.test/ana" },
+      household: [
+        {
+          ...member("mia"),
+          person: {
+            id: "mia",
+            displayName: "Mia",
+            avatarUrl: "https://x.test/mia",
+          },
+        },
+        member("leo"),
+      ],
+    });
+    expect(ana?.avatarUrl).toBe("https://x.test/ana");
+    expect(mia?.avatarUrl).toBe("https://x.test/mia");
+    expect(leo).not.toHaveProperty("avatarUrl");
+  });
+
   it("adds a family member on a new place, and a second tap clears it", () => {
     const both = togglePlacePerson([{ key: SELF_KEY, name: "" }], "mia", 4);
     expect(placesToAttendees(both, people)).toEqual([

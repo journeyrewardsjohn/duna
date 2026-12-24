@@ -111,6 +111,7 @@ export interface HomeDependent {
   readonly personId: string;
   readonly displayName: string;
   readonly firstName: string;
+  readonly avatarUrl?: string;
 }
 
 /** A thing on the person's calendar, from either booking source. */

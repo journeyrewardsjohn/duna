@@ -312,6 +312,18 @@
       list-style: none;
     }
 
+    .ck-placed {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      min-width: 0;
+    }
+
+    /* The face sits in the chip's round end. */
+    .ck-person {
+      padding-inline-start: 6px;
+    }
+
     .ck-between {
       display: flex;
       flex-wrap: wrap;

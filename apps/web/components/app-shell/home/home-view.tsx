@@ -504,7 +504,12 @@ function Household({ model }: { readonly model: HomeModel }) {
           <li key={dependent.personId}>
             <Card className="aph-kid">
               <span className="aph-kid__who">
-                <Avatar decorative name={dependent.displayName} size="sm" />
+                <Avatar
+                  decorative
+                  name={dependent.displayName}
+                  size="sm"
+                  {...(dependent.avatarUrl ? { src: dependent.avatarUrl } : {})}
+                />
                 <span className="aph-row__title">{dependent.displayName}</span>
               </span>
               {next ? (

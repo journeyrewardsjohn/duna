@@ -39,6 +39,7 @@ import {
   type PaymentMethod,
 } from "./booking-machine";
 import { CloseControl } from "../../shared/BackControl";
+import { PersonAvatar } from "../../shared/PersonAvatar";
 
 export type BookingSheetMode = "book" | "waitlist" | "cancel";
 
@@ -68,11 +69,14 @@ function money(price: FindSessionPrice | undefined): string | undefined {
 function Choice({
   label,
   detail,
+  person,
   selected,
   onPress,
 }: {
   readonly label: string;
   readonly detail?: string;
+  /** Shows their face beside the name. */
+  readonly person?: { readonly name: string; readonly photoUrl?: string };
   readonly selected: boolean;
   readonly onPress: () => void;
 }) {
@@ -94,6 +98,9 @@ function Choice({
         },
       ]}
     >
+      {person ? (
+        <PersonAvatar name={person.name} photoUrl={person.photoUrl} size={40} />
+      ) : null}
       <View style={styles.fill}>
         <Text variant="phone-body" weight={600}>
           {label}
@@ -165,6 +172,7 @@ export function BookingSheet({
   readonly dependents: readonly {
     readonly personId: string;
     readonly name: string;
+    readonly photoUrl?: string;
   }[];
   /** The person's booking, for cancelling. */
   readonly bookingId?: string;
@@ -185,6 +193,7 @@ export function BookingSheet({
   const payments = usePaymentRunner();
   const billing = useBillingAddressStep();
   const { colors, tokens } = useTheme();
+  const player = runtime.dashboard?.player;
   const me: Participant = { personId: null, name: "Me", dependent: false };
   const firstMethod =
     methodsFor({ prices: session.prices, dependent: false })[0] ?? "credit";
@@ -474,6 +483,10 @@ export function BookingSheet({
             onPress={() =>
               dispatch({ type: "choose-participant", participant: me })
             }
+            person={{
+              name: player?.displayName ?? "Me",
+              photoUrl: player?.avatarUrl,
+            }}
             selected={state.draft.participant.personId === null}
           />
           {dependents.map((dependent) => (
@@ -491,6 +504,7 @@ export function BookingSheet({
                   },
                 })
               }
+              person={dependent}
               selected={state.draft.participant.personId === dependent.personId}
             />
           ))}
