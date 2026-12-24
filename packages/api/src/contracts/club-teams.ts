@@ -226,7 +226,7 @@ export const clubRosterDraftTeamSchema = z.object({
   ageLimit: z.number().int().min(6).max(23).optional(),
   /** False: found, and left out by the director. */
   included: z.boolean().default(true),
-  /** One of the club's teams: its roster is brought up to date. */
+  /** One of the club's teams: people are added to it or updated, never removed. */
   clubTeamId: w3IdSchema.optional(),
   /** The place in the tournament this roster is handed in for. */
   entryTeamId: w3IdSchema.optional(),
@@ -277,8 +277,13 @@ const importKey = {
   importId: w3IdSchema,
   version: z.number().int().positive(),
 };
+/** Opens the review under way for this entry (or for the club), or starts it. */
+export const clubRosterOpenInputSchema = z.object({
+  entryId: w3IdSchema.optional(),
+});
+/** Adds to whatever the draft holds by then, so it needs no version. */
 export const clubRosterReadInputSchema = z.object({
-  ...importKey,
+  importId: w3IdSchema,
   source: z.discriminatedUnion("kind", [
     z.object({
       kind: z.literal("file"),

@@ -290,15 +290,21 @@ export const clubInvitationListSchema = z.object({
 });
 export type ClubInvitationList = z.infer<typeof clubInvitationListSchema>;
 
+/** The players of a tournament entry, or of one of the club's teams. */
+const scope = {
+  entryId: w3IdSchema.optional(),
+  clubTeamId: w3IdSchema.optional(),
+};
+export const clubInvitationListInputSchema = z.object(scope);
 export const clubInvitationAddressInputSchema = z.object({
-  entryId: w3IdSchema,
+  ...scope,
   personId: w3IdSchema,
   recipient: z.enum(clubInvitationRecipients),
   recipientName: z.string().trim().max(120).optional(),
   email: z.email().max(254),
 });
 export const clubInvitationSendInputSchema = z.object({
-  entryId: w3IdSchema,
+  ...scope,
   personIds: z.array(w3IdSchema).min(1).max(1_000),
   idempotencyKey,
 });
@@ -327,6 +333,8 @@ export const clubInvitationPageSchema = z.object({
   }),
   teamName: z.string().optional(),
   event: clubEntryEventSchema.optional(),
+  /** What a parent agrees to for their child; guardians only. */
+  consentText: z.string().optional(),
 });
 export type ClubInvitationPage = z.infer<typeof clubInvitationPageSchema>;
 
@@ -334,6 +342,14 @@ export const clubInvitationClaimInputSchema = z.object({
   token: z.string().min(32).max(64),
   /** The parent's child who already has a Duna profile. */
   childPersonId: w3IdSchema.optional(),
+  /** Or, for a child new to Duna, what a parent says about them. */
+  child: z
+    .object({
+      birthDate: z.iso.date(),
+      relationship: text(48),
+      consentConfirmed: z.literal(true),
+    })
+    .optional(),
 });
 export const clubInvitationClaimResultSchema = z.object({
   playerPersonId: w3IdSchema,

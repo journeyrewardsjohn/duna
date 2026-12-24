@@ -128,7 +128,7 @@ function requireDatabase(): void {
   }
 }
 
-function ageOnDate(birthDate: string, now: Date): number {
+export function ageOnDate(birthDate: string, now: Date): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
     throw new IdentityError(
       "INVALID_BIRTH_DATE",
@@ -154,7 +154,7 @@ function ageOnDate(birthDate: string, now: Date): number {
   return age;
 }
 
-function ageBandForAge(age: number): Exclude<ApiAgeBand, "unknown"> {
+export function ageBandForAge(age: number): Exclude<ApiAgeBand, "unknown"> {
   if (age < 13) return "under-13";
   if (age < 18) return "teen";
   return "adult";
