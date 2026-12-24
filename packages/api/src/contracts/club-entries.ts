@@ -255,6 +255,7 @@ export const clubEntryKeepLookInputSchema = z.object({
   entryId: w3IdSchema,
   logo: z.boolean(),
   colors: z.boolean(),
+  idempotencyKey,
 });
 
 // ---------------------------------------------------------------------------

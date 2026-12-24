@@ -2689,6 +2689,15 @@ async function loadPlayerBookings(personId: string): Promise<BookingSummary[]> {
   const attendanceHistoryStartsAt = new Date(
     now.getTime() - 72 * 60 * 60 * 1_000,
   );
+  /** On a roster a club handed in: themselves, or a child they look after. */
+  const onClubRoster = sql`EXISTS (
+    SELECT 1 FROM club_entry_teams AS place
+      JOIN club_entry_players AS player ON player.entry_team_id = place.id
+     WHERE place.registration_id = ${registrations.id}
+       AND (player.person_id = ${personId}::uuid OR EXISTS (
+         SELECT 1 FROM guardianships AS bond
+          WHERE bond.minor_id = player.person_id AND bond.guardian_id = ${personId}::uuid
+            AND bond.review_status <> 'rejected')))`;
   const [registrationRows, pickupRows, courtRows] = await Promise.all([
     database
       .select({
@@ -2728,6 +2737,16 @@ async function loadPlayerBookings(personId: string): Promise<BookingSummary[]> {
         teamPaymentMode: teamEntries.paymentMode,
         teamStatus: teamEntries.status,
         teamRoster: teamEntries.roster,
+        enteredByClub: registrations.enteredByClub,
+        /** The children on a club's roster this parent sees it for. */
+        clubChildren: sql<string | null>`(
+          SELECT string_agg(split_part(child.display_name, ' ', 1), ', ' ORDER BY child.display_name)
+            FROM club_entry_teams AS place
+            JOIN club_entry_players AS player ON player.entry_team_id = place.id
+            JOIN guardianships AS bond ON bond.minor_id = player.person_id
+             AND bond.guardian_id = ${personId}::uuid AND bond.review_status <> 'rejected'
+            JOIN people AS child ON child.id = player.person_id
+           WHERE place.registration_id = ${registrations.id})`,
       })
       .from(registrations)
       .innerJoin(sessions, eq(registrations.sessionId, sessions.id))
@@ -2740,8 +2759,10 @@ async function loadPlayerBookings(personId: string): Promise<BookingSummary[]> {
       .leftJoin(teamEntries, eq(teamEntries.registrationId, registrations.id))
       .where(
         and(
-          eq(registrations.personId, personId),
-          ownRegistration(),
+          or(
+            and(eq(registrations.personId, personId), ownRegistration()),
+            and(eq(registrations.enteredByClub, true), onClubRoster),
+          ),
           inArray(registrations.status, [
             "pending",
             "confirmed",
@@ -3052,7 +3073,9 @@ async function loadPlayerBookings(personId: string): Promise<BookingSummary[]> {
           source: "registration",
           sessionId: row.sessionId,
           sessionSlug: row.sessionSlug,
-          title: row.title,
+          title: row.clubChildren
+            ? `${row.title} (${row.clubChildren})`
+            : row.title,
           kind: row.programKind ?? row.eventTypeKind ?? "open-play",
           startsAt: row.startsAt.toISOString(),
           endsAt: row.endsAt.toISOString(),
@@ -3115,14 +3138,16 @@ async function loadPlayerBookings(personId: string): Promise<BookingSummary[]> {
           },
           status,
           amount: {
-            amountMinor: row.orderTotalMinor ?? 0,
+            // The club paid for the team; what it paid is the club's business.
+            amountMinor: row.enteredByClub ? 0 : (row.orderTotalMinor ?? 0),
             currency: currency(row.orderCurrency ?? "USD"),
           },
           participantNames: registrationNamesBySession.get(row.sessionId) ?? [
             person.displayName,
           ],
-          paymentStatus:
-            (row.orderTotalMinor ?? 0) === 0
+          paymentStatus: row.enteredByClub
+            ? "paid"
+            : (row.orderTotalMinor ?? 0) === 0
               ? "free"
               : row.orderStatus === "paid" ||
                   row.orderStatus === "partially-refunded"
@@ -3130,10 +3155,12 @@ async function loadPlayerBookings(personId: string): Promise<BookingSummary[]> {
                 : row.orderStatus === "refunded"
                   ? "refunded"
                   : "payment-required",
-          canEdit: row.startsAt.getTime() > now.getTime(),
-          canCancel: row.startsAt.getTime() > now.getTime(),
+          canEdit: !row.enteredByClub && row.startsAt.getTime() > now.getTime(),
+          canCancel:
+            !row.enteredByClub && row.startsAt.getTime() > now.getTime(),
           cancellationDeadline: row.startsAt.toISOString(),
-          ...(row.teamClaimToken &&
+          ...(!row.enteredByClub &&
+          row.teamClaimToken &&
           row.registrationDivisionId &&
           row.teamExpectedSize &&
           (row.teamPaymentMode === "self" || row.teamPaymentMode === "team") &&

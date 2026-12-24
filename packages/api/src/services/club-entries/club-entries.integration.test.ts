@@ -49,6 +49,7 @@ const { addClubTeamMember, endClubTeamMember, getClubTeam, saveClubTeam } =
 const { reconcilePaidOrderDivisionSelections } =
   await import("../../event-operations-service");
 const { reconcileTeamEntryPayment } = await import("../../checkout");
+const { databaseRepository } = await import("../../database-repository");
 
 const { pg, db } = createCatalogTestDatabase();
 state.db = db;
@@ -406,6 +407,42 @@ describe("rosters", () => {
     expect((await getClubTeam(club, teamId, now)).events[0]?.title).toBe(
       "Winter Open",
     );
+  });
+
+  it("shows the tournament to the players and their parents", async () => {
+    const teamId = await teamOf("16 Gold", ["Ada A"]);
+    const { entryId } = await start(
+      [{ divisionId: sixteens, name: "16 Gold", clubTeamId: teamId }],
+      {
+        organizationId: club,
+        expectedTotalMinor: await total(three.slice(0, 1)),
+      },
+    );
+    await pay(entryId);
+    const entryTeamId = (await getClubEntry(context(), entryId)).teams[0]!.id;
+    await submitRoster(inClub(), { entryTeamId, clubTeamId: teamId });
+    const [ada] = (await getClubTeam(club, teamId, now)).roster;
+    await pg.query(
+      `INSERT INTO guardianships (guardian_id, minor_id, relationship, verified, review_status) VALUES ($1, $2, 'Parent', false, 'pending')`,
+      [stranger, ada!.personId],
+    );
+    vi.stubEnv("DATABASE_URL", "postgres://test");
+    const bookings = async (person: string) =>
+      (await databaseRepository.player.dashboard(person)).bookings;
+    expect(await bookings(ada!.personId)).toMatchObject([
+      {
+        title: "Winter Open",
+        paymentStatus: "paid",
+        amount: { amountMinor: 0 },
+        canCancel: false,
+      },
+    ]);
+    expect(await bookings(stranger)).toMatchObject([
+      { title: "Winter Open (Ada)" },
+    ]);
+    // The director paid; it is not something they play in.
+    expect(await bookings(director)).toEqual([]);
+    vi.unstubAllEnvs();
   });
 
   it("moves a player and keeps where they were", async () => {

@@ -28,6 +28,7 @@ import type {
   trainingTeamsStepDownSchema,
 } from "../../contracts/training-teams";
 import type { ApiActor } from "../../context";
+import { syncProgramTeams } from "../club-teams/program-teams";
 import {
   activateParticipants,
   recordChange,
@@ -125,15 +126,20 @@ async function pendingResult(
   return { ...result, teamId: result.teamId };
 }
 
+/** After an answer: the lists moved on, and so do the club's teams. */
 async function bumpVersions(
   tx: Transaction,
   setIds: readonly string[],
   now: Date,
+  actorPersonId: string,
 ) {
   await tx
     .update(trainingTeamSets)
     .set({ version: sql`${trainingTeamSets.version} + 1`, updatedAt: now })
     .where(inArray(trainingTeamSets.id, [...new Set(setIds)]));
+  for (const setId of new Set(setIds)) {
+    await syncProgramTeams(tx, setId, { now, actorPersonId });
+  }
 }
 
 const scope = (context: AnswerContext, organizationId: string) => ({
@@ -175,7 +181,7 @@ export async function acceptInvitation(
         after: { answer: "accepted" },
         reason: "Place on the team accepted",
       });
-      await bumpVersions(tx, [result.setId], now);
+      await bumpVersions(tx, [result.setId], now, actor.personId);
     });
   }
   return openResult(actor, resultId, now);
@@ -332,7 +338,7 @@ export async function declineInvitation(
       },
       reason: "Place on the team declined",
     });
-    await bumpVersions(tx, [...sets.keys()], now);
+    await bumpVersions(tx, [...sets.keys()], now, actor.personId);
   });
   return openResult(actor, input.resultId, now);
 }
