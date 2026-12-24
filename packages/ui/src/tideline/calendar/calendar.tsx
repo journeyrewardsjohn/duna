@@ -29,7 +29,7 @@ interface CalendarPartsProps {
 }
 
 /** The month view's parts, shared by Calendar and the date pickers. */
-function CalendarParts({
+export function CalendarParts({
   months = 1,
   previousLabel = "Previous month",
   nextLabel = "Next month",

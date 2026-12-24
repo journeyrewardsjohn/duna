@@ -45,3 +45,4 @@ export * from "./site";
 export * from "./event-day";
 export * from "./outcome";
 export * from "./data";
+export * from "./filters";
