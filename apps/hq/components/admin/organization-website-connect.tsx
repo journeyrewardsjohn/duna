@@ -60,13 +60,13 @@ export function OrganizationWebsiteConnect({
             <Field label="Website name">
               <Input maxLength={100} minLength={2} name="name" required />
             </Field>
-            <Field hint="Without https://" label="Address">
+            <Field label="Address">
               <Input
                 autoCapitalize="none"
                 maxLength={253}
                 name="address"
                 pattern="[a-z0-9\-]+(\.[a-z0-9\-]+)+"
-                placeholder="club.duna.page"
+                placeholder="club.duna.page, without https://"
                 required
                 spellCheck={false}
               />
