@@ -1,5 +1,5 @@
 /**
- * The Markdown the legal drafts in `apps/web/content/legal/*.md` use, parsed
+ * The Markdown the legal documents in `apps/web/content/legal/*.md` use, parsed
  * at build time into a small document model the legal center renders.
  *
  * It is deliberately narrow (front matter, `#`/`##`/`###` headings,

@@ -170,7 +170,7 @@ export function isWorkOSAccessTokenForClient(
   return Boolean(claims.sub && claims.client_id === clientId);
 }
 
-function getWorkOSClient(): WorkOS {
+export function getWorkOSClient(): WorkOS {
   const credentials = resolveWorkOSCredentials();
   if (!credentials) {
     throw new Error("WorkOS credentials are not configured");

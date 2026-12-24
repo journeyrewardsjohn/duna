@@ -34,6 +34,7 @@ import {
   type TeamAfter,
 } from "./plan";
 import { TeamBoardError, type TeamBoardContext } from "./shared";
+import { ownRegistration } from "../club-entries/entered-by-club";
 
 export type TeamBoardTransaction = Parameters<
   Parameters<ReturnType<typeof getTransactionalDatabase>["transaction"]>[0]
@@ -146,6 +147,12 @@ function boardTeam(row: LoadedTeam): BoardTeam {
     entry.status === "confirmed"
       ? entry.status
       : undefined;
+  if (registration.enteredByClub) {
+    throw new TeamBoardError(
+      "PRECONDITION_FAILED",
+      `${name} was entered by its club, so the club changes its roster.`,
+    );
+  }
   if (
     !active ||
     entry.selectionStatus === "withdrawn" ||
@@ -506,6 +513,7 @@ export async function moveTeamPlayer(
       .where(
         and(
           eq(registrations.sessionId, session.id),
+          ownRegistration(),
           inArray(registrations.personId, personIds),
         ),
       );

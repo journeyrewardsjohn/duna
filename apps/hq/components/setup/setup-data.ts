@@ -146,8 +146,9 @@ export async function loadProposals(
 }
 
 /**
- * Whether Duna can read a website here: the website reader and the model
- * both set up. Without them every by-hand path still works.
+ * Whether Duna can read a website here: it needs the model, and reads pages
+ * itself where the hosted reader is not set up. Without the model every
+ * by-hand path still works.
  */
 export async function websiteReaderStatus(): Promise<
   "ready" | "not-configured"
@@ -155,9 +156,7 @@ export async function websiteReaderStatus(): Promise<
   if (isDemoSetup()) {
     return (await demoScenario()) === "no-reader" ? "not-configured" : "ready";
   }
-  return isProviderUsable("siteReader") && isProviderUsable("aiGateway")
-    ? "ready"
-    : "not-configured";
+  return isProviderUsable("aiGateway") ? "ready" : "not-configured";
 }
 
 /** Whether Duna can propose facts from a description (the model only). */

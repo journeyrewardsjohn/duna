@@ -114,9 +114,8 @@ An SVG that is used as it came (not resized, moved or given a ground) keeps
 its safe vector beside the PNG; web surfaces draw the vector, the apps and
 anything that needs pixels draw the PNG. **The PNG is drawn by the browser
 of the person saving** and sent as the slot's master; the server makes every
-size from that. Duna has no image library on the server to draw an SVG
-itself (that needs a dependency), so "rasterised server-side" is true of
-the sizes, not of the first drawing.
+size from that. Only a logo taken from the club's website is drawn on the
+server, with the image library that job brings.
 
 ### What is stored
 
@@ -137,6 +136,29 @@ Sizes made on the server (PNG, under `brand/<organization id>/logo/<version id>/
 | ---------- | ----------- | -------------------- |
 | Square     | 1024 × 1024 | 512, 256, 128, 64    |
 | Horizontal | 1200 × 300  | 800 × 200, 400 × 100 |
+
+## From the club's website
+
+Keeping what Duna found on a club's site ([club-setup.md](club-setup.md))
+fills the whole identity, not only an address. A job (once a minute, with the
+card background job) then:
+
+1. **Logos.** Copies the logo into Duna's storage, trims the empty space
+   around it and draws the slots it can honestly fill: a mark or a wordmark by
+   its shape; clear where it reads, on a dark or light ground where it would
+   not; a logo that came on its own ground keeps it. A wordmark takes the
+   site's icon as its square mark when that is large enough.
+2. **Club photo.** Copies the picture the site shares with its links (800 px
+   wide or more), writes it again without its camera data, and puts it on the
+   club page and among the club's own card inspiration.
+3. **Card background.** Asks for the club's first one, from its colours, logo
+   and photo. It is made once, only within a day of the import and only when
+   the video service is set up. A person still publishes it.
+
+A site that does not answer is asked again for an hour. An address Duna can't
+use is dropped, never left as a broken picture. Logos or photos somebody
+changed since are never touched. Code:
+`packages/api/src/services/brand/from-website.ts`.
 
 ## Membership card background
 

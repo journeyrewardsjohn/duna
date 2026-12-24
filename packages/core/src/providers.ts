@@ -91,7 +91,8 @@ export const providerRegistry = {
   },
   siteReader: {
     label: "Firecrawl (website reader for AI setup and site onboarding)",
-    productionNote: "A Firecrawl key with enough monthly credits.",
+    productionNote:
+      "A Firecrawl key with enough monthly credits. Without it Duna reads a club's website itself, which misses sites that are built by scripts.",
     requires: [["FIRECRAWL_API_KEY", "FIRECRAWL_API"]],
     features: ["website.workspace"],
   },

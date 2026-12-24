@@ -60,6 +60,7 @@ import type { ApiActor } from "../../context";
 import { sessionNotInDemoClub } from "../../demo-workspaces";
 import { canonicalPublicWebUrl } from "../../public-web-url";
 import { sendTransactionalEmail } from "../../resend";
+import { ownRegistration } from "../club-entries/entered-by-club";
 
 export const PARTNER_POST_NOTE_MAX = 140;
 const ACTIVE_REGISTRATION = [
@@ -359,6 +360,7 @@ async function captainEntry(personId: string, divisionId: string) {
       .where(
         and(
           eq(registrations.personId, personId),
+          ownRegistration(),
           eq(registrations.divisionId, divisionId),
           inArray(registrations.status, [...ACTIVE_REGISTRATION]),
           inArray(teamEntries.status, ["assembling", "ready", "confirmed"]),

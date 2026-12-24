@@ -7,8 +7,10 @@ import "server-only";
  * In demo mode the demo player has a sealed result and an older one where
  * they were not placed (`@duna/core/demo/training-teams`).
  */
+import type { ClubEntry } from "@duna/api";
 import { getAppSession } from "@/components/app-shell/session";
 import type { AppSession } from "@/components/app-shell/session-types";
+import { isEntered } from "@/components/club-entry/entry-model";
 import { getServerCaller } from "@/lib/api";
 import { settleServerRead, type ServerRead } from "@/lib/server-read";
 import type {
@@ -32,6 +34,8 @@ export interface TeamsHubData {
   readonly tryouts: ServerRead<readonly OpenTryout[]>;
   readonly results: ServerRead<readonly ResultCard[]>;
   readonly notices: ServerRead<readonly Notice[]>;
+  /** Tournaments they entered a club's teams in, still to be played. */
+  readonly entries: ServerRead<readonly ClubEntry[]>;
 }
 
 /** Practices and matches coming up, of one program or every one. */
@@ -49,7 +53,7 @@ async function readComing(
 export async function loadTeamsHub(programId?: string): Promise<TeamsHubData> {
   const session = await getAppSession();
   const caller = await getServerCaller();
-  const [coming, tryouts, results, notices] = await Promise.all([
+  const [coming, tryouts, results, notices, entries] = await Promise.all([
     settleServerRead(() => readComing(programId), "web.teams.coming_failed"),
     settleServerRead(
       async () =>
@@ -65,8 +69,16 @@ export async function loadTeamsHub(programId?: string): Promise<TeamsHubData> {
       async () => (await caller.player.trainingTeams.notices()).items,
       "web.teams.notices_failed",
     ),
+    settleServerRead(async () => {
+      const mine = await caller.player.clubEntries.mine();
+      return mine.entries.filter(
+        (entry) =>
+          (entry.payment === "waiting" || isEntered(entry)) &&
+          new Date(entry.event.endsAt) > new Date(),
+      );
+    }, "web.teams.entries_failed"),
   ]);
-  return { session, coming, tryouts, results, notices };
+  return { session, coming, tryouts, results, notices, entries };
 }
 
 export interface TryoutData {

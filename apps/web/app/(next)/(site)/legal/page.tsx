@@ -18,6 +18,6 @@ export const metadata: Metadata = {
 
 export default function LegalCenterPage() {
   return (
-    <LegalHub lead="Every agreement and policy for Duna, grouped by who it is for. Each one starts with a plain-language summary; the full text is what applies." />
+    <LegalHub lead="Every agreement and policy for Duna, in plain words. Each one opens with a short summary; the full text is what applies." />
   );
 }

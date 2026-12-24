@@ -36,8 +36,19 @@ export interface SiteHosting {
   status(projectId: string, buildId: string): Promise<SiteBuild>;
   /** The end of a failed build's log, for the editor to fix. */
   buildError(buildId: string): Promise<string>;
-  /** A link that opens a protected preview without a hosting account. */
-  shareLink(build: SiteBuild): Promise<string | undefined>;
+  /**
+   * A link that opens a protected preview without a hosting account. Hosting
+   * gives one per build and refuses a second, so whoever makes it keeps it.
+   */
+  shareLink(build: Pick<SiteBuild, "id" | "url">): Promise<string | undefined>;
+  /**
+   * What Duna's own server sends to read a protected preview: a cookie for
+   * that build alone, or undefined when hosting won't give one. `link` is the
+   * share link made when the build finished.
+   */
+  previewCookie(
+    build: Pick<SiteBuild, "id" | "url"> & { readonly link?: string },
+  ): Promise<string | undefined>;
   connectDomain(projectId: string, domain: string): Promise<SiteDomain>;
 }
 
@@ -180,6 +191,26 @@ export const dunaHosting: SiteHosting = {
       if (error instanceof HostingError) return undefined;
       throw error;
     }
+  },
+  async previewCookie(build) {
+    const kept = build.link?.startsWith(`${build.url}/?_vercel_share=`)
+      ? build.link
+      : undefined;
+    const link = kept ?? (await dunaHosting.shareLink(build));
+    if (!link) return undefined;
+    const response = await withProviderCall("siteHosting", "openPreview", () =>
+      fetch(link, {
+        cache: "no-store",
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+      }),
+    );
+    await response.body?.cancel();
+    const cookies = response.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(";")[0]!.trim())
+      .filter((cookie) => cookie.startsWith("_vercel_jwt="));
+    return cookies[0];
   },
   async connectDomain(projectId, domain) {
     interface Domain {

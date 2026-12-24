@@ -1,18 +1,32 @@
 /**
  * The website reader seam for AI setup. Production uses the hosted reader
  * the repo already uses for site onboarding (`siteReader` in the provider
- * registry); tests inject a recorded reader. Every call is wrapped in
+ * registry), which also runs a page's scripts. Without it, or when it does
+ * not answer, Duna reads the page itself (./own-reader.ts). A site that
+ * refuses the hosted reader has refused Duna: its answer is final. Tests
+ * inject a recorded reader. Every call is wrapped in
  * `withProviderCall` (ids and timings only; page text never reaches a log).
  */
 import Firecrawl from "@mendable/firecrawl-js";
+import { log } from "@duna/observability";
 import { withProviderCall } from "../../observability";
 import { providerStatus } from "../../provider-readiness";
 import { SetupReadError } from "./failure-reasons";
+import { readHtml, type SiteLink, type SiteMedia } from "./html";
 import { setupLimits } from "./limits";
+import { createOwnSetupReader } from "./own-reader";
 
 export interface SetupReaderBranding {
   readonly logo?: string | null;
+  /** The site's icon, for a site whose logo could not be found. */
+  readonly icon?: string | null;
+  /** The picture the site gives link previews, usually its best photo. */
+  readonly photo?: string | null;
+  /** A short film file the home page plays. */
+  readonly video?: string | null;
   readonly colors?: Readonly<Record<string, string | undefined>>;
+  /** The logo, photo and colours were chosen by looking (./look.ts). */
+  readonly lookedAt?: boolean;
 }
 
 export interface SetupReaderPage {
@@ -23,6 +37,10 @@ export interface SetupReaderPage {
   readonly markdown: string;
   readonly links: readonly string[];
   readonly branding?: SetupReaderBranding;
+  /** With `discover`: the page's links with the words on them. */
+  readonly labelledLinks?: readonly SiteLink[];
+  /** With `discover`: every picture, video and colour that may be theirs. */
+  readonly media?: SiteMedia;
 }
 
 export interface SetupSiteReader {
@@ -33,6 +51,8 @@ export interface SetupSiteReader {
   ): Promise<SetupReaderPage>;
   /** robots.txt text, or undefined when there is none or it cannot be read. */
   readRobots(origin: string): Promise<string | undefined>;
+  /** Addresses the site lists in its sitemap; none when it has none. */
+  readSitemap?(origin: string): Promise<readonly string[]>;
 }
 
 function readerKey(): string | undefined {
@@ -43,10 +63,31 @@ function readerKey(): string | undefined {
   );
 }
 
-export function isSetupReaderConfigured(): boolean {
+/** The hosted reader. Without it Duna still reads pages itself. */
+function isHostedReaderConfigured(): boolean {
   return (
     providerStatus("siteReader") !== "not-configured" && Boolean(readerKey())
   );
+}
+
+/** The reader production uses: the hosted one, with Duna's own behind it. */
+export function createSetupSiteReader(): SetupSiteReader {
+  const own = createOwnSetupReader();
+  if (!isHostedReaderConfigured()) return own;
+  const hosted = createFirecrawlSetupReader();
+  return {
+    ...own,
+    async read(url, options) {
+      try {
+        return await hosted.read(url, options);
+      } catch (error) {
+        log.warn("setup.reader.fell-back", {
+          reason: error instanceof SetupReadError ? error.reason : "error",
+        });
+        return own.read(url, options);
+      }
+    },
+  };
 }
 
 /** Maps a reader failure to a reason a person can act on. */
@@ -85,7 +126,7 @@ export function siteStatusFailure(
   return new SetupReadError("no-response");
 }
 
-export function createFirecrawlSetupReader(): SetupSiteReader {
+function createFirecrawlSetupReader(): Pick<SetupSiteReader, "read"> {
   const apiKey = readerKey();
   if (!apiKey) throw new SetupReadError("no-response");
   const client = new Firecrawl({
@@ -102,7 +143,7 @@ export function createFirecrawlSetupReader(): SetupSiteReader {
           () =>
             client.scrape(url, {
               formats: discover
-                ? ["markdown", "links", "branding"]
+                ? ["markdown", "links", "branding", "rawHtml"]
                 : ["markdown"],
               // Footers carry phone numbers and addresses: read the whole page.
               onlyMainContent: false,
@@ -113,11 +154,16 @@ export function createFirecrawlSetupReader(): SetupSiteReader {
             }),
         );
         const metadata = document.metadata ?? {};
+        const finalUrl =
+          (typeof metadata.url === "string" && metadata.url) ||
+          (typeof metadata.sourceURL === "string" && metadata.sourceURL) ||
+          url;
+        const html =
+          discover && document.rawHtml
+            ? readHtml(document.rawHtml, finalUrl)
+            : undefined;
         return {
-          finalUrl:
-            (typeof metadata.url === "string" && metadata.url) ||
-            (typeof metadata.sourceURL === "string" && metadata.sourceURL) ||
-            url,
+          finalUrl,
           statusCode:
             typeof metadata.statusCode === "number"
               ? metadata.statusCode
@@ -126,34 +172,18 @@ export function createFirecrawlSetupReader(): SetupSiteReader {
             typeof metadata.title === "string" ? metadata.title : undefined,
           markdown: document.markdown ?? "",
           links: document.links ?? [],
+          ...(html ? { labelledLinks: html.links, media: html.media } : {}),
           branding: document.branding
-            ? { logo: document.branding.logo, colors: document.branding.colors }
+            ? {
+                logo: document.branding.logo ?? document.branding.images?.logo,
+                icon: document.branding.images?.favicon,
+                photo: document.branding.images?.ogImage,
+                colors: document.branding.colors,
+              }
             : undefined,
         };
       } catch (error) {
         throw readerFailureReason(error);
-      }
-    },
-    async readRobots(origin) {
-      try {
-        const document = await withProviderCall(
-          "siteReader",
-          "setup.robots",
-          () =>
-            client.scrape(new URL("/robots.txt", origin).toString(), {
-              formats: ["rawHtml"],
-              onlyMainContent: false,
-              timeout: setupLimits.readerTimeoutMs,
-              storeInCache: false,
-            }),
-        );
-        const status = document.metadata?.statusCode;
-        if (typeof status === "number" && status >= 400) return undefined;
-        const text = document.rawHtml ?? document.markdown ?? "";
-        // An HTML page at /robots.txt is a site's 404 page, not rules.
-        return /<html|<body/i.test(text) ? undefined : text.slice(0, 100_000);
-      } catch {
-        return undefined;
       }
     },
   };
