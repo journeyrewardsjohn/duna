@@ -40,8 +40,8 @@ export const setupExtractionInstructions = [
   "For every fact, `quote` is a short exact copy (under 200 characters) of the sentence or line in the text where the fact appears. Copy it character for character.",
   "Phone numbers and email addresses: copy them as written. Prices: `priceText` is the price exactly as written, `amount` the number in major units (e.g. 45.50), `currency` the ISO code only when the text shows it or a symbol that makes it certain, otherwise null.",
   "Hours: weekday 0 is Sunday; `opens` and `closes` are 24-hour HH:MM.",
-  "Staff: only people the text names as coaches, directors, managers or front desk. Never infer a person from a photo caption alone.",
-  'Teams: only teams the club itself fields, such as "16 Elite Gold" or "Boys 14 National", named as the page names them and without the season. Never list opponents, tryout age groups without a team, divisions of an event, or players. `coach` is the head coach the text names for that team, else null. The quote must contain the team\'s name.',
+  "Staff: only people the text names as coaches, directors, managers or front desk. The quote must contain the person's name: when the role stands on the next line, copy both lines. Never infer a person from a photo caption alone.",
+  'Teams: only teams the club itself fields, such as "16 Elite Gold" or "Boys 14 National", named as the page names them and without the season. Never list opponents, tryout age groups without a team, a tier or group of several teams such as "U12-U14 Gold Teams", divisions of an event, or players. `coach` is the head coach the text names for that team, else null. The quote must contain the team\'s name.',
   "Policies: `summary` restates the policy in one or two plain sentences without adding terms.",
 ].join("\n");
 

@@ -367,7 +367,16 @@ everyday UI. Celebrations are the exception the owner asked for:
   are interested, and a name only once that college's rules let it write to the
   class; the open listing on duna.coach is off until the family turns it on.
   Rules: [`recruiting.md`](../product/recruiting.md).
-
+- **Recruiting, second pass** (24 December, owner's review). The contact
+  calendar shows "the actual dates" and "gracefully goes to the next season": a
+  year from the running period, each block dated, short ones listed below, and a
+  line where one season ends. Schools show their own mark, read from the
+  school's own website and never redrawn; a monogram where there is none. "Home
+  Country" comes before home state. Film comes from Duna Film first, a link
+  second, and plays inside the college's account. Email and mobile are each
+  shared with colleges and with the club or not, for the player and "through my
+  Parent". Every recruiting screen uses the shared HQ look: filter bar, data
+  table, one dark panel with glass figures.
 - 24 December: the elevated HQ prototype is the look of the design system
   itself, not of one screen ("fully updating our Tideline design system with
   our updated Duna HQ design components"; "move everything on to the newer,

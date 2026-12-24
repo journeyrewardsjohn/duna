@@ -36,7 +36,8 @@ is about can take it down, juniors included, and it is gone everywhere at once.
 Nobody under 13 has a page.
 
 The open listing on duna.coach is a separate yes, off by default. It shows a
-junior's first name and last initial, class, position, state and height, and
+junior's first name and last initial, class, position, home country and state,
+and height, and
 nothing that finds them: no club, school, film, schedule or contact.
 
 ## When a college is named
@@ -54,8 +55,26 @@ all of them.
 ## How a college gets in touch
 
 The club is the contact by default: the person the club chose, or else the
-club's public address. A family can choose its own address instead, and a college
-sees it only once the rules let it message the class. Every look-up is recorded.
+club's public address. The family chooses who comes first: the club, a parent or
+guardian, or the player. For the parent and for the player, email and mobile are
+four separate yeses: each to colleges, each to the club. A college sees an email
+once its rules let it write to the class, and a mobile number once it may call.
+A parent or player can only come first if colleges can see something of theirs.
+Every look-up is recorded.
+
+## Film
+
+A page holds film from Duna Film (recordings the player made or is tagged in)
+and links to other sites. "Add to recruiting page" on a recording brings it
+over. Being on the page changes nothing about who else sees the recording: a
+confirmed college plays it inside its account, through a short-lived address,
+and only while the page is up and the recording is still the player's.
+
+## School marks
+
+`/api/college-logo/[id]` on both sites serves the icon a school's own website
+gives to phones and browsers, whole and in its own colors. Only a school in the
+catalog can be asked for. A school without a usable icon keeps its monogram.
 
 ## Clubs
 
@@ -84,7 +103,9 @@ coach away always comes after one they can attend.
 
 A rulebook covers one association, division and program for one school year, with
 its sources. `recruitingStatus` answers "open", "closed", "check" or "unknown" and
-never guesses past the season it holds.
+never guesses past the season it holds. Next season's rulebook stands beside this
+season's and takes over on its first day; until it is approved the calendar says
+"Dates not published yet".
 
 Twice a week (`/api/cron/recruiting-rules`) Duna AI compares every rulebook with
 the official documents. A difference becomes a proposal that a person approves in
