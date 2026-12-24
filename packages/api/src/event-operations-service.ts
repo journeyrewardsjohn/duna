@@ -917,6 +917,8 @@ interface TeamOperationalSummary {
   readonly divisionId: string;
   readonly divisionName: string;
   readonly name: string;
+  /** The name the organizer gave it; without one, `name` is its players. */
+  readonly ownName?: string;
   readonly captainName: string;
   readonly registrationStatus:
     | "pending"
@@ -1230,6 +1232,7 @@ async function loadDivisionRecord(
           .slice(0, 2)
           .map((member) => member.displayName)
           .join(" / "),
+      ownName: row.teamName ?? undefined,
       captainName: row.captainName,
       registrationStatus:
         row.registrationStatus === "invited"
@@ -2462,6 +2465,7 @@ async function reconcileDivisionSelectionOnce(
           registrationId: teamEntries.registrationId,
           payingPersonId: teamEntries.payingPersonId,
           roster: teamEntries.roster,
+          teamName: teamEntries.teamName,
         })
         .from(teamEntries)
         .where(
@@ -2475,12 +2479,18 @@ async function reconcileDivisionSelectionOnce(
       const readPlayers = new Map(
         record.teams.map((team) => [team.id, teamPlayersKey(team)]),
       );
+      const readNames = new Map(
+        record.teams.map((team) => [team.id, team.ownName]),
+      );
       for (const entry of current) {
         const now = teamPlayersKey({
           registrationId: entry.registrationId,
           roster: [{ personId: entry.payingPersonId }, ...entry.roster],
         });
-        if (now !== readPlayers.get(entry.id))
+        if (
+          now !== readPlayers.get(entry.id) ||
+          (entry.teamName ?? undefined) !== readNames.get(entry.id)
+        )
           throw new TeamsChangedMeanwhile();
       }
     }

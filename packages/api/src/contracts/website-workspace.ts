@@ -94,10 +94,14 @@ export const websiteWorkspaceSitesSchema = z.object({
   sites: z.array(websiteWorkspaceSiteSchema),
 });
 
+/** A page's address; `[slug]` stands for a page made for each name. */
+export const websitePagePathSchema = z
+  .string()
+  .regex(/^\/[A-Za-z0-9/_.[\]-]*$/);
 export const websiteWorkspacePageSchema = z.object({
   pageId: w3IdSchema,
   parentPageId: w3IdSchema.optional(),
-  path: z.string().regex(/^\/[a-z0-9/_-]*$/),
+  path: websitePagePathSchema,
   title: z.string().min(1),
   position: z.number().int().nonnegative(),
   managedBy: websiteWorkspacePageManagerSchema,
