@@ -20,6 +20,8 @@ export interface BrandStorage {
   ): Promise<StoredObject>;
   /** A file already in Duna's own storage, or undefined when it is not there. */
   head(url: string): Promise<StoredObject | undefined>;
+  /** That file's bytes. Only ever asked for a file `head` answered for. */
+  read(file: StoredObject): Promise<Uint8Array>;
 }
 
 const UUID =
@@ -77,6 +79,11 @@ export function createMemoryBrandStorage(): BrandStorage & {
           }
         : undefined;
     },
+    async read(file) {
+      const found = objects.get(file.pathname);
+      if (!found) throw new Error("That file is not in storage.");
+      return found.bytes;
+    },
   };
 }
 
@@ -96,6 +103,9 @@ export function createInlineBrandStorage(): BrandStorage {
     },
     async head() {
       return undefined;
+    },
+    async read() {
+      throw new Error("Nothing is stored in the demo.");
     },
   };
 }

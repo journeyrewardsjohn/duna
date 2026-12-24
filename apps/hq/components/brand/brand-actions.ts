@@ -1,7 +1,8 @@
 "use server";
 
-import type { BrandAsset } from "@duna/api";
-import { registerInspiration } from "@duna/api/brand";
+import type { BrandAsset, CardBackground } from "@duna/api";
+import { addCardVideo, registerInspiration } from "@duna/api/brand";
+import { consumeRateLimit } from "@duna/api/rate-limit";
 import { log, report } from "@duna/observability";
 import { revalidatePath } from "next/cache";
 import {
@@ -196,6 +197,35 @@ export async function registerInspirationAction(input: {
       storage: hostedBrandStorage,
       url: input.url,
       ...(input.frameUrl ? { frameUrl: input.frameUrl } : {}),
+    });
+  });
+}
+
+/** Adds a finished video the club just uploaded; it waits to be published. */
+export async function addCardVideoAction(input: {
+  readonly url: string;
+  readonly posterUrl: string;
+  readonly idempotencyKey: string;
+}): Promise<SetupResult<CardBackground>> {
+  return run("addCardVideo", async () => {
+    const writer = brandWriterFromContext(await getServerContext());
+    const limit = await consumeRateLimit({
+      key: `hq-brand-card-video:${writer.organizationId}`,
+      capacity: 10,
+      refillPerMinute: 1,
+      now: new Date(),
+    });
+    if (!limit.allowed)
+      throw Object.assign(
+        new Error("That's a lot of videos at once. Try again in a minute."),
+        { code: "TOO_MANY_REQUESTS" },
+      );
+    return addCardVideo({
+      writer,
+      storage: hostedBrandStorage,
+      id: key(input.idempotencyKey),
+      url: input.url,
+      posterUrl: input.posterUrl,
     });
   });
 }

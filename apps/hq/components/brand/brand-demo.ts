@@ -94,6 +94,7 @@ function staged(job: DemoJob, state: DemoState, now: number): CardBackground {
       status === "queued"
         ? null
         : "A soft field of light in your colours, slowly brightening and fading.",
+    uploaded: false,
     prompt: job.prompt ?? null,
     requestedAt: new Date(job.started).toISOString(),
     completedAt: ready

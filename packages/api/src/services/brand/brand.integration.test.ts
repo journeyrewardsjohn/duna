@@ -30,6 +30,7 @@ import {
   createCatalogTestDatabase,
 } from "../../catalog-booking.test-support";
 import {
+  addCardVideo,
   advanceCardBackgrounds,
   brandLimits,
   createFakeCardBackgroundProvider,
@@ -842,5 +843,89 @@ describe("publishing, discarding and going back", () => {
       bottom: 0.93,
       ratio: 6,
     });
+  });
+});
+
+describe("a finished video of the club's own", () => {
+  const loop = new Uint8Array(
+    readFileSync(new URL("./__fixtures__/own-loop.mp4", import.meta.url)),
+  );
+  const add = async (
+    extra: Partial<Parameters<typeof addCardVideo>[0]> = {},
+    bytes = loop,
+  ) => {
+    const path = `brand/${club}/${crypto.randomUUID()}`;
+    const video = await storage.put(`${path}.mp4`, bytes, "video/mp4");
+    const poster = await storage.put(
+      `${path}.png`,
+      png(1142, 720),
+      "image/png",
+    );
+    return addCardVideo({
+      writer: writer(),
+      storage,
+      id: crypto.randomUUID(),
+      url: video.url,
+      posterUrl: poster.url,
+      ...extra,
+    });
+  };
+  const studio = () =>
+    loadBrandStudio({
+      organizationId: club,
+      roles: ["owner"],
+      now: tick(),
+      configured: false,
+    });
+
+  it("is ready to publish, uses no allowance, and waits for a person", async () => {
+    const added = await add();
+    expect(added).toMatchObject({
+      status: "ready",
+      uploaded: true,
+      published: false,
+      loopBytes: loop.length,
+    });
+    expect(added.contrast).not.toBeNull();
+    expect(added.loopUrl).toContain(`/card/${added.id}/loop.mp4`);
+    expect((await studio()).cardBackground.allowance.used).toBe(0);
+    expect(await loadPublishedCardBackgrounds([club])).toEqual([]);
+
+    await publishCardBackground({ writer: writer(), id: added.id });
+    expect((await loadPublishedCardBackgrounds([club]))[0]?.loopUrl).toBe(
+      added.loopUrl,
+    );
+    expect(
+      (await audits("brand.card_background.uploaded")).at(-1)?.entity_id,
+    ).toBe(added.id);
+  });
+
+  it("can be added while another is being made, and only once per try", async () => {
+    await ask(createFakeCardBackgroundProvider());
+    const id = crypto.randomUUID();
+    await add({ id });
+    await add({ id });
+    expect((await studio()).cardBackground.results).toHaveLength(2);
+    await expect(
+      add({ id, writer: writer(["owner"], otherClub) }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("is refused from a coach, another club's folder, elsewhere, or a wrong file", async () => {
+    await expect(add({ writer: writer(["coach"]) })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(
+      add({ writer: writer(["owner"], otherClub) }),
+    ).rejects.toMatchObject({
+      message: "You can only use a video your club uploaded to Duna.",
+    });
+    await expect(
+      add({ url: "https://elsewhere.example/loop.mp4" }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(add({}, loop.slice(0, 400))).rejects.toMatchObject({
+      message: "Duna couldn't read that video. Use an MP4.",
+    });
+    expect((await studio()).cardBackground.results).toEqual([]);
   });
 });
