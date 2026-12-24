@@ -2,8 +2,8 @@
 title: "Duna HQ Terms"
 slug: "hq-terms"
 audience: "Clubs, coaches, facilities, event organizers and everyone they invite to Duna HQ"
-summary: "The business agreement for organizations that use Duna HQ and Duna Pro, covering plans, users, obligations, data, messaging, AI, websites, drills, team tools and liability."
-version: "2027-01-01"
+summary: "The business agreement for organizations that use Duna HQ and Duna Pro, covering plans, users, obligations, data, messaging, AI, websites, payments, Duna's technology and liability."
+version: "2027-01-01.2"
 effectiveDate: "2027-01-01"
 lastUpdated: "2026-12-24"
 ---
@@ -15,7 +15,8 @@ lastUpdated: "2026-12-24"
 > - Your organization is our customer. The person who accepts these terms must have authority to bind it, and the organization is responsible for everyone it invites.
 > - Plans: Free (5% fee on sales), Club ($199 a month, 2.5%) and Scale ($499 a month, 0%). Paid plans renew until canceled.
 > - You run your business: you set prices, run sessions safely, safeguard minors, honor bookings, and follow Duna's minimum refund standards.
-> - Payments run through Duna Pay and Stripe under the separate Duna Pay Terms, including when payouts are released.
+> - Payments run through Duna Pay and Stripe under the Duna Pay Terms, which are part of this agreement. **Duna is only your limited payment collection agent.** You are the seller, and refunds, disputes, chargebacks and claims about what you sell are yours to pay.
+> - Duna's technology is Duna's. You may not copy it, build a competing product from it, or scrape it. **AI agents and bots may reach Duna only through Duna's MCP server** or another route Duna provides.
 > - Your customer data is yours to direct; Duna processes it for you under the data processing addendum below. Player accounts are Duna's.
 > - Ask Duna proposes changes; a person on your team approves them.
 > - **Disputes with Duna go to individual arbitration, not to a judge, jury or class action.** You can opt out within 30 days. See section 20.
@@ -26,7 +27,7 @@ lastUpdated: "2026-12-24"
 
 1.2 They cover Duna HQ, Duna Pro, the club website product, the drill library and marketplace, Ask Duna for organizations and related services (the "**HQ Service**").
 
-1.3 The [Duna Pay Terms](/duna-pay) apply when you take payments through Duna. The [Acceptable Use and Community Rules](/acceptable-use), [Marketing Consent Terms](/marketing), [Messaging and Notifications Terms](/messaging), [Booking and Refund Policy](/booking-and-refunds) and [Copyright and Takedown Policy](/copyright) also apply. Annex A (Data Processing Addendum) is part of these HQ Terms.
+1.3 The [Duna Pay Terms](/duna-pay) apply when you take payments through Duna. The [Acceptable Use and Community Rules](/acceptable-use), [Marketing Consent Terms](/marketing), [Messaging and Notifications Terms](/messaging), [Booking and Refund Policy](/booking-and-refunds) and [Copyright and Takedown Policy](/copyright) also apply. By accepting these HQ Terms you also accept the Duna Pay Terms, which take effect when you first set up or use Duna Pay. Annex A (Data Processing Addendum) is part of these HQ Terms.
 
 1.4 If a signed order form conflicts with these HQ Terms, the order form controls for that purchase.
 
@@ -96,15 +97,21 @@ The Organization Fee and payment processing costs are explained in the [Duna Pay
 
 ## 6. Duna's role
 
-6.1 Duna provides software and, through Duna Pay, payment services in partnership with Stripe. Duna is not your employer, agent, partner, insurer or the provider of your Offerings.
+6.1 Duna provides software and, through Duna Pay, payment services in partnership with Stripe. Except as section 6.2 says, Duna is not your agent. Duna is not your employer, partner, joint venturer, fiduciary or insurer, and it is not the seller or provider of your Offerings.
 
-6.2 For payments, Duna acts as your limited payment collection agent: a player's payment to Duna for your Offering counts as payment to you. Details are in the Duna Pay Terms.
+6.2 **Limited payment collection agent.** You appoint Duna as your agent for one purpose: to accept, process, refund and pay on to you the payments players make for your Offerings, through Stripe. A player's payment to Duna for your Offering counts as payment to you. Duna has no authority to bind you in any other way, and takes on none of your obligations to players. Details are in section 5 of the Duna Pay Terms.
+
+6.3 **You are the seller.** The contract for an Offering is between you and the player. As between you and Duna, you alone are responsible for the Offering and everything that follows from it, including its safety, quality, cancellation, refunds, disputes, chargebacks, taxes Duna does not collect, and injuries, losses and claims. That is so even when Duna processes the payment, issues a refund, answers a dispute, sends a message for you or helps a player.
+
+6.4 Duna does not supervise your sessions, staff or venues, and does not promise any number of players, Bookings or sales.
 
 ## 7. Data
 
 7.1 **Organization Data.** Information you or your Authorized Users put into the HQ Service about your business, customers, staff, schedules, Offerings, waivers and operations, and information Duna collects on your behalf through your Offerings, is "**Organization Data**". You control it. Duna processes it for you under Annex A.
 
 7.2 **Duna Accounts.** Each player and staff member has a personal Duna account. Duna controls account, sign-in, security, Duna Rating, public profile, Duna Premium, Duna Health and platform-wide data, under the [Privacy Policy](/privacy). When a player books with you, you receive the information you need to provide the Offering. You may not use Duna to export player data for unrelated purposes.
+
+You receive player information only to provide your Offerings, support those players, keep required records and, where the player agreed, send your own marketing. You will not sell or rent it, use it to build a database, directory or audience for anyone else, or use it to train an AI model.
 
 7.3 **Health data.** You may see a player's Duna Health data only under a time-limited grant the player (or, for a Teen, their Guardian) creates. You may use it only to coach or care for that player, not for selection, pricing, eligibility, marketing or employment decisions, and you may not copy it out of Duna.
 
@@ -113,6 +120,10 @@ The Organization Fee and payment processing costs are explained in the [Duna Pay
 7.5 **Aggregate data.** Duna may use de-identified, aggregated data to operate and improve the HQ Service. It will not identify you or any person.
 
 7.6 **Lists you bring.** When you import people, or give us a team list to read, you confirm you may share that information with Duna. For a Junior, give a parent's or guardian's name and contact details. We contact the Guardian, not the Junior.
+
+7.7 **Your security duties.** You will protect personal information you receive through Duna with reasonable safeguards, including after you export it. You will not share sign-ins. If you learn that player information you hold, or an account in your workspace, was lost, stolen or used without permission, tell us at legal@duna.coach without undue delay and within 72 hours, and give the notices the law requires of you.
+
+7.8 **Your responsibility.** You are responsible for having the right to collect and share the Organization Data you put into Duna, for the notices and consents it needs, and for what you, your Authorized Users and the tools you connect do with it once it leaves Duna.
 
 ## 8. Messaging
 
@@ -131,6 +142,8 @@ The Organization Fee and payment processing costs are explained in the [Duna Pay
 9.3 Duna does not use your Organization Data to train AI models that serve other organizations.
 
 9.4 Duna may keep AI conversation records for support and safety. Authorized Duna staff may review them.
+
+9.5 **Your own AI assistant.** You may connect an assistant such as Claude or ChatGPT to your workspace only through Duna's MCP server, signed in as an Authorized User. It gets no more access than that person has. You are responsible for what it does and for what its provider does with the data you let it read. You must not let it see a Junior's personal information or Duna Health data unless Duna's MCP server provides that data for that purpose.
 
 ## 10. Club websites
 
@@ -170,9 +183,26 @@ The Organization Fee and payment processing costs are explained in the [Duna Pay
 
 13.2 If you list public courts or courts owned by someone else, you must have the permits or permission the owner or local authority requires. You must not sell access you do not control.
 
-## 14. Acceptable use
+## 14. Acceptable use, AI agents and automated access
 
-You will not use the HQ Service unlawfully, to mislead players, to sell anything on Stripe's or Duna's prohibited list, to manipulate results or Duna Rating, to send unlawful messages, to misuse personal information, to avoid fees (for example, by moving payment off Duna for Bookings made through Duna), to scrape or overload the HQ Service, or to interfere with another organization. The [Acceptable Use and Community Rules](/acceptable-use) apply.
+14.1 You will not use the HQ Service unlawfully, to mislead players, to sell anything on Stripe's or Duna's prohibited list, to manipulate results or Duna Rating, to send unlawful messages, to misuse personal information, to avoid fees (for example, by moving payment off Duna for Bookings made through Duna), to scrape or overload the HQ Service, or to interfere with another organization. The [Acceptable Use and Community Rules](/acceptable-use) apply.
+
+14.2 **What counts as Automated Access.** "**Automated Access**" means reaching the HQ Service, or any other Duna website, app, interface or data, with software that acts without a person directly operating each step. It includes AI agents, AI browsers and computer-use tools, bots, crawlers, scrapers and scripts.
+
+14.3 **The only permitted routes.** Automated Access is allowed only:
+
+- through Duna's MCP server at `https://duna.coach/api/mcp`, using the tools and permissions it gives;
+- through another interface Duna provides for that purpose, such as Duna Connect, used as its documentation says;
+- by search engines and AI answer services that read Duna's public pages as our robots.txt file allows, in order to index them or answer a question with a link to the page; or
+- with Duna's written permission.
+
+Every other form of Automated Access is unauthorized. That is so even if it uses a valid sign-in or an Authorized User asked for it. Duna's own AI features, and assistive technology a person uses because of a disability, are not restricted by this section.
+
+14.4 **Limits on permitted access.** Permitted Automated Access must identify itself truthfully, stay within rate limits and permissions, and stop when we ask. It must not hide or change its identity, solve or avoid a security check, pool or share sign-ins, or collect Duna data in bulk.
+
+14.5 **No model training.** You will not use the HQ Service, its output, or data from Duna to train, fine-tune, test or improve an AI model, or let anyone else do so. This does not stop you from using your own Organization Data, without players' personal information, in your own reports and tools.
+
+14.6 We may block, limit or trace unauthorized access, and suspend the accounts involved under section 15.
 
 ## 15. Suspension
 
@@ -188,15 +218,32 @@ You will not use the HQ Service unlawfully, to mislead players, to sell anything
 
 16.2 We may end these HQ Terms with 30 days' notice, or immediately for material breach not fixed within 15 days of notice, serious risk, or legal requirement.
 
-16.3 Sections 7.4, 17 to 20 and Annex A (for retained data) survive.
+16.3 Sections 6.2, 6.3, 7.4, 7.7, 7.8, 14.2 to 14.5, 17 to 20 and Annex A (for retained data) survive, and so do the sections the Duna Pay Terms say survive. What you owe for refunds, disputes and chargebacks on sales made before the end stays owed after it.
 
 ## 17. Confidentiality and intellectual property
 
 17.1 Each party will protect the other's non-public information with reasonable care and use it only for this relationship.
 
-17.2 Duna owns the HQ Service and its improvements. You own your marks and content and give Duna a license to host, display and use them to provide the HQ Service, including on your public Offering pages and website. Duna may use your name and logo to identify you as a customer unless you tell us not to.
+17.2 **What Duna owns.** Duna and its licensors own the HQ Service and everything in it other than your content. That includes the software, source code, designs, interfaces, workflows, documentation, Duna Rating and its methods, scheduling, draw and scoring logic, AI prompts and tools, databases and compilations of data, and the Duna names and marks, with every improvement to them ("**Duna Technology**"). You receive a limited, non-exclusive, non-transferable right to use the HQ Service for your own organization while these HQ Terms are in effect. Everything else is reserved.
 
-17.3 Duna may use feedback you give without restriction.
+17.3 **What you own.** You own your marks and content and give Duna a license to host, display and use them to provide the HQ Service, including on your public Offering pages and website. Duna may use your name and logo to identify you as a customer unless you tell us not to.
+
+17.4 **No copying or replicating.** You will not, and will not help anyone else to:
+
+- copy, modify or make a work based on Duna Technology;
+- decompile, disassemble or reverse engineer it, or try to find its source code, models, prompts, methods or data structures, except where the law gives you that right even if we say no;
+- use the HQ Service, its output, screenshots, documentation or anything learned through access to it, to design, build, train or improve a product or service that competes with Duna or reproduces its features, look or flow, including by giving them to an AI tool to recreate;
+- open or use an account to study Duna for a competitor, or publish performance or comparison tests of non-public features without our written permission;
+- sell, rent, sublicense or give access to the HQ Service to anyone other than your Authorized Users; or
+- remove Duna's notices or use its marks without permission.
+
+17.5 Section 17.4 does not stop you from using another product, from building something independently without using Duna Technology or confidential information, or from exercising a right the law does not let you give up.
+
+17.6 Non-public parts of Duna Technology are Duna's confidential information and trade secrets. Nothing here stops anyone from reporting a suspected violation of law to a government agency, or from disclosing a trade secret in confidence as 18 U.S.C. 1833(b) allows.
+
+17.7 **Stopping misuse.** A breach of section 14 or 17 can cause harm that money does not fully repair. Either party may ask a court to order the other to stop a breach of section 17, and Duna may do so for section 14, in addition to any other remedy. When we ask, you will delete anything obtained in breach and confirm in writing that you have.
+
+17.8 Duna may use feedback you give without restriction.
 
 ## 18. Warranties and liability
 
@@ -208,11 +255,23 @@ You will not use the HQ Service unlawfully, to mislead players, to sell anything
 
 18.4 EACH PARTY'S TOTAL LIABILITY IS LIMITED TO THE PLAN AND ADD-ON FEES AND ORGANIZATION FEES PAID OR PAYABLE TO DUNA IN THE 12 MONTHS BEFORE THE EVENT GIVING RISE TO THE CLAIM.
 
-18.5 The limits in 18.3 and 18.4 do not apply to: amounts you owe under these HQ Terms or the Duna Pay Terms (including refunds, disputes and negative balances); indemnity obligations; breach of confidentiality or of Annex A caused by gross negligence or willful misconduct; infringement of the other party's intellectual property; fraud; or liability that cannot be limited by law.
+18.5 The limits in 18.3 and 18.4 do not apply to: amounts you owe under these HQ Terms or the Duna Pay Terms (including refunds, disputes, chargebacks and negative balances); indemnity obligations; your breach of section 14.3, 14.5 or 17.4; breach of confidentiality or of Annex A caused by gross negligence or willful misconduct; infringement of the other party's intellectual property; fraud; or liability that cannot be limited by law.
+
+18.6 **Offerings and payment partners.** To the fullest extent the law allows, Duna is not liable for your Offerings, for what players, Guardians, staff, venues or other organizations do, for a decision by Stripe, a card network or a bank, or for a payment that is delayed, refused, held or reversed because of one, except to the extent Duna's own gross negligence or willful misconduct caused the loss.
 
 ## 19. Indemnity
 
-19.1 You will defend and compensate Duna against third-party claims arising from your Offerings, venues, staff, contractors, participants' injuries at your Offerings, waivers, goods, messages, taxes, worker classification, your instructions about personal data, or your breach of these HQ Terms.
+19.1 You will defend Duna, its affiliates, and their owners, staff and contractors against third-party claims, and compensate them for the resulting losses, damages, fines, penalties and reasonable legal costs, to the extent the claim arises from:
+
+- your Offerings, venues, staff, contractors, waivers, goods or messages;
+- injury, death, abuse, misconduct or property damage connected with your Offerings;
+- refunds, disputes, chargebacks, card network fines and assessments, and claims by players about what you sold or promised;
+- your taxes, licenses, employment practices or worker classification;
+- personal information you or your Authorized Users collect, export or misuse, a security incident on your side, or your instructions about personal data;
+- content you supply, or AI tools you connect; or
+- your breach of these HQ Terms, the Duna Pay Terms or the law.
+
+You do not have to compensate Duna to the extent Duna's own negligence, willful misconduct or breach caused the loss.
 
 19.2 Duna will defend and compensate you against third-party claims that the HQ Service, as provided by Duna and used as permitted, infringes a US patent, copyright or trademark.
 

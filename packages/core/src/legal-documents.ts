@@ -44,23 +44,33 @@ export interface LegalDocumentRecord {
 
 const VERSION = "2027-01-01";
 
+/** Second issue of a document that takes effect on the same day. */
+const SECOND_ISSUE = "2027-01-01.2";
+
 const document = <const Slug extends string>(
   slug: Slug,
   title: string,
   audience: LegalDocumentAudience,
   key: string = slug,
+  version: string = VERSION,
 ) => ({
   key,
   slug,
   title,
   path: `/${slug}` as const,
-  version: VERSION,
+  version,
   effectiveDate: VERSION,
   audience,
 });
 
 export const legalDocuments = [
-  document("terms", "Duna Terms of Service", "everyone", "consumer-terms"),
+  document(
+    "terms",
+    "Duna Terms of Service",
+    "everyone",
+    "consumer-terms",
+    SECOND_ISSUE,
+  ),
   document("guardians-and-youth", "Guardian and Youth Terms", "guardians"),
   document("fees-and-premium", "Player Fees and Duna Premium", "players"),
   document("booking-and-refunds", "Booking and Refund Policy", "players"),
@@ -69,9 +79,22 @@ export const legalDocuments = [
     "Mobile App End User License Agreement",
     "everyone",
     "mobile-eula",
+    SECOND_ISSUE,
   ),
-  document("hq-terms", "Duna HQ Terms", "organizations"),
-  document("duna-pay", "Duna Pay Terms", "organizations"),
+  document(
+    "hq-terms",
+    "Duna HQ Terms",
+    "organizations",
+    "hq-terms",
+    SECOND_ISSUE,
+  ),
+  document(
+    "duna-pay",
+    "Duna Pay Terms",
+    "organizations",
+    "duna-pay",
+    SECOND_ISSUE,
+  ),
   document("privacy", "Duna Privacy Policy", "everyone", "privacy-policy"),
   document("ccpa", "California Privacy Notice", "everyone"),
   document("cookies", "Cookie Policy", "everyone"),
@@ -84,7 +107,13 @@ export const legalDocuments = [
   document("subprocessors", "Service Providers", "everyone"),
   document("marketing", "Marketing Consent Terms", "everyone"),
   document("messaging", "Messaging and Notifications Terms", "everyone"),
-  document("acceptable-use", "Acceptable Use and Community Rules", "everyone"),
+  document(
+    "acceptable-use",
+    "Acceptable Use and Community Rules",
+    "everyone",
+    "acceptable-use",
+    SECOND_ISSUE,
+  ),
   document(
     "content-and-video",
     "Content, Video and Likeness Policy",

@@ -17,6 +17,8 @@ import {
 } from "@/components/app-shell/session-types";
 import { SignedOutRedirect } from "@/components/app-shell/signed-out";
 import { MomentsLayer } from "@/components/player/moments/moments-layer";
+import { pendingTerms } from "@/components/player/terms/pending-terms";
+import { TermsGate } from "@/components/player/terms/terms-gate";
 import { getServerCaller } from "@/lib/api";
 import { DUNA_HQ_URL } from "@/lib/site-urls";
 
@@ -67,12 +69,28 @@ export default async function PlayerAppLayout({
       </DunaAuthProvider>
     );
   }
-  const moments = session.state === "signed-in" ? await pendingMoments() : [];
+  const [moments, terms] =
+    session.state === "signed-in"
+      ? await Promise.all([pendingMoments(), pendingTerms()])
+      : [[], null];
+  const page = session.state === "signed-in" ? children : <SignedOutRedirect />;
   return (
     <DunaAuthProvider>
       <AppShell session={session}>
-        {session.state === "signed-in" ? children : <SignedOutRedirect />}
-        <MomentsLayer moments={moments} />
+        {terms ? (
+          <TermsGate
+            effective={terms.effective}
+            underage={session.ageBand !== "adult"}
+            version={terms.version}
+          >
+            {page}
+          </TermsGate>
+        ) : (
+          <>
+            {page}
+            <MomentsLayer moments={moments} />
+          </>
+        )}
       </AppShell>
     </DunaAuthProvider>
   );

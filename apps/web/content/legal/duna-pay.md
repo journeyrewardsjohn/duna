@@ -2,8 +2,8 @@
 title: "Duna Pay Terms"
 slug: "duna-pay"
 audience: "Organizations that take payments through Duna"
-summary: "How organizations take payments through Duna and Stripe: fees, when funds are released and paid out, holdbacks, refunds, disputes, negative balances, taxes and suspension."
-version: "2027-01-01"
+summary: "How organizations take payments through Duna and Stripe: Duna's role as limited payment collection agent, fees, when funds are released and paid out, holdbacks, refunds, disputes, negative balances, taxes and suspension."
+version: "2027-01-01.2"
 effectiveDate: "2027-01-01"
 lastUpdated: "2026-12-24"
 ---
@@ -12,6 +12,8 @@ lastUpdated: "2026-12-24"
 
 > **The short version** (this summary does not replace the terms below)
 >
+> - **Duna is your limited payment collection agent and nothing more.** You are the seller. A player who pays Duna has paid you.
+> - **Refunds, disputes, chargebacks and negative balances are yours to pay**, even after you have been paid out or have left Duna.
 > - Payments are processed by Stripe. You agree to Stripe's Connected Account Agreement.
 > - Money for a sale is released once the payment has settled and you have delivered what you sold. We then pay it out within 3 business days on the daily schedule.
 > - Dated sessions release after they end. Programs and leagues release session by session. Memberships release after settlement. Goods release once fulfilled.
@@ -60,11 +62,23 @@ lastUpdated: "2026-12-24"
 
 ## 5. How payments flow
 
-5.1 A player pays Duna for your Offering. Duna acts as your limited payment collection agent: once Duna accepts the player's payment, the player has paid you.
+5.1 **Appointment.** You appoint Duna, LLC as your limited payment collection agent, solely to accept and process payments from players for your Offerings, issue refunds, respond to disputes, take the fees and other amounts these terms allow, and have the rest paid to you. Duna accepts that appointment. It lasts while you use Duna Pay and until the last payment, refund and dispute from that time is closed.
+
+**Payment to Duna is payment to you.** When Duna accepts a player's payment, you have received it: the player's debt to you for that amount is paid, and you must provide the Offering, whether or not Duna has paid you yet. If Duna does not pay you what is due, your claim is against Duna and not the player.
+
+**Telling players.** You agree that Duna may tell the public, and you will not deny, that Duna accepts payments on your behalf. Checkout, receipts and your Offering pages may say so.
 
 5.2 Payments are processed through Stripe, which transfers your Proceeds to your Stripe connected account. Once your account is fully enabled, the charge is made on your behalf and you are the merchant of record for it.
 
 5.3 Duna manages when Proceeds are released and paid out, under sections 6 to 8. Stripe holds the funds. Duna does not hold your funds in its own accounts, and Duna Pay is not an escrow service.
+
+5.4 **Limits of the role.** Duna is not a bank, money transmitter, trustee, fiduciary, escrow agent, guarantor or insurer for you or for players, and is not the seller, provider or co-provider of your Offerings. Proceeds earn no interest for you. The Service Fee and Duna's Fees are Duna's own money, not amounts collected for you.
+
+5.5 **What stays with you.** As between you and Duna, you bear the full cost of every refund, dispute, chargeback, reversal, card network fine or assessment, negative balance, customer claim and legal duty connected with your sales. This is so whoever starts the refund or answers the dispute, whether or not you were at fault, and whether or not the Proceeds have been paid out. The exceptions are an amount caused by Duna's own error, unauthorized access to Duna's own systems, or breach of these terms, and the Service Fee and the fees Duna returns under section 9.4.
+
+5.6 Stripe may charge Duna first for a refund, dispute or negative balance on your sales. If it does, you owe Duna that amount under section 11.
+
+5.7 Nothing in these terms takes away a right a player has under the law or under the [Booking and Refund Policy](/booking-and-refunds).
 
 ## 6. When Proceeds are released
 
@@ -144,6 +158,8 @@ In each case fees are returned in the same proportion as the refund.
 
 9.6 **Timing.** Start approved refunds within 5 business days.
 
+9.7 **You pay for refunds.** You are responsible for refunding players for your Offerings and for funding every refund, including one Duna makes under section 9.2. Duna does not have to advance or guarantee a refund. If Duna does advance one, you repay it under section 11.
+
 ## 10. Disputes and chargebacks
 
 10.1 When a player's bank opens a dispute, Stripe debits the amount and its dispute fee. Duna recovers them from you by holding the disputed amount and fee from your balance or by reversing the transfer of your Proceeds.
@@ -154,6 +170,8 @@ In each case fees are returned in the same proportion as the refund.
 
 10.4 If your dispute rate is high, section 7.3 applies, and Duna may require changes to how you sell.
 
+10.5 Disputes can arrive months after a sale. You are responsible for a dispute about your sale even if it arrives after a Payout or after your Organization closes. Duna does not promise to win a dispute and is not liable for the bank's or card network's decision.
+
 ## 11. Negative balances
 
 11.1 If refunds, disputes, fees or other amounts you owe exceed your balance, your balance is negative.
@@ -161,6 +179,8 @@ In each case fees are returned in the same proportion as the refund.
 11.2 You authorize Duna to recover a negative balance by: deducting it from future Proceeds; having Stripe debit your bank account under the Stripe Services Agreement; and invoicing you, payable within 15 days.
 
 11.3 **Set-off.** Duna may set off any amount you owe Duna under the HQ Terms or these Duna Pay Terms against Proceeds.
+
+11.4 You will keep a valid bank account connected until every amount you may owe is settled. If an amount stays unpaid 30 days after we invoice it, you also pay Duna's reasonable costs of collecting it, as the law allows.
 
 ## 12. Prohibited sales
 
@@ -199,6 +219,8 @@ HQ shows each payment, fee, refund, dispute, reserve, release and Payout. Tell u
 - you must deliver, or cancel and refund, outstanding Bookings, programs and unfulfilled orders;
 - held Proceeds are used first for those refunds, and for refunds of unredeemed paid Credits that players request within 60 days of our notice to them;
 - Duna releases the rest 120 days after the last sale, less any amounts you owe.
+
+17.3 Sections 4.3, 5, 7, 9 to 11, 13, 16 and 17 survive the end of these terms for sales made before it.
 
 ## 18. Changes
 

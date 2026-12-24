@@ -45,21 +45,30 @@ export function hqRoleLabel(roles: readonly PersonRole[]): string | undefined {
 export const DEMO_ASK_COOKIE = "duna-demo-ask";
 
 /**
- * Test servers only (the persona switch's guard: no sign-in, demo mode,
- * DUNA_DEMO_PERSONAS=enabled, never production): the browser suites answer
- * /api/ask-duna themselves (tests/ask-duna-fixture.ts) and set this cookie so
- * the panel talks to that fixture instead of showing its demo state.
+ * A cookie the browser suites set, on test servers only (the persona switch's
+ * guard: no sign-in, demo mode, DUNA_DEMO_PERSONAS=enabled, never production).
  */
-async function demoAskFixtureRequested(): Promise<boolean> {
+export async function demoTestCookie(
+  name: string,
+): Promise<string | undefined> {
   if (
     isWorkOSAuthKitConfigured() ||
     process.env.DUNA_DEMO_PERSONAS !== "enabled" ||
     process.env.NEXT_PUBLIC_DEMO_MODE === "false" ||
     process.env.VERCEL_ENV === "production"
   ) {
-    return false;
+    return undefined;
   }
-  return (await cookies()).get(DEMO_ASK_COOKIE)?.value === "fixture";
+  return (await cookies()).get(name)?.value;
+}
+
+/**
+ * The browser suites answer /api/ask-duna themselves
+ * (tests/ask-duna-fixture.ts), so the panel talks to that fixture instead of
+ * showing its demo state.
+ */
+async function demoAskFixtureRequested(): Promise<boolean> {
+  return (await demoTestCookie(DEMO_ASK_COOKIE)) === "fixture";
 }
 
 async function loadOrganization(): Promise<OrganizationSummary | undefined> {

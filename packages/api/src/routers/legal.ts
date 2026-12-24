@@ -11,10 +11,12 @@
  *
  * The service records IP address, user agent and request id as evidence
  * from the request context, never from input. Every procedure returns its
- * fixture from @duna/core/demo/legal in demo mode and throws
+ * fixture from @duna/core/demo/legal in demo mode and, except for
+ * `terms` and `acceptTerms` on both routers (../legal-acceptance.ts), throws
  * `notImplementedYet` otherwise until L3 lands ../services/legal/.
  */
 import { legalDemo } from "@duna/core/demo/legal";
+import { legalDocument } from "@duna/core/legal-documents";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
@@ -26,6 +28,8 @@ import {
 } from "../auth";
 import {
   legalAcceptInputSchema,
+  legalAcceptOrganizationTermsInputSchema,
+  legalAcceptTermsInputSchema,
   legalAcceptanceSchema,
   legalDocumentInputSchema,
   legalDocumentVersionSchema,
@@ -33,7 +37,14 @@ import {
   legalOrganizationAcceptInputSchema,
   legalRequirementSchema,
   legalRequirementsInputSchema,
+  legalTermsStatusSchema,
 } from "../contracts/legal";
+import {
+  organizationTermsStatus,
+  saveOrganizationTermsAcceptance,
+  saveTermsAcceptance,
+  termsStatus,
+} from "../legal-acceptance";
 import { usesDemoData } from "../services/data-source";
 import { notImplementedYet } from "./not-implemented";
 import { domainSeamStatus, domainSeamStatusSchema } from "./seam-status";
@@ -130,6 +141,51 @@ export const legalPlayerRouter = router({
       return notImplementedYet(DOMAIN, "myAcceptances");
     }),
 
+  /**
+   * Whether I have agreed to the current Terms of Service. The Player app
+   * and website ask once per version when I haven't. Demo people, and a
+   * manager viewing as a demo member, are never asked.
+   */
+  terms: protectedProcedure.output(legalTermsStatusSchema).query(({ ctx }) => {
+    if (usesDemoData() || ctx.actor.isDemo || ctx.actor.viewAs) {
+      const { version, effectiveDate } = legalDocument("terms");
+      return { accepted: true, version, effectiveDate };
+    }
+    return termsStatus(ctx.actor.personId);
+  }),
+
+  /** I agree to the current Terms of Service, for myself only. */
+  acceptTerms: protectedProcedure
+    .use(acceptWrites)
+    .input(legalAcceptTermsInputSchema)
+    .output(legalTermsStatusSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { version, effectiveDate } = legalDocument("terms");
+      if (input.version !== version) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message:
+            "The terms changed while this was open. Reload to read the new version.",
+        });
+      }
+      if (ctx.actor.viewAs) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Only the player can agree to the terms.",
+        });
+      }
+      if (!usesDemoData() && !ctx.actor.isDemo) {
+        await saveTermsAcceptance(ctx.actor.personId, {
+          surface: input.surface,
+          ipAddress: ctx.ipAddress,
+          userAgent: ctx.userAgent,
+          requestId: ctx.requestId,
+          now: ctx.now,
+        });
+      }
+      return { accepted: true, version, effectiveDate };
+    }),
+
   /** What still needs (re)acceptance before continuing on a surface. */
   requirements: protectedProcedure
     .input(legalRequirementsInputSchema)
@@ -187,6 +243,60 @@ export const legalOperatorRouter = router({
         );
       }
       return notImplementedYet(DOMAIN, "acceptances");
+    }),
+
+  /**
+   * Whether the organisation still has to agree to the current HQ Terms. Only
+   * its owner is ever asked: staff can't sign for it, so they see "accepted".
+   */
+  terms: organizationProcedure("members:read")
+    .output(legalTermsStatusSchema)
+    .query(({ ctx }) => {
+      if (
+        usesDemoData() ||
+        ctx.actor.isDemo ||
+        ctx.actor.viewAs ||
+        !ctx.actor.roles.includes("owner")
+      ) {
+        const { version, effectiveDate } = legalDocument("hq-terms");
+        return { accepted: true, version, effectiveDate };
+      }
+      return organizationTermsStatus(ctx.organizationId);
+    }),
+
+  /** The owner agrees to the HQ and Duna Pay Terms for the organisation. */
+  acceptTerms: organizationProcedure("members:write")
+    .use(acceptWrites)
+    .input(legalAcceptOrganizationTermsInputSchema)
+    .output(legalTermsStatusSchema)
+    .mutation(async ({ ctx, input }) => {
+      const { version, effectiveDate } = legalDocument("hq-terms");
+      if (!ctx.actor.roles.includes("owner") || ctx.actor.viewAs) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Only the club’s owner can agree to these terms.",
+        });
+      }
+      if (input.version !== version) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message:
+            "The terms changed while this was open. Reload to read the new version.",
+        });
+      }
+      if (!usesDemoData() && !ctx.actor.isDemo) {
+        await saveOrganizationTermsAcceptance(
+          ctx.actor.personId,
+          ctx.organizationId,
+          {
+            ipAddress: ctx.ipAddress,
+            userAgent: ctx.userAgent,
+            requestId: ctx.requestId,
+            now: ctx.now,
+          },
+        );
+      }
+      return { accepted: true, version, effectiveDate };
     }),
 
   /** Accept for the organisation; the person confirms authority to bind it. */
