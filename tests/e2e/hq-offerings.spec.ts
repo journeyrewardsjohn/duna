@@ -19,6 +19,7 @@ const clinic = "d0130000-0000-4000-8000-000000000102";
 const smallGroup = "d0130000-0000-4000-8000-000000000103";
 const semiPrivateSession = "d0130000-0000-4000-8000-000000000001";
 const mondayMorningSession = "d0130000-0000-4000-8000-000000000008";
+const thursdaySession = "d0130000-0000-4000-8000-000000000002";
 const fridaySession = "d0130000-0000-4000-8000-000000000011";
 
 async function signIn(
@@ -221,6 +222,26 @@ test("a merge is offered with room and refused when it would raise a price", asy
   await expect(panel).toContainText("A merge can't be undone.");
   await panel.getByRole("button", { name: /^Merge and move / }).click();
   await expect(page.getByText(/moved to Thursday clinic/)).toBeVisible();
+});
+
+test("a club chooses whether checkout names each player, and sees them", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto(hq(`/offerings/${clinic}/settings`));
+  const names = page.getByRole("radiogroup", { name: "Names at checkout" });
+  await names.getByRole("radio", { name: /Required/ }).check();
+  await page
+    .getByRole("region", { name: "Player names at checkout" })
+    .getByRole("button", { name: "Save" })
+    .click();
+  await expect(page.getByText("Names at checkout saved")).toBeVisible();
+  await page.goto(
+    hq(`/offerings/${clinic}/schedule?session=${thursdaySession}`),
+  );
+  await expect(
+    page.getByRole("dialog", { name: "Thursday clinic" }),
+  ).toContainText("June Alder, Ivy Alder");
 });
 
 test("attendance is a fast checklist on a phone", async ({ page }) => {

@@ -98,12 +98,15 @@ export function BirthDateInput({
         .replaceAll(/\D/g, "")
         .slice(0, max);
       onChange({ ...value, [key]: digits });
-      // Auto-advance once a field is full (or a month or day can't grow).
+      // Auto-advance once a field is full (or a month or day can't grow), but
+      // only for typing: moving the focus mid-autofill can stop the rest.
+      const typed =
+        (event.nativeEvent as InputEvent).inputType === "insertText";
       const full =
         digits.length === max ||
         (key === "month" && Number(digits) > 1) ||
         (key === "day" && Number(digits) > 3);
-      if (full && next?.current) next.current.focus();
+      if (typed && full && next?.current) next.current.focus();
     },
   });
   return (

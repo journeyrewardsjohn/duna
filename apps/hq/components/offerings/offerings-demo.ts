@@ -414,6 +414,15 @@ function roster(
       displayName: person.displayName,
       payerPersonId: person.id,
       quantity: places,
+      // The first pair is a parent who booked for two children.
+      ...(index === 0 && places === 2
+        ? {
+            attendees: [
+              { name: "June Alder", isMinor: false },
+              { name: "Ivy Alder", isMinor: false },
+            ],
+          }
+        : {}),
       paymentMethod: method,
       confirmed: true,
       reservedCredits: method === "credit" ? reservePerPlace * places : 0,

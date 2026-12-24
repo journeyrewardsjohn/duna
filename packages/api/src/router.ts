@@ -51,10 +51,12 @@ import {
   type TRPCDecorateCreateRouterOptions,
   type TRPCRouterCaller,
 } from "@trpc/server";
+import { attendeeInputSchema } from "./services/attendees";
 import { demoOrganizationStorefront } from "@duna/core/demo/storefront";
 import { demoTournamentCompetition } from "@duna/core/demo/tournament";
 import {
   COURT_SURFACE_IDS,
+  attendeeNamePolicies,
   ticketSalesWindowProblem,
   withEventLifecycle,
   type EventSummary,
@@ -1308,6 +1310,8 @@ const eventDraftTicketSchema = z
     approvalRequired: z.boolean(),
     availableOnline: z.boolean(),
     availableInPerson: z.boolean(),
+    /** Ask who each ticket is for. Left out: unchanged, or off when new. */
+    attendeeNames: z.enum(attendeeNamePolicies).optional(),
     /** Wall times in the event's zone ("2026-08-01T09:00"); both optional. */
     localSalesStartsAt: z.string().min(16).max(16).optional(),
     localSalesEndsAt: z.string().min(16).max(16).optional(),
@@ -1981,7 +1985,9 @@ function throwDomainError(error: unknown): never {
           : error.code === "CHECKOUT_UNAVAILABLE" ||
               error.code === "ALREADY_BOOKED"
             ? "CONFLICT"
-            : "PRECONDITION_FAILED";
+            : error.code === "ATTENDEES_INVALID"
+              ? "BAD_REQUEST"
+              : "PRECONDITION_FAILED";
     throw new TRPCError({ code, message: error.message, cause: error });
   }
   if (error instanceof SandDataServiceError) {
@@ -5601,12 +5607,19 @@ const playerRouter = router({
       return { stopped: stopped.stopped };
     }),
   catalogOfferEligibility: protectedProcedure
-    .input(z.object({ catalogItemId: z.string().uuid() }))
+    .input(
+      z.object({
+        catalogItemId: z.string().uuid(),
+        // A child the caller may book for: membership follows who attends.
+        participantPersonId: z.string().uuid().optional(),
+      }),
+    )
     .output(catalogOfferEligibilitySchema)
     .query(({ input, ctx }) =>
       getCatalogOfferEligibility({
         actor: ctx.actor!,
         catalogItemId: input.catalogItemId,
+        participantPersonId: input.participantPersonId,
         now: ctx.now,
       }),
     ),
@@ -5629,8 +5642,12 @@ const playerRouter = router({
         promoCode: z.string().trim().min(3).max(48).optional(),
         quantity: z.number().int().min(1).max(50),
         catalogSessionOccurrenceId: z.string().uuid().optional(),
-        // Book for a dependent as their verified guardian. Credits only.
+        // Book for a dependent as their verified guardian.
         participantPersonId: z.string().uuid().optional(),
+        // Who each place is for: the caller, a child they are the verified
+        // guardian of, or a typed name. The item's `attendeeNames` setting
+        // (off, optional, required) decides what is needed.
+        attendees: z.array(attendeeInputSchema).max(50).optional(),
         creditSource: z.enum(["self", "participant"]).optional(),
         recordingConsentAccepted: z.boolean().optional(),
         successUrl: z.url(),
@@ -5692,6 +5709,7 @@ const playerRouter = router({
               catalogSessionOccurrenceId: z.string().uuid(),
               participantPersonId: z.string().uuid().optional(),
               quantity: z.number().int().min(1).max(50).default(1),
+              attendees: z.array(attendeeInputSchema).max(50).optional(),
             }),
           )
           .min(1)
@@ -8404,6 +8422,8 @@ const playerRouter = router({
         divisionId: z.string().uuid().optional(),
         ticketTypeId: z.string().uuid().optional(),
         ticketQuantity: z.number().int().min(1).max(10).optional(),
+        // Who each ticket is for, following the ticket's `attendeeNames`.
+        ticketHolders: z.array(attendeeInputSchema).max(10).optional(),
         teamPaymentMode: z.enum(["self", "team"]).optional(),
         teamClaimToken: teamClaimTokenSchema.optional(),
         teamRoster: z
@@ -8458,6 +8478,7 @@ const playerRouter = router({
               divisionId: input.divisionId,
               ticketTypeId: input.ticketTypeId,
               ticketQuantity: input.ticketQuantity,
+              ticketHolders: input.ticketHolders,
               teamPaymentMode: input.teamPaymentMode,
               teamClaimToken: input.teamClaimToken,
               teamRoster: input.teamRoster,

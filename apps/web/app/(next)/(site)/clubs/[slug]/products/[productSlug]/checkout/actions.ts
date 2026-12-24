@@ -1,5 +1,6 @@
 "use server";
 
+import type { AttendeeInput } from "@duna/core";
 import { headers } from "next/headers";
 import { getServerCaller } from "@/lib/api";
 import { catalogCheckoutFailure } from "@/lib/catalog-checkout-error";
@@ -22,6 +23,7 @@ export async function startCatalogCheckoutAction(input: {
   readonly paymentMethod: "card" | "credit" | "cash";
   readonly paymentOption?: "upfront" | "installments";
   readonly quantity: number;
+  readonly attendees?: readonly AttendeeInput[];
   readonly catalogSessionOccurrenceId?: string;
   readonly recordingConsentAccepted?: boolean;
   readonly idempotencyKey: string;
@@ -45,6 +47,7 @@ export async function startCatalogCheckoutAction(input: {
       paymentMethod: input.paymentMethod,
       paymentOption: input.paymentOption ?? "upfront",
       quantity: input.quantity,
+      attendees: input.attendees ? [...input.attendees] : undefined,
       catalogSessionOccurrenceId: input.catalogSessionOccurrenceId,
       recordingConsentAccepted: input.recordingConsentAccepted,
       successUrl: membershipStep
@@ -66,11 +69,15 @@ export async function startCatalogCheckoutAction(input: {
   }
 }
 
-export async function catalogOfferEligibilityAction(catalogItemId: string) {
+export async function catalogOfferEligibilityAction(
+  catalogItemId: string,
+  participantPersonId?: string,
+) {
   try {
     const caller = await getServerCaller();
     const eligibility = await caller.player.catalogOfferEligibility({
       catalogItemId,
+      participantPersonId,
     });
     return { ok: true as const, eligibility };
   } catch (error) {

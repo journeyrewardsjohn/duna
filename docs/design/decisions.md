@@ -327,6 +327,9 @@ everyday UI. Celebrations are the exception the owner asked for:
 - **Phones:** "intelligently handle phone numbers, with our country code being
   a selector dropdown" (22 December). `PhoneInput` and `ContactInput`
   everywhere; see [`interaction-kit.md`](interaction-kit.md).
+  "More beautiful … so it includes the flags", padding between the dropdown
+  and the number, and forms that "always work seamlessly with auto-complete /
+  auto-fill best practices" (23 December).
 
 ## HQ
 

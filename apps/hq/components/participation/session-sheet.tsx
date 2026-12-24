@@ -295,9 +295,12 @@ function SessionBody({
               <ul className="pt-roster">
                 {session.bookings.map((booking) => (
                   <li key={booking.id}>
-                    <span>{booking.name}</span>
+                    <span>{booking.players}</span>
                     <span className="pt-quiet">
                       {[
+                        booking.guardians
+                          ? `Guardian: ${booking.guardians}`
+                          : undefined,
                         booking.quantity > 1
                           ? `${booking.quantity} places`
                           : undefined,

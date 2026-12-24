@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CatalogCheckoutPanel } from "@/components/checkout/catalog-checkout-panel";
 import { getServerCaller } from "@/lib/api";
+import { placePeople } from "@/lib/checkout-places";
 
 /**
  * Catalog checkout, unchanged: the purchase panel that used to sit on the
@@ -138,6 +139,10 @@ export default async function CatalogCheckoutPage({
           currency: storefront.currency,
           paymentsReady: storefront.paymentsReady,
         }}
+        people={placePeople({
+          self: playerSettings?.profile.person,
+          household: playerSettings?.household,
+        })}
         resumeCheckout={query.resume_checkout === "1"}
         walletCredits={walletCredits}
       />

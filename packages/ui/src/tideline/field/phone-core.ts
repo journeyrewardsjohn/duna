@@ -63,6 +63,34 @@ export function typeInto(
   };
 }
 
+/**
+ * Whether an edit put a whole number in the box in one go: the browser's
+ * autofill, a keyboard's suggestion, a password manager, a paste. Browsers
+ * disagree on what they call it (Chrome names no input type at all), so more
+ * than one new character at once counts too.
+ */
+export function arrivedWhole(
+  before: string,
+  after: string,
+  inputType: string | undefined,
+): boolean {
+  if (inputType?.startsWith("delete")) return false;
+  return (
+    !inputType ||
+    /^insert(ReplacementText|FromPaste|FromDrop)$/.test(inputType) ||
+    after.length - before.length > 1
+  );
+}
+
+/**
+ * A number that arrived whole. Autofill writes it with the country's code
+ * ("+13105550142", "0044…"), often without ever leaving the box, so it
+ * settles at once: the code moves to the country, never shown twice.
+ */
+export function land(draft: PhoneDraft, text: string): PhoneDraft {
+  return settle(typeInto(draft, text, { atEnd: true, deleting: false }));
+}
+
 /** Leaving the box: a whole number settles into how its country writes it. */
 export function settle(draft: PhoneDraft): PhoneDraft {
   const result = readPhone(draft.text, draft.country);

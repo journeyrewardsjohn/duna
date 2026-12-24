@@ -1,5 +1,5 @@
 {
-  "id": "6acb5dc7-5886-485e-b003-ef46c865be6d",
+  "id": "86f185c9-a3b2-487b-97e1-6c50d274f437",
   "prevId": "fd6d90d1-ad52-4356-8c44-5977345262f5",
   "version": "7",
   "dialect": "postgresql",
@@ -35058,6 +35058,13 @@
           "notNull": true,
           "default": false
         },
+        "attendee_names": {
+          "name": "attendee_names",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'off'"
+        },
         "password_hash": {
           "name": "password_hash",
           "type": "text",
@@ -35125,6 +35132,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "ticket_attendee_names_valid": {
+          "name": "ticket_attendee_names_valid",
+          "value": "\"ticket_types\".\"attendee_names\" IN ('off', 'optional', 'required')"
+        },
         "ticket_hidden_password_exclusion": {
           "name": "ticket_hidden_password_exclusion",
           "value": "NOT (\"ticket_types\".\"hidden\" AND \"ticket_types\".\"password_hash\" IS NOT NULL)"
@@ -35176,6 +35187,18 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "holder_name": {
+          "name": "holder_name",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "holder_person_id": {
+          "name": "holder_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "token": {
           "name": "token",
@@ -35272,6 +35295,15 @@
           "columnsFrom": ["owner_person_id"],
           "columnsTo": ["id"],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "tickets_holder_person_id_people_id_fk": {
+          "name": "tickets_holder_person_id_people_id_fk",
+          "tableFrom": "tickets",
+          "tableTo": "people",
+          "columnsFrom": ["holder_person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "tickets_scanned_by_person_id_people_id_fk": {
@@ -40420,82 +40452,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.video_guest_tags": {
-      "name": "video_guest_tags",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "video_guest_tag_video_idx": {
-          "name": "video_guest_tag_video_idx",
-          "columns": [
-            {
-              "expression": "video_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "video_guest_tags_video_id_videos_id_fk": {
-          "name": "video_guest_tags_video_id_videos_id_fk",
-          "tableFrom": "video_guest_tags",
-          "tableTo": "videos",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "video_guest_tag_side_valid": {
-          "name": "video_guest_tag_side_valid",
-          "value": "\"video_guest_tags\".\"side\" IN ('A', 'B')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.video_insight_feedback": {
       "name": "video_insight_feedback",
       "schema": "",
@@ -40847,12 +40803,6 @@
           "notNull": true,
           "default": "'pending'"
         },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notified_at": {
           "name": "notified_at",
           "type": "timestamp with time zone",
@@ -40957,10 +40907,6 @@
         "video_participant_profile_status_valid": {
           "name": "video_participant_profile_status_valid",
           "value": "\"video_participants\".\"profile_status\" IN ('pending', 'included', 'hidden')"
-        },
-        "video_participant_side_valid": {
-          "name": "video_participant_side_valid",
-          "value": "\"video_participants\".\"side\" IS NULL OR \"video_participants\".\"side\" IN ('A', 'B')"
         },
         "video_participant_decision_pair": {
           "name": "video_participant_decision_pair",
@@ -41535,86 +41481,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.video_sides": {
-      "name": "video_sides",
-      "schema": "",
-      "columns": {
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "side": {
-          "name": "side",
-          "type": "varchar(1)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "varchar(80)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "video_sides_video_id_videos_id_fk": {
-          "name": "video_sides_video_id_videos_id_fk",
-          "tableFrom": "video_sides",
-          "tableTo": "videos",
-          "columnsFrom": ["video_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "video_sides_organization_id_organizations_id_fk": {
-          "name": "video_sides_organization_id_organizations_id_fk",
-          "tableFrom": "video_sides",
-          "tableTo": "organizations",
-          "columnsFrom": ["organization_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "video_sides_video_id_side_pk": {
-          "name": "video_sides_video_id_side_pk",
-          "columns": ["video_id", "side"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "video_side_valid": {
-          "name": "video_side_valid",
-          "value": "\"video_sides\".\"side\" IN ('A', 'B')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.video_upload_parts": {
       "name": "video_upload_parts",
       "schema": "",
@@ -42118,13 +41984,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "tagged_film": {
-          "name": "tagged_film",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "court_calibration": {
           "name": "court_calibration",
           "type": "jsonb",
@@ -42411,7 +42270,7 @@
         },
         "video_category_association": {
           "name": "video_category_association",
-          "value": "(\"videos\".\"category\" <> 'event' OR \"videos\".\"event_id\" IS NOT NULL) AND (\"videos\".\"category\" <> 'match' OR \"videos\".\"match_id\" IS NOT NULL OR \"videos\".\"tagged_film\")"
+          "value": "(\"videos\".\"category\" <> 'event' OR \"videos\".\"event_id\" IS NOT NULL) AND (\"videos\".\"category\" <> 'match' OR \"videos\".\"match_id\" IS NOT NULL)"
         },
         "video_coordinates_pair": {
           "name": "video_coordinates_pair",
@@ -74760,6 +74619,166 @@
         "club_profile_field_options_valid": {
           "name": "club_profile_field_options_valid",
           "value": "(\"club_profile_fields\".\"kind\" = 'choice') = (cardinality(\"club_profile_fields\".\"options\") BETWEEN 2 AND 20)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.catalog_booking_attendees": {
+      "name": "catalog_booking_attendees",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "catalog_fulfillment_id": {
+          "name": "catalog_fulfillment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "catalog_booking_attendee_place_unique": {
+          "name": "catalog_booking_attendee_place_unique",
+          "columns": [
+            {
+              "expression": "catalog_fulfillment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "catalog_booking_attendee_person_unique": {
+          "name": "catalog_booking_attendee_person_unique",
+          "columns": [
+            {
+              "expression": "catalog_fulfillment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"catalog_booking_attendees\".\"person_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "catalog_booking_attendee_person_idx": {
+          "name": "catalog_booking_attendee_person_idx",
+          "columns": [
+            {
+              "expression": "person_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "catalog_booking_attendees_organization_id_organizations_id_fk": {
+          "name": "catalog_booking_attendees_organization_id_organizations_id_fk",
+          "tableFrom": "catalog_booking_attendees",
+          "tableTo": "organizations",
+          "columnsFrom": ["organization_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "catalog_booking_attendees_catalog_fulfillment_id_catalog_fulfillments_id_fk": {
+          "name": "catalog_booking_attendees_catalog_fulfillment_id_catalog_fulfillments_id_fk",
+          "tableFrom": "catalog_booking_attendees",
+          "tableTo": "catalog_fulfillments",
+          "columnsFrom": ["catalog_fulfillment_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "catalog_booking_attendees_person_id_people_id_fk": {
+          "name": "catalog_booking_attendees_person_id_people_id_fk",
+          "tableFrom": "catalog_booking_attendees",
+          "tableTo": "people",
+          "columnsFrom": ["person_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_booking_attendee_position_valid": {
+          "name": "catalog_booking_attendee_position_valid",
+          "value": "\"catalog_booking_attendees\".\"position\" BETWEEN 1 AND 50"
+        },
+        "catalog_booking_attendee_name_filled": {
+          "name": "catalog_booking_attendee_name_filled",
+          "value": "char_length(\"catalog_booking_attendees\".\"name\") >= 1"
         }
       },
       "isRLSEnabled": false

@@ -12,7 +12,11 @@
  * empty and must be set (free is a choice: 0). Nothing here talks to the
  * server or the browser; `event-studio.tsx` does.
  */
-import type { KobCompetitionConfig, KobStageConfig } from "@duna/core";
+import type {
+  AttendeeNamePolicy,
+  KobCompetitionConfig,
+  KobStageConfig,
+} from "@duna/core";
 
 import type { StudioLive } from "./studio-live";
 
@@ -182,6 +186,8 @@ export interface StudioTicket {
   readonly approvalRequired: boolean;
   readonly availableOnline: boolean;
   readonly availableInPerson: boolean;
+  /** Whether checkout asks who each ticket is for (absent: it does not). */
+  readonly attendeeNames?: AttendeeNamePolicy;
   /**
    * The sales window, as wall times in the event's zone. Empty (or absent,
    * in a draft kept before the fields existed): on sale until the event.
@@ -462,6 +468,7 @@ export function newTicket(name = "Spectator"): StudioTicket {
     approvalRequired: false,
     availableOnline: true,
     availableInPerson: true,
+    attendeeNames: "off",
     salesStartsAt: "",
     salesEndsAt: "",
     sold: 0,
@@ -666,6 +673,7 @@ export interface DraftEditorLike {
     readonly approvalRequired: boolean;
     readonly availableOnline: boolean;
     readonly availableInPerson: boolean;
+    readonly attendeeNames: AttendeeNamePolicy;
     readonly localSalesStartsAt?: string;
     readonly localSalesEndsAt?: string;
     readonly soldCount: number;
@@ -778,6 +786,7 @@ export function draftFromEditor(editor: DraftEditorLike): StudioDraft {
       approvalRequired: ticket.approvalRequired,
       availableOnline: ticket.availableOnline,
       availableInPerson: ticket.availableInPerson,
+      attendeeNames: ticket.attendeeNames,
       salesStartsAt: ticket.localSalesStartsAt ?? "",
       salesEndsAt: ticket.localSalesEndsAt ?? "",
       sold: ticket.soldCount,
@@ -1137,6 +1146,7 @@ export function toPayload(
       approvalRequired: ticket.approvalRequired,
       availableOnline: ticket.availableOnline,
       availableInPerson: ticket.availableInPerson,
+      ...(ticket.attendeeNames ? { attendeeNames: ticket.attendeeNames } : {}),
       ...(ticket.salesStartsAt
         ? { localSalesStartsAt: ticket.salesStartsAt }
         : {}),
