@@ -20,13 +20,13 @@ for (const [name, path] of [
   test(`the ${name} invitation is the club's own page`, async ({ page }) => {
     await page.goto(path);
     await expect(
-      page.getByRole("heading", { level: 1, name: `Join ${club}.` }),
+      page.getByRole("heading", { level: 1, name: `Join ${club}` }),
     ).toBeVisible();
     await expect(page.getByText(/Riley Santos invited you/)).toBeVisible();
-    await expect(page.locator(".jn-media")).toBeVisible();
+    // One clear action, on the first screen without scrolling.
     await expect(
-      page.getByRole("button", { name: `Join ${club}` }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "Accept invitation" }),
+    ).toBeInViewport({ ratio: 1 });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

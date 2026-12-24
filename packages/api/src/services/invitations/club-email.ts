@@ -1,10 +1,11 @@
 /**
- * The frame every invitation email shares: the club's picture and logo, one
- * headline, a few lines, the facts, one button. Mail apps know no variables,
- * no video and no SVG, so the tokens are written out, a film is shown by its
- * cover, and a logo that is only an SVG becomes the club's initial on its
- * colour. Pure: a preview is the email itself.
+ * The frame every invitation email shares: the club's picture (or its colour)
+ * and logo, one headline, one line, one button, then everything else. Mail
+ * apps know no variables, no video and no SVG, so the tokens are written out,
+ * a film is shown by its cover, and a logo that is only an SVG becomes the
+ * club's monogram on its colour. Pure: a preview is the email itself.
  */
+import { clubMarkModel } from "@duna/tideline-core";
 
 /** Tideline tokens, written out. */
 const INK = "#0E1A22";
@@ -64,8 +65,10 @@ export interface ClubEmail {
   readonly subject: string;
   readonly club: ClubEmailLook;
   readonly title: string;
-  /** Paragraphs in order; the last is quieter. */
-  readonly paragraphs: readonly string[];
+  /** Who is asking, and for what: the one line before the button. */
+  readonly lead: string;
+  /** What accepting brings, under the button. */
+  readonly about: string;
   readonly details: readonly (readonly [string, string])[];
   readonly button: string;
   readonly link: string;
@@ -73,15 +76,16 @@ export interface ClubEmail {
   readonly footer: string;
 }
 
+const colorOf = (club: ClubEmailLook): string =>
+  /^#[\da-f]{6}$/i.test(club.primaryColor ?? "") ? club.primaryColor! : INK;
+
 function logoHtml(club: ClubEmailLook): string {
   const logo = mailImage(club.logoUrl);
   if (logo) {
-    return `<img src="${escape(logo)}" width="56" height="56" alt="" style="display:block;width:56px;height:56px;object-fit:contain;border-radius:14px">`;
+    return `<img src="${escape(logo)}" width="72" height="72" alt="" style="display:block;margin:0 auto;width:72px;height:72px;object-fit:contain;padding:8px;background:#fff;border-radius:18px">`;
   }
-  const color = /^#[\da-f]{6}$/i.test(club.primaryColor ?? "")
-    ? club.primaryColor!
-    : INK;
-  return `<div style="width:56px;height:56px;border-radius:14px;background:${color};color:${inkOn(color)};font:500 22px/56px ${FONT};text-align:center">${escape(club.name.slice(0, 1).toUpperCase())}</div>`;
+  const color = colorOf(club);
+  return `<div style="margin:0 auto;width:88px;height:88px;border-radius:20px;background:${color};color:${inkOn(color)};font:500 36px/88px ${FONT};text-align:center">${escape(clubMarkModel({ name: club.name, color, size: 88 }).monogram ?? "")}</div>`;
 }
 
 export function clubEmail(input: ClubEmail): {
@@ -89,14 +93,17 @@ export function clubEmail(input: ClubEmail): {
   readonly html: string;
   readonly text: string;
 } {
-  const { paragraphs, details } = input;
+  const { details } = input;
   const text = [
-    ...paragraphs.flatMap((paragraph) => [paragraph, ""]),
-    ...details.map(([label, value]) => `${label}: ${value}`),
-    ...(details.length ? [""] : []),
+    input.lead,
+    "",
     `${input.button}: ${input.link}`,
     "",
     ...(input.note ? [input.note, ""] : []),
+    input.about,
+    "",
+    ...details.map(([label, value]) => `${label}: ${value}`),
+    ...(details.length ? [""] : []),
     input.footer,
   ].join("\n");
 
@@ -107,23 +114,18 @@ export function clubEmail(input: ClubEmail): {
         `<tr><td style="padding:12px 0;${index ? `border-top:1px solid ${LINE};` : ""}font:400 14px/20px ${FONT};color:${MUTED};width:88px">${escape(label)}</td><td style="padding:12px 0;${index ? `border-top:1px solid ${LINE};` : ""}font:500 15px/20px ${FONT};color:${INK}">${escape(value)}</td></tr>`,
     )
     .join("");
-  const words = paragraphs
-    .map(
-      (paragraph, index) =>
-        `<p style="margin:${index === 0 ? 16 : index === paragraphs.length - 1 ? 12 : 8}px 0 0;font:400 16px/25px ${FONT};color:${index === paragraphs.length - 1 && index > 0 ? MUTED : INK}">${escape(paragraph)}</p>`,
-    )
-    .join("\n");
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${escape(input.subject)}</title></head>
 <body style="margin:0;background:${GROUND}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${GROUND}"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:24px">${cover ? `<tr><td><img src="${escape(cover)}" width="520" alt="" style="display:block;width:100%;height:auto;max-height:260px;object-fit:cover;border-radius:24px 24px 0 0"></td></tr>` : ""}<tr><td style="padding:32px">
-${logoHtml(input.club)}
-<h1 style="margin:24px 0 0;font:500 26px/32px Jost,${FONT};letter-spacing:-0.015em;color:${INK}">${escape(input.title)}</h1>
-${words}
-${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;border-top:1px solid ${LINE};border-bottom:1px solid ${LINE}">${rows}</table>` : ""}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px"><tr><td align="center" bgcolor="${INK}" style="border-radius:16px"><a href="${escape(input.link)}" style="display:block;padding:18px 24px;font:500 16px/20px ${FONT};color:#fff;text-decoration:none">${escape(input.button)}</a></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:24px"><tr><td align="center" bgcolor="${colorOf(input.club)}" style="border-radius:24px 24px 0 0">${cover ? `<img src="${escape(cover)}" width="520" alt="" style="display:block;width:100%;height:auto;max-height:220px;object-fit:cover;border-radius:24px 24px 0 0">` : `<div style="padding:36px 0">${logoHtml(input.club)}</div>`}</td></tr><tr><td style="padding:32px;text-align:center">
+${cover ? `<div style="margin-bottom:20px">${logoHtml(input.club)}</div>` : ""}
+<h1 style="margin:0;font:500 28px/34px Jost,${FONT};letter-spacing:-0.015em;color:${INK}">${escape(input.title)}</h1>
+<p style="margin:12px 0 0;font:400 17px/26px ${FONT};color:${INK}">${escape(input.lead)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px"><tr><td align="center" bgcolor="${INK}" style="border-radius:16px"><a href="${escape(input.link)}" style="display:block;padding:18px 24px;font:600 18px/22px ${FONT};color:#fff;text-decoration:none">${escape(input.button)}</a></td></tr></table>
 ${input.note ? `<p style="margin:16px 0 0;font:400 14px/20px ${FONT};color:${MUTED};text-align:center">${escape(input.note)}</p>` : ""}
+<p style="margin:28px 0 0;padding-top:24px;border-top:1px solid ${LINE};font:400 15px/23px ${FONT};color:${MUTED};text-align:left">${escape(input.about)}</p>
+${rows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;text-align:left">${rows}</table>` : ""}
 </td></tr></table>
 <p style="max-width:456px;margin:20px auto 0;font:400 12px/18px ${FONT};color:${MUTED};text-align:center">${escape(input.footer)}</p>
 </td></tr></table>

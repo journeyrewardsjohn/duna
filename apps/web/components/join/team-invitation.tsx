@@ -13,8 +13,7 @@ import { unwrap } from "@/components/player/action-result";
 import { DUNA_HQ_URL } from "@/lib/site-urls";
 import { useAcceptAfterSignIn } from "./accept-after-sign-in";
 import { AccountChoice, SignedInAs } from "./account-choice";
-import { ClubName, clubMedia } from "./club-hero";
-import { JoinFrame } from "./join-frame";
+import { ClubInvite } from "./club-invite";
 import { errorWords, JoinClosed, JoinRefused } from "./join-states";
 
 const roles: Readonly<
@@ -72,16 +71,12 @@ export function TeamInvitation({
   useAcceptAfterSignIn(inviteToken, open && viewer.signedIn, claim.run);
 
   return (
-    <JoinFrame
-      facts={
+    <ClubInvite
+      after={
         yours
           ? []
           : [
-              {
-                icon: "users",
-                title: `You'd join as ${role.as}`,
-                text: role.does,
-              },
+              { icon: "users", title: "What you'd do", text: role.does },
               {
                 icon: "policy",
                 title:
@@ -92,16 +87,15 @@ export function TeamInvitation({
               },
             ]
       }
-      from={<ClubName club={club} />}
+      club={club}
       lead={
         yours
           ? joined
             ? "Opening Duna HQ, where the club runs."
             : "Duna HQ is where the club runs. It opens on your club."
-          : `Hi ${invitation.invitedName.split(" ")[0]}. ${inviterName ?? "The club"} invited you to work with the club on Duna.`
+          : `Hi ${invitation.invitedName.split(" ")[0]}. ${inviterName ?? "The club"} invited you to be ${role.as}.`
       }
-      media={clubMedia(club)}
-      title={yours ? `You're on the team.` : `Join ${club.name}.`}
+      title={yours ? "You're on the team" : `Join ${club.name}`}
     >
       {claim.status === "error" ? (
         <JoinRefused
@@ -114,26 +108,24 @@ export function TeamInvitation({
         />
       ) : null}
       {yours ? (
-        <div className="jn-actions" role="status">
+        <div className="jn-invite__act" role="status">
           <Button href={hq} size="lg" variant="primary">
             Open Duna HQ
           </Button>
         </div>
       ) : null}
       {open && viewer.signedIn ? (
-        <>
-          <div className="jn-actions">
-            <Button
-              {...claim.buttonProps}
-              data-agent-confirm={`Accepts the staff invitation from ${club.name}`}
-              size="lg"
-              variant="primary"
-            >
-              Join {club.name}
-            </Button>
-          </div>
+        <div className="jn-invite__act">
+          <Button
+            {...claim.buttonProps}
+            data-agent-confirm={`Accepts the staff invitation from ${club.name}`}
+            size="lg"
+            variant="primary"
+          >
+            Accept invitation
+          </Button>
           <SignedInAs here={here} name={viewer.name} />
-        </>
+        </div>
       ) : null}
       {open && !viewer.signedIn ? (
         <AccountChoice here={here} inviteToken={inviteToken} />
@@ -145,7 +137,7 @@ export function TeamInvitation({
       {invitation.status === "claimed" && !yours ? (
         <JoinUsed club={club.name} here={here} signedIn={viewer.signedIn} />
       ) : null}
-    </JoinFrame>
+    </ClubInvite>
   );
 }
 

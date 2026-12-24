@@ -13,8 +13,8 @@ import { claimOrganizationInvitationAction } from "@/app/(next)/(site)/join/orga
 import { unwrap } from "@/components/player/action-result";
 import { useAcceptAfterSignIn } from "./accept-after-sign-in";
 import { AccountChoice, SignedInAs } from "./account-choice";
-import { ClubName, clubMedia } from "./club-hero";
-import { JoinFrame, type JoinFact } from "./join-frame";
+import { ClubInvite } from "./club-invite";
+import type { JoinFact } from "./join-frame";
 import { errorWords, JoinClosed, JoinRefused } from "./join-states";
 import { JoinUsed } from "./team-invitation";
 
@@ -72,9 +72,10 @@ export function OrganizationInvitation({
     claim.run,
   );
 
-  const facts: JoinFact[] = [];
+  // When it is and what is owed come before the button.
+  const before: JoinFact[] = [];
   if (event) {
-    facts.push({
+    before.push({
       icon: "calendar",
       title: event.title,
       text: new Date(event.startsAt).toLocaleString("en-US", {
@@ -86,7 +87,7 @@ export function OrganizationInvitation({
         minute: "2-digit",
       }),
     });
-    facts.push(
+    before.push(
       event.paymentTreatment === "complimentary"
         ? {
             icon: "pass",
@@ -100,20 +101,23 @@ export function OrganizationInvitation({
           },
     );
   }
-  facts.push({
-    icon: "policy",
-    title: invitation.isMinor
-      ? "A protected profile for a minor"
-      : "Your account stays yours",
-    text: invitation.isMinor
-      ? `Sent to ${invitation.guardianName ?? "their parent or guardian"}`
-      : "The club can't create or take over your Duna account.",
-  });
+  const after: JoinFact[] = [
+    {
+      icon: "policy",
+      title: invitation.isMinor
+        ? "A protected profile for a minor"
+        : "Your account stays yours",
+      text: invitation.isMinor
+        ? `Sent to ${invitation.guardianName ?? "their parent or guardian"}`
+        : "The club can't create or take over your Duna account.",
+    },
+  ];
 
   return (
-    <JoinFrame
-      facts={facts}
-      from={<ClubName club={club} />}
+    <ClubInvite
+      after={complete ? [] : after}
+      before={before}
+      club={club}
       lead={
         complete
           ? event
@@ -125,17 +129,16 @@ export function OrganizationInvitation({
               ? `Accept to connect your Duna identity to ${event.divisionName} at ${event.title}.`
               : `Hi ${invitation.invitedName.split(" ")[0]}. ${inviterName ?? "The club"} invited you to join the club on Duna.`
       }
-      media={clubMedia(club)}
       title={
         complete
           ? event
             ? "You’re in."
-            : `Welcome to ${club.name}.`
+            : `Welcome to ${club.name}`
           : invitation.isMinor
             ? `Connect ${invitation.invitedName}.`
             : event
               ? `${invitation.invitedName}, your spot is waiting.`
-              : `Join ${club.name}.`
+              : `Join ${club.name}`
       }
     >
       {claim.status === "error" ? (
@@ -149,21 +152,19 @@ export function OrganizationInvitation({
         />
       ) : null}
       {open && viewer.signedIn ? (
-        <>
-          <div className="jn-actions">
-            <Button
-              {...claim.buttonProps}
-              data-agent-confirm={`Accepts the invitation from ${club.name}`}
-              size="lg"
-              variant="primary"
-            >
-              {invitation.isMinor
-                ? "Accept as parent or guardian"
-                : `Join ${club.name}`}
-            </Button>
-          </div>
+        <div className="jn-invite__act">
+          <Button
+            {...claim.buttonProps}
+            data-agent-confirm={`Accepts the invitation from ${club.name}`}
+            size="lg"
+            variant="primary"
+          >
+            {invitation.isMinor
+              ? "Accept as parent or guardian"
+              : "Accept invitation"}
+          </Button>
           <SignedInAs here={here} name={viewer.name} />
-        </>
+        </div>
       ) : null}
       {open && !viewer.signedIn ? (
         <AccountChoice
@@ -182,7 +183,7 @@ export function OrganizationInvitation({
         </Notice>
       ) : null}
       {complete ? (
-        <div className="jn-actions">
+        <div className="jn-invite__act">
           <Button
             href={nextPath ?? `/clubs/${club.slug}`}
             size="lg"
@@ -199,6 +200,6 @@ export function OrganizationInvitation({
       {invitation.status === "claimed" && !complete ? (
         <JoinUsed club={club.name} here={here} signedIn={viewer.signedIn} />
       ) : null}
-    </JoinFrame>
+    </ClubInvite>
   );
 }

@@ -22,9 +22,6 @@ const club: InvitationClub = {
   theme: {
     ...DEFAULT_THEME,
     palette: { ...DEFAULT_THEME.palette, primary: "#17617A" },
-    heroMediaType: "video",
-    heroMediaUrl: "/media/duna-campaign-rally.mp4",
-    heroPosterUrl: "/media/duna-campaign-rally.webp",
     publishedAt: "2026-01-01T00:00:00.000Z",
   },
 };

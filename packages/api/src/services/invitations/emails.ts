@@ -35,7 +35,7 @@ const staffRoles: Readonly<
 
 const greeting = (name: string | undefined) => {
   const first = line(name ?? "").split(" ")[0];
-  return first ? `Hi ${first},` : "Hi,";
+  return first ? `Hi ${first}.` : "Hi.";
 };
 
 const footer = (club: string) =>
@@ -55,16 +55,13 @@ export function staffInvitationEmail(input: {
     subject: `Join ${club} on Duna`,
     club: { ...input.club, name: club },
     title: `Join the team at ${club}`,
-    paragraphs: [
-      greeting(input.invitedName),
-      `${line(input.inviterName)} invited you to join ${club} as ${role.as}.`,
-      `${role.does} Accept, and Duna HQ opens on ${club} with a short tour.`,
-    ],
+    lead: `${greeting(input.invitedName)} ${line(input.inviterName)} invited you to join ${club} as ${role.as}.`,
+    about: `${role.does} Accept, and Duna HQ opens on ${club} with a short tour.`,
     details: [
       ["Working as", workingAs(input.workerClassification)],
       ["Set by", club],
     ],
-    button: `Join ${club}`,
+    button: "Accept invitation",
     link: input.link,
     note: "Free for you. The invitation works for 7 days.",
     footer: footer(club),
@@ -92,17 +89,16 @@ export function playerInvitationEmail(input: {
       : `${club} invited you to Duna`,
     club: { ...input.club, name: club },
     title: forGuardian ? `Add ${player} to ${club}` : `Join ${club}`,
-    paragraphs: [
-      greeting(forGuardian ? input.guardian?.name : input.invitedName),
+    lead: `${greeting(forGuardian ? input.guardian?.name : input.invitedName)} ${
       forGuardian
-        ? `${inviter} at ${club} invited you to add ${player} to the club on Duna. ${player} joins only once you accept.`
-        : `${inviter} at ${club} invited you to join the club on Duna.`,
-      forGuardian
-        ? `Your free account shows ${player}'s schedule, bookings and results.`
-        : "Your free account shows your schedule, bookings, results and Duna Rating.",
-    ],
+        ? `${inviter} invited you to add ${player} to the club. ${player} joins only once you accept.`
+        : `${inviter} invited you to join the club on Duna.`
+    }`,
+    about: forGuardian
+      ? `Your free account shows ${player}'s schedule, bookings and results.`
+      : "Your free account shows your schedule, bookings, results and Duna Rating.",
     details: [],
-    button: forGuardian ? `Add ${player}` : `Join ${club}`,
+    button: "Accept invitation",
     link: input.link,
     note: "Free. The invitation works for 14 days.",
     footer: footer(club),

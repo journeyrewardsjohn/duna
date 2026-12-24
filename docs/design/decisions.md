@@ -413,9 +413,12 @@ everyday UI. Celebrations are the exception the owner asked for:
   in Desk settings. The club can watch a match's streams in HQ.
 - 24 December, invitations: they "should also use the organization branding,
   video, logo", put the person in the club, and take someone invited to HQ
-  "into Duna HQ with a quick guided tour based on their role and access". The
-  invitation page leads with the club's film beside the words, and the tour is
-  a welcome and at most six stops. **Default (unconfirmed):** it can be
+  "into Duna HQ with a quick guided tour based on their role and access". The tour
+  is a welcome and at most six stops. Later that day: the invitations "still
+  are not optimized with the call to action clear. I don't think we need the
+  default image". So the page and the email carry one full-width button before
+  any detail, the site header's own buttons step aside, and a club without a
+  picture shows its colour and logo, never a stock photograph. **Default (unconfirmed):** it can be
   skipped, plays once per club, and stays in the account menu. Rules:
   [`team.md`](../product/team.md#joining-by-invitation).
 - In anything a club operator sees, infrastructure vendors are not named: say

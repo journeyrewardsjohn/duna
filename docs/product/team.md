@@ -41,10 +41,12 @@ grid), so the answer never differs between screens.
 - **Invite** from **Team**: name, email or mobile, role, and how they work.
   Duna emails the invitation from "Your club on Duna", with your logo, colour
   and cover. If it can't be sent, HQ says so and gives you the link to share.
-- **The page behind the link** is your club's: its published film or photo,
-  its logo and colour, who invited them, the role in plain words. Someone
-  without an account makes one and joins with the same press; the choice is
-  kept in their browser tab, never in the link.
+- **The page behind the link** is your club's, with one button: **Accept
+  invitation**, on the first screen of a phone, above the details. It shows
+  your published film or photo. Without one, your colour and logo fill the
+  space; Duna never adds a stock photo. Someone without an account makes one
+  on the way and is accepted when they come back; the choice is kept in their
+  browser tab, never in the link. The email has the same button and order.
 - **Accepting puts them in your club**, and Duna HQ opens on it. If the
   sign-in service is down at that moment, HQ adds the club the next time they
   open it. A person who already has a club is never offered a new one unless

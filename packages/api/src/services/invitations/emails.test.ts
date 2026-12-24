@@ -17,7 +17,7 @@ const staff = (name: string, role: "coach" | "front-desk" = "coach") =>
 describe("invitation emails", () => {
   it("says who, which club, as what, and where to accept", () => {
     const email = staff("Reef Club", "front-desk");
-    expect(email.text).toContain("Hi Ana,");
+    expect(email.text).toContain("Hi Ana.");
     expect(email.text).toContain("join Reef Club as front desk");
     expect(email.text).toContain(link);
     expect(email.html).toContain(link);
@@ -36,7 +36,7 @@ describe("invitation emails", () => {
       link,
     });
     expect(email.subject).toBe("Reef Club invited you and Sam to Duna");
-    expect(email.text).toContain("Hi Pat,");
+    expect(email.text).toContain("Hi Pat.");
   });
 
   it("shows only pictures a mail app can load", () => {

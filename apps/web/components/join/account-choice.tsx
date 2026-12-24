@@ -3,7 +3,10 @@
 import { Button } from "@duna/ui/tideline";
 import { rememberAccept } from "./accept-after-sign-in";
 
-/** Signed out: make an account or sign in, and join with the same press. */
+/**
+ * Signed out: the same one button accepts. It makes the account on the way,
+ * and the invitation is accepted when the person comes back.
+ */
 export function AccountChoice({
   here,
   inviteToken,
@@ -18,23 +21,23 @@ export function AccountChoice({
   const back = `returnTo=${encodeURIComponent(here)}`;
   const onClick = remember ? () => rememberAccept(inviteToken) : undefined;
   return (
-    <div className="jn-actions">
+    <div className="jn-invite__act">
       <Button
         href={`/sign-up?${back}`}
         onClick={onClick}
         size="lg"
         variant="primary"
       >
-        {remember ? "Create account and join" : "Create free account"}
+        {remember ? "Accept invitation" : "Create free account"}
       </Button>
-      <Button
-        href={`/sign-in?${back}`}
-        onClick={onClick}
-        size="lg"
-        variant="secondary"
-      >
-        I have an account
-      </Button>
+      <p className="td-meta">
+        {remember
+          ? "You'll make a free Duna account on the way. "
+          : "You'll review and accept next. "}
+        <a href={`/sign-in?${back}`} onClick={onClick}>
+          I already have an account
+        </a>
+      </p>
     </div>
   );
 }
