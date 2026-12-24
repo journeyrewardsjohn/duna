@@ -2,6 +2,7 @@
 
 import {
   type ComponentProps,
+  type ElementType,
   type ReactNode,
   useEffect,
   useRef,
@@ -52,6 +53,8 @@ export interface ListRowProps {
   actions?: ReactNode;
   /** Opens the row's object. The whole row is the target. */
   href?: string;
+  /** The link component for `href`, such as Next's `Link`. Defaults to `a`. */
+  linkAs?: ElementType;
   onOpen?: () => void;
   /** The row is the current selection (a detail pane shows it). */
   selected?: boolean;
@@ -75,6 +78,7 @@ export function ListRow({
   trailing,
   actions,
   href,
+  linkAs: RowLink = "a",
   onOpen,
   selected = false,
   changeKey,
@@ -103,13 +107,13 @@ export function ListRow({
       )}
     >
       {href ? (
-        <a
+        <RowLink
           aria-current={selected ? "true" : undefined}
           className="td-row__main"
           href={href}
         >
           {body}
-        </a>
+        </RowLink>
       ) : onOpen ? (
         <button
           aria-pressed={selected || undefined}
@@ -168,5 +172,39 @@ export function RowThumb({ src, alt = "", className }: RowThumbProps) {
       src={src}
       width={40}
     />
+  );
+}
+
+export type RowDateSurface = "night-court" | "tidewater" | "golden-hour";
+
+export interface RowDateProps {
+  /** Short month or weekday above the number, such as "Jan" or "Thu". */
+  label: string;
+  /** The day of the month. */
+  day: string | number;
+  /** The mesh: night court for play, tidewater for leagues, golden hour for lessons and clinics. */
+  surface?: RowDateSurface;
+  className?: string;
+}
+
+/**
+ * The dated mesh tile that leads an event row: a 44px tile with a small
+ * label and the day. Decorative: the row's meta already says the date.
+ */
+export function RowDate({
+  label,
+  day,
+  surface = "night-court",
+  className,
+}: RowDateProps) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx("td-row__date", className)}
+      data-surface={surface}
+    >
+      <small>{label}</small>
+      <b>{day}</b>
+    </span>
   );
 }

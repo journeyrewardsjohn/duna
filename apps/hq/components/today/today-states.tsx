@@ -44,7 +44,7 @@ export function GlanceSkeleton() {
       role="status"
     >
       {Array.from({ length: 4 }, (_, index) => (
-        <div className="today-kpi" key={index}>
+        <div className="td-stat" key={index}>
           <Skeleton kind="lines" lines={3} />
         </div>
       ))}

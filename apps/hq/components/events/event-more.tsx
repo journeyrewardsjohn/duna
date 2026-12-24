@@ -148,12 +148,7 @@ export function EventRowMenu({
           if (next) read();
         }}
       >
-        <MenuTrigger
-          aria-label={`More for ${title}`}
-          className="ev-row__more"
-          iconOnly
-          variant="ghost"
-        >
+        <MenuTrigger aria-label={`More for ${title}`} iconOnly variant="ghost">
           <Icon name="more" />
         </MenuTrigger>
         <MenuContent>

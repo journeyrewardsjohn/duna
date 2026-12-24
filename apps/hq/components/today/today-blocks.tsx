@@ -7,9 +7,14 @@ import {
   Button,
   Chip,
   EmptyFirstUse,
+  Meter,
   Progress,
+  RowDate,
+  RowList,
+  StatTile,
 } from "@duna/ui/tideline";
 import Link from "next/link";
+import { HqRow } from "../shell/hq-row";
 import { hasScope } from "../shell/hq-session";
 import type { ShellSession } from "../shell/session-types";
 import { TodayAsk } from "./today-ask";
@@ -28,6 +33,15 @@ import {
   scheduleStatus,
 } from "./today-model";
 import { BlockDenied, BlockError } from "./today-states";
+
+/** The dated tile's mesh: tidewater for leagues, golden hour for teaching, night court for play. */
+function tileSurface(
+  kind: string,
+): "night-court" | "tidewater" | "golden-hour" {
+  if (kind === "league") return "tidewater";
+  if (kind === "clinic" || kind === "private-lesson") return "golden-hour";
+  return "night-court";
+}
 
 const playerWebOrigin = (
   process.env.NEXT_PUBLIC_WEB_URL ?? "https://duna.coach"
@@ -92,18 +106,21 @@ export async function GlanceBlock({
   return (
     <section aria-label="At a glance" className="today-glance">
       {metrics.map((metric) => (
-        <div className="today-kpi" key={metric.label}>
-          <span className="today-kpi__label">{metric.label}</span>
-          <span className="today-kpi__value td-num">{metric.value}</span>
-          {metric.change ? (
-            <span
-              className="today-kpi__change"
-              data-trend={metric.trend ?? undefined}
-            >
-              {metric.change}
-            </span>
-          ) : null}
-        </div>
+        <StatTile
+          key={metric.label}
+          label={metric.label}
+          value={metric.value}
+          {...(metric.change
+            ? {
+                change: metric.change,
+                ...(metric.trend === "up"
+                  ? { changeGood: true }
+                  : metric.trend === "down"
+                    ? { changeGood: false }
+                    : {}),
+              }
+            : {})}
+        />
       ))}
     </section>
   );
@@ -409,40 +426,47 @@ export async function ComingUpBlock() {
     );
   }
   return (
-    <ul className="today-events">
+    <RowList label="Coming up">
       {events.map((event) => (
-        <li className="today-events__item" key={event.id}>
-          <span className="today-events__text">
-            <Link
-              className="today-row__title"
-              href={hqHref("event", { sessionId: event.id })}
-            >
-              {event.title}
-            </Link>
-            <span className="td-meta">
+        <HqRow
+          href={hqHref("event", { sessionId: event.id })}
+          key={event.id}
+          leading={
+            <RowDate
+              day={formatVenueTime(event.startsAt, event.timezone, "en-US", {
+                day: "numeric",
+              })}
+              label={formatVenueTime(event.startsAt, event.timezone, "en-US", {
+                month: "short",
+              })}
+              surface={tileSurface(event.kind)}
+            />
+          }
+          meta={
+            <>
               {formatVenueTime(event.startsAt, event.timezone, "en-US", {
                 weekday: "short",
-                month: "short",
-                day: "numeric",
                 hour: "numeric",
                 minute: "2-digit",
               })}
               {event.venueName ? ` · ${event.venueName}` : ""}
-            </span>
-          </span>
-          <span className="today-events__facts">
-            <span className="td-num">
-              {event.spotsRemaining}{" "}
-              {event.spotsRemaining === 1 ? "spot" : "spots"} left
-            </span>
-            <span className="td-meta td-num">
+              {" · "}
               {event.price.amountMinor
                 ? formatMoney(event.price.amountMinor, event.price.currency)
                 : "Free"}
-            </span>
-          </span>
-        </li>
+            </>
+          }
+          title={event.title}
+          trailing={
+            <Meter
+              capacity={event.capacity}
+              className="today-events__meter"
+              taken={Math.max(0, event.capacity - event.spotsRemaining)}
+              unit="places"
+            />
+          }
+        />
       ))}
-    </ul>
+    </RowList>
   );
 }

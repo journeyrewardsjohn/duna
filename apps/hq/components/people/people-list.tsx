@@ -321,14 +321,18 @@ export function PeopleList({
       </div>
 
       {selected.size > 0 ? (
-        <section aria-label="Selected people" className="people-bulk">
+        <section
+          aria-label="Selected people"
+          className="people-bulk"
+          data-surface="night-court"
+        >
           <p className="people-bulk__count">{`${selected.size} selected`}</p>
           <div className="people-actions">
             {canWrite && capabilities.tags ? (
               <Button
                 onClick={() => setDialog("tag")}
                 size="sm"
-                variant="secondary"
+                variant="light"
               >
                 Tag
               </Button>
@@ -337,7 +341,7 @@ export function PeopleList({
               <Button
                 onClick={() => runExport([...selected])}
                 size="sm"
-                variant="secondary"
+                variant="light"
               >
                 {`Export ${selected.size}`}
               </Button>
@@ -346,7 +350,7 @@ export function PeopleList({
               <Button
                 onClick={() => setDialog("draft")}
                 size="sm"
-                variant="secondary"
+                variant="light"
               >
                 Start a message draft
               </Button>

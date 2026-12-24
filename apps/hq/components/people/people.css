@@ -344,16 +344,15 @@
       align-items: center;
       justify-content: space-between;
       gap: var(--td-space-3);
-      padding: var(--td-space-3) var(--td-space-4);
-      border: 1px solid var(--td-line-strong);
-      border-radius: var(--td-radius-lg);
-      background: var(--td-surface-subtle);
+      padding: var(--td-space-2) var(--td-space-2) var(--td-space-2)
+        var(--td-space-4);
+      border-radius: var(--td-radius-card);
       animation: people-rise var(--td-duration-rise) var(--td-ease-tide) both;
     }
 
     .people-bulk__count {
       margin: 0;
-      color: var(--td-text);
+      color: var(--td-ink);
       font: var(--td-type-label);
     }
 
@@ -361,7 +360,13 @@
       max-height: 640px;
       overflow-y: auto;
       overscroll-behavior: contain;
-      border-block-end: 1px solid var(--td-line);
+    }
+
+    .people-scroller {
+      overflow: hidden;
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
     }
 
     .people-rows {
@@ -377,12 +382,20 @@
       align-items: center;
       gap: var(--td-space-3);
       min-height: var(--people-row-h);
-      padding-block: var(--td-space-2);
-      border-block-end: 1px solid var(--td-line);
+      padding: var(--td-space-2) var(--td-space-4);
       animation: people-rise var(--td-duration-rise) var(--td-ease-tide) both;
+      transition: background var(--td-duration-hover) var(--td-ease-ui);
+
+      & + .people-row {
+        box-shadow: inset 0 1px 0 var(--td-line);
+      }
+
+      &:hover {
+        background: var(--td-surface-subtle);
+      }
 
       &[data-selected] {
-        background: var(--td-surface-subtle);
+        background: var(--td-selected);
       }
 
       &:has(.people-row__name:focus-visible) {

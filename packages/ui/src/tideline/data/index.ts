@@ -27,9 +27,12 @@ export {
 export {
   ListRow,
   RowList,
+  RowDate,
   RowThumb,
   useWarmOnChange,
   type ListRowProps,
+  type RowDateProps,
+  type RowDateSurface,
   type RowListProps,
   type RowThumbProps,
 } from "./list-row";

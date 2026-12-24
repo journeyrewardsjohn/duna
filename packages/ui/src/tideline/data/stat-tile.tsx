@@ -63,7 +63,8 @@ export function Sparkline({
 
 export interface StatTileProps {
   label: ReactNode;
-  value: number;
+  /** A number, or a figure already in words ("$8,420", "146 / 168"). */
+  value: number | string;
   /** Turns the value into text: money, percent. */
   format?: (value: number) => string;
   /** The same measure in the comparison period. Shows a change. */
@@ -78,6 +79,12 @@ export interface StatTileProps {
   trend?: readonly number[];
   /** A capacity turns the tile into "23 of 30" with a meter. */
   capacity?: number;
+  /**
+   * A change already in words ("+18%") when there is no `previous` number,
+   * with `changeGood` saying which way it reads.
+   */
+  change?: string;
+  changeGood?: boolean;
   /** A short line under the value when there is no change to show. */
   note?: ReactNode;
   /** Opens the report behind the number. */
@@ -101,19 +108,25 @@ export function StatTile({
   downIsGood = false,
   trend,
   capacity,
+  change,
+  changeGood,
   note,
   href,
   className,
 }: StatTileProps) {
+  const numeric = typeof value === "number";
   const delta =
-    previous === undefined
+    previous === undefined || !numeric
       ? null
       : deltaWords(value, previous, { percent, comparison });
   const good =
     delta && delta.direction !== "flat"
       ? (delta.direction === "up") !== downIsGood
-      : null;
-  const reading = capacity !== undefined ? meterReading(value, capacity) : null;
+      : delta
+        ? null
+        : (changeGood ?? null);
+  const reading =
+    capacity !== undefined && numeric ? meterReading(value, capacity) : null;
   const Tag = href ? "a" : "div";
   return (
     <Tag
@@ -124,7 +137,7 @@ export function StatTile({
       <span className="td-stat__row">
         <span className="td-stat__value">
           <NumberChange
-            format={format ? (v) => format(Number(v)) : undefined}
+            format={format && numeric ? (v) => format(Number(v)) : undefined}
             value={value}
           />
         </span>
@@ -143,6 +156,16 @@ export function StatTile({
           >
             <span aria-hidden="true">{delta.text}</span>
             <span className="td-sr">{delta.spoken}</span>
+          </span>
+        ) : change ? (
+          <span
+            className={cx(
+              "td-stat__delta",
+              good === true && "td-stat__delta--good",
+              good === false && "td-stat__delta--bad",
+            )}
+          >
+            {change}
           </span>
         ) : null}
       </span>

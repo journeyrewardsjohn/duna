@@ -82,6 +82,29 @@
       object-fit: cover;
     }
 
+    .td-row__date {
+      display: grid;
+      width: 44px;
+      height: 44px;
+      place-content: center;
+      border-radius: var(--td-radius-md);
+      color: var(--td-ink);
+      line-height: 1;
+      text-align: center;
+    }
+
+    .td-row__date small {
+      font: var(--td-type-micro);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.86;
+    }
+
+    .td-row__date b {
+      font: 600 17px/1.1 var(--td-font-numeric);
+      font-variant-numeric: tabular-nums;
+    }
+
     .td-row__text {
       display: grid;
       flex: 1;
