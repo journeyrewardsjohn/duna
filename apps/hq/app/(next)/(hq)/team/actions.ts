@@ -137,6 +137,54 @@ export async function inviteTeamMemberAction(input: {
   });
 }
 
+/* --------------------------------------------------------- guest coaches */
+
+/** A coach with only a name: no invitation, access, hours or pay. */
+export async function addGuestCoachAction(input: {
+  readonly displayName: string;
+  readonly idempotencyKey: string;
+}) {
+  const result = await run("addGuestCoach", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.guestCoaches.add({
+      displayName: input.displayName,
+      idempotencyKey: uuid(input.idempotencyKey),
+    });
+  });
+  // An offering's People lists them too.
+  revalidatePath("/offerings", "layout");
+  return result;
+}
+
+export async function renameGuestCoachAction(input: {
+  readonly personId: string;
+  readonly displayName: string;
+  readonly idempotencyKey: string;
+}) {
+  return run("renameGuestCoach", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.guestCoaches.rename({
+      personId: input.personId,
+      displayName: input.displayName,
+      idempotencyKey: uuid(input.idempotencyKey),
+    });
+  });
+}
+
+export async function removeGuestCoachAction(input: {
+  readonly personId: string;
+  readonly idempotencyKey: string;
+}) {
+  return run("removeGuestCoach", async () => {
+    const caller = await getServerCaller();
+    return caller.operator.guestCoaches.remove({
+      personId: input.personId,
+      confirmed: true,
+      idempotencyKey: uuid(input.idempotencyKey),
+    });
+  });
+}
+
 /* ------------------------------------------------- profile and access */
 
 /**

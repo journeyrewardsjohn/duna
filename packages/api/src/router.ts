@@ -141,6 +141,7 @@ import { assertMayRecordSessionAttendance } from "./services/schedule";
 import { teamPayOperatorRouter } from "./routers/team-pay";
 import { peopleOperatorRouter } from "./routers/people";
 import { teamBoardRouter } from "./routers/team-board";
+import { guestCoachesRouter } from "./routers/guest-coaches";
 import { reportsOperatorRouter } from "./routers/reports";
 import { marketingOperatorRouter } from "./routers/marketing";
 import { teamPayoutsOperatorRouter } from "./routers/team-payouts";
@@ -158,11 +159,10 @@ import {
   conciergeOperatorRouter,
   conciergePlayerRouter,
 } from "./routers/concierge";
-import { websiteWorkspaceOperatorRouter } from "./routers/website-workspace";
 import {
-  websiteTemplatesOperatorRouter,
-  websiteTemplatesPublicRouter,
-} from "./routers/website-templates";
+  websiteWorkspaceAdminRouter,
+  websiteWorkspaceOperatorRouter,
+} from "./routers/website-workspace";
 import {
   facilityOperatorRouter,
   facilityPlayerRouter,
@@ -239,6 +239,7 @@ import {
 import {
   accountDeletionReadinessSchema,
   adminOrganizationDetailSchema,
+  clubWebsitePlanSchema,
   adminQueueSchema,
   superAdminMutationResultSchema,
   superAdminPeopleOverviewSchema,
@@ -477,6 +478,7 @@ import {
   updateOrganizationCommissionOverride,
   updateOrganizationPlanPolicy,
 } from "./organization-billing";
+import { setClubWebsiteComp } from "./website-billing";
 import {
   grantOrganizationAccess,
   OrganizationAccessError,
@@ -552,6 +554,7 @@ import {
   updateOrganizationProfileSettings,
   updateOrganizationTheme,
 } from "./catalog-service";
+import { CatalogSessionFitError } from "./catalog-session-fit";
 import {
   addEventPlayerEntry,
   addManualDivisionEntry,
@@ -1134,6 +1137,8 @@ const eventDraftDivisionSchema = z
       "double-elimination-crossover",
     ]),
     kobConfig: kobCompetitionConfigSchema.optional(),
+    /** Entry given free by the club (fee 0). Left out: unchanged. */
+    complimentaryEntry: z.boolean().optional(),
     poolPlay: z.object({
       enabled: z.boolean(),
       teamsPerPool: z.number().int().min(2).max(64),
@@ -1967,6 +1972,14 @@ function throwDomainError(error: unknown): never {
               ? "INTERNAL_SERVER_ERROR"
               : "PRECONDITION_FAILED";
     throw new TRPCError({ code, message: error.message, cause: error });
+  }
+  if (error instanceof CatalogSessionFitError) {
+    // The club's own settings, not a fault: said plainly.
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: error.message,
+      cause: error,
+    });
   }
   if (error instanceof CatalogCheckoutError) {
     const code =
@@ -3006,7 +3019,6 @@ const publicRouter = router({
   // R3 domain seams: code lives in ./routers/<domain>.ts (see ./routers/README.md).
   flags: flagsPublicRouter,
   trainingDrills: trainingDrillsPublicRouter,
-  websiteTemplates: websiteTemplatesPublicRouter,
   facility: facilityPublicRouter,
   search: searchPublicRouter,
   conditions: conditionsPublicRouter,
@@ -14982,7 +14994,6 @@ const operatorRouter = router({
   trainingSceneAi: trainingSceneAiOperatorRouter,
   concierge: conciergeOperatorRouter,
   websiteWorkspace: websiteWorkspaceOperatorRouter,
-  websiteTemplates: websiteTemplatesOperatorRouter,
   // CONNECT: the club's allowed website origins (./routers/connect.ts).
   connect: connectOperatorRouter,
   facility: facilityOperatorRouter,
@@ -14998,6 +15009,8 @@ const operatorRouter = router({
   // documents and membership changes.
   people: peopleOperatorRouter,
   teamBoard: teamBoardRouter,
+  // A coach with only a name (./routers/guest-coaches.ts).
+  guestCoaches: guestCoachesRouter,
   // H-REPORTS: the club's reports for a period (./routers/reports.ts).
   reports: reportsOperatorRouter,
   // H-MARKETING: audiences and campaigns (./routers/marketing.ts).
@@ -17108,6 +17121,43 @@ const adminRouter = router({
           }),
       }),
     ),
+  setWebsiteComp: superAdminProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "admin-website-comp",
+        capacity: 20,
+        refillPerMinute: 5,
+        scope: "actor",
+      }),
+    )
+    .input(
+      z.object({
+        organizationId: z.string().uuid(),
+        comped: z.boolean(),
+        reason: z.string().trim().min(10).max(500),
+        confirmed: z.literal(true),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(clubWebsitePlanSchema)
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "admin.setWebsiteComp",
+        request: input,
+        ctx,
+        execute: () =>
+          setClubWebsiteComp({
+            actor: ctx.actor!,
+            organizationId: input.organizationId,
+            comped: input.comped,
+            reason: input.reason,
+            requestId: ctx.requestId,
+            ipAddress: ctx.ipAddress,
+            now: ctx.now,
+          }),
+      }),
+    ),
   grantOrganizationAccess: superAdminProcedure
     .use(
       rateLimitMiddleware({
@@ -17371,6 +17421,7 @@ const adminRouter = router({
   videoService: videoServiceAdminRouter,
   // Duna Rating: Super Admin match result edits (./routers/admin-matches.ts).
   matches: adminMatchesRouter,
+  websites: websiteWorkspaceAdminRouter,
   // CLAIM-ID: request an ID check on a profile claim
   // (./routers/profile-claim-identity.ts).
   profileClaimIdentity: profileClaimIdentityAdminRouter,

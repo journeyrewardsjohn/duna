@@ -163,7 +163,7 @@ export const websiteWorkspaceDemoChangeSummaries = [
       jobsDone: 3,
       jobsTotal: 3,
       creditsReserved: 25,
-      creditsSpent: 20,
+      creditsSpent: 25,
     },
   ),
   summary(101, 15, "Add a Juniors page", "content", "in-progress", {
@@ -324,11 +324,21 @@ const reviewDetail = {
     {
       messageId: id(402),
       role: "system" as const,
-      body: "20 of 25 reserved credits used.",
+      body: "25 credits used.",
       createdAt: "2026-11-27T17:58:31.000Z",
     },
   ],
-  publishableBy: ["owner", "manager"],
+  attachments: [
+    {
+      attachmentId: id(500),
+      kind: "image" as const,
+      fileName: "sunset-court.webp",
+      contentType: "image/webp",
+      bytes: 412_000,
+      url: "https://duna.coach/brand/sunset-court.webp",
+    },
+  ],
+  publishableBy: ["owner"],
 };
 
 const inProgressDetail = {
@@ -385,7 +395,8 @@ const inProgressDetail = {
   ],
   checks: [],
   messages: [],
-  publishableBy: ["owner", "manager"],
+  attachments: [],
+  publishableBy: ["owner"],
 };
 
 const factDetail = {
@@ -404,6 +415,7 @@ const factDetail = {
     after: { amountMinor: 16000, currency: "USD" },
     effectiveFrom: "2027-01-01",
   },
+  attachments: [],
   publishableBy: ["owner"],
 };
 
@@ -431,6 +443,7 @@ const capabilityDetail = {
     storedDataImpact:
       "Stores which juniors share a household; no new payment data.",
   },
+  attachments: [],
   publishableBy: ["owner"],
 };
 
@@ -456,6 +469,7 @@ const failedDetail = {
   ],
   checks: [],
   messages: [],
+  attachments: [],
   publishableBy: ["owner"],
 };
 
@@ -467,7 +481,8 @@ const plainDetail = (summaryIndex: number, behindLive = false) => ({
   jobs: [],
   checks: [],
   messages: [],
-  publishableBy: ["owner", "manager"],
+  attachments: [],
+  publishableBy: ["owner"],
 });
 
 export const websiteWorkspaceDemoChanges = [
@@ -522,10 +537,22 @@ export const websiteWorkspaceDemoVersions = {
   ],
 };
 
+export const websiteWorkspaceDemoDomains = {
+  siteId: websiteWorkspaceDemoIds.site,
+  domains: [
+    {
+      domain: "southbayvolleyball.example.com",
+      approvedBy: mara,
+      approvedAt: "2026-11-20T18:00:00.000Z",
+    },
+  ],
+};
+
 export const websiteWorkspaceDemo = {
   domain: "website-workspace",
   sites: websiteWorkspaceDemoSites,
   pages: websiteWorkspaceDemoPages,
   changes: websiteWorkspaceDemoChanges,
   versions: websiteWorkspaceDemoVersions,
+  domains: websiteWorkspaceDemoDomains,
 } as const;

@@ -32,3 +32,18 @@ The list is refused if the division hasn't enough room ("Make the field bigger" 
 ## Code
 
 `packages/api/src/services/team-board/` (`plan.ts` has the rules without a database, `move.ts`, `import.ts`), router `operator.teamBoard`, HQ `apps/hq/components/events/team-board*.tsx` and `team-list*.tsx`. A team's own name and positions are `team_entries.team_name` and `team_entries.positions`. Model: `docs/state-machines/tla/TeamMoves.tla`.
+
+## Complimentary entry
+
+A division whose fee is 0 can be marked **Complimentary entry** in the event
+studio (Divisions, under Entry fee). The club gives the places, so:
+
+- HQ shows the fee as "Complimentary", not "Free", and a team let in without
+  a Duna payment shows "Complimentary" (or "Paid outside Duna" when the team
+  list said it was paid to the club).
+- The public event page shows the price as "Complimentary". When every
+  division is complimentary and full, the event reads "Registration full",
+  with no waitlist and no register button.
+- Complimentary divisions publish no schema.org offer: there is nothing for
+  sale.
+- Setting a fee above 0 turns complimentary entry off.

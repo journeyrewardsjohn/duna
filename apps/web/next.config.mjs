@@ -33,8 +33,25 @@ const nextConfig = {
     // AVIF first, WebP for browsers without it (docs/design/website.md §6).
     formats: ["image/avif", "image/webp"],
   },
+  async rewrites() {
+    return [
+      {
+        // Duna's presentation for clubs: a self-contained page in public/,
+        // shared by link (see the noindex header below).
+        source: "/pres/clubs-overview",
+        destination: "/pres/clubs-overview/index.html",
+      },
+    ];
+  },
   async headers() {
     return [
+      {
+        // Presentations are shared by link and stay out of search. They are
+        // not disallowed in robots.ts, because a crawler has to be able to
+        // fetch the page to see this header.
+        source: "/pres/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
       {
         // The public site's loops and photographs are served by name, not by
         // content hash, so they cannot be immutable. A day in the browser and

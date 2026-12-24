@@ -31,3 +31,27 @@ export function eventCaptainPaymentComplete(input: {
     input.registrationStatus === "checked-in"
   );
 }
+
+/**
+ * How an entry the club let in without a Duna payment is described:
+ * "complimentary" (no charge) or "paid-outside" (paid to the club another
+ * way). Undefined when Duna took the payment or nothing was decided.
+ */
+export function eventEntryPaymentNote(input: {
+  readonly eligibilityDecision: unknown;
+  readonly orderStatus?: string | null;
+}): "complimentary" | "paid-outside" | undefined {
+  if (
+    input.orderStatus === "paid" ||
+    input.orderStatus === "partially-refunded"
+  ) {
+    return undefined;
+  }
+  if (
+    operatorEventPaymentTreatment(input.eligibilityDecision) !== "complimentary"
+  )
+    return undefined;
+  const payment = (input.eligibilityDecision as Record<string, unknown>)
+    .payment;
+  return payment === "paid-outside" ? "paid-outside" : "complimentary";
+}

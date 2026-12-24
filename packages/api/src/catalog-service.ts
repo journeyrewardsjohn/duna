@@ -138,6 +138,15 @@ import {
   loadBookingAvailability,
 } from "./services/team-availability";
 import { lessonCoaches, loadCoachingStaff } from "./coaching-staff";
+import {
+  assertSessionsFitCoaches,
+  CatalogSessionFitError,
+  liveChangeRefused,
+  sessionInputsOf,
+  sessionRowsFor,
+  sessionSeatsOf,
+  syncSessionsToSchedule,
+} from "./catalog-session-fit";
 import { resolveCatalogTaxCode } from "./tax-policy";
 import { notHiddenOffer } from "./services/hidden-offers";
 
@@ -2261,6 +2270,7 @@ export async function loadPublicOrganizationStorefront(
         personId: coach.personId,
         displayName: coach.displayName,
         email: coach.email ?? undefined,
+        ...(coach.guest ? { guest: true } : {}),
         availability: coach.availability,
         staffAvailability: staffAvailability.get(coach.personId),
         busyRanges: coachBusyRows
@@ -3909,78 +3919,19 @@ export async function createCatalogItem(
       sortOrder,
     }),
   );
-  const deliveryConfiguration =
+  // A draft may save with no sessions: its dates are the template's until the
+  // club sets them. Going on sale is what needs a session its coaches can run
+  // (assertSessionsFitCoaches).
+  const sessionOccurrenceValues =
     input.type === "service"
-      ? parseSessionDeliveryConfiguration(normalizedConfiguration)
-      : undefined;
-  let sessionOccurrenceValues: (typeof catalogSessionOccurrences.$inferInsert)[] =
-    [];
-  if (
-    deliveryConfiguration?.sessionSchedule &&
-    deliveryConfiguration.sessionSchedule.mode !== "flexible"
-  ) {
-    const coachRows = await database
-      .select({
-        personId: organizationStaffProfiles.personId,
-        displayName: people.displayName,
-        email: people.email,
-        availability: organizationStaffProfiles.availability,
-      })
-      .from(organizationStaffProfiles)
-      .innerJoin(people, eq(organizationStaffProfiles.personId, people.id))
-      .where(
-        and(
-          eq(organizationStaffProfiles.organizationId, organizationId),
-          eq(organizationStaffProfiles.active, true),
-          inArray(
-            organizationStaffProfiles.personId,
-            deliveryConfiguration.coachPersonIds,
-          ),
-        ),
-      );
-    // B3a: schedules, blackouts and approved time off from the new tables.
-    const staffAvailability = await loadBookingAvailability({
-      organizationId,
-      personIds: coachRows.map((coach) => coach.personId),
-      range: {
-        startsAt: input.now,
-        endsAt: new Date(input.now.getTime() + 731 * 86_400_000),
-      },
-    });
-    const occurrences = generateBookableSessionOccurrences({
-      configuration: deliveryConfiguration,
-      coaches: coachRows.map((coach) => ({
-        personId: coach.personId,
-        displayName: coach.displayName,
-        email: coach.email ?? undefined,
-        availability: coach.availability,
-        staffAvailability: staffAvailability.get(coach.personId),
-      })),
-      now: input.now,
-      horizonDays: 730,
-      limit: 2_000,
-    });
-    const capacity = Number(normalizedConfiguration.capacity ?? 1);
-    sessionOccurrenceValues = occurrences.map((occurrence) => ({
-      id: crypto.randomUUID(),
-      organizationId,
-      catalogItemId: itemId,
-      startsAt: new Date(occurrence.startsAt),
-      endsAt: new Date(occurrence.endsAt),
-      timezone: occurrence.timezone,
-      localDate: occurrence.localDate,
-      localTime: occurrence.localTime,
-      coachPersonIds: occurrence.availableCoaches
-        .slice(0, occurrence.requiredCoachCount)
-        .map((coach) => coach.personId),
-      capacity: Number.isSafeInteger(capacity) && capacity > 0 ? capacity : 1,
-    }));
-    if (sessionOccurrenceValues.length === 0) {
-      throw new Error(
-        "No configured session time overlaps the availability of the required coaches.",
-      );
-    }
-  }
+      ? await sessionRowsFor({
+          organizationId,
+          timezone: organization.timezone,
+          catalogItemId: itemId,
+          configuration: normalizedConfiguration,
+          now: input.now,
+        })
+      : [];
   const membershipEntitlementValues =
     input.type === "plan" && input.subtype === "membership"
       ? [
@@ -4531,7 +4482,22 @@ export async function replaceCatalogItem(
         prices: priceRows,
         cardSetupRequired: !item.allowCard,
       });
+      if (
+        item.type === "service" &&
+        sessionInputsOf(values.configuration) !==
+          sessionInputsOf(item.configuration)
+      ) {
+        await assertSessionsFitCoaches({
+          organizationId,
+          timezone: organization.timezone,
+          configuration: values.configuration,
+          now: input.now,
+        });
+      }
     } catch (error) {
+      if (error instanceof CatalogSessionFitError) {
+        throw liveChangeRefused(error);
+      }
       throw new Error(
         `This product is on sale, so the change was not saved. ${
           error instanceof Error
@@ -4719,6 +4685,14 @@ export async function replaceCatalogItem(
       item: liveItem!,
       variants: liveVariants,
       prices: livePrices,
+      now: input.now,
+    });
+  }
+  if (sessionsMoved(item, values.configuration)) {
+    await syncSessionsToSchedule({
+      organizationId,
+      timezone: organization.timezone,
+      catalogItemId: item.id,
       now: input.now,
     });
   }
@@ -4932,6 +4906,18 @@ export async function revertCatalogItemVersion(input: {
   });
 }
 
+/** Whether a save changes which sessions a service has, or their places. */
+function sessionsMoved(
+  item: Pick<typeof catalogItems.$inferSelect, "type" | "configuration">,
+  configuration: Readonly<Record<string, unknown>>,
+): boolean {
+  return (
+    item.type === "service" &&
+    (sessionInputsOf(configuration) !== sessionInputsOf(item.configuration) ||
+      sessionSeatsOf(configuration) !== sessionSeatsOf(item.configuration))
+  );
+}
+
 export async function updateCatalogItem(input: {
   readonly actor: ApiActor;
   readonly catalogItemId: string;
@@ -5085,6 +5071,37 @@ export async function updateCatalogItem(input: {
     });
   }
 
+  // A schedule, coach or places change moves the offering's sessions. A live
+  // offering keeps a session its coaches can run: a change that leaves none is
+  // refused with the reason. A draft saves freely.
+  const moveSessions = sessionsMoved(item, normalizedConfiguration);
+  const sessionOrganization = moveSessions
+    ? await database.query.organizations.findFirst({
+        where: eq(organizations.id, organizationId),
+        columns: { timezone: true },
+      })
+    : undefined;
+  if (moveSessions && !sessionOrganization) {
+    throw new Error("Organization was not found.");
+  }
+  if (
+    sessionOrganization &&
+    item.status === "active" &&
+    sessionInputsOf(normalizedConfiguration) !==
+      sessionInputsOf(item.configuration)
+  ) {
+    await assertSessionsFitCoaches({
+      organizationId,
+      timezone: sessionOrganization.timezone,
+      configuration: normalizedConfiguration,
+      now: input.now,
+    }).catch((error: unknown) => {
+      throw error instanceof CatalogSessionFitError
+        ? liveChangeRefused(error)
+        : error;
+    });
+  }
+
   const changes = {
     title: input.title.trim(),
     shortSummary: input.shortSummary?.trim() || undefined,
@@ -5161,6 +5178,14 @@ export async function updateCatalogItem(input: {
       createdAt: input.now,
     }),
   ]);
+  if (sessionOrganization) {
+    await syncSessionsToSchedule({
+      organizationId,
+      timezone: sessionOrganization.timezone,
+      catalogItemId: item.id,
+      now: input.now,
+    });
+  }
   return { id: item.id, entity: "catalog-item", status: item.status };
 }
 
@@ -5737,6 +5762,20 @@ export async function setCatalogItemStatus(input: {
       prices,
       cardSetupRequired: !item.publishedAt,
     });
+    if (item.type === "service" && item.status !== "active") {
+      await assertSessionsFitCoaches({
+        organizationId,
+        timezone: organization.timezone,
+        configuration: item.configuration,
+        now: input.now,
+      });
+      await syncSessionsToSchedule({
+        organizationId,
+        timezone: organization.timezone,
+        catalogItemId: item.id,
+        now: input.now,
+      });
+    }
     if (item.allowCard && clubTakesCards(organization)) {
       await ensureCatalogStripeResources({
         organizationId,

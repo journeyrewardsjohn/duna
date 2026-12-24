@@ -37,6 +37,21 @@ describe("event states: open, waitlist, live, final, cancelled", () => {
     ).toBe("waitlist");
   });
 
+  it("full, with no waitlist, when the club gave every entry", () => {
+    expect(
+      eventPhase({
+        ...tournament,
+        live: false,
+        lifecycleStatus: "active",
+        divisions: tournament.divisions!.map((entry) => ({
+          ...entry,
+          spotsRemaining: 0,
+          complimentaryEntry: true,
+        })),
+      }),
+    ).toBe("full");
+  });
+
   it("live while a match is on (the one Solar state)", () => {
     expect(
       eventPhase({ ...tournament, live: true, lifecycleStatus: "active" }),
@@ -172,5 +187,37 @@ describe("conditions at the first serve", () => {
       }),
     ).toBeUndefined();
     expect(startConditions({ startsAt })).toBeUndefined();
+  });
+});
+
+describe("complimentary entry reads as given, never as free", () => {
+  const given = {
+    ...division,
+    price: { ...division.price, amountMinor: 0 },
+    teamPrice: { ...division.teamPrice, amountMinor: 0 },
+    playerPrice: { ...division.playerPrice, amountMinor: 0 },
+    spotsRemaining: 0,
+    complimentaryEntry: true,
+  };
+
+  it("labels the division's prices Complimentary", () => {
+    const row = divisionRows({ slug: tournament.slug, divisions: [given] })[0]!;
+    expect(row.complimentary).toBe(true);
+    expect(row.playerPrice?.label).toBe("Complimentary");
+    expect(row.spots).toBe("Full");
+  });
+
+  it("labels the event's entry Complimentary", () => {
+    expect(lowestEntry({ ...tournament, divisions: [given] }).price.label).toBe(
+      "Complimentary",
+    );
+  });
+
+  it("a $0 division the club did not mark stays Free", () => {
+    const row = divisionRows({
+      slug: tournament.slug,
+      divisions: [{ ...given, complimentaryEntry: undefined }],
+    })[0]!;
+    expect(row.playerPrice?.label).toBe("Free");
   });
 });

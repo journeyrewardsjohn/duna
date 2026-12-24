@@ -121,12 +121,15 @@ SessionAnswers	answers-two	pass	-	Practice answers, two players: answer, change,
 SessionAnswers	answers-control-stale-page	violates:CountedMeantThisTime	-	Control: accepting an answer from a page opened before the move counts a family for a time they never saw
 SessionAnswers	answers-control-keep-old	violates:CountedMeantThisTime	-	Control: keeping answers after a move counts people for the old time
 SessionAnswers	answers-witness-ask-again	violates:WitnessAskAgain	-	Witness: a moved practice asks again
-ClubProfileConsent	clubprofile-consent	pass	-	Club profiles on a website: edit, ask, read, answer, stop, field goes private, leave, return
+ClubProfileConsent	clubprofile-consent	pass	-	Club profiles on a website: edit, ask, read, answer, stop, field goes private, change team, leave, return
 ClubProfileConsent	clubprofile-control-stale-ask	violates:OnlyWhatTheyRead	-	Control: a yes from a page opened before a newer ask shows what the family never read
 ClubProfileConsent	clubprofile-control-keep-field	violates:FieldOnlyWhenAgreed	-	Control: a field made private stays on the website
 ClubProfileConsent	clubprofile-control-left-stays	violates:OnlyWhatTheyRead	-	Control: a player who left stays on the club's website
 ClubProfileConsent	clubprofile-control-junior-yes	violates:GuardianDecides	-	Control: a junior puts themself on the website
 ClubProfileConsent	clubprofile-witness-old-stays	violates:WitnessOldStaysUp	-	Witness: the approved copy stays up while a newer version waits
+ClubProfileConsent	clubprofile-control-old-team	violates:TeamAgreedAndCurrent	-	Control: the website keeps naming a team the player left
+ClubProfileConsent	clubprofile-control-team-unasked	violates:TeamAgreedAndCurrent	-	Control: the website names a new team before the family says yes
+ClubProfileConsent	clubprofile-witness-team	violates:WitnessTeamShown	-	Witness: a team the family said yes to is shown
 TeamMoves	teammoves-fixed	pass	-	Two teams, four players: moves and swaps while players pay and places are given out; everyone on one team, payments true, places kept
 TeamMoves	teammoves-asbuilt-lost-player	violates:OnOneTeam	F36	A payment written from an older read puts a moved player back, or drops one
 TeamMoves	teammoves-asbuilt-lost-place	violates:PlaceKept	F37	A team left short by a move loses its place when the field is worked out again
@@ -137,3 +140,18 @@ ClinicPlayersMC	clinicplayers-control-no-lock-check	violates:NobodyTwice	-	Contr
 ClinicPlayersMC	clinicplayers-control-no-guardian	violates:OnlyOwnFamily	-	Control: without the guardian check, a buyer registers someone else's child
 ClinicPlayersMC	clinicplayers-witness-family	violates:WitnessFamily	-	Witness: a parent and a child play on one paid booking
 ClinicPlayersMC	clinicplayers-witness-other-parent	violates:WitnessOtherParentAfterCancel	-	Witness: after one parent cancels, the other can book the child
+WebsiteChange	website-safe	pass	-	Fixed (the code): only confirmed changes are live, a ready preview is exactly the next version, a discard is final, credits are charged only for a preview, branch, record and hosting agree once settled, statuses say what is live, staff work and history stay
+WebsiteChange	website-ends	pass	-	Work on a change and a publish always end, with crashes and staff pushes
+WebsiteChange	website-before-status	violates:StatusMatchesLive	F38 (fixed)	Before the fix: a change brought back by undoing its undo, or by a restore, still said Undone
+WebsiteChange	website-staff-dont-wait	violates:StaffWorkStays	F39	Operating rule, not code: staff push and deploy by hand only while nothing is publishing, or that publish replaces their work and a half-done undo rides along with it
+WebsiteChange	website-witness-restore	violates:NoRestoreBringsBack	-	Witness: a restore brings an undone change back
+WebsiteChange	website-witness-staff	violates:NoStaffUnderAPublish	-	Witness: a publish meets a staff push and gives way
+WebsiteComp	websitecomp-safe	pass	F40 (fixed)	As built: a comped club is never charged, a comped month gives its credits once, ending a comp stops it at once, and no change is made without a plan
+WebsiteComp	websitecomp-open-page	violates:NeverBoth	F40 (fixed)	Before the fix: a payment page opened before the comp could still be paid, so a comped club was charged
+WebsiteComp	websitecomp-control-no-card-check	violates:NeverBoth	-	Control: without the check, a club that pays by card is comped and still charged
+WebsiteComp	websitecomp-control-regrant	violates:OneMonthsCredits	-	Control: without a month in the source, ending and giving a comp again gives new credits
+OfferingSessions	offeringsessions-fixed	pass	-	Two dates, two guest coaches, two editors and a player: the calendar follows the offering, booked sessions keep their date and coaches
+OfferingSessions	offeringsessions-asbuilt-calendar	violates:CalendarFollows	F41	Changing the dates or coaches of an offering leaves its old sessions and adds none
+OfferingSessions	offeringsessions-asbuilt-nothing-to-book	violates:LiveHasSession	F41	An offering goes on sale with no session to book
+OfferingSessions	offeringsessions-old-plan	violates:CalendarFollows	-	Why the plan is checked: without it, the older of two saves can land last
+OfferingSessions	offeringsessions-witness	violates:WitnessGuestReplaced	-	Witness: a booked offering whose other guest has left the team

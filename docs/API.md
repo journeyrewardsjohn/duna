@@ -413,6 +413,18 @@ Service functions with no procedure yet: `processPendingSetupRuns` (advance
 waiting or stalled reads, for a cron) and `purgeExpiredSetupRunData` (the
 proposed 180-day retention), both in `packages/api/src/services/setup`.
 
+## Guest coaches (`operator.guestCoaches`)
+
+A coach who has only a name: `add({ displayName })`,
+`rename({ personId, displayName })` and `remove({ personId, confirmed: true })`, each with an
+`idempotencyKey`, needing `members:write`. A guest is a staff profile marked
+`guest` (always the coach role) on a private person record, with no
+membership. They run offerings on set dates only; their hours are never
+checked, and they are left out of availability, coverage, pay, training and
+messages. Removing one is refused (`PRECONDITION_FAILED`, with the reason)
+while an offering names them or a booked session ahead is theirs. Rules:
+[`docs/product/team.md`](product/team.md#guest-coaches).
+
 ## Team pay (`operator.teamPay`, owner B3b)
 
 Shapes are frozen in `packages/api/src/contracts/team-pay.ts`; the product
@@ -520,7 +532,7 @@ A club's own page about its player, under the Duna profile. Rules:
 | `player.clubProfiles.mine`, `get`, `fill`                                 | the player, or a junior's verified guardian      | Past clubs are read only                                                                                      |
 | `player.clubProfiles.answerSharing`                                       | an adult player, or a junior's verified guardian | Names the ask on screen (`askedAt`); an older one is `CONFLICT`                                               |
 | `player.clubProfiles.stopSharing`                                         | anyone the page is about                         | Takes it off the website now                                                                                  |
-| `public.clubProfiles.list`                                                | anyone                                           | Only what a family said yes to; juniors as first name and last initial                                        |
+| `public.clubProfiles.list`                                                | anyone                                           | Only what a family said yes to, and their team while they are on it; juniors as first name and last initial   |
 
 ## Training programs and practice plans (`operator.trainingPrograms`, `player.trainingPrograms`, owner B4)
 
@@ -599,7 +611,8 @@ no-store`, no CORS): `authorization_code` (60 s, single use, hashed) and
   `player.startCatalogCheckout`, `player.catalogCheckoutStatus`,
   `player.bookCatalogSessions`, `player.catalogSessionBookings` (rows keep
   their `soloPrivateOffer`), `player.cancelCatalogSessionBooking`,
-  `player.answerSoloPrivateOffer` and `player.transferFamilyCredits`. A
+  `player.answerSoloPrivateOffer`, `player.clubProfiles.mine` and
+  `player.transferFamilyCredits`. A
   booking, offering, session, order or wallet at another club answers
   `NOT_FOUND`.
 - `operator.connect.origins` / `addOrigin` / `removeOrigin`

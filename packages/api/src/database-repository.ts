@@ -130,6 +130,7 @@ import {
   resolveOrganizationPlanPolicy,
 } from "./organization-billing";
 import { loadOrganizationVideoAllowance } from "./video-service";
+import { loadClubWebsitePlan } from "./website-billing";
 
 const publicSessionStatuses = [
   "published",
@@ -952,6 +953,7 @@ interface ScopedEvent {
 }
 
 interface StoredDivisionSettings {
+  readonly complimentaryEntry?: boolean;
   readonly teamFormat?: EventTeamFormat;
   readonly surface?: EventSurface;
   readonly gender?: EventGender;
@@ -1432,6 +1434,10 @@ async function loadEvents(input?: {
             amountMinor: playerEntryFeeMinor,
             currency: currency(division.currency),
           },
+          ...(division.entryFeeMinor === 0 &&
+          settings.complimentaryEntry === true
+            ? { complimentaryEntry: true }
+            : {}),
           spotsRemaining: Math.max(
             0,
             division.capacity -
@@ -2461,6 +2467,7 @@ async function loadAdminOrganization(
     orderRows,
     audit,
     videoAllowance,
+    website,
   ] = await Promise.all([
     database
       .select({ personId: organizationMemberships.personId })
@@ -2487,6 +2494,7 @@ async function loadAdminOrganization(
       .where(eq(orders.organizationId, organizationId)),
     loadAudit(organizationId),
     loadOrganizationVideoAllowance(organizationId),
+    loadClubWebsitePlan(organizationId),
   ]);
 
   const peopleForOrganization = await loadPeople([
@@ -2542,6 +2550,7 @@ async function loadAdminOrganization(
     audit,
     billing: {
       planPolicy,
+      website,
       configuredPlan: commission.configuredPlan,
       effectivePlan: commission.effectivePlan,
       subscriptionStatus: commission.subscriptionStatus,

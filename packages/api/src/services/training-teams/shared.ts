@@ -209,6 +209,8 @@ export async function assertClubStaff(
         and(
           eq(organizationStaffProfiles.organizationId, organizationId),
           eq(organizationStaffProfiles.active, true),
+          // A guest coach runs offerings on set dates only.
+          eq(organizationStaffProfiles.guest, false),
           inArray(organizationStaffProfiles.personId, unique),
         ),
       ),

@@ -15,6 +15,7 @@ export const clubProfilesDemoIds = {
   pregame: id(14),
   notes: id(15),
   oldField: id(16),
+  team: id(17),
 } as const;
 
 interface DemoField {
@@ -116,6 +117,7 @@ const shared = {
   jerseyNumber: 7,
   position: "Defender",
   headline: "Reads the hitter before the set leaves the hands.",
+  teams: [{ teamId: clubProfilesDemoIds.team, name: "Swell" }],
   values: [
     {
       fieldId: clubProfilesDemoIds.reach,

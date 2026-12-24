@@ -292,7 +292,7 @@ export const clubProfilesPlayerRouter = router({
     .query(({ input, ctx }) =>
       usesDemoData()
         ? demoClubProfile({ reader: "family", ...input })
-        : service.myProfile(ctx.actor!, input),
+        : service.myProfile(ctx.actor!, input, ctx.now),
     ),
   fill: protectedProcedure
     .input(clubProfileFillInputSchema)
@@ -344,9 +344,9 @@ export const clubProfilesPublicRouter = router({
     )
     .input(clubProfilePublicInputSchema)
     .output(clubProfilePublicListOutput)
-    .query(({ input }) =>
+    .query(({ input, ctx }) =>
       usesDemoData()
         ? { players: [] }
-        : service.publicProfiles(input.organizationSlug),
+        : service.publicProfiles(input.organizationSlug, ctx.now),
     ),
 });

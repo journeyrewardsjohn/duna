@@ -310,6 +310,8 @@ export const eventDivisionSummarySchema = z.object({
   price: moneySchema,
   teamPrice: moneySchema,
   playerPrice: moneySchema,
+  /** The club gives entry free: shown as complimentary, not "Free". */
+  complimentaryEntry: z.boolean().optional(),
   spotsRemaining: z.number().int().nonnegative(),
   capacity: z.number().int().positive(),
   minimumTeams: z.number().int().positive().optional(),
@@ -492,6 +494,7 @@ export const eventDraftEditorSchema = z.object({
           "duna-rating-ttm",
           "manual",
         ]),
+        complimentaryEntry: z.boolean().optional(),
         activeRegistrationCount: z.number().int().nonnegative(),
         paidRegistrationCount: z.number().int().nonnegative(),
         removalLocked: z.boolean(),
@@ -5363,6 +5366,8 @@ export const operatorSessionDetailSchema = z.object({
         teamSize: expectedTeamSizeSchema,
         entryFeeMinor: z.number().int().nonnegative(),
         currency: currencySchema,
+        /** Entry given free by the club: shown as complimentary, never "Free". */
+        complimentaryEntry: z.boolean().optional(),
       }),
     )
     .readonly(),
@@ -5435,6 +5440,8 @@ export const operatorSessionDetailSchema = z.object({
         registeredAt: z.iso.datetime(),
         fullyPaidAt: z.iso.datetime().optional(),
         fullyPaid: z.boolean().optional(),
+        /** Let in without a Duna payment: no charge, or paid to the club. */
+        entryPayment: z.enum(["complimentary", "paid-outside"]).optional(),
         averageRating: z.number().min(1).max(8).optional(),
         qualificationScore: z.number().optional(),
         expectedTeamSize: expectedTeamSizeSchema,
@@ -5578,6 +5585,7 @@ export const operatorDivisionDetailSchema = z.object({
     capacity: z.number().int().positive(),
     maximumTeams: z.number().int().positive().optional(),
     entryFeeMinor: z.number().int().nonnegative(),
+    complimentaryEntry: z.boolean().optional(),
     seeding: z.string(),
     tournamentFormat: z.string(),
     kobConfig: kobCompetitionConfigSchema.optional(),
@@ -5661,6 +5669,8 @@ export const operatorStaffProfileSchema = z.object({
    * also coaches (an active coach membership). Absent on older payloads.
    */
   coaches: z.boolean().optional(),
+  /** A guest coach: a name only. No account, contact, hours or pay. */
+  guest: z.boolean().optional(),
   workerClassification: z.enum(["not-set", "1099-contractor", "w2-employee"]),
   compensationModel: z.enum([
     "not-set",
@@ -6825,6 +6835,7 @@ export const organizationPlanPolicySchema = z.object({
   adminPlanOverride: z.enum(["coach", "small-club", "club"]).optional(),
   effectivePlan: z.enum(["coach", "small-club", "club"]),
   source: z.enum(["admin-assigned", "stripe-subscription", "free"]),
+  comped: z.boolean(),
   subscriptionStatus: z.string(),
   hasStripeSubscription: z.boolean(),
   interval: z.enum(["month", "year"]).optional(),
@@ -6858,6 +6869,11 @@ export const videoAllowanceGrantSchema = z.object({
   revokedAt: z.iso.datetime().optional(),
   revokedByName: z.string().optional(),
 });
+export const clubWebsitePlanSchema = z.object({
+  compedAt: z.iso.datetime().optional(),
+  /** Websites whose card is still charged. */
+  payingSites: z.array(z.string()).readonly(),
+});
 export const adminOrganizationDetailSchema = z.object({
   organization: organizationSummarySchema,
   canManageCommission: z.boolean(),
@@ -6868,6 +6884,7 @@ export const adminOrganizationDetailSchema = z.object({
   audit: z.array(auditEventSchema).readonly(),
   billing: z.object({
     planPolicy: organizationPlanPolicySchema,
+    website: clubWebsitePlanSchema,
     configuredPlan: z.enum(["coach", "small-club", "club"]),
     effectivePlan: z.enum(["coach", "small-club", "club"]),
     subscriptionStatus: z.string(),

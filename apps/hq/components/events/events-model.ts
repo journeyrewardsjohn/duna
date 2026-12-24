@@ -391,7 +391,7 @@ export interface TeamView {
   readonly paidPlayers?: number;
   readonly expected: number;
   readonly fullyPaid?: boolean;
-  /** "Paid", "1 of 2 paid", "Not paid": no amounts. Empty without paid state. */
+  /** "Paid", "Complimentary", "1 of 2 paid", "Not paid": no amounts. Empty without paid state. */
   readonly payment: string;
   readonly needsAttention: boolean;
   /** Why it needs attention, in words. */
@@ -447,6 +447,8 @@ export interface DivisionView {
   readonly waitlisted: number;
   readonly maximumTeams?: number;
   readonly entryFeeMinor: number;
+  /** The club gives entry: the fee reads "Complimentary", not "Free". */
+  readonly complimentaryEntry?: boolean;
   readonly format: string;
   readonly seedsFinal: boolean;
   readonly hasBracket: boolean;
@@ -589,6 +591,8 @@ export interface EventView {
 
 function teamPayment(team: OperatorSessionDetail["teams"][number]): string {
   if (team.fullyPaid === undefined || team.paidPlayers === undefined) return "";
+  if (team.entryPayment === "complimentary") return "Complimentary";
+  if (team.entryPayment === "paid-outside") return "Paid outside Duna";
   if (team.fullyPaid) return "Paid";
   if (team.paidPlayers === 0) return "Not paid";
   return `${team.paidPlayers} of ${team.expectedTeamSize} paid`;
@@ -773,6 +777,7 @@ export function divisionView(input: {
     waitlisted: waitlisted.length,
     ...(maximum ? { maximumTeams: maximum } : {}),
     entryFeeMinor: detail.division.entryFeeMinor,
+    ...(detail.division.complimentaryEntry ? { complimentaryEntry: true } : {}),
     format: formatLabel(
       detail.bracket?.format ?? detail.division.tournamentFormat,
     ),
@@ -1128,7 +1133,9 @@ export function eventView(input: {
               fee:
                 division.entryFeeMinor > 0
                   ? `${formatMoney(division.entryFeeMinor, division.currency)} per ${division.teamSize === 1 ? "player" : "team"}`
-                  : "Free",
+                  : division.complimentaryEntry
+                    ? "Complimentary"
+                    : "Free",
             })),
           },
         }

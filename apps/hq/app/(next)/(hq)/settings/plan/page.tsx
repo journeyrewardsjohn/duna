@@ -92,7 +92,9 @@ export default async function PlanPage({
                         plan.data.planSubscriptionStatus,
                       )
                         ? "warning"
-                        : plan.data.planSubscriptionStatus === "active"
+                        : ["active", "comped"].includes(
+                              plan.data.planSubscriptionStatus,
+                            )
                           ? "positive"
                           : "neutral"
                     }
@@ -126,7 +128,11 @@ export default async function PlanPage({
               <p className="st-quiet">{pendingPlan(plan.data)}</p>
             ) : null}
           </PageSection>
-          {plan.data.billingPortalAvailable ? (
+          {plan.data.planSubscriptionStatus === "comped" ? (
+            <p className="st-quiet">
+              Duna gives your club this plan. There is nothing to pay.
+            </p>
+          ) : plan.data.billingPortalAvailable ? (
             <PageSection id="billing" title="Change or cancel">
               <ManageBilling
                 canChange={

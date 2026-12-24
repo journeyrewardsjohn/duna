@@ -183,6 +183,7 @@ export function buildRelatedPeople(workspace?: {
     readonly displayName: string;
     readonly role: string;
     readonly active: boolean;
+    readonly guest?: boolean;
   }[];
   readonly messageRecipients?: readonly {
     readonly id: string;
@@ -200,7 +201,8 @@ export function buildRelatedPeople(workspace?: {
       detail: person.roles.map(kindWords).join(" · "),
     });
   for (const person of workspace?.staff ?? []) {
-    if (!person.active) continue;
+    // A guest coach is only a name: nobody would get the message.
+    if (!person.active || person.guest) continue;
     people.set(person.personId, {
       personId: person.personId,
       displayName: person.displayName,

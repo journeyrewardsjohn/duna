@@ -11,7 +11,9 @@
     "Higgsfield Recraft V4.1",
     "Higgsfield GPT Image 2.5",
     "Higgsfield Nano Banana 2.1",
-    "Higgsfield Seedance 2.5"
+    "Higgsfield Seedance 2.5",
+    "Higgsfield Nano Banana 3",
+    "Higgsfield Seedream 5.5"
   ],
   "policy": {
     "identity": "No real player likenesses or identifiable public figures.",
@@ -497,6 +499,127 @@
         "sourceReferences": [],
         "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
         "outputNames": ["/site/watch-rest.webp"]
+      },
+      {
+        "name": "site/beach-to-indoor",
+        "createdAt": "2026-12-24",
+        "jobId": "f3e6e490-9427-4d0c-baf5-b0d32fde91a7",
+        "model": "Higgsfield seedream_5_5 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "One continuous net, beach at golden hour on the left, hardwood arena on the right, sand drifting onto the boards; wide 24 mm. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/beach-to-indoor.webp"]
+      },
+      {
+        "name": "site/indoor-block",
+        "createdAt": "2026-12-24",
+        "jobId": "1f39afc5-701b-406f-a07a-70928064d7cc",
+        "model": "Higgsfield seedream_5_5 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Two blockers seen through the net in a dark arena, warm rim light; 85 mm. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-block.webp"]
+      },
+      {
+        "name": "site/indoor-celebrate",
+        "createdAt": "2026-12-24",
+        "jobId": "5a17aaec-7a80-4e0d-952f-5d906a68f5a7",
+        "model": "Higgsfield seedream_5_5 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Six teammates in a tight circle on hardwood, group right, open court left; 50 mm. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-celebrate.webp"]
+      },
+      {
+        "name": "site/indoor-dive",
+        "createdAt": "2026-12-24",
+        "jobId": "5bb7fa97-a27e-4982-903d-ac63b8b97014",
+        "model": "Higgsfield nano_banana_3 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Libero diving across polished hardwood, reflections in the wood; floor level. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-dive.webp"]
+      },
+      {
+        "name": "site/indoor-hall",
+        "createdAt": "2026-12-24",
+        "jobId": "bf526350-1aa0-4728-b751-6151f7ede77c",
+        "model": "Higgsfield nano_banana_3 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Row of empty hardwood courts, tall windows, bars of sun; 24 mm, no people. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-hall.webp"]
+      },
+      {
+        "name": "site/indoor-high-fives",
+        "createdAt": "2026-12-24",
+        "jobId": "d504f923-3127-4c41-98ef-20b30ae3739e",
+        "model": "Higgsfield seedream_5_5 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Friends slapping hands under the net after a game in a brick community gym. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-high-fives.webp"]
+      },
+      {
+        "name": "site/indoor-league-night",
+        "createdAt": "2026-12-24",
+        "jobId": "6907c0a4-536f-442f-87c8-0d34dde2f021",
+        "model": "Higgsfield seedream_5_5 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Adult co-ed league in a community gym, forearm pass in the foreground; retouched to remove shirt prints. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-league-night.webp"]
+      },
+      {
+        "name": "site/indoor-lesson",
+        "createdAt": "2026-12-24",
+        "jobId": "af4b5ec1-2e32-4095-a42c-0cc536593701",
+        "model": "Higgsfield nano_banana_3 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Coach tosses a ball to a player in a low ready stance, sunlit gym. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-lesson.webp"]
+      },
+      {
+        "name": "site/indoor-portrait",
+        "createdAt": "2026-12-24",
+        "jobId": "28453cfd-a0b8-45b2-8f8a-a6ba3807be6b",
+        "model": "Higgsfield nano_banana_3 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Indoor player courtside with a ball, window light from the left; 85 mm, 4:5. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-portrait.webp"]
+      },
+      {
+        "name": "site/indoor-setter",
+        "createdAt": "2026-12-24",
+        "jobId": "1afcd4b1-eecc-4000-b873-5044a708afe1",
+        "model": "Higgsfield seedream_5_5 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Setter in a hardwood gym, taped fingers, net blurred behind; 85 mm. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-setter.webp"]
+      },
+      {
+        "name": "site/indoor-team-talk",
+        "createdAt": "2026-12-24",
+        "jobId": "8f869b7d-6558-499d-bf08-f05dbeda7d2b",
+        "model": "Higgsfield seedream_5_5 (4k)",
+        "intent": "Public site: indoor photographs (docs/design/website.md §5).",
+        "promptIntent": "Coach kneeling with a blank whiteboard, adult team on the floor; retouched to remove a shirt mark. Grade: warm sand highlights, deep blue-teal shadows, muted, film grain. No text, no logos.",
+        "sourceReferences": [],
+        "permissions": "Generated for duna.coach under the provider's terms; adults; fictional, non-identifiable people; no logos or text. An illustration of the sport, never a member, club or customer.",
+        "outputNames": ["/site/indoor-team-talk.webp"]
       }
     ]
   }

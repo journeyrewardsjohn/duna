@@ -355,6 +355,11 @@ everyday UI. Celebrations are the exception the owner asked for:
   dropping on a player swaps the two, a pasted list asks about any name it
   isn't sure of, and a team's first listed player is its captain. Rules:
   [`team-board.md`](../product/team-board.md).
+- A club can add a **guest coach** with only a name (24 December: "add the
+  coaches without their emails, we need a concept of a guest coach").
+  **Default (unconfirmed):** they coach offerings on set dates only, players
+  see their name, and they have no hours, pay or access. Rules:
+  [`team.md`](../product/team.md#guest-coaches).
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 

@@ -65,6 +65,7 @@ export const MONEY_PATHS = {
       "attendees[].paymentStatus",
       "teams[].fullyPaid",
       "teams[].fullyPaidAt",
+      "teams[].entryPayment",
       "teams[].paidPlayers",
       "teams[].roster[].paid",
     ],
@@ -74,6 +75,7 @@ export const MONEY_PATHS = {
     paidState: [
       "teams[].fullyPaid",
       "teams[].fullyPaidAt",
+      "teams[].entryPayment",
       "teams[].paidPlayers",
       "teams[].roster[].paid",
     ],

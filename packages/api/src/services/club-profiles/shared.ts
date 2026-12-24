@@ -9,6 +9,8 @@
  *   not in an ask, not on a website.
  * - The website shows a copy of what an adult player or a verified guardian
  *   said yes to. Later edits wait for another yes; the copy stays up.
+ * - A team is on the website while two things hold: the family said yes to
+ *   it, and the player is still on it.
  * - Leaving, stopping, retiring a field or making it private takes it off
  *   the website in the same transaction.
  */
@@ -30,8 +32,21 @@ import {
   trainingProgramCoaches,
   trainingProgramParticipants,
   trainingPrograms,
+  trainingTeamPlayers,
+  trainingTeamResults,
+  trainingTeams,
+  trainingTeamSets,
 } from "@duna/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  notInArray,
+  or,
+} from "drizzle-orm";
 import type { ApiActor } from "../../context";
 import type { ClubProfile } from "../../contracts/club-profiles";
 import { clubPersonIds, coachedPersonIds } from "../people/shared";
@@ -184,6 +199,66 @@ export async function loadClubs(organizationIds: readonly string[]) {
   );
 }
 
+export type ClubTeam = NonNullable<Shared["teams"]>[number];
+
+/**
+ * The teams each person is on at this club now, by person: published, not
+ * taken off, a place accepted when the club asked for an answer, and in a
+ * program that has not ended or been archived.
+ */
+export async function loadTeams(
+  organizationId: string,
+  personIds: readonly string[],
+  now: Date,
+  database: Reader = getDatabase(),
+): Promise<Map<string, ClubTeam[]>> {
+  const teams = new Map<string, ClubTeam[]>();
+  if (personIds.length === 0) return teams;
+  const rows = await database
+    .select({
+      personId: trainingTeamPlayers.personId,
+      teamId: trainingTeams.id,
+      name: trainingTeams.name,
+    })
+    .from(trainingTeamPlayers)
+    .innerJoin(trainingTeams, eq(trainingTeams.id, trainingTeamPlayers.teamId))
+    .innerJoin(
+      trainingTeamSets,
+      eq(trainingTeamSets.id, trainingTeamPlayers.setId),
+    )
+    .innerJoin(
+      trainingPrograms,
+      eq(trainingPrograms.id, trainingTeamSets.programId),
+    )
+    .innerJoin(
+      trainingTeamResults,
+      and(
+        eq(trainingTeamResults.setId, trainingTeamPlayers.setId),
+        eq(trainingTeamResults.personId, trainingTeamPlayers.personId),
+        eq(trainingTeamResults.teamId, trainingTeamPlayers.teamId),
+      ),
+    )
+    .where(
+      and(
+        eq(trainingTeams.organizationId, organizationId),
+        inArray(trainingTeamPlayers.personId, [...personIds]),
+        eq(trainingTeamSets.status, "published"),
+        isNull(trainingTeamResults.withdrawnAt),
+        or(
+          isNull(trainingTeamResults.answer),
+          eq(trainingTeamResults.answer, "accepted"),
+        ),
+        notInArray(trainingPrograms.status, ["completed", "archived"]),
+        gte(trainingPrograms.endDate, now.toISOString().slice(0, 10)),
+      ),
+    )
+    .orderBy(asc(trainingTeams.name), asc(trainingTeams.id));
+  for (const { personId, ...team } of rows) {
+    teams.set(personId, [...(teams.get(personId) ?? []), team]);
+  }
+  return teams;
+}
+
 /**
  * What a website could show of this page right now. The only builder of an
  * ask: a staff-only, family or retired field never gets in.
@@ -195,6 +270,7 @@ export function publicContent(
   >,
   fields: readonly FieldRow[],
   values: ReadonlyMap<string, string> | undefined,
+  teams: readonly ClubTeam[],
 ): Shared {
   return {
     ...(row.jerseyNumber !== null ? { jerseyNumber: row.jerseyNumber } : {}),
@@ -202,6 +278,7 @@ export function publicContent(
     ...(row.headline ? { headline: row.headline } : {}),
     ...(row.photoUrl ? { photoUrl: row.photoUrl } : {}),
     ...(row.filmUrl ? { filmUrl: row.filmUrl } : {}),
+    ...(teams.length ? { teams } : {}),
     values: fields.flatMap((field) => {
       const value = values?.get(field.id);
       return field.audience === "public" && !field.retiredAt && value
@@ -226,11 +303,13 @@ export function sameContent(a: Shared, b: Shared): boolean {
       content.headline ?? null,
       content.photoUrl ?? null,
       content.filmUrl ?? null,
+      (content.teams ?? []).map((team) => [team.teamId, team.name]),
       content.values.map((item) => [item.fieldId, item.label, item.value]),
     ]);
   return flat(a) === flat(b);
 }
 
+/** A team alone is not a page worth asking about. */
 export function isEmptyContent(content: Shared): boolean {
   return (
     content.values.length === 0 &&
@@ -253,6 +332,7 @@ export function profileView(input: {
   readonly row: ProfileRow | undefined;
   readonly fields: readonly FieldRow[];
   readonly values: ReadonlyMap<string, string> | undefined;
+  readonly teams: readonly ClubTeam[] | undefined;
   readonly reader: "staff" | "family";
   readonly canAnswer: boolean;
   readonly canEdit: boolean;
@@ -261,7 +341,7 @@ export function profileView(input: {
   const height = heightWords(person.heightMillimeters);
   const avatarUrl = safeUrl(person.avatarUrl);
   const now: Shared = row
-    ? publicContent(row, input.fields, input.values)
+    ? publicContent(row, input.fields, input.values, input.teams ?? [])
     : { values: [] };
   const last = row?.asked ?? row?.shared;
   return {
