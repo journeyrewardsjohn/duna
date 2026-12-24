@@ -72,15 +72,16 @@ export function invitationEmail(input: InvitationEmail): {
     ["Where", event?.venue ? line(event.venue) : undefined],
   ].filter((row): row is [string, string] => row[1] !== undefined);
   const greeting = input.recipientName
-    ? `Hi ${firstNameOf(input.recipientName)},`
-    : "Hi,";
+    ? `Hi ${firstNameOf(input.recipientName)}.`
+    : "Hi.";
   const footer = `You received this because ${club} gave Duna this address. If it isn't for you, ignore this email and nothing happens.`;
 
   return clubEmail({
     subject,
     club: { name: club, logoUrl: input.clubLogoUrl },
     title: forParent ? `Register ${child}` : "Finish your registration",
-    paragraphs: [greeting, intro, what],
+    lead: `${greeting} ${intro}`,
+    about: what,
     details,
     button,
     link: input.link,
