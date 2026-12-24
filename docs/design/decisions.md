@@ -374,6 +374,13 @@ everyday UI. Celebrations are the exception the owner asked for:
   **Default (unconfirmed):** they coach offerings on set dates only, players
   see their name, and they have no hours, pay or access. Rules:
   [`team.md`](../product/team.md#guest-coaches).
+- HQ's Website page shows how it works before it sells it (24 December:
+  "explain with some visuals that are amazing and animated how it works on the
+  website section inside HQ and use it as a way to upsell to the $200 plan").
+  A film on the `tide` surface plays a change on a small copy of the club's own
+  site, with the plan under it. **Default (unconfirmed):** it plays once, can
+  be paused, and each step can be picked; clubs that have the plan find it
+  under "How it works"; the price comes from the plan table in code.
 - 24 December: the elevated HQ prototype is the look of the design system
   itself, not of one screen ("fully updating our Tideline design system with
   our updated Duna HQ design components"; "move everything on to the newer,

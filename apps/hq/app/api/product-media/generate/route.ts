@@ -1,5 +1,9 @@
+import {
+  createHiggsfieldImage,
+  isHiggsfieldConfigured,
+  waitForHiggsfieldJob,
+} from "@duna/api/higgsfield";
 import { consumeRateLimit } from "@duna/api/rate-limit";
-import { createHiggsfieldClient } from "@higgsfield/client/v2";
 import { put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { getServerCaller } from "@/lib/api";
@@ -32,15 +36,14 @@ function errorResponse(error: unknown) {
 
 export async function GET() {
   return NextResponse.json(
-    { available: Boolean(process.env.HF_CREDENTIALS) },
+    { available: await isHiggsfieldConfigured() },
     { headers: { "cache-control": "no-store" } },
   );
 }
 
 export async function POST(request: Request) {
   try {
-    const credentials = process.env.HF_CREDENTIALS;
-    if (!credentials) {
+    if (!(await isHiggsfieldConfigured())) {
       throw new Error(
         "Custom cover creation is not connected yet. Choose a Duna image or upload your own for now.",
       );
@@ -69,12 +72,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const client = createHiggsfieldClient({
-      credentials,
-      maxPollTime: 240_000,
-      pollInterval: 2_500,
-      timeout: 120_000,
-    });
     const artDirection = [
       "Create a premium editorial commerce photograph for Duna, a modern beach volleyball platform.",
       `The customer offer is ${offerName}${offerType ? `, a ${offerType}` : ""}.`,
@@ -82,18 +79,15 @@ export async function POST(request: Request) {
       "Natural coastal light, believable beach-club setting, refined sand and ocean palette, candid athletic energy, high-end hospitality campaign, realistic materials and people.",
       "No words, letters, numbers, watermarks, brand marks, UI, borders, or fake logos. Leave calm negative space for product-page copy. Landscape 4:3 composition.",
     ].join(" ");
-    const result = await client.subscribe(
-      "flux-pro/kontext/max/text-to-image",
-      {
-        input: {
-          aspect_ratio: "4:3",
-          prompt: artDirection,
-          safety_tolerance: 2,
-        },
-        withPolling: true,
-      },
-    );
-    const generatedUrl = result.images?.[0]?.url;
+    const submitted = await createHiggsfieldImage({
+      prompt: artDirection,
+      referenceUrls: [],
+      aspectRatio: "4:3",
+      resolution: "2k",
+      quality: "high",
+    });
+    const result = await waitForHiggsfieldJob(submitted.id, 240_000);
+    const generatedUrl = result.resultUrl;
     if (result.status !== "completed" || !generatedUrl) {
       throw new Error(
         result.status === "nsfw"

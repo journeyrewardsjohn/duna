@@ -21,9 +21,8 @@ const now = new Date("2026-12-01T20:00:00.000Z");
 const key = () => crypto.randomUUID();
 const reason = "Connecting the video service from Duna Admin.";
 
-const FAKE_TOKEN = "fake-token-NOT-REAL-cccccccccccccccc-4e7a";
-const FAKE_WORKSPACE = "fake-workspace-NOT-REAL-88d0";
-const fakes = [FAKE_TOKEN, FAKE_WORKSPACE];
+const FAKE_TOKEN = "fake-key-id-NOT-REAL:fake-secret-cccccccc-4e7a";
+const fakes = [FAKE_TOKEN];
 
 /** A new person per test: the change limits are counted per person. */
 let personId = crypto.randomUUID();
@@ -66,7 +65,6 @@ const connect = () =>
     staff().save({
       ...base(),
       apiToken: FAKE_TOKEN,
-      workspaceId: FAKE_WORKSPACE,
     }),
   );
 
@@ -77,8 +75,8 @@ const fetchGuard = vi.fn(() => {
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
   vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
-  vi.stubEnv("HIGGSFIELD_API_TOKEN", "");
-  vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "");
+  vi.stubEnv("HF_CREDENTIALS", "");
+  vi.stubEnv("HIGGSFIELD_CARD_VIDEO_MODEL", "");
   vi.stubGlobal("fetch", fetchGuard);
   fetchGuard.mockClear();
   resetDemoPlatformSecrets();
@@ -115,7 +113,6 @@ describe("admin.videoService: who may do what", () => {
         service.save({
           ...base(),
           apiToken: FAKE_TOKEN,
-          workspaceId: FAKE_WORKSPACE,
         }),
       () => service.test({}),
       () => service.disconnect(base()),
@@ -136,7 +133,6 @@ describe("admin.videoService: who may do what", () => {
         admin.save({
           ...base(),
           apiToken: FAKE_TOKEN,
-          workspaceId: FAKE_WORKSPACE,
         }),
       () => admin.test({}),
       () => admin.disconnect(base()),
@@ -154,17 +150,16 @@ describe("admin.videoService: save, test, disconnect", () => {
       source: null,
       saving: { available: true },
       apiToken: { saved: false, endingIn: null },
-      model: "seedance1_5",
+      model: "bytedance/seedance-2.5/image-to-video",
     });
     // Test before saving: the pasted values, nothing kept.
-    expect(
-      await answer(
-        staff().test({ apiToken: FAKE_TOKEN, workspaceId: FAKE_WORKSPACE }),
-      ),
-    ).toEqual({ outcome: "accepted", tested: "pasted" });
+    expect(await answer(staff().test({ apiToken: FAKE_TOKEN }))).toEqual({
+      outcome: "accepted",
+      tested: "pasted",
+    });
     expect((await staff().detail()).connected).toBe(false);
 
-    expect(await connect()).toEqual({ changed: ["apiToken", "workspaceId"] });
+    expect(await connect()).toEqual({ changed: ["apiToken"] });
     const detail = await answer(staff().detail());
     expect(detail).toMatchObject({
       connected: true,
@@ -173,7 +168,6 @@ describe("admin.videoService: save, test, disconnect", () => {
       connectedSince: now.toISOString(),
       lastVerifiedAt: null,
       apiToken: { saved: true, endingIn: "4e7a" },
-      workspaceId: { saved: true, endingIn: "88d0" },
       savedModel: null,
     });
     // The answer has no field a credential could travel in.
@@ -186,12 +180,12 @@ describe("admin.videoService: save, test, disconnect", () => {
         "connectedSince",
         "lastVerifiedAt",
         "model",
+        "models",
         "problem",
         "savedModel",
         "saving",
         "serverSettingPresent",
         "source",
-        "workspaceId",
       ].sort(),
     );
 
@@ -202,15 +196,20 @@ describe("admin.videoService: save, test, disconnect", () => {
     expect((await staff().detail()).lastVerifiedAt).toBe(now.toISOString());
 
     expect(
-      await answer(staff().save({ ...base(), model: "seedance_2_0" })),
+      await answer(
+        staff().save({ ...base(), model: "kling-video/o3/first-last-frame" }),
+      ),
     ).toEqual({ changed: ["model"] });
     expect(await staff().detail()).toMatchObject({
-      savedModel: "seedance_2_0",
-      model: "seedance_2_0",
+      savedModel: "kling-video/o3/first-last-frame",
+      model: "kling-video/o3/first-last-frame",
     });
+    await expect(
+      staff().save({ ...base(), model: "seedance_2_0" }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
     expect(await answer(staff().disconnect(base()))).toEqual({
-      removed: ["apiToken", "workspaceId", "model"],
+      removed: ["apiToken", "model"],
       fallsBackToServerSetting: false,
     });
     expect(await staff().detail()).toMatchObject({
@@ -228,20 +227,17 @@ describe("admin.videoService: save, test, disconnect", () => {
     expect(
       await staff().test({
         apiToken: "fake-rejected-NOT-REAL-000000",
-        workspaceId: FAKE_WORKSPACE,
       }),
     ).toEqual({ outcome: "rejected", tested: "pasted" });
     expect(
       await staff().test({
         apiToken: "fake-unreachable-NOT-REAL-000",
-        workspaceId: FAKE_WORKSPACE,
       }),
     ).toEqual({ outcome: "unreachable", tested: "pasted" });
   });
 
-  it("falls back to the server settings on disconnect, and says so", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", "fake-server-setting-token-NOT-REAL");
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "fake-server-workspace");
+  it("falls back to the server setting on disconnect, and says so", async () => {
+    vi.stubEnv("HF_CREDENTIALS", "fake-server-setting-token-NOT-REAL");
     expect(await staff().detail()).toMatchObject({
       connected: true,
       source: "server-setting",
@@ -259,23 +255,18 @@ describe("admin.videoService: save, test, disconnect", () => {
     });
     const detail = JSON.stringify(await staff().detail());
     expect(detail).not.toContain("fake-server-setting-token-NOT-REAL");
-    expect(detail).not.toContain("fake-server-workspace");
   });
 
-  it("needs a confirmation and a reason, both values to connect, and well-formed values", async () => {
+  it("needs a confirmation, a reason and a well-formed key, and takes a pasted 'Key ' prefix off", async () => {
     const input = {
       ...base(),
       apiToken: FAKE_TOKEN,
-      workspaceId: FAKE_WORKSPACE,
     };
     await expect(
       staff().save({ ...input, confirmed: false as unknown as true }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(
       staff().save({ ...input, reason: "because" }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(
-      staff().save({ ...base(), apiToken: FAKE_TOKEN }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(staff().save(base())).rejects.toMatchObject({
       code: "BAD_REQUEST",
@@ -298,16 +289,22 @@ describe("admin.videoService: save, test, disconnect", () => {
       );
     }
     expect((await staff().detail()).connected).toBe(false);
+    expect(
+      await answer(staff().save({ ...base(), apiToken: `Key ${FAKE_TOKEN}` })),
+    ).toEqual({ changed: ["apiToken"] });
+    expect(await staff().detail()).toMatchObject({
+      connected: true,
+      apiToken: { saved: true, endingIn: "4e7a" },
+    });
   });
 
   it("applies one save once, however often the same request arrives", async () => {
     const input = {
       ...base(),
       apiToken: FAKE_TOKEN,
-      workspaceId: FAKE_WORKSPACE,
     };
     const first = await answer(staff().save(input));
-    expect(first).toEqual({ changed: ["apiToken", "workspaceId"] });
+    expect(first).toEqual({ changed: ["apiToken"] });
     expect(await answer(staff().save(input))).toEqual(first);
     // A new request with the same values finds nothing to change.
     expect(
