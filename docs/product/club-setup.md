@@ -115,15 +115,16 @@ Every failure a person can act on has a plain reason (`failureReason`; the
 run's `outcome` is `site-unreachable`), with the words in
 `services/setup/failure-reasons.ts`:
 
-| Reason                | What the person sees                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| `no-response`         | Your website did not answer. Check the address, or try again later.                      |
-| `no-such-host`        | That address does not exist. Check the spelling of your website.                         |
-| `address-not-allowed` | Duna can only read a public website address (http or https, no special ports).           |
-| `blocked-by-site`     | Your website asked not to be read by tools like Duna. You can fill in your club by hand. |
-| `nothing-readable`    | Duna could not find readable text on your website. You can fill in your club by hand.    |
-| `too-large`           | Your website's pages are too large to read. You can fill in your club by hand.           |
-| `timed-out`           | Reading your website took too long. Try again, or fill in your club by hand.             |
+| Reason                | What the person sees                                                                                           |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `no-response`         | Your website did not answer. Check the address, or try again later.                                            |
+| `no-such-host`        | That address does not exist. Check the spelling of your website.                                               |
+| `address-not-allowed` | Duna can only read a public website address (http or https, no special ports).                                 |
+| `blocked-by-site`     | Your website turned Duna away. You can fill in your club by hand, or ask whoever runs the site to let Duna in. |
+| `robots-disallowed`   | Your website asks tools like Duna not to read it. It's your club's website, so you can allow Duna to read it.  |
+| `nothing-readable`    | Duna could not find readable text on your website. You can fill in your club by hand.                          |
+| `too-large`           | Your website's pages are too large to read. You can fill in your club by hand.                                 |
+| `timed-out`           | Reading your website took too long. Try again, or fill in your club by hand.                                   |
 
 A read that found fewer than 3 facts ends in review with outcome
 `found-very-little`; a description ends with `no-website`. Without the

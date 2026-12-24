@@ -149,6 +149,7 @@ import {
 } from "./catalog-session-fit";
 import { resolveCatalogTaxCode } from "./tax-policy";
 import { notHiddenOffer } from "./services/hidden-offers";
+import { ownRegistration } from "./services/club-entries/entered-by-club";
 
 type CatalogItemType = OperatorWorkspace["catalog"][number]["type"];
 type CatalogItemSubtype = string;
@@ -1205,6 +1206,7 @@ export async function loadOperatorCommerceWorkspace(
             .where(
               and(
                 inArray(registrations.personId, personIds),
+                ownRegistration(),
                 gt(sessions.startsAt, now),
               ),
             )
@@ -1220,6 +1222,7 @@ export async function loadOperatorCommerceWorkspace(
             .where(
               and(
                 inArray(registrations.personId, personIds),
+                ownRegistration(),
                 lt(sessions.startsAt, now),
               ),
             )
@@ -1463,6 +1466,7 @@ export async function loadOperatorCommerceWorkspace(
         .where(
           and(
             inArray(registrations.sessionId, sessionIds),
+            ownRegistration(),
             inArray(registrations.status, [
               "pending",
               "confirmed",
@@ -6745,7 +6749,8 @@ async function queueCalendarNotifications(input: {
           .from(people)
           .where(inArray(people.id, [...new Set(input.personIds)]))
       : await database
-          .select({
+          // A director who entered several teams is told once.
+          .selectDistinct({
             personId: people.id,
             isMinor: people.isMinor,
           })

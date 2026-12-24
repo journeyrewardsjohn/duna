@@ -21,6 +21,7 @@ import {
 import { and, eq, gte, inArray, lt, ne } from "drizzle-orm";
 import type { ReportsPeriod } from "../../contracts/reports";
 import type { ReportsFacts } from "./compose";
+import { ownRegistration } from "../club-entries/entered-by-club";
 
 const DAY_MS = 86_400_000;
 const PAID = ["paid", "partially-refunded", "refunded"] as const;
@@ -97,6 +98,7 @@ export async function loadReportsFacts(input: {
       .where(
         and(
           eq(programs.organizationId, organizationId),
+          ownRegistration(),
           inArray(registrations.status, ["confirmed", "checked-in"]),
           ne(sessions.status, "cancelled"),
           gte(sessions.startsAt, playsFrom),

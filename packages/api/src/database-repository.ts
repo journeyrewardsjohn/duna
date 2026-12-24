@@ -131,6 +131,10 @@ import {
 } from "./organization-billing";
 import { loadOrganizationVideoAllowance } from "./video-service";
 import { loadClubWebsitePlan } from "./website-billing";
+import {
+  ownRegistration,
+  rosterPending,
+} from "./services/club-entries/entered-by-club";
 
 const publicSessionStatuses = [
   "published",
@@ -1145,6 +1149,7 @@ async function loadEvents(input?: {
       .innerJoin(people, eq(registrations.personId, people.id))
       .where(
         and(
+          ownRegistration(),
           inArray(registrations.status, ["confirmed", "checked-in"]),
           eq(people.status, "active"),
           eq(people.profileVisibility, "public"),
@@ -1164,6 +1169,10 @@ async function loadEvents(input?: {
         registrationStatus: registrations.status,
         registeredAt: registrations.createdAt,
         captainPersonId: teamEntries.payingPersonId,
+        rosterPending: rosterPending(),
+        clubTeamName: sql<
+          string | null
+        >`case when ${registrations.enteredByClub} then ${teamEntries.teamName} end`,
         roster: teamEntries.roster,
       })
       .from(teamEntries)
@@ -1252,7 +1261,7 @@ async function loadEvents(input?: {
   const teamPersonIds = [
     ...new Set(
       teamRegistrationRows.flatMap((team) => [
-        team.captainPersonId,
+        ...(team.rosterPending ? [] : [team.captainPersonId]),
         ...team.roster.flatMap((member) =>
           member.personId ? [member.personId] : [],
         ),
@@ -1595,7 +1604,7 @@ async function loadEvents(input?: {
                   : undefined;
             if (!status) return [];
             const playerIds = [
-              team.captainPersonId,
+              ...(team.rosterPending ? [] : [team.captainPersonId]),
               ...team.roster.flatMap((member) =>
                 member.personId ? [member.personId] : [],
               ),
@@ -1623,14 +1632,15 @@ async function loadEvents(input?: {
                 divisionId: team.divisionId,
                 divisionName: team.divisionName,
                 name:
-                  players.length > 0
+                  team.clubTeamName ??
+                  (players.length > 0
                     ? players
                         .slice(0, 2)
                         .map((player) => player.displayName)
                         .join(" / ")
                     : team.seed
                       ? `Seed ${team.seed}`
-                      : "Registered team",
+                      : "Registered team"),
                 seed: team.seed ?? undefined,
                 status,
                 registeredAt: team.registeredAt.toISOString(),
@@ -2731,6 +2741,7 @@ async function loadPlayerBookings(personId: string): Promise<BookingSummary[]> {
       .where(
         and(
           eq(registrations.personId, personId),
+          ownRegistration(),
           inArray(registrations.status, [
             "pending",
             "confirmed",
@@ -2893,6 +2904,7 @@ async function loadPlayerBookings(personId: string): Promise<BookingSummary[]> {
           .where(
             and(
               inArray(registrations.sessionId, registrationSessionIds),
+              ownRegistration(),
               inArray(registrations.status, ["confirmed", "checked-in"]),
             ),
           )

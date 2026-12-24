@@ -416,7 +416,7 @@ describe("sites that cannot be read get a plain reason", () => {
     [
       "robots.txt disallows everything",
       { robots: "User-agent: *\nDisallow: /" },
-      "blocked-by-site",
+      "robots-disallowed",
     ],
     [
       "the site refuses the reader",
@@ -459,6 +459,36 @@ describe("sites that cannot be read get a plain reason", () => {
       failureReason: reason,
     });
     expect(recorder.modelInputs).toEqual([]);
+  });
+
+  it("reads past robots.txt once the club allows it, and keeps who did", async () => {
+    const { deps } = harness({ robots: "User-agent: *\nDisallow: /" });
+    const started = await startSetupRun({
+      organizationId: org,
+      personId: owner,
+      request: {
+        sourceKind: "website",
+        sourceUrl: `${harborOrigin}/`,
+        allowReading: true,
+      },
+      now,
+      deps,
+    });
+    await advanceSetupRun(started.id, deps);
+    const run = await getSetupRun({
+      organizationId: org,
+      runId: started.id,
+      now,
+      deps,
+    });
+    expect(run).toMatchObject({ status: "review" });
+    expect(run.pagesTotal).toBeGreaterThan(1);
+    const { rows } = await pg.query(
+      `SELECT reading_allowed_by_person_id AS by, reading_allowed_at AS at
+         FROM setup_runs WHERE id = $1`,
+      [started.id],
+    );
+    expect(rows).toEqual([{ by: owner, at: now }]);
   });
 
   it("refuses an unsafe address before creating a run", async () => {

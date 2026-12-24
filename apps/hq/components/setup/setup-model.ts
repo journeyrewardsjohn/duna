@@ -643,6 +643,7 @@ export const setupFailureReasons = [
   "no-such-host",
   "address-not-allowed",
   "blocked-by-site",
+  "robots-disallowed",
   "nothing-readable",
   "too-large",
   "timed-out",
@@ -655,6 +656,7 @@ export type RunNextStep =
   | "review"
   | "try-another-address"
   | "try-again"
+  | "allow-reading"
   | "by-hand"
   | "setup-home";
 
@@ -686,10 +688,16 @@ const failureCopy: Readonly<Record<SetupFailureReason, RunCopy>> = {
     next: ["try-another-address", "by-hand"],
   },
   "blocked-by-site": {
-    title: "Your website asked not to be read",
-    body: "Your website asked not to be read by tools like Duna. You can fill in your club by hand.",
+    title: "Your website turned Duna away",
+    body: "Your website turned Duna away. You can fill in your club by hand, or ask whoever runs the site to let Duna in.",
     tone: "warning",
     next: ["by-hand", "try-another-address"],
+  },
+  "robots-disallowed": {
+    title: "Your website asks tools not to read it",
+    body: "Many website builders add this for every site. It's your club's website, so you can allow Duna to read it.",
+    tone: "info",
+    next: ["allow-reading", "try-another-address", "by-hand"],
   },
   "nothing-readable": {
     title: "Nothing readable on your website",
@@ -823,6 +831,7 @@ export const runNextLabels: Readonly<Record<RunNextStep, string>> = {
   review: "Review what Duna found",
   "try-another-address": "Try another address",
   "try-again": "Try again",
+  "allow-reading": "Allow Duna to read it",
   "by-hand": "Fill it in by hand",
   "setup-home": "See what's next",
 };

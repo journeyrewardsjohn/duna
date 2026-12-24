@@ -677,6 +677,13 @@ export function validatePageExtraction(
   return { facts, dropped };
 }
 
+function isNeutral(colour: string): boolean {
+  const rgb = parseHexColor(colour);
+  return (
+    !rgb || Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b) < 24
+  );
+}
+
 /** Logo and colours come from the site's own styles (the reader's branding), not the model. */
 export function brandingFacts(
   branding: SetupReaderBranding | undefined,
@@ -684,18 +691,28 @@ export function brandingFacts(
 ): SetupFact[] {
   if (!branding) return [];
   const facts: SetupFact[] = [];
-  if (branding.logo) {
-    const checked = normaliseSetupUrl(branding.logo);
-    if (checked.ok && checked.url.startsWith("https://")) {
+  const logo = [branding.logo, branding.icon].find((candidate) => {
+    const checked = candidate ? normaliseSetupUrl(candidate) : undefined;
+    return checked?.ok && checked.url.startsWith("https://");
+  });
+  if (logo) {
+    const checked = normaliseSetupUrl(logo);
+    const icon = logo !== branding.logo;
+    if (checked.ok) {
       facts.push({
         category: "identity",
         fieldKey: "identity.logo",
         mergeKey: "identity.logo",
         label: "Logo",
         value: { url: checked.url },
-        quote: { page, text: "Logo on your home page" },
-        confidence: "stated",
-        checks: [],
+        quote: {
+          page,
+          text: icon ? "Your website's icon" : "Logo on your home page",
+        },
+        confidence: icon ? "inferred" : "stated",
+        checks: icon
+          ? ["This is your website's small icon: upload your full logo later"]
+          : [],
       });
     }
   }
@@ -704,8 +721,16 @@ export function brandingFacts(
     if (!rgb) return undefined;
     return `#${[rgb.r, rgb.g, rgb.b].map((c) => c.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
   };
-  const primary = hex(branding.colors?.primary);
-  const accent = hex(branding.colors?.accent ?? branding.colors?.secondary);
+  // Not every site names a primary colour: the first that carries the club.
+  // White, black and grey are a page's ground, never its identity.
+  const colours = branding.colors ?? {};
+  const [primary, accent] = [
+    ...new Set(
+      [colours.primary, colours.accent, colours.secondary, colours.link]
+        .map(hex)
+        .filter((value): value is string => value !== undefined),
+    ),
+  ].sort((left, right) => Number(isNeutral(left)) - Number(isNeutral(right)));
   if (primary) {
     const contrast = foregroundFor(primary);
     facts.push({

@@ -12,6 +12,8 @@ import { setupLimits } from "./limits";
 
 export interface SetupReaderBranding {
   readonly logo?: string | null;
+  /** The site's icon, for a site whose logo could not be found. */
+  readonly icon?: string | null;
   readonly colors?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -127,7 +129,11 @@ export function createFirecrawlSetupReader(): SetupSiteReader {
           markdown: document.markdown ?? "",
           links: document.links ?? [],
           branding: document.branding
-            ? { logo: document.branding.logo, colors: document.branding.colors }
+            ? {
+                logo: document.branding.logo ?? document.branding.images?.logo,
+                icon: document.branding.images?.favicon,
+                colors: document.branding.colors,
+              }
             : undefined,
         };
       } catch (error) {
