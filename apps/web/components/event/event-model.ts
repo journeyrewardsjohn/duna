@@ -12,7 +12,8 @@ import { allInPrice, spotsWords, type AllInPrice } from "../club/offers";
  * all-in through `@duna/pricing`; nothing names a booked player.
  */
 
-export type EventPhase = "open" | "waitlist" | "live" | "final" | "cancelled";
+export type EventPhase =
+  "open" | "waitlist" | "full" | "live" | "final" | "cancelled";
 
 /** Where the event is: open, full (waitlist), live now, final or cancelled. */
 export function eventPhase(
@@ -29,12 +30,18 @@ export function eventPhase(
     divisions.length > 0
       ? divisions.every((division) => division.spotsRemaining === 0)
       : event.spotsRemaining === 0;
-  return full ? "waitlist" : "open";
+  if (!full) return "open";
+  // Entry the club gave (complimentary): full means full, with no waitlist.
+  return divisions.length > 0 &&
+    divisions.every((division) => division.complimentaryEntry === true)
+    ? "full"
+    : "waitlist";
 }
 
 export const PHASE_WORDS: Readonly<Record<EventPhase, string>> = {
   open: "Registration open",
   waitlist: "Full · waitlist",
+  full: "Registration full",
   live: "Live now",
   final: "Final",
   cancelled: "Cancelled",
@@ -97,6 +104,8 @@ export interface DivisionRow {
   readonly full: boolean;
   readonly teamPrice?: AllInPrice;
   readonly playerPrice?: AllInPrice;
+  /** The club gave entry: prices read "Complimentary", never "Free". */
+  readonly complimentary: boolean;
   readonly registerHref: string;
 }
 
@@ -121,8 +130,12 @@ export function divisionRows(
           : `Ages ${division.ageMinimum}+`
         : undefined,
     ].filter((fact): fact is string => Boolean(fact));
+    const complimentary = division.complimentaryEntry === true;
     const price = (amountMinor: number, currency: string) =>
-      allInPrice({ amountMinor, currency, kind: "registration" });
+      complimentaryPrice(
+        allInPrice({ amountMinor, currency, kind: "registration" }),
+        complimentary,
+      );
     return {
       id: division.id,
       name: division.name,
@@ -148,9 +161,20 @@ export function divisionRows(
         division.playerPrice.amountMinor,
         division.playerPrice.currency,
       ),
+      complimentary,
       registerHref: `/checkout/${event.slug}?division=${division.id}`,
     };
   });
+}
+
+/** A fee the club waived reads "Complimentary", not "Free". */
+function complimentaryPrice(
+  price: AllInPrice,
+  complimentary: boolean,
+): AllInPrice {
+  return complimentary && price.allInMinor === 0
+    ? { ...price, label: "Complimentary" }
+    : price;
 }
 
 /** The lowest entry fee, all-in, for the summary ("From $46.20"). */
@@ -166,11 +190,15 @@ export function lowestEntry(event: Pick<EventSummary, "divisions" | "price">): {
     (left, right) => left.amountMinor - right.amountMinor,
   )[0]!;
   return {
-    price: allInPrice({
-      amountMinor: lowest.amountMinor,
-      currency: lowest.currency,
-      kind: "registration",
-    }),
+    price: complimentaryPrice(
+      allInPrice({
+        amountMinor: lowest.amountMinor,
+        currency: lowest.currency,
+        kind: "registration",
+      }),
+      divisions.length > 0 &&
+        divisions.every((division) => division.complimentaryEntry === true),
+    ),
     from: new Set(amounts.map((amount) => amount.amountMinor)).size > 1,
   };
 }

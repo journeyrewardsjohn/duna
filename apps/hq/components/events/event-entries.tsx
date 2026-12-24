@@ -246,7 +246,9 @@ export function DivisionEntries({
               value={
                 division.entryFeeMinor
                   ? formatMoney(division.entryFeeMinor, currency)
-                  : "Free"
+                  : division.complimentaryEntry
+                    ? "Complimentary"
+                    : "Free"
               }
             >
               Fee

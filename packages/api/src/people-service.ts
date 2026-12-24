@@ -32,6 +32,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { stableHash } from "./canonical";
 import {
   eventCaptainPaymentComplete,
+  eventEntryPaymentNote,
   operatorEventPaymentTreatment,
 } from "./event-entry-payment";
 import type {
@@ -1167,6 +1168,7 @@ export async function loadOperatorSessionDetail(
         teamSize: divisions.teamSize,
         entryFeeMinor: divisions.entryFeeMinor,
         currency: divisions.currency,
+        settings: divisions.settings,
       })
       .from(divisions)
       .where(eq(divisions.sessionId, sessionId))
@@ -1340,10 +1342,14 @@ export async function loadOperatorSessionDetail(
   return {
     session,
     arrivalBoard,
-    entryDivisions: entryDivisionRows.map((division) => ({
+    entryDivisions: entryDivisionRows.map(({ settings, ...division }) => ({
       ...division,
       teamSize: Math.max(1, Math.min(6, division.teamSize)),
       currency: currency(division.currency),
+      ...(division.entryFeeMinor === 0 &&
+      (settings as Record<string, unknown> | null)?.complimentaryEntry === true
+        ? { complimentaryEntry: true }
+        : {}),
     })),
     coaches: coach
       ? [
@@ -1476,6 +1482,10 @@ export async function loadOperatorSessionDetail(
         fullyPaidAt: operational?.fullyPaidAt,
         fullyPaid:
           operational?.fullyPaid ?? paidPlayers >= team.expectedTeamSize,
+        entryPayment: eventEntryPaymentNote({
+          eligibilityDecision: team.eligibilityDecision,
+          orderStatus: team.orderStatus,
+        }),
         averageRating: operational?.averageRating,
         qualificationScore: operational?.qualificationScore,
         expectedTeamSize: team.expectedTeamSize,

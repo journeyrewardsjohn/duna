@@ -55,7 +55,10 @@ import {
 } from "./catalog-service";
 import type { OperatorMutationResult } from "./contracts";
 import type { ApiActor } from "./context";
-import { eventCaptainPaymentComplete } from "./event-entry-payment";
+import {
+  eventCaptainPaymentComplete,
+  eventEntryPaymentNote,
+} from "./event-entry-payment";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
@@ -71,6 +74,7 @@ interface MutationContext {
 }
 
 interface DivisionSettings {
+  readonly complimentaryEntry?: boolean;
   readonly tournamentFormat?:
     | "kob-qob"
     | "single-elimination"
@@ -931,6 +935,7 @@ interface TeamOperationalSummary {
   readonly paidPlayers: number;
   readonly fullyPaid: boolean;
   readonly fullyPaidAt?: string;
+  readonly entryPayment?: "complimentary" | "paid-outside";
   readonly registeredAt: string;
   readonly averageRating?: number;
   readonly qualificationScore?: number;
@@ -1241,6 +1246,10 @@ async function loadDivisionRecord(
       paidPlayers,
       fullyPaid,
       fullyPaidAt: fullyPaidAt?.toISOString(),
+      entryPayment: eventEntryPaymentNote({
+        eligibilityDecision: row.eligibilityDecision,
+        orderStatus: row.orderStatus,
+      }),
       registeredAt: row.registeredAt.toISOString(),
       averageRating:
         numericRatings.length > 0
@@ -1293,6 +1302,7 @@ interface DivisionOperationsDetail {
     readonly capacity: number;
     readonly maximumTeams?: number;
     readonly entryFeeMinor: number;
+    readonly complimentaryEntry?: boolean;
     readonly seeding: string;
     readonly tournamentFormat: string;
     readonly poolPlay?: DivisionSettings["poolPlay"];
@@ -1452,6 +1462,10 @@ export async function loadOperatorDivisionDetail(input: {
       capacity: record.division.capacity,
       maximumTeams: record.division.maximumTeams ?? undefined,
       entryFeeMinor: record.division.entryFeeMinor,
+      ...(record.division.entryFeeMinor === 0 &&
+      settings.complimentaryEntry === true
+        ? { complimentaryEntry: true }
+        : {}),
       seeding: settings.seeding ?? "first-come",
       tournamentFormat: settings.tournamentFormat ?? "single-elimination",
       poolPlay: settings.poolPlay,

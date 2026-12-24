@@ -14,6 +14,7 @@ const STATUS = {
   final: "https://schema.org/EventScheduled",
   open: "https://schema.org/EventScheduled",
   waitlist: "https://schema.org/EventScheduled",
+  full: "https://schema.org/EventScheduled",
 } as const;
 
 /**
@@ -32,7 +33,8 @@ export function eventJsonLd(event: EventSummary): JsonLd {
   const divisions = divisionRows(event);
   const offers = divisions.length
     ? divisions.flatMap((division) =>
-        division.playerPrice
+        // Entry the club gave is not for sale: no offer to describe.
+        division.playerPrice && !division.complimentary
           ? [
               {
                 "@type": "Offer",

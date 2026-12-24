@@ -230,7 +230,7 @@ export function EventStateChip({
       tone={
         phase === "open"
           ? "positive"
-          : phase === "waitlist"
+          : phase === "waitlist" || phase === "full"
             ? "warning"
             : phase === "cancelled"
               ? "danger"
