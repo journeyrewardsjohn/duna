@@ -34,6 +34,10 @@ export type Attachment = Change["attachments"][number];
 export interface Plan {
   readonly active: boolean;
   readonly ending: boolean;
+  /** Duna gives the club this plan. */
+  readonly comped: boolean;
+  /** A card subscription the owner can manage or end. */
+  readonly paysByCard: boolean;
   readonly priceMinor: number;
   readonly currency: string;
   readonly monthlyCredits: number;
@@ -98,7 +102,9 @@ async function frameOf(site: Site): Promise<WebsiteFrame> {
       : websiteWorkspaceSetup(),
     plan: {
       active: billing?.active ?? context.demo,
-      ending: billing?.cancelAtPeriodEnd ?? false,
+      ending: !billing?.comped && (billing?.cancelAtPeriodEnd ?? false),
+      comped: billing?.comped ?? false,
+      paysByCard: billing?.paysByCard ?? false,
       priceMinor: WEBSITE_MONTHLY_PRICE_MINOR,
       currency: "usd",
       monthlyCredits: WEBSITE_MONTHLY_CREDITS,

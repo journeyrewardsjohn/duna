@@ -248,7 +248,9 @@ export function AddressAndPlan({
             You left the payment page before finishing.
           </Notice>
         ) : null}
-        <p className="ws-card__price">{price}</p>
+        <p className="ws-card__price">
+          {plan.comped ? "Comped by Duna" : price}
+        </p>
         <p className="ws-card__line">
           Hosting on Duna Hosting, a domain you own, and{" "}
           {plan.monthlyCredits.toLocaleString("en-US")} AI credits a month. Each
@@ -266,7 +268,7 @@ export function AddressAndPlan({
                 ? ` · ends ${dateOf(plan.periodEndsAt, view.timeZone)} and won't renew`
                 : ""}
             </p>
-            {owner ? (
+            {owner && (!plan.comped || plan.paysByCard) ? (
               <div className="ws-card__actions">
                 <Button
                   iconEnd={<Icon name="chevron-right" size="inline" />}

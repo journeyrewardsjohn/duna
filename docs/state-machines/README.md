@@ -3,7 +3,7 @@
 An inventory of every lifecycle in Duna (explicit and implicit), the formal models of the risky ones, and the ranked list of what is wrong. Written 1 December 2026 against `origin/main` at `72a5bcfd`. Documentation only: no product code changed.
 
 - **Inventory:** one file per machine, in `money/`, `competition/` and `identity/` (41 files).
-- **Formal models:** `tla/` holds thirteen TLA+ modules, 87 TLC checks, a script that reruns them and `tla/RESULTS.md` with the result of every check.
+- **Formal models:** `tla/` holds the TLA+ modules, 134 TLC checks, a script that reruns them and `tla/RESULTS.md` with the result of every check.
 - **Findings:** [`FINDINGS.md`](FINDINGS.md), ranked, each one checked against the code.
 
 ## How to read a machine file
@@ -98,7 +98,7 @@ Each machine file lists its own interactions with the function where they meet a
 
 ## What was model-checked
 
-See [`tla/README.md`](tla/README.md) for each model's variables, actors, properties and bounds, and [`tla/RESULTS.md`](tla/RESULTS.md) for the 77 results. In short: each module models the code **as built** and has switches for the smallest fixes. The as-built configurations that fail are the findings; the "fixed" configurations switch the fixes on and pass. Rerun with `make -C docs/state-machines/tla check`.
+See [`tla/README.md`](tla/README.md) for each model's variables, actors, properties and bounds, and [`tla/RESULTS.md`](tla/RESULTS.md) for the results. In short: each module models the code **as built** and has switches for the smallest fixes. The as-built configurations that fail are the findings; the "fixed" configurations switch the fixes on and pass. Rerun with `make -C docs/state-machines/tla check`.
 
 ## Honest coverage
 

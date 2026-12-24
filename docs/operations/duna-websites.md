@@ -23,6 +23,8 @@ Prices, events, spots, booking, accounts and payments come from Duna, so they ch
 
 $200 a month per site includes hosting, a domain and 1,000 credits that expire each month. A round of work by Duna costs 25, charged when its preview is ready and never otherwise. Files sent by the club's own assistant use none and need no plan. Billing is confirmed by signed Stripe webhooks, not by the return URL. Running out of credits doesn't stop the site or bookings.
 
+A super admin can comp a club on its page in HQ admin: its Duna plan at any level, and its website plan. A comped website plan covers every site the club has or gets, gives the same 1,000 credits each calendar month, and never asks for a card. A club that pays by card ends that plan first. Each comp needs a reason and is in the audit log.
+
 ## Connecting a site (Duna staff)
 
 1. The club exists in Duna, and the site is in `duna-sites` with a valid `duna.site.json` on its live branch.

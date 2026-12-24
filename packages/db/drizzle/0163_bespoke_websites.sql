@@ -89,6 +89,7 @@ CREATE TABLE "website_sources" (
 	CONSTRAINT "website_source_commit_valid" CHECK ("website_sources"."live_commit" ~ '^[0-9a-f]{40}$')
 );
 --> statement-breakpoint
+ALTER TABLE "organizations" ADD COLUMN "website_comped_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "website_approved_domains" ADD CONSTRAINT "website_approved_domains_site_id_club_websites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."club_websites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_approved_domains" ADD CONSTRAINT "website_approved_domains_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_approved_domains" ADD CONSTRAINT "website_approved_domains_approved_by_person_id_people_id_fk" FOREIGN KEY ("approved_by_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

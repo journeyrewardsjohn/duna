@@ -51,6 +51,7 @@ import { demoOrganization } from "@duna/core/demo";
 import { report } from "@duna/observability";
 import {
   ticketSalesWindowProblem,
+  type AttendeeNamePolicy,
   type KobCompetitionConfig,
 } from "@duna/core";
 import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
@@ -98,7 +99,10 @@ import type {
 import type { ApiActor } from "./context";
 import { directorExtraScopes, scopesForRoles } from "./role-scopes";
 import { requireActiveMembershipOffer } from "./organization-membership-policy";
-import { resolveOrganizationCommissionPolicy } from "./organization-billing";
+import {
+  organizationPlanIsComped,
+  resolveOrganizationCommissionPolicy,
+} from "./organization-billing";
 import {
   normalizeCourtCancellationPolicy,
   venueWallTimeToUtc,
@@ -165,6 +169,8 @@ export interface EventDraftTicketInput {
   readonly approvalRequired: boolean;
   readonly availableOnline: boolean;
   readonly availableInPerson: boolean;
+  /** Ask who each ticket is for. Left out: unchanged, or off for a new one. */
+  readonly attendeeNames?: AttendeeNamePolicy;
   /** The sales window, as wall times in the event's zone. Both optional. */
   readonly localSalesStartsAt?: string;
   readonly localSalesEndsAt?: string;
@@ -1996,8 +2002,9 @@ export async function loadOperatorWorkspace(
         (type): type is "beach" | "indoor" =>
           type === "beach" || type === "indoor",
       ),
-      planSubscriptionStatus:
-        resolveOrganizationCommissionPolicy(organization).subscriptionStatus,
+      planSubscriptionStatus: organizationPlanIsComped(organization)
+        ? "comped"
+        : resolveOrganizationCommissionPolicy(organization).subscriptionStatus,
       planBillingInterval:
         organization.planBillingInterval === "month" ||
         organization.planBillingInterval === "year"
@@ -2932,6 +2939,7 @@ export async function loadEventDraft(
       approvalRequired: ticket.approvalRequired,
       availableOnline: ticket.availableOnline,
       availableInPerson: ticket.availableInPerson,
+      attendeeNames: ticket.attendeeNames,
       localSalesStartsAt: ticket.salesStartsAt
         ? venueLocalDateTime(ticket.salesStartsAt, row.timezone)
         : undefined,
@@ -6576,6 +6584,7 @@ export async function createEventDraft(
         quantity: ticket.quantity,
         availableOnline: ticket.availableOnline,
         availableInPerson: ticket.availableInPerson,
+        attendeeNames: ticket.attendeeNames,
         waitlistEnabled: ticket.waitlistEnabled,
         approvalRequired: ticket.approvalRequired,
         ...ticketSalesWindow(ticket, eventTimezone),
@@ -7097,6 +7106,7 @@ export async function updateEventDraft(
               quantity: ticket.quantity ?? null,
               availableOnline: ticket.availableOnline,
               availableInPerson: ticket.availableInPerson,
+              attendeeNames: ticket.attendeeNames,
               waitlistEnabled: ticket.waitlistEnabled,
               approvalRequired: ticket.approvalRequired,
               ...ticketSalesWindow(ticket, eventTimezone),
@@ -7113,6 +7123,7 @@ export async function updateEventDraft(
             quantity: ticket.quantity,
             availableOnline: ticket.availableOnline,
             availableInPerson: ticket.availableInPerson,
+            attendeeNames: ticket.attendeeNames,
             waitlistEnabled: ticket.waitlistEnabled,
             approvalRequired: ticket.approvalRequired,
             ...ticketSalesWindow(ticket, eventTimezone),

@@ -72,15 +72,19 @@ export function OrganizationPlanControls({
           <span className="td-meta">Plan + subscription</span>
           <h2>Organization plan</h2>
           <p>
-            Assign Duna access immediately, then optionally synchronize the paid
-            plan and discount to its existing Stripe subscription.
+            Comp any plan, or let card billing decide. A card already on file
+            changes only when you also update billing.
           </p>
         </div>
         <Chip
-          tone={policy.source === "admin-assigned" ? "warning" : "positive"}
+          tone={
+            policy.source === "admin-assigned" && !policy.comped
+              ? "warning"
+              : "positive"
+          }
         >
           {planName(policy.effectivePlan)} ·{" "}
-          {policy.source.replaceAll("-", " ")}
+          {policy.comped ? "comped" : policy.source.replaceAll("-", " ")}
         </Chip>
       </header>
 
@@ -135,10 +139,10 @@ export function OrganizationPlanControls({
                 value="admin-assigned"
               />
               <span>
-                <strong>Super Admin assignment</strong>
+                <strong>Comped by Duna</strong>
                 <small>
-                  Keeps this plan active even if Stripe billing later becomes
-                  past due or inactive.
+                  The club gets the plan you pick and pays nothing for it, until
+                  you change this. Card billing can&apos;t turn it off.
                 </small>
               </span>
             </label>
@@ -153,8 +157,8 @@ export function OrganizationPlanControls({
               <span>
                 <strong>Follow card billing</strong>
                 <small>
-                  Clears the Super Admin override; paid access requires an
-                  active or trialing subscription.
+                  Ends the comp; paid access requires an active or trialing
+                  subscription.
                 </small>
               </span>
             </label>
@@ -229,18 +233,17 @@ export function OrganizationPlanControls({
                 description="Plan change takes effect without a mid-cycle proration."
               />
             </header>
-            {selectedPlan === "coach" && (
-              <p>
-                Free is an access assignment, not a Stripe price. To fully comp
-                a paid subscription, select Club or Scale and apply 100% off.
+            {accessMode === "admin-assigned" &&
+            ["active", "trialing", "past_due"].includes(
+              policy.subscriptionStatus,
+            ) &&
+            policy.hasStripeSubscription &&
+            !(synchronizeStripe && discountMode === "apply") ? (
+              <p role="status">
+                This club&apos;s card is still charged. To stop that, tick
+                Update billing and apply 100% off, forever.
               </p>
-            )}
-            {!policy.hasStripeSubscription && (
-              <p>
-                Assign access now; the organization must complete checkout
-                before Stripe can be synchronized.
-              </p>
-            )}
+            ) : null}
             {synchronizeStripe && (
               <div>
                 <Field label="Discount action">
@@ -358,7 +361,7 @@ export function OrganizationPlanControls({
                 : synchronizeStripe
                   ? "Apply access + billing change"
                   : accessMode === "admin-assigned"
-                    ? "Assign plan access"
+                    ? `Comp ${planName(selectedPlan)}`
                     : "Follow card billing"}
             </Button>
           </footer>

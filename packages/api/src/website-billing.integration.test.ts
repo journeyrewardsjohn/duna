@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   updateSubscription: vi.fn(),
   invoice: vi.fn(),
   stripeClient: vi.fn(),
+  openPages: vi.fn(),
+  closePage: vi.fn(),
 }));
 vi.mock("./payments", () => ({
   getStripeClient: () => {
@@ -30,6 +32,9 @@ vi.mock("./payments", () => ({
         update: state.updateSubscription,
       },
       invoices: { retrieve: state.invoice },
+      checkout: {
+        sessions: { list: state.openPages, expire: state.closePage },
+      },
     };
   },
   createBillingPortalSession: vi.fn(),
@@ -47,6 +52,8 @@ import {
   closeWebsiteCredits,
   getWebsiteBilling,
   processWebsiteStripeEvent,
+  setClubWebsiteComp,
+  loadClubWebsitePlan,
 } from "./website-billing";
 const pg = new PGlite();
 const db = drizzle(pg, { schema });
@@ -87,6 +94,9 @@ afterAll(async () => {
 });
 beforeAll(async () => {
   await pg.exec(
+    "CREATE TABLE organizations(id uuid PRIMARY KEY, website_comped_at timestamptz, updated_at timestamptz DEFAULT now())",
+  );
+  await pg.exec(
     "CREATE TABLE website_sources(site_id uuid PRIMARY KEY,organization_id uuid,repository varchar(200),directory varchar(200),branch varchar(200),hosting_project_id varchar(100),address varchar(253),live_commit varchar(64),connected_by_person_id uuid,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now())",
   );
   await pg.exec(
@@ -96,8 +106,9 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.clearAllMocks();
   await pg.exec(
-    "TRUNCATE website_credit_reservations, website_credit_grants, website_subscriptions, website_revisions, club_websites, audit_log CASCADE",
+    "TRUNCATE website_credit_reservations, website_credit_grants, website_subscriptions, website_revisions, club_websites, audit_log, organizations CASCADE",
   );
+  await pg.query("INSERT INTO organizations(id) VALUES ($1)", [org]);
   await db
     .insert(schema.websiteSites)
     .values({ id: siteId, organizationId: org, name: "Club" });
@@ -182,6 +193,115 @@ describe("website credit accounting on PostgreSQL", () => {
     await expect(reserve(1)).rejects.toThrow("Not enough");
     await pg.exec("UPDATE website_subscriptions SET status='past_due'");
     await expect(reserve(1)).rejects.toThrow("active website subscription");
+  });
+});
+
+describe("a website plan comped by a super admin", () => {
+  const staff: ApiActor = { ...actor, roles: ["super-admin"] };
+  const comp = (comped: boolean, by = staff, now = new Date()) =>
+    setClubWebsiteComp({
+      actor: by,
+      organizationId: org,
+      comped,
+      reason: "Founding partner club",
+      requestId: "request-1",
+      now,
+    });
+  const billing = () => getWebsiteBilling(actor, siteId);
+  // As for a club that never paid.
+  beforeEach(() =>
+    pg.exec(
+      "DELETE FROM website_credit_grants; DELETE FROM website_subscriptions",
+    ),
+  );
+
+  it("works without a subscription, with one month's credits", async () => {
+    expect(await billing()).toMatchObject({ active: false, comped: false });
+    await expect(reserve(25)).rejects.toThrow("active website subscription");
+    await comp(true);
+    expect(await billing()).toMatchObject({
+      active: true,
+      comped: true,
+      paysByCard: false,
+      creditsAvailable: 1000,
+    });
+    await reserve(25);
+    await reserve(25, { operationId: "edit-2" });
+    expect(await available()).toBe(950);
+    expect(await db.select().from(schema.websiteCreditGrants)).toHaveLength(1);
+  });
+  it("stops at once when it ends, and never grants a month twice", async () => {
+    await comp(true);
+    await reserve(600);
+    await comp(false);
+    expect(await billing()).toMatchObject({
+      active: false,
+      creditsAvailable: 0,
+    });
+    await expect(reserve(25, { operationId: "edit-2" })).rejects.toThrow(
+      "active website subscription",
+    );
+    await comp(true);
+    await reserve(25, { operationId: "edit-3" });
+    expect(await available()).toBe(375);
+    await expect(reserve(600, { operationId: "edit-4" })).rejects.toThrow(
+      "Not enough",
+    );
+  });
+  it("gives a new month new credits", async () => {
+    await comp(true);
+    await reserve(600);
+    await pg.exec(
+      "UPDATE website_credit_grants SET source_id='comp:earlier', expires_at = now() - interval '1 minute'",
+    );
+    expect(await available()).toBe(1000);
+    await reserve(700, { operationId: "edit-2" });
+    expect(await available()).toBe(300);
+  });
+  it("is for super admins only, is logged once, and never covers another club", async () => {
+    await expect(comp(true, actor)).rejects.toThrow("super admin");
+    await comp(true);
+    await comp(true);
+    const log = await db.select().from(schema.auditLog);
+    expect(log.map((row) => row.action)).toEqual(["website.plan_comped"]);
+    await pg.exec(
+      "INSERT INTO organizations(id, website_comped_at) VALUES ('10000000-0000-4000-8000-000000000003', now()); UPDATE organizations SET website_comped_at = NULL WHERE id = '" +
+        org +
+        "'",
+    );
+    await expect(
+      reserve(25, { organizationId: "10000000-0000-4000-8000-000000000003" }),
+    ).rejects.toThrow("active website subscription");
+  });
+  it("won't comp a club whose card is still charged, and won't sell a comped plan", async () => {
+    await db.insert(schema.websiteSubscriptions).values({
+      siteId,
+      organizationId: org,
+      status: "past_due",
+      stripeSubscriptionId: "sub_site",
+    });
+    await expect(comp(true)).rejects.toThrow("pays for its website by card");
+    expect((await loadClubWebsitePlan(org)).payingSites).toEqual(["Club"]);
+    await pg.exec("UPDATE website_subscriptions SET status='canceled'");
+    expect(await comp(true)).toMatchObject({ payingSites: [] });
+    expect((await billing()).active).toBe(true);
+  });
+  it("closes a payment page left open, and isn't given when that page was just paid", async () => {
+    await db
+      .insert(schema.websiteSubscriptions)
+      .values({ siteId, organizationId: org, stripeCustomerId: "cus_site" });
+    state.openPages.mockResolvedValue({
+      data: [
+        { id: "page_site", metadata: { dunaWebsiteId: siteId } },
+        { id: "page_other", metadata: {} },
+      ],
+    });
+    state.closePage.mockRejectedValueOnce(new Error("already complete"));
+    await expect(comp(true)).rejects.toThrow("already complete");
+    expect((await billing()).comped).toBe(false);
+    await comp(true);
+    expect(state.closePage.mock.calls).toEqual([["page_site"], ["page_site"]]);
+    expect((await billing()).comped).toBe(true);
   });
 });
 

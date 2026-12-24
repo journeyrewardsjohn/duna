@@ -367,6 +367,10 @@ export interface AdminOrganizationDetail {
   readonly audit: readonly AuditEvent[];
   readonly billing: {
     readonly planPolicy: OrganizationPlanPolicy;
+    readonly website: {
+      readonly compedAt?: string;
+      readonly payingSites: readonly string[];
+    };
     readonly configuredPlan: OrganizationSummary["plan"];
     readonly effectivePlan: OrganizationSummary["plan"];
     readonly subscriptionStatus: string;

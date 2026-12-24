@@ -3,6 +3,7 @@ import {
   auditLog,
   calendarBusyBlocks,
   calendarConnections,
+  catalogBookingAttendees,
   catalogEntitlements,
   catalogFulfillments,
   catalogItems,
@@ -35,12 +36,16 @@ import {
 import {
   allocateOrganizationCredits,
   assertBalancedJournal,
+  bookingParticipant,
+  catalogAttendeeNamePolicy,
   creditTierForHeadcount,
+  filledAttendees,
   membershipEntitlementMultiplier,
   membershipSubscriptionDisclosure,
   membershipSubscriptionPolicy,
   creditTiersFromPriceTiers,
   reservedCreditsPerPlayer,
+  type AttendeeInput,
   type ParticipationRules,
   validateMembershipSubscriptionPolicy,
   type LedgerPosting,
@@ -74,6 +79,11 @@ import {
   claimOccurrencePlace,
   isDuplicateBookingViolation,
 } from "./services/participation/engine";
+import {
+  AttendeeError,
+  resolveAttendees,
+  type Attendee,
+} from "./services/attendees";
 import {
   ensureLedgerAccount,
   issueOrganizationCredits,
@@ -245,7 +255,9 @@ export class CatalogCheckoutError extends Error {
       | "INVENTORY_UNAVAILABLE"
       | "PARTICIPANT_NOT_ALLOWED"
       | "CHECKOUT_UNAVAILABLE"
-      | "ALREADY_BOOKED",
+      | "ALREADY_BOOKED"
+      /** The names on the booking are missing or do not fit it. */
+      | "ATTENDEES_INVALID",
     message: string,
   ) {
     super(message);
@@ -563,6 +575,8 @@ async function membershipIncludedOffer(input: {
 export async function getCatalogOfferEligibility(input: {
   readonly actor: ApiActor;
   readonly catalogItemId: string;
+  /** A child the actor may book for; membership follows who attends. */
+  readonly participantPersonId?: string;
   readonly now: Date;
 }): Promise<{
   readonly isMember: boolean;
@@ -581,13 +595,20 @@ export async function getCatalogOfferEligibility(input: {
       "This product was not found.",
     );
   }
+  const personId = input.participantPersonId ?? input.actor.personId;
+  if (personId !== input.actor.personId) {
+    await assertGuardianCanBookFor({
+      actor: input.actor,
+      participantPersonId: personId,
+    });
+  }
   const isMember = await hasOrganizationMembership(
-    input.actor.personId,
+    personId,
     item.organizationId,
   );
   if (!isMember) return { isMember: false, included: false };
   const inclusion = await membershipIncludedOffer({
-    personId: input.actor.personId,
+    personId,
     organizationId: item.organizationId,
     targetCatalogItemId: item.id,
     now: input.now,
@@ -856,6 +877,12 @@ export async function startCatalogCheckout(input: {
    * guardian with spending approval; the booking belongs to the dependent.
    */
   readonly participantPersonId?: string;
+  /**
+   * Who each place is for: the caller, a child they are the verified
+   * guardian of, or a typed name. What is asked for follows the item's
+   * `attendeeNames` setting.
+   */
+  readonly attendees?: readonly AttendeeInput[];
   /** Whose wallet pays for a dependent's booking. Defaults to the caller's. */
   readonly creditSource?: "self" | "participant";
   readonly recordingConsentAccepted?: boolean;
@@ -993,7 +1020,16 @@ export async function startCatalogCheckout(input: {
       "Plans must be purchased one at a time.",
     );
   }
-  const participantPersonId = input.participantPersonId ?? input.actor.personId;
+  // Only a session has a player it is filed under; anything else (a day
+  // pass, a rental) belongs to the buyer, whoever the names say it is for.
+  const participantPersonId =
+    row.item.type === "service"
+      ? bookingParticipant({
+          buyerPersonId: input.actor.personId,
+          participantPersonId: input.participantPersonId,
+          attendees: filledAttendees(input.attendees),
+        })
+      : (input.participantPersonId ?? input.actor.personId);
   const bookingForDependent = participantPersonId !== input.actor.personId;
   if (input.creditSource === "participant" && !bookingForDependent) {
     throw new CatalogCheckoutError(
@@ -1006,13 +1042,70 @@ export async function startCatalogCheckout(input: {
       actor: input.actor,
       participantPersonId,
     });
-    if (row.item.type !== "service" || input.paymentMethod !== "credit") {
+    if (row.item.type !== "service") {
       throw new CatalogCheckoutError(
         "PARTICIPANT_NOT_ALLOWED",
-        "Booking for a family member is available for sessions paid with organization credits.",
+        "Only a session can be booked for a family member.",
+      );
+    }
+    if (
+      input.creditSource === "participant" &&
+      input.paymentMethod !== "credit"
+    ) {
+      throw new CatalogCheckoutError(
+        "PARTICIPANT_NOT_ALLOWED",
+        "A family member's wallet pays only with organization credits.",
       );
     }
   }
+  if (row.item.type === "plan" && filledAttendees(input.attendees).length > 0) {
+    throw new CatalogCheckoutError(
+      "ATTENDEES_INVALID",
+      "A plan belongs to the person who buys it.",
+    );
+  }
+  let attendees: readonly Attendee[];
+  try {
+    attendees = await resolveAttendees({
+      actor: input.actor,
+      policy: catalogAttendeeNamePolicy(row.item),
+      quantity: input.quantity,
+      attendees: input.attendees,
+      solePersonId: participantPersonId,
+      registersPlayers: row.item.type === "service",
+      noun: row.item.type === "service" ? "player" : "person",
+      assertMayBookFor: (personId) =>
+        assertGuardianCanBookFor({
+          actor: input.actor,
+          participantPersonId: personId,
+        }),
+    });
+  } catch (error) {
+    if (error instanceof AttendeeError) {
+      throw new CatalogCheckoutError("ATTENDEES_INVALID", error.message);
+    }
+    throw error;
+  }
+  if (
+    input.participantPersonId &&
+    attendees.length >= input.quantity &&
+    !attendees.some(({ personId }) => personId === input.participantPersonId)
+  ) {
+    throw new CatalogCheckoutError(
+      "ATTENDEES_INVALID",
+      "The player this booking is for must be one of the names on it.",
+    );
+  }
+  const attendeePersonIds = attendees.flatMap(({ personId }) =>
+    personId ? [personId] : [],
+  );
+  const alreadyBooked = (personId?: string) =>
+    new CatalogCheckoutError(
+      "ALREADY_BOOKED",
+      personId && personId !== input.actor.personId
+        ? `${attendees.find((entry) => entry.personId === personId)?.name ?? "This player"} is already booked for this session.`
+        : new AlreadyBookedError().message,
+    );
   // The participant attends; the payer's wallet is charged. They differ only
   // when a guardian pays for a dependent from the guardian's own credits.
   const payerPersonId =
@@ -1145,14 +1238,14 @@ export async function startCatalogCheckout(input: {
     try {
       await assertNotAlreadyBooked({
         occurrenceId: occurrence.id,
-        participantPersonId,
+        personIds: [...new Set([participantPersonId, ...attendeePersonIds])],
         organizationId: row.organization.id,
         surface: input.paymentSurface ?? "hosted",
         now: input.now,
       });
     } catch (error) {
       if (error instanceof AlreadyBookedError) {
-        throw new CatalogCheckoutError("ALREADY_BOOKED", error.message);
+        throw alreadyBooked(error.personId);
       }
       throw error;
     }
@@ -1210,8 +1303,9 @@ export async function startCatalogCheckout(input: {
   const isMember =
     heldForMembership ||
     (await hasOrganizationMembership(participantPersonId, row.organization.id));
+  // An included booking is one place: with more on the order, all are paid.
   const membershipInclusion =
-    isMember && !heldForMembership
+    isMember && !heldForMembership && input.quantity === 1
       ? await membershipIncludedOffer({
           personId: participantPersonId,
           organizationId: row.organization.id,
@@ -1513,15 +1607,19 @@ export async function startCatalogCheckout(input: {
         : database
             .insert(organizationParticipants)
             .values(
-              [...new Set([participantPersonId, payerPersonId])].map(
-                (personId) => ({
-                  organizationId: row.organization.id,
-                  personId,
-                  relationship: "player" as const,
-                  status: "active" as const,
-                  addedByPersonId: input.actor.personId,
-                }),
-              ),
+              [
+                ...new Set([
+                  participantPersonId,
+                  payerPersonId,
+                  ...attendeePersonIds,
+                ]),
+              ].map((personId) => ({
+                organizationId: row.organization.id,
+                personId,
+                relationship: "player" as const,
+                status: "active" as const,
+                addedByPersonId: input.actor.personId,
+              })),
             )
             .onConflictDoNothing(),
       database.insert(orders).values({
@@ -1631,6 +1729,19 @@ export async function startCatalogCheckout(input: {
             : undefined,
         },
       }),
+      ...(attendees.length > 0
+        ? [
+            database.insert(catalogBookingAttendees).values(
+              attendees.map((attendee) => ({
+                organizationId: row.organization.id,
+                catalogFulfillmentId: fulfillmentId,
+                position: attendee.position,
+                name: attendee.name,
+                personId: attendee.personId,
+              })),
+            ),
+          ]
+        : []),
       database.insert(orderTaxContexts).values({
         orderId,
         organizationId: row.organization.id,
@@ -1761,20 +1872,17 @@ export async function startCatalogCheckout(input: {
     await insertCheckout();
   } catch (error) {
     if (occurrence && isDuplicateBookingViolation(error)) {
-      throw new CatalogCheckoutError(
-        "ALREADY_BOOKED",
-        new AlreadyBookedError().message,
-      );
+      throw alreadyBooked(participantPersonId);
     }
     throw error;
   }
   if (occurrence) {
-    const claimed = await claimOccurrencePlace({
+    const claim = await claimOccurrencePlace({
       occurrenceId: occurrence.id,
       fulfillmentId,
       now: input.now,
     });
-    if (!claimed) {
+    if (claim.status !== "claimed") {
       await database.batch([
         database
           .update(catalogFulfillments)
@@ -1785,6 +1893,9 @@ export async function startCatalogCheckout(input: {
           .set({ status: "cancelled", updatedAt: input.now })
           .where(eq(orders.id, orderId)),
       ]);
+      if (claim.status === "already-booked") {
+        throw alreadyBooked(claim.personId);
+      }
       throw new CatalogCheckoutError(
         "CATALOG_ITEM_UNAVAILABLE",
         "That session no longer has enough open places.",
@@ -2500,7 +2611,11 @@ async function startMembershipBundleCheckout(
       "That membership does not belong to this club.",
     );
   }
-  const participantPersonId = input.participantPersonId ?? input.actor.personId;
+  const participantPersonId = bookingParticipant({
+    buyerPersonId: input.actor.personId,
+    participantPersonId: input.participantPersonId,
+    attendees: filledAttendees(input.attendees),
+  });
   if (participantPersonId !== input.actor.personId) {
     throw new CatalogCheckoutError(
       "PARTICIPANT_NOT_ALLOWED",

@@ -1,5 +1,6 @@
 "use client";
 
+import { isAttendeeNamePolicy } from "@duna/core";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
@@ -12,6 +13,7 @@ import {
   RadioGroup,
   RadioOption,
   ReferenceLine,
+  Select,
 } from "@duna/ui/tideline";
 import { useRef } from "react";
 import { liveOf, spectatorCourtsOf } from "./studio-live";
@@ -227,6 +229,26 @@ export function SpectatorsStep({
                   Outside them the public page says when sales open or that they
                   have ended, and checkout refuses the ticket.
                 </p>
+                <Field
+                  hint="Each name is kept with its ticket and shown at the door."
+                  label="Name on each ticket"
+                >
+                  <Select
+                    onValueChange={(value) =>
+                      setTicket(ticket.key, {
+                        attendeeNames: isAttendeeNamePolicy(value)
+                          ? value
+                          : "off",
+                      })
+                    }
+                    options={[
+                      { value: "off", label: "Don't ask" },
+                      { value: "optional", label: "Optional" },
+                      { value: "required", label: "Required" },
+                    ]}
+                    value={ticket.attendeeNames ?? "off"}
+                  />
+                </Field>
                 <div
                   className="ev-studio__checks"
                   data-field={`tickets.${index}.channels`}

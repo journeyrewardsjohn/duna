@@ -9,8 +9,9 @@ import {
   organizations,
   auditLog,
 } from "@duna/db";
-import { and, eq, gt, desc, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, like, sql } from "drizzle-orm";
 import type Stripe from "stripe";
+import { stableHash } from "./canonical";
 import type { ApiActor } from "./context";
 import { getStripeClient, createBillingPortalSession } from "./payments";
 
@@ -131,9 +132,155 @@ function safeReturnUrl(value: string) {
     throw new Error("Invalid billing return URL.");
   return url.toString();
 }
+/** Ended for good: nothing more is charged on this subscription. */
+const ENDED = ["inactive", "canceled", "incomplete_expired"];
+/** The card is still being charged for this website, now or at renewal. */
+const paysByCard = (row: {
+  stripeSubscriptionId: string | null;
+  status: string;
+  cancelAtPeriodEnd: boolean;
+}) =>
+  Boolean(row.stripeSubscriptionId) &&
+  !ENDED.includes(row.status) &&
+  !row.cancelAtPeriodEnd;
+
+/**
+ * A comped club's credits for one site and one calendar month (UTC). The
+ * source names the month, so a month is granted once however often it is
+ * asked for, or the comp is ended and given again.
+ */
+export function compedCredits(siteId: string, now: Date) {
+  return {
+    sourceId: `comp:${siteId}:${now.toISOString().slice(0, 7)}`,
+    expiresAt: new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
+    ),
+  };
+}
+async function websiteCompedAt(
+  db: Pick<ReturnType<typeof getDatabase>, "select">,
+  organizationId: string,
+) {
+  const [club] = await db
+    .select({ compedAt: organizations.websiteCompedAt })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  return club?.compedAt ?? null;
+}
+
+/** For Duna staff: is the club's website plan comped, and who still pays. */
+export async function loadClubWebsitePlan(organizationId: string) {
+  const db = getDatabase();
+  const [compedAt, rows] = await Promise.all([
+    websiteCompedAt(db, organizationId),
+    db
+      .select({ name: websiteSites.name, subscription: websiteSubscriptions })
+      .from(websiteSubscriptions)
+      .innerJoin(websiteSites, eq(websiteSites.id, websiteSubscriptions.siteId))
+      .where(eq(websiteSubscriptions.organizationId, organizationId)),
+  ]);
+  return {
+    compedAt: compedAt?.toISOString(),
+    payingSites: rows
+      .filter((row) => paysByCard(row.subscription))
+      .map((row) => row.name),
+  };
+}
+
+/**
+ * Closes payment pages opened before a comp, so nobody pays for what is now
+ * free. One that was just paid can't be closed: that refuses the comp.
+ */
+async function closeOpenCheckouts(
+  rows: readonly { siteId: string; stripeCustomerId: string | null }[],
+) {
+  for (const { siteId, stripeCustomerId: customer } of rows) {
+    if (!customer) continue;
+    const { sessions } = getStripeClient().checkout;
+    const open = await sessions.list({ customer, status: "open", limit: 100 });
+    for (const session of open.data)
+      if (session.metadata?.dunaWebsiteId === siteId)
+        await sessions.expire(session.id);
+  }
+}
+
+/**
+ * A super admin gives a club the website plan without charge, or ends that.
+ * It covers every website the club has or gets. A club that pays by card
+ * ends its plan first, so nobody is charged for what Duna comps.
+ */
+export async function setClubWebsiteComp(input: {
+  readonly actor: ApiActor;
+  readonly organizationId: string;
+  readonly comped: boolean;
+  readonly reason: string;
+  readonly requestId: string;
+  readonly ipAddress?: string;
+  readonly now: Date;
+}) {
+  if (input.actor.isDemo || !input.actor.roles.includes("super-admin"))
+    throw new Error("Only a super admin can comp a website plan.");
+  await getTransactionalDatabase().transaction(async (tx) => {
+    const [club] = await tx
+      .select({ compedAt: organizations.websiteCompedAt })
+      .from(organizations)
+      .where(eq(organizations.id, input.organizationId))
+      .for("update");
+    if (!club) throw new Error("Organization was not found.");
+    if (Boolean(club.compedAt) === input.comped) return;
+    if (input.comped) {
+      const subscriptions = await tx
+        .select()
+        .from(websiteSubscriptions)
+        .where(eq(websiteSubscriptions.organizationId, input.organizationId))
+        .for("update");
+      if (subscriptions.some(paysByCard))
+        throw new Error(
+          "This club pays for its website by card. End that plan first, so it isn't charged while it's comped.",
+        );
+      await closeOpenCheckouts(subscriptions);
+    } else {
+      await tx
+        .update(websiteCreditGrants)
+        .set({ expiresAt: input.now })
+        .where(
+          and(
+            eq(websiteCreditGrants.organizationId, input.organizationId),
+            like(websiteCreditGrants.sourceId, "comp:%"),
+            gt(websiteCreditGrants.expiresAt, input.now),
+          ),
+        );
+    }
+    await tx
+      .update(organizations)
+      .set({
+        websiteCompedAt: input.comped ? input.now : null,
+        updatedAt: input.now,
+      })
+      .where(eq(organizations.id, input.organizationId));
+    await tx.insert(auditLog).values({
+      organizationId: input.organizationId,
+      actorPersonId: input.actor.personId,
+      actorType: "person",
+      action: input.comped ? "website.plan_comped" : "website.plan_comp_ended",
+      entityType: "organization",
+      entityId: input.organizationId,
+      beforeHash: stableHash({ comped: !input.comped }),
+      afterHash: stableHash({ comped: input.comped }),
+      reason: input.reason,
+      traceId: input.requestId,
+      ipAddress: input.ipAddress,
+      createdAt: input.now,
+    });
+  });
+  return loadClubWebsitePlan(input.organizationId);
+}
+
 export async function getWebsiteBilling(actor: ApiActor, siteId: string) {
   const site = await ownedSite(actor, siteId);
   const db = getDatabase();
+  const now = new Date();
+  const comped = Boolean(await websiteCompedAt(db, site.organizationId));
   const subscription = await db.query.websiteSubscriptions.findFirst({
     where: eq(websiteSubscriptions.siteId, siteId),
   });
@@ -144,17 +291,25 @@ export async function getWebsiteBilling(actor: ApiActor, siteId: string) {
       and(
         eq(websiteCreditGrants.siteId, siteId),
         eq(websiteCreditGrants.organizationId, site.organizationId),
-        gt(websiteCreditGrants.expiresAt, new Date()),
+        gt(websiteCreditGrants.expiresAt, now),
       ),
     );
+  // A comped month's credits are written with its first change.
+  const waiting =
+    comped &&
+    !grants.some((g) => g.sourceId === compedCredits(siteId, now).sourceId)
+      ? WEBSITE_MONTHLY_CREDITS
+      : 0;
   return {
     status: subscription?.status ?? "inactive",
+    comped,
+    /** A card subscription the owner can still manage or end. */
+    paysByCard: Boolean(subscription && paysByCard(subscription)),
     active:
-      subscription?.status === "active" &&
-      Boolean(
-        subscription.periodEndsAt && subscription.periodEndsAt > new Date(),
-      ),
-    creditsAvailable: grants.reduce((n, g) => n + g.remaining, 0),
+      comped ||
+      (subscription?.status === "active" &&
+        Boolean(subscription.periodEndsAt && subscription.periodEndsAt > now)),
+    creditsAvailable: grants.reduce((n, g) => n + g.remaining, waiting),
     monthlyCredits: WEBSITE_MONTHLY_CREDITS,
     monthlyPriceMinor: WEBSITE_MONTHLY_PRICE_MINOR,
     currency: "usd",
@@ -192,6 +347,14 @@ export async function startWebsiteCheckout(input: {
     .values({ siteId: site.id, organizationId: site.organizationId })
     .onConflictDoNothing();
   return getTransactionalDatabase().transaction(async (tx) => {
+    // A comp waits for this and closes the page it opens, or is seen here.
+    const [club] = await tx
+      .select({ compedAt: organizations.websiteCompedAt })
+      .from(organizations)
+      .where(eq(organizations.id, site.organizationId))
+      .for("share");
+    if (club?.compedAt)
+      throw new Error("Duna comps this website. There is nothing to pay.");
     const [billing] = await tx
       .select()
       .from(websiteSubscriptions)
@@ -396,30 +559,68 @@ export async function reserveWebsiteCredits(
   validateCreditAmount(input.credits);
   if (!input.operationId || input.operationId.length > 200)
     throw new Error("A valid operation ID is required.");
+  const now = new Date();
+  const comped = Boolean(await websiteCompedAt(tx, input.organizationId));
+  // A comped club never went through checkout, so the row to lock on may be
+  // missing. Only its own site gets one.
+  if (comped) {
+    const [own] = await tx
+      .select({ id: websiteSites.id })
+      .from(websiteSites)
+      .where(
+        and(
+          eq(websiteSites.id, input.siteId),
+          eq(websiteSites.organizationId, input.organizationId),
+        ),
+      );
+    if (own)
+      await tx
+        .insert(websiteSubscriptions)
+        .values({ siteId: input.siteId, organizationId: input.organizationId })
+        .onConflictDoNothing();
+  }
   const { billing, reservation: previous } = await lockBilling(tx, input);
   if (previous) {
     if (previous.reserved !== input.credits)
       throw new Error("Operation already has a different estimate.");
     return previous;
   }
-  if (
-    billing?.status !== "active" ||
-    !billing.periodEndsAt ||
-    billing.periodEndsAt <= new Date()
-  )
+  const paid =
+    billing?.status === "active" &&
+    billing.periodEndsAt !== null &&
+    billing.periodEndsAt > now;
+  if (!billing || (!comped && !paid))
     throw new Error("An active website subscription is required for AI edits.");
+  if (comped) {
+    const { sourceId, expiresAt } = compedCredits(input.siteId, now);
+    await tx
+      .insert(websiteCreditGrants)
+      .values({
+        organizationId: input.organizationId,
+        siteId: input.siteId,
+        sourceId,
+        credits: WEBSITE_MONTHLY_CREDITS,
+        remaining: WEBSITE_MONTHLY_CREDITS,
+        expiresAt,
+      })
+      .onConflictDoUpdate({
+        target: websiteCreditGrants.sourceId,
+        set: { expiresAt },
+      });
+  }
   const [grant] = await tx
     .select()
     .from(websiteCreditGrants)
     .where(
       and(
         eq(websiteCreditGrants.siteId, input.siteId),
-        gt(websiteCreditGrants.expiresAt, new Date()),
+        gt(websiteCreditGrants.expiresAt, now),
+        gte(websiteCreditGrants.remaining, input.credits),
       ),
     )
-    .orderBy(desc(websiteCreditGrants.expiresAt))
+    .orderBy(asc(websiteCreditGrants.expiresAt))
     .for("update");
-  if (!grant || grant.remaining < input.credits)
+  if (!grant)
     throw new Error(
       "Not enough website AI credits. Your published website stays online.",
     );
