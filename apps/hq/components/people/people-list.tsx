@@ -282,9 +282,9 @@ export function PeopleList({
                 setSegment(pressed ? option.id : "everyone")
               }
               pressed={segment === option.id}
+              count={counts[option.id]}
             >
               {option.label}
-              <span className="people-segment-count">{counts[option.id]}</span>
             </FilterChip>
           ))}
         </div>

@@ -7,13 +7,13 @@
       margin: 0;
       overflow: auto;
       border: 0;
-      border-radius: var(--td-radius-lg);
+      border-radius: var(--td-radius-card-comfort);
       background: var(--td-surface-raised);
       font: var(--td-type-body);
       transform-origin: var(--transform-origin);
       opacity: 1;
-      padding: var(--td-space-1);
-      box-shadow: var(--td-shadow-raised);
+      padding: 6px;
+      box-shadow: var(--td-shadow-float);
       transition:
         opacity var(--td-duration-settle) var(--td-ease-ui),
         scale var(--td-duration-settle) var(--td-ease-tide);

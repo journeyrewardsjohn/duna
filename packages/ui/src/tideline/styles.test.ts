@@ -118,6 +118,12 @@ describe("Tideline stylesheet rules", () => {
     }
   });
 
+  it("keeps keyframes at the top of the layer: nested in .td they never run", () => {
+    for (const { name, css } of stylesheets) {
+      expect(css, `${name}.css`).not.toMatch(/^ {3,}@keyframes/m);
+    }
+  });
+
   it("uses tokens, not raw colours", () => {
     expect(all).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     expect(all).not.toMatch(/\brgba?\(/);
