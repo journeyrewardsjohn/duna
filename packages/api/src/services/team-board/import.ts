@@ -75,9 +75,10 @@ async function enteredPeople(
   );
 }
 
-async function divisionTeams(database: Reader, divisionId: string) {
+export async function divisionTeams(database: Reader, divisionId: string) {
   const rows = await database
     .select({
+      id: teamEntries.id,
       seed: teamEntries.seed,
       teamName: teamEntries.teamName,
       roster: teamEntries.roster,
@@ -97,6 +98,7 @@ async function divisionTeams(database: Reader, divisionId: string) {
   return {
     seeds: new Set(rows.flatMap((row) => (row.seed ? [row.seed] : []))),
     names: rows.map((row) => shownTeamName(row)),
+    named: rows.map((row) => ({ id: row.id, name: shownTeamName(row) })),
     placed: rows.filter(
       (row) =>
         row.selectionStatus === "confirmed" ||

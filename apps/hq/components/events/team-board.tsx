@@ -12,6 +12,7 @@ import {
   DialogContent,
   Field,
   IconButton,
+  Input,
   Select,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -23,16 +24,22 @@ import {
   useRef,
   useState,
 } from "react";
-import { moveTeamPlayerAction } from "@/app/(next)/(hq)/events/actions";
+import {
+  moveTeamPlayerAction,
+  renameTeamAction,
+} from "@/app/(next)/(hq)/events/actions";
 import { unwrap } from "../money/money-action-result";
 import { PageSection } from "../shell/page-header";
 import { failed } from "./event-actions";
 import {
   applyMove,
+  applyName,
   boardTeams,
   captainOf,
   checkMove,
   countWords,
+  nameProblem,
+  playersName,
   playerWords,
   type BoardMove,
   type BoardPlayer,
@@ -218,6 +225,7 @@ export function TeamBoard({
     readonly fromId: string;
     readonly toId?: string;
   }>();
+  const [namingId, setNamingId] = useState<string>();
   const [listing, setListing] = useState(false);
   const divisionId = detail.division.id;
   useEffect(() => setTeams(saved), [saved]);
@@ -291,6 +299,44 @@ export function TeamBoard({
         report: failed("hq.events.move_player_failed"),
       })
       // After a refusal too: the teams may have changed under this screen.
+      .then(() => router.refresh());
+  };
+
+  const rename = (team: BoardTeam, ownName: string | undefined) => {
+    const before = team.ownName;
+    const send = async (
+      name: string | undefined,
+      previousName: string | undefined,
+      idempotencyKey: string,
+    ) =>
+      unwrap(
+        await renameTeamAction({
+          sessionId: eventId,
+          divisionId,
+          teamEntryId: team.id,
+          name: name ?? null,
+          previousName: previousName ?? null,
+          idempotencyKey,
+        }),
+      );
+    void confirm
+      .run({
+        tier: "undo",
+        title: ownName
+          ? `${team.name} is now ${ownName}`
+          : `${team.name} goes by its players again`,
+        optimistic: () => {
+          setTeams((current) => applyName(current, team.id, ownName));
+          return () =>
+            setTeams((current) => applyName(current, team.id, before));
+        },
+        perform: ({ idempotencyKey }) => send(ownName, before, idempotencyKey),
+        reverse: (_, { idempotencyKey }) =>
+          send(before, ownName, idempotencyKey),
+        undoneMessage: `Back to ${team.name}`,
+        onUndone: () => router.refresh(),
+        report: failed("hq.events.rename_team_failed"),
+      })
       .then(() => router.refresh());
   };
 
@@ -374,6 +420,16 @@ export function TeamBoard({
                   >
                     {countWords(team)}
                   </span>
+                  {editable ? (
+                    <Button
+                      aria-label={`${team.ownName ? "Rename" : "Name"} ${team.name}`}
+                      onClick={() => setNamingId(team.id)}
+                      size="sm"
+                      variant="ghost"
+                    >
+                      {team.ownName ? "Rename" : "Name team"}
+                    </Button>
+                  ) : null}
                 </div>
                 <ul
                   aria-label={`${team.name}'s players`}
@@ -476,6 +532,13 @@ export function TeamBoard({
         moving={moving}
         onClose={() => setMoving(undefined)}
         onMove={move}
+        teams={teams}
+      />
+      <NameDialog
+        key={`name-${namingId ?? "closed"}`}
+        onClose={() => setNamingId(undefined)}
+        onRename={rename}
+        team={teams.find((team) => team.id === namingId)}
         teams={teams}
       />
       <TeamListDialog
@@ -604,6 +667,70 @@ function MoveDialog({
               {other ? "Change places" : "Move player"}
             </Button>
           </DialogActions>
+        </DialogContent>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/** A team's own name; left empty, it goes by its players. */
+function NameDialog({
+  team,
+  teams,
+  onRename,
+  onClose,
+}: {
+  readonly team: BoardTeam | undefined;
+  readonly teams: readonly BoardTeam[];
+  readonly onRename: (team: BoardTeam, ownName: string | undefined) => void;
+  readonly onClose: () => void;
+}) {
+  const [text, setText] = useState(team?.ownName ?? "");
+  const [asked, setAsked] = useState(false);
+  const name = text.trim();
+  const problem = team ? nameProblem(teams, team.id, name) : undefined;
+  return (
+    <Dialog
+      onOpenChange={(next) => (next ? undefined : onClose())}
+      open={Boolean(team)}
+    >
+      {team ? (
+        <DialogContent
+          description="Players and the draw show this name. Nobody is messaged."
+          title={team.ownName ? `Rename ${team.name}` : "Name this team"}
+        >
+          <form
+            className="ev-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setAsked(true);
+              if (problem) return;
+              onClose();
+              if (name !== (team.ownName ?? "")) {
+                onRename(team, name || undefined);
+              }
+            }}
+          >
+            <Field
+              error={asked ? problem : undefined}
+              hint={`Leave it empty to show the players: ${playersName(team)}.`}
+              label="Team name"
+              optional
+            >
+              <Input
+                autoComplete="off"
+                maxLength={80}
+                onChange={(event) => setText(event.target.value)}
+                value={text}
+              />
+            </Field>
+            <DialogActions>
+              <DialogClose>Cancel</DialogClose>
+              <Button type="submit" variant="primary">
+                Save name
+              </Button>
+            </DialogActions>
+          </form>
         </DialogContent>
       ) : null}
     </Dialog>

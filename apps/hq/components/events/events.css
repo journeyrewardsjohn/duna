@@ -766,6 +766,7 @@
 
     .ev-team__name {
       display: flex;
+      flex: 1 1 auto;
       align-items: center;
       gap: var(--td-space-2);
       min-width: 0;

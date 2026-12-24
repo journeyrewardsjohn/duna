@@ -27,7 +27,6 @@ import {
   type Transaction,
 } from "../club-teams/access";
 import { lockTeam, onTeamOn } from "../club-teams/teams";
-import { entryTeamName } from "./entered-by-club";
 import { isPaidOrder, placeStatus } from "./place";
 
 export async function submitRoster(
@@ -189,7 +188,6 @@ export async function submitRosterIn(
           player.position ? [[player.personId, player.position]] : [],
         ),
       ),
-      teamName: entryTeamName(row.entry.clubName, row.place.name),
       updatedAt: now,
     })
     .where(eq(teamEntries.id, row.teamEntry.id));

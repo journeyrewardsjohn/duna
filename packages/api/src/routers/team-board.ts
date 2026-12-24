@@ -11,6 +11,8 @@ import type { ApiContext } from "../context";
 import {
   teamBoardMoveInputSchema,
   teamBoardMoveResultSchema,
+  teamBoardRenameInputSchema,
+  teamBoardRenameResultSchema,
   teamListImportInputSchema,
   teamListImportResultSchema,
   teamListPreviewInputSchema,
@@ -24,6 +26,7 @@ import {
 import { usesDemoData } from "../services/data-source";
 import { importTeamList, previewTeamList } from "../services/team-board/import";
 import { moveTeamPlayer } from "../services/team-board/move";
+import { renameTeam } from "../services/team-board/rename";
 import {
   TeamBoardError,
   type TeamBoardContext,
@@ -105,6 +108,14 @@ export const teamBoardRouter = router({
     .output(teamBoardMoveResultSchema)
     .mutation(({ input, ctx }) =>
       idempotent(ctx, "move", input, () => moveTeamPlayer(context(ctx), input)),
+    ),
+
+  /** Gives a team its own name, or takes it away again. Reversible. */
+  rename: write
+    .input(teamBoardRenameInputSchema)
+    .output(teamBoardRenameResultSchema)
+    .mutation(({ input, ctx }) =>
+      idempotent(ctx, "rename", input, () => renameTeam(context(ctx), input)),
     ),
 
   /** Looks the names up; writes nothing. */

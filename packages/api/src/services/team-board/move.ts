@@ -413,7 +413,7 @@ async function writeTeam(
 }
 
 /** The draw keeps its own copy of each team's name; Duna Live reads it. */
-async function renameInDraw(
+export async function renameInDraw(
   transaction: TeamBoardTransaction,
   divisionId: string,
   names: ReadonlyMap<string, string>,

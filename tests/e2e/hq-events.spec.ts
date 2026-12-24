@@ -249,6 +249,45 @@ test.describe("Events", () => {
     await noOverflow(page);
   });
 
+  test("a team is named, renamed back with Undo, and can't take another's name", async ({
+    page,
+  }) => {
+    await as(page, "club-owner");
+    await page.goto(hq(`/events/${draftDoubles}/divisions/${coedDoubles}`));
+    const board = page.getByRole("list", {
+      name: "Coed doubles: players by team",
+    });
+    const teams = board.locator(":scope > li");
+    const heading = (at: number) => teams.nth(at).getByRole("heading");
+    const before = (await heading(0).textContent())!;
+
+    await teams
+      .nth(0)
+      .getByRole("button", { name: /^Name / })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Team name").fill("Twin Palms");
+    await page.keyboard.press("Enter");
+    await expect(heading(0)).toContainText("Twin Palms");
+    await expect(
+      teams.nth(0).getByRole("button", { name: "Rename Twin Palms" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(heading(0)).toHaveText(before);
+
+    await teams
+      .nth(0)
+      .getByRole("button", { name: /^Name / })
+      .click();
+    await dialog.getByLabel("Team name").fill("nguyen / silva");
+    await dialog.getByRole("button", { name: "Save name" }).click();
+    await expect(dialog).toContainText("There is already a team called");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(heading(0)).toHaveText(before);
+    await noOverflow(page);
+  });
+
   test("a pasted team list is checked team by team before anything is added", async ({
     page,
   }) => {
