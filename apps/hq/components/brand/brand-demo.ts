@@ -28,7 +28,6 @@ const MAKING_MS = 3_500;
 interface DemoJob {
   readonly id: string;
   readonly started: number;
-  readonly style: CardBackground["motionStyle"];
   readonly prompt?: string;
   readonly fails?: boolean;
 }
@@ -91,7 +90,10 @@ function staged(job: DemoJob, state: DemoState, now: number): CardBackground {
   return {
     id: job.id,
     status,
-    motionStyle: job.style,
+    idea:
+      status === "queued"
+        ? null
+        : "A soft field of light in your colours, slowly brightening and fading.",
     prompt: job.prompt ?? null,
     requestedAt: new Date(job.started).toISOString(),
     completedAt: ready
@@ -141,7 +143,6 @@ export async function demoStudio(studio: BrandStudio): Promise<BrandStudio> {
 }
 
 export async function demoRequest(input: {
-  readonly motionStyle: CardBackground["motionStyle"];
   readonly prompt?: string;
 }): Promise<void> {
   const [state, chosen] = await Promise.all([readState(), scenario()]);
@@ -152,7 +153,6 @@ export async function demoRequest(input: {
       {
         id: crypto.randomUUID(),
         started: Date.now(),
-        style: input.motionStyle,
         ...(input.prompt ? { prompt: input.prompt.slice(0, 120) } : {}),
         ...(chosen === "fail" ? { fails: true } : {}),
       },

@@ -206,6 +206,27 @@ export function encodePng(image: RgbaImage): Uint8Array {
   ]);
 }
 
+/** The middle of an image in the given shape (width over height), unscaled. */
+export function cropRgba(image: RgbaImage, ratio: number): RgbaImage {
+  const width = Math.max(
+    1,
+    Math.min(image.width, Math.round(image.height * ratio)),
+  );
+  const height = Math.max(
+    1,
+    Math.min(image.height, Math.round(image.width / ratio)),
+  );
+  if (width === image.width && height === image.height) return image;
+  const left = Math.floor((image.width - width) / 2);
+  const top = Math.floor((image.height - height) / 2);
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    const from = ((top + y) * image.width + left) * 4;
+    data.set(image.data.subarray(from, from + width * 4), y * width * 4);
+  }
+  return { width, height, data };
+}
+
 /**
  * A smaller copy, by averaging the source pixels under each target pixel
  * with alpha weighting (so a transparent edge does not darken). Only makes

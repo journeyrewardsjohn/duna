@@ -4,6 +4,7 @@
  * docs/product/club-brand.md.
  */
 export * from "./card-backgrounds";
+export * from "./card-concept";
 export * from "./direction";
 export * from "./higgsfield-provider";
 export * from "./limits";

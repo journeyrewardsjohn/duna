@@ -15,7 +15,6 @@ describe("brand router seam", () => {
   const as = (...roles: Parameters<typeof createDemoActor>[0] & string[]) =>
     createCaller(createApiContext({ actor: createDemoActor(roles) }));
   const request = {
-    motionStyle: "water-light" as const,
     inspirationAssetIds: [],
     confirmed: true as const,
     idempotencyKey: "15000000-0000-4000-8000-000000000001",
@@ -29,7 +28,6 @@ describe("brand router seam", () => {
       allowance: { limit: 10 },
       limits: { promptMaxLength: 400, inspirationMax: 3 },
     });
-    expect(owner.cardBackground.motionStyles).toHaveLength(4);
     expect(owner.logo.improveAvailable).toBe(false);
     const manager = await as("manager").operator.brand.studio();
     expect(manager.canEdit).toBe(false);
@@ -68,7 +66,7 @@ describe("brand router seam", () => {
     vi.unstubAllGlobals();
   });
 
-  it("refuses more than three inspirations and a style Duna does not offer", async () => {
+  it("refuses more than three inspirations", async () => {
     const owner = as("owner");
     await expect(
       owner.operator.brand.requestCardBackground({
@@ -77,13 +75,6 @@ describe("brand router seam", () => {
           { length: 4 },
           (_, index) => `15000000-0000-4000-8000-00000000001${index}`,
         ),
-      }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(
-      owner.operator.brand.requestCardBackground({
-        ...request,
-        // @ts-expect-error not one of the four styles
-        motionStyle: "strobe",
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });

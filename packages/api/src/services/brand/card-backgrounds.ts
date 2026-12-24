@@ -12,6 +12,7 @@ import {
   organizationBrandAssets,
   organizationCardBackgrounds,
   organizationThemes,
+  organizations,
 } from "@duna/db";
 import { log, report } from "@duna/observability";
 import {
@@ -34,14 +35,15 @@ import {
   sql,
 } from "drizzle-orm";
 import type { BrandAsset, CardBackground } from "../../contracts/brand";
+import { checkSetupUrl } from "../setup/url-safety";
 import {
-  cleanCardPrompt,
-  composeCardBackgroundRequest,
-  isCardMotionStyle,
-  type CardMotionStyle,
-} from "./direction";
-import { brandLimits } from "./limits";
-import { decodePng, encodePng, isPng, resizeRgba } from "./png";
+  cardConceptFor,
+  type CardConceptWriter,
+  type ClubWorld,
+} from "./card-concept";
+import { cleanCardPrompt, composeCardBackgroundRequest } from "./direction";
+import { CARD_ASPECT_RATIO, brandLimits } from "./limits";
+import { cropRgba, decodePng, encodePng, isPng, resizeRgba } from "./png";
 import { sniffMedia } from "./sniff";
 import {
   assertBrandEditor,
@@ -58,6 +60,13 @@ import type {
 } from "./video-provider";
 
 type Row = typeof organizationCardBackgrounds.$inferSelect;
+
+/**
+ * The first version offered four fixed scenes and kept the choice in
+ * `motion_style`. Every card now starts from the club's own concept (kept in
+ * `brand_snapshot`), so new rows all carry this one value.
+ */
+const MOTION_STYLE = "abstract-colour";
 
 export type CardBackgroundFailureCode =
   BackgroundFailure | "timed-out" | "storage-failed";
@@ -82,7 +91,7 @@ export function cardBackgroundOf(row: Row): CardBackground {
   return {
     id: row.id,
     status: row.status as CardBackground["status"],
-    motionStyle: row.motionStyle as CardMotionStyle,
+    idea: row.brandSnapshot.concept?.idea ?? null,
     prompt: row.prompt,
     requestedAt: row.requestedAt.toISOString(),
     completedAt: row.completedAt?.toISOString() ?? null,
@@ -150,21 +159,18 @@ export type PromptScreen = (
 export async function requestCardBackground(input: {
   readonly writer: BrandWriter;
   readonly providerKey: string;
-  readonly motionStyle: string;
   readonly prompt?: string;
   readonly inspirationAssetIds: readonly string[];
   readonly screenPrompt?: PromptScreen;
 }): Promise<CardBackground> {
   const { writer } = input;
   assertBrandEditor(writer);
-  if (!isCardMotionStyle(input.motionStyle))
-    bad("Choose one of the motion styles.");
   const prompt = cleanCardPrompt(input.prompt);
   if (prompt && input.screenPrompt) {
     const screened = await input.screenPrompt(prompt);
     if (screened.decision === "block")
       bad(
-        "Duna can't use those words. Describe the colours, light and mood you want.",
+        "Duna can't use those words. Describe the pattern, light and mood you want.",
       );
   }
   const inspirationIds = [...new Set(input.inspirationAssetIds)];
@@ -226,7 +232,7 @@ export async function requestCardBackground(input: {
         .values({
           organizationId: writer.organizationId,
           status: "queued",
-          motionStyle: input.motionStyle,
+          motionStyle: MOTION_STYLE,
           prompt: prompt ?? null,
           inspirationAssetIds: inspirationIds,
           brandSnapshot: { colors, ...(logoUrl ? { logoUrl } : {}) },
@@ -244,7 +250,6 @@ export async function requestCardBackground(input: {
           row!.id,
           "A membership card background was requested.",
           {
-            motionStyle: input.motionStyle,
             inspirations: inspirationIds.length,
             hasPrompt: Boolean(prompt),
           },
@@ -299,11 +304,61 @@ async function fail(row: Row, code: CardBackgroundFailureCode, now: Date) {
   });
 }
 
-/** Reference images for a request: the logo first, then the club's own media. */
+/** What Duna knows about the club: its concept is written from this. */
+async function clubWorld(
+  row: Row,
+  references: readonly string[],
+): Promise<ClubWorld> {
+  const [club] = await getDatabase()
+    .select({
+      name: organizations.name,
+      displayName: organizationThemes.brandDisplayName,
+      tagline: organizationThemes.tagline,
+      about: organizationThemes.profileSummary,
+      locality: organizations.locality,
+      region: organizations.administrativeArea,
+      volleyball: organizations.volleyballTypes,
+      heroType: organizationThemes.heroMediaType,
+      heroMedia: organizationThemes.heroMediaUrl,
+      heroPoster: organizationThemes.heroPosterUrl,
+    })
+    .from(organizations)
+    .leftJoin(
+      organizationThemes,
+      eq(organizationThemes.organizationId, organizations.id),
+    )
+    .where(eq(organizations.id, row.organizationId))
+    .limit(1);
+  const logo = row.brandSnapshot.logoUrl;
+  // The club page picture is an address somebody typed: only a public one is
+  // shown to the model, and Duna's servers never open it themselves.
+  const cover = club?.heroType === "video" ? club.heroPoster : club?.heroMedia;
+  const page = cover?.startsWith("https://")
+    ? await checkSetupUrl(cover)
+    : undefined;
+  return {
+    name: club?.displayName?.trim() || club?.name || "",
+    tagline: club?.tagline,
+    about: club?.about,
+    place: [club?.locality, club?.region].filter(Boolean).join(", "),
+    volleyball: club?.volleyball,
+    colors: row.brandSnapshot.colors,
+    ...(row.prompt ? { prompt: row.prompt } : {}),
+    imageUrls: [
+      ...(logo ? [logo] : []),
+      ...(page?.ok ? [page.url] : []),
+      ...references,
+    ],
+  };
+}
+
+/**
+ * Reference images for the picture: the club media chosen for this request,
+ * all in Duna's own storage. Never the logo, which the maker would draw; the
+ * concept is written from it instead.
+ */
 async function referenceUrls(row: Row): Promise<string[]> {
   const urls: string[] = [];
-  const logo = row.brandSnapshot.logoUrl;
-  if (logo) urls.push(logo);
   if (row.inspirationAssetIds.length) {
     const assets = await getDatabase()
       .select()
@@ -327,6 +382,7 @@ async function referenceUrls(row: Row): Promise<string[]> {
 async function start(
   row: Row,
   provider: CardBackgroundProvider,
+  writeConcept: CardConceptWriter | undefined,
   now: Date,
 ): Promise<void> {
   const [claimed] = await getDatabase()
@@ -342,11 +398,14 @@ async function start(
   if (!claimed) return;
   try {
     const references = await referenceUrls(claimed);
+    const concept = await cardConceptFor(
+      await clubWorld(claimed, references),
+      writeConcept,
+    );
     const composed = composeCardBackgroundRequest({
-      motionStyle: claimed.motionStyle as CardMotionStyle,
+      concept,
       colors: claimed.brandSnapshot.colors,
-      referenceCount: references.length,
-      hasLogo: Boolean(claimed.brandSnapshot.logoUrl),
+      hasReferences: references.length > 0,
       prompt: claimed.prompt ?? undefined,
     });
     const { ref } = await provider.generateLoopingBackground({
@@ -356,7 +415,11 @@ async function start(
     });
     await getDatabase()
       .update(organizationCardBackgrounds)
-      .set({ providerRef: { ...ref }, updatedAt: now })
+      .set({
+        providerRef: { ...ref },
+        brandSnapshot: { ...claimed.brandSnapshot, concept },
+        updatedAt: now,
+      })
       .where(eq(organizationCardBackgrounds.id, claimed.id));
     log.info("brand.card_background.started", {
       organizationId: claimed.organizationId,
@@ -383,11 +446,14 @@ function checkedFile(
   return { bytes: file.bytes, ...media };
 }
 
-/** The scrim for a poster Duna can read (a PNG); null otherwise. */
+/**
+ * The scrim for a poster Duna can read (a PNG); null otherwise. Posters are
+ * wider than a card, so the part a card shows is what is measured.
+ */
 export function posterContrast(poster: Uint8Array): CardContrast | null {
   if (!isPng(poster)) return null;
   try {
-    return measureCardContrast(decodePng(poster));
+    return measureCardContrast(cropRgba(decodePng(poster), CARD_ASPECT_RATIO));
   } catch {
     return null;
   }
@@ -538,6 +604,8 @@ async function check(
 export async function advanceCardBackgrounds(input: {
   readonly providers: Readonly<Record<string, CardBackgroundProvider>>;
   readonly storage: BrandStorage;
+  /** Writes each club's concept; without one Duna uses a plain concept. */
+  readonly writeConcept?: CardConceptWriter;
   readonly now: Date;
   readonly organizationId?: string;
   readonly limit?: number;
@@ -561,7 +629,7 @@ export async function advanceCardBackgrounds(input: {
       // Its maker is not set up here any more; say so rather than wait forever.
       await fail(row, "service-failed", input.now);
     } else if (row.status === "queued") {
-      await start(row, provider, input.now);
+      await start(row, provider, input.writeConcept, input.now);
     } else {
       await check(row, provider, input.storage, input.now);
     }

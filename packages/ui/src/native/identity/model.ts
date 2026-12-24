@@ -79,7 +79,7 @@ export interface NativeWalletCard {
 
 // ---------------------------------------------------------------- geometry
 
-export type CardSize = "card" | "hero" | "strip";
+export type CardSize = "card" | "hero";
 
 /** Widths from the spec (§1): phone ≤ 372, regular panes 396, hero 420. */
 export const CARD_WIDTHS = { phone: 372, regular: 396, hero: 420 } as const;

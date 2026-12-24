@@ -257,10 +257,8 @@ test("a card background is generated, previewed on a real card and published", a
   const { card } = await open(page);
   await expect(card.getByText("7 of 10 left this month")).toBeVisible();
   await expect(card.getByText("Nothing made yet.")).toBeVisible();
-  await expect(card.getByRole("radio")).toHaveCount(4);
 
-  await card.getByRole("radio", { name: /^Dusk sky/ }).check();
-  await card.getByLabel(/Describe the mood/).fill("Early morning, pale gold");
+  await card.getByLabel(/Describe the idea/).fill("Early morning, pale gold");
   await card.getByRole("button", { name: "Generate" }).dblclick();
 
   const results = card.getByTestId("card-background");
@@ -274,7 +272,9 @@ test("a card background is generated, previewed on a real card and published", a
   await expect(state(result, "Ready")).toBeVisible({ timeout: 20_000 });
   await expect(card.getByText("6 of 10 left this month")).toBeVisible();
   await expect(
-    result.getByText(/Dusk sky · “Early morning, pale gold”/),
+    result.getByText(
+      /A soft field of light in your colours.*“Early morning, pale gold”/,
+    ),
   ).toBeVisible();
 
   // A real card: the member's name and balance over a muted, looping video.
@@ -351,8 +351,7 @@ test("without the video service the studio is there and Generate is a plain sent
   page,
 }) => {
   const { card } = await open(page, "not-configured");
-  await expect(card.getByRole("radio")).toHaveCount(4);
-  await expect(card.getByLabel(/Describe the mood/)).toBeVisible();
+  await expect(card.getByLabel(/Describe the idea/)).toBeVisible();
   await expect(card.getByRole("button", { name: "Generate" })).toHaveCount(0);
   await expect(
     card.getByText("Making card backgrounds isn't set up yet"),

@@ -3,6 +3,7 @@ import "server-only";
 import type { BrandStudio } from "@duna/api";
 import {
   advanceCardBackgrounds,
+  createCardConceptWriter,
   createHiggsfieldCardBackgroundProvider,
   isCardBackgroundServiceConfigured,
   type CardBackgroundProvider,
@@ -67,6 +68,7 @@ export async function refreshBrandStudio(): Promise<Loaded<BrandStudioView>> {
       await advanceCardBackgrounds({
         providers: await cardBackgroundProviders(),
         storage: hostedBrandStorage,
+        writeConcept: createCardConceptWriter(),
         now: new Date(),
         organizationId,
         limit: 2,

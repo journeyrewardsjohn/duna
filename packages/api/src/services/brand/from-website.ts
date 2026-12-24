@@ -19,7 +19,6 @@
 import {
   getDatabase,
   organizationCardBackgrounds,
-  organizations,
   organizationThemes,
   setupProposals,
 } from "@duna/db";
@@ -29,7 +28,6 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { report } from "@duna/observability";
 import { registerInspiration, requestCardBackground } from "./card-backgrounds";
-import type { CardMotionStyle } from "./direction";
 import { brandLimits } from "./limits";
 import { type LogoSlotInput, saveLogoOriginal, saveLogoSet } from "./logo";
 import type { BrandWriter } from "./shared";
@@ -228,11 +226,6 @@ async function askForCard(
     )
     .limit(1);
   if (earlier) return false;
-  const [club] = await database
-    .select({ types: organizations.volleyballTypes })
-    .from(organizations)
-    .where(eq(organizations.id, writer.organizationId))
-    .limit(1);
   const photos = await database
     .select({ id: setupProposals.appliedEntityId })
     .from(setupProposals)
@@ -245,14 +238,10 @@ async function askForCard(
     .limit(1);
   if (photos.length === 0 && !(await themeOf(writer.organizationId))?.logoSet)
     return false;
-  const motionStyle: CardMotionStyle = club?.types.includes("beach")
-    ? "water-light"
-    : "abstract-colour";
   try {
     await requestCardBackground({
       writer,
       providerKey,
-      motionStyle,
       inspirationAssetIds: photos.flatMap((photo) => photo.id ?? []),
     });
     return true;

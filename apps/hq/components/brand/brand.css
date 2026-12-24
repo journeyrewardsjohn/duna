@@ -437,59 +437,6 @@
       font: var(--td-type-micro);
     }
 
-    .brand-styles__grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-      gap: var(--td-space-2);
-    }
-
-    .brand-style {
-      position: relative;
-      display: block;
-      cursor: pointer;
-    }
-
-    .brand-style__input {
-      position: absolute;
-      inset-block-start: var(--td-space-3);
-      inset-inline-start: var(--td-space-3);
-      width: 1.125rem;
-      height: 1.125rem;
-      margin: 0;
-      accent-color: var(--td-text);
-    }
-
-    .brand-style__body {
-      display: grid;
-      gap: var(--td-space-1);
-      min-height: 4.5rem;
-      padding: var(--td-space-3) var(--td-space-3) var(--td-space-3)
-        calc(var(--td-space-3) * 2 + 1.125rem);
-      border: 1px solid var(--td-line);
-      border-radius: var(--td-radius-md);
-      background: var(--td-surface);
-    }
-
-    .brand-style__input:checked + .brand-style__body {
-      border-color: var(--td-text);
-      background: var(--td-surface-subtle);
-    }
-
-    .brand-style__input:focus-visible + .brand-style__body {
-      outline: 2px solid var(--td-focus, var(--td-text));
-      outline-offset: 2px;
-    }
-
-    .brand-style__label {
-      color: var(--td-text);
-      font: var(--td-type-label);
-    }
-
-    .brand-style__hint {
-      color: var(--td-text-2);
-      font: var(--td-type-meta);
-    }
-
     .brand-studio__allowance {
       color: var(--td-text);
       font: var(--td-type-label);

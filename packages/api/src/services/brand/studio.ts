@@ -13,17 +13,11 @@ import {
   cardBackgroundAllowance,
   loadCardBackgroundRows,
 } from "./card-backgrounds";
-import { cardMotionStyles } from "./direction";
 import { brandLimits } from "./limits";
 import { logoVersionOf } from "./logo";
 import { assetOf, canEditBrand } from "./shared";
 
 export const brandStudioStatics = {
-  motionStyles: cardMotionStyles.map(({ key, label, description }) => ({
-    key,
-    label,
-    description,
-  })),
   limits: {
     promptMaxLength: brandLimits.promptMaxLength,
     inspirationMax: brandLimits.inspirationMax,
