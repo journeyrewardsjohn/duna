@@ -53,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.5,
     },
-    // The legal center and the documents in effect; drafts are never listed.
+    // The legal center, and each document at its own address.
     ...legalIndexablePaths().map((path) => ({
       url: absolutePublicUrl(path),
       changeFrequency: "monthly" as const,

@@ -1,24 +1,26 @@
-# Duna legal center: drafting notes
+# Duna legal center
 
-Status: drafts for attorney review, 27 November 2026, version `1.0-draft`. Not legal advice. The drafts live in `apps/web/content/legal/` with a manifest in `index.json`. No page links to them yet; the published documents remain `apps/web/lib/legal-documents.ts` (version `2026-08-04`). The payout spec is `docs/plan/payout-policy.md`.
+Status: the owner asked for the full set on 24 December 2026. Version `2027-01-01`, effective 1 January 2027. **Not reviewed by an attorney**; section (c) lists the questions for one.
 
-Code facts were read from `origin/main` at `a11b21a`. Paths below are relative to the repository root.
+- **Text:** `apps/web/content/legal/*.md`, ordered by `index.json`.
+- **Titles, versions and addresses for the rest of the code:** `packages/core/src/legal-documents.ts` (`@duna/core/legal-documents`). Record an acceptance with the slug and version from this list, never with a copied string.
+- **Addresses:** the legal center is `/legal`. Each document has its own address at the root (`/terms`, `/privacy`, `/eula`, `/ccpa`, `/cookies`, `/marketing` and so on), with a Markdown companion at the same address plus `.md`. `/legal/<slug>` and `/refunds` redirect.
+- **Entity:** Duna, LLC, a North Carolina limited liability company, 9830 Windygap Rd, Charlotte, NC 28278. Notices go to legal@duna.coach. No phone number is published.
 
-## (a) Placeholders the owner must supply
+To change a document, edit its Markdown, then change `version`, `effectiveDate` and `lastUpdated` in its front matter, in `index.json` and in the shared list. The tests in `apps/web/components/legal` fail when they disagree, when a placeholder is left, or when a link leads nowhere.
 
-| Placeholder                                     | Where                                          | Notes                                                                                                                                                                                                     |
-| ----------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[confirm legal entity]`                        | every document                                 | The product says "Beach Elite LLC d/b/a Duna" (`apps/web/app/layout.tsx:77`, `apps/web/lib/legal-documents.ts:31`, `docs/OPERATIONS.md:248`). Confirm the entity, state of formation and the d/b/a filing |
-| `[Duna mailing address]`                        | every document                                 | Also needed for CAN-SPAM, Stripe Tax head office and the DMCA agent. `docs/OPERATIONS.md` says not to invent it                                                                                           |
-| `[State of governing law]`, `[County, State]`   | terms §20–22, hq-terms §20                     |                                                                                                                                                                                                           |
-| Arbitration choice                              | terms §20 (Alternative A or B), hq-terms §20.2 | Current published terms impose no arbitration                                                                                                                                                             |
-| Arbitration forum and fee threshold `$[amount]` | terms §20.4A                                   | AAA or JAMS                                                                                                                                                                                               |
-| `[DMCA agent name]`, phone, copyright email     | copyright §2                                   | Register at the Copyright Office directory ($6, renew every 3 years)                                                                                                                                      |
-| `[SMS program name]`                            | messaging §3.1                                 | Must match the 10DLC campaign registration                                                                                                                                                                |
-| Quiet hours                                     | messaging §6                                   | Code: `packages/api/src/messaging.ts:33-50`                                                                                                                                                               |
-| Toll-free number for privacy requests           | privacy §11.2                                  | Some states require two methods; email plus in-app may be enough (counsel)                                                                                                                                |
-| `[GPU hosting provider]`                        | subprocessors                                  | Vision worker host not identified in the repo                                                                                                                                                             |
-| Contacts                                        |                                                | Existing addresses used: legal@, privacy@, support@duna.coach. Proposed new: copyright@duna.coach                                                                                                         |
+## (a) Before and after the documents take effect
+
+| Item                    | State                                                                                                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disputes                | North Carolina law and the courts of Mecklenburg County, no arbitration. The owner may still choose arbitration (terms section 20)                                            |
+| Copyright agent         | `/copyright` names legal@duna.coach and the mailing address. The safe harbor also needs the agent registered with the Copyright Office, and that form asks for a phone number |
+| Stripe platform account | Its legal entity must be the entity in the documents (duna-pay section 1)                                                                                                     |
+| Under 13                | `recordOwnBirthDate` (`packages/api/src/identity.ts`) lets a person under 13 finish their own sign-up. The documents say a Guardian must do it, so this has to be closed      |
+| Duna Premium            | The yearly renewal reminder and the price-change notice are not built. Both are needed before the first yearly renewal in California and New York                             |
+| Marketing email         | Campaign emails do not yet carry a postal address and an unsubscribe link (CAN-SPAM)                                                                                          |
+| Marketing consent       | Built: email, text and WhatsApp marketing needs a recorded yes on the server (`services/marketing/campaigns.ts`)                                                              |
+| Existing users          | Telling them about the new terms is a message the owner has to approve                                                                                                        |
 
 ## (b) Owner decisions, with the default drafted
 
@@ -79,7 +81,9 @@ Code facts were read from `origin/main` at `a11b21a`. Paths below are relative t
 26. **Retention periods:** confirm 7 years for financial records and 6 years for consents and safeguarding reports.
 27. **State privacy notices:** is the single US-wide rights section enough, or are state-specific sections required?
 
-## (d) Engineering gap list (drafts describe behaviour the code does not have)
+## (d) Engineering gap list of 27 November 2026
+
+Kept as a record of the drafts. Much of it has shipped since, and the published text was rewritten to match the code on 24 December 2026. What is still open for the published text is in section (a).
 
 Ordered by importance. "Blocking" means the draft must not take effect until it ships or the draft is changed.
 
@@ -176,157 +180,6 @@ Arbitration and minors
 - Pennsylvania Supreme Court on parent-signed arbitration (2025): <https://cases.justia.com/pennsylvania/supreme-court/2025-24-eap-2023.pdf>
 
 Items marked unverified in the research: ROSCA text, CA ARL price-change notice timing, NY 527-a effective date, Virginia fee statute, per-state teen opt-in rules, per-state facilitator rules, CTIA 2025 revision, an October 2026 App Review revision.
-
-## (f) Placeholders shown as “To be confirmed” on duna.coach/legal
-
-Added 28 November 2026 with the legal center (`apps/web/app/legal`, work package L2). Every draft above is now published at `/legal/<slug>` (or at `/legal/<slug>/draft` for Terms, Privacy and HQ Terms, whose 2026-08-04 versions stay in effect at their own address). Each index entry has a `status` (`draft` | `in-effect`); drafts show "Draft for review. Not yet in effect.", are `noindex` and stay out of the sitemap.
-
-The page never shows a bracketed field as final text: `apps/web/components/legal/legal-markdown.ts` turns every bracket that is not a link (and TODO / TBD) into a marked "To be confirmed" span, and every drafting-note block quote into a "Note for review. Not part of the text." aside. `legal-library.test.ts` fails if a document marked `in-effect` still has any of them or has no ISO `effectiveDate`. The list below is generated by that scanner (kind | where | text); "frontmatter" is the `effectiveDate: [to be set when approved]` every draft carries.
-
-**Duna Legal Center** (`legal-center`, 2)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, Contact: Duna mailing address
-
-**Duna Terms of Service** (`terms`, 15)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 1. About these terms: Confirm legal entity name: Beach Elite LLC is the name used in the product today.
-- field, 1. About these terms: Duna mailing address
-- note, 5. Ages, Guardians and Juniors: Engineering gap: not built; see `docs/legal/README.md`.
-- note, 6. Duna is a platform; Organizations are independent: Counsel: confirm limited-agent language and state money-transmission position.
-- note, 13. Prediction games: Counsel: confirm no state gambling or sweepstakes issue; decide whether to age-gate.
-- note, 18. Indemnity: Counsel: confirm enforceability against Guardians.
-- review-note, 20. Disputes: Counsel to choose Alternative A or Alternative B. The current published terms impose no arbitration.
-- field, 20. Disputes: American Arbitration Association (AAA) Consumer Arbitration Rules / JAMS Streamlined Rules, counsel to choose
-- field, 20. Disputes: amount
-- note, 20. Disputes: Counsel: state law is split on whether a parent can bind a child to arbitration.
-- field, 20. Disputes: County, State
-- note, 20. Disputes: Counsel: assess enforceability of a class waiver without arbitration.
-- field, 22. General: State of governing law
-- field, 22. General: Duna mailing address
-
-**Guardian and Youth Terms** (`guardians-and-youth`, 5)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 2. How a Guardian is linked: Engineering note: today, review is by Duna staff; see `docs/legal/README.md`.
-- note, 6. Photos and video of Juniors: Owner: confirm 7 days.
-- note, 8. AI features and Juniors: Engineering gap: no age check on voice onboarding today.
-- note, 10. How consent is given and withdrawn: Owner: method to be chosen; see `docs/legal/README.md`.
-
-**Player Fees and Duna Premium** (`fees-and-premium`, 7)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 2. The Service Fee: Owner: confirm the rate; it is set in code at 7.5%.
-- note, 2. The Service Fee: Engineering gap: all-in prices are not shown today.
-- note, 2. The Service Fee: Owner decision; the code today refunds the Service Fee on every refund. California and other all-in pricing laws may limit a non-refundable fee: counsel question.
-- note, 3. Duna Premium: Engineering gap: reminders and price-change notices are not sent today.
-- review-note, 3. Duna Premium: Note for the owner (not part of the published terms): Apple's rules for Duna Premium in the iOS app. Duna Premium unlocks digital feature…
-- note, 4. Credits and credit packs: Engineering gap: partly used packs cannot be refunded today.
-
-**Booking and Refund Policy** (`booking-and-refunds`, 3)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 2. The Duna Floor: Owner: confirm 60 minutes
-- note, 10. Asking for help: Engineering gaps: player cancellation of court bookings does not refund automatically today; the Service Fee is refunded on every refund today; goods ship-by dates are not tracked. See `docs/legal/README.md`.
-
-**Duna HQ Terms** (`hq-terms`, 11)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 1. The agreement: confirm legal entity
-- note, 3. Authorized Users: Owner: confirm; Juniors should not hold staff roles.
-- note, 7. Data: Counsel: controller or processor role for the club when viewing a grant.
-- note, 10. Club websites: Owner: confirm domain ownership model.
-- field, 12. Team features: Not available today.
-- note, 20. Disputes, law and general terms: Counsel to choose: (A) binding arbitration under the [AAA Commercial Arbitration Rules] in [City, State], with no class or consolidated proceedings; or (B) exclusive jurisdiction of the state and federal courts in [County, State].
-- field, 20. Disputes, law and general terms: State of governing law
-- field, 20. Disputes, law and general terms: Duna mailing address
-- review-note, Annex A: Data Processing Addendum: Roles in this Annex are drafted for counsel to confirm (counsel question C7).
-- note, Annex A: Data Processing Addendum: Owner/counsel: confirm 72 hours.
-
-**Duna Pay Terms** (`duna-pay`, 12)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- note, 4. Fees: Owner: these are Duna's estimates, built into code; confirm they are the published rates.
-- note, 5. How payments flow: Counsel: confirm.
-- note, 5. How payments flow: Engineering note: today this applies only when the account's card-payments capability is active.
-- note, 6. When Proceeds are released: Owner: thresholds.
-- note, 7. Holdbacks and reserves: Owner: 7 days.
-- note, 7. Holdbacks and reserves: Owner: defaults.
-- note, 7. Holdbacks and reserves: Owner: 20%.
-- note, 8. Payouts: Engineering gap: daily schedule is hidden in HQ today.
-- note, 9. Refunds: Owner decision; see `docs/legal/README.md`.
-- note, 13. Taxes: Counsel: state-by-state facilitator analysis; the code currently treats Duna as the tax seller for automatic tax.
-- note, 17. Suspension and closure: Owner: confirm 60 and 120 days.
-
-**Duna Privacy Policy** (`privacy`, 7)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 1. Who we are and what this policy covers: confirm legal entity
-- field, 1. Who we are and what this policy covers: Duna mailing address
-- note, 8. How long we keep it: counsel to confirm
-- note, 8. How long we keep it: Engineering gap: account deletion does not yet cover every data type listed; see `docs/legal/README.md`.
-- note, 11. Your rights: Owner: add a toll-free number if required.
-- field, 15. Contact: Duna mailing address
-
-**Consumer Health Data Privacy Policy** (`consumer-health-privacy`, 4)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 1. Scope: confirm legal entity
-- note, 8. How long we keep it: Engineering gap: automatic time-based deletion is not built yet; today data is kept until you disconnect or delete your account. Must ship before this policy takes effect.
-- field, 10. Changes and contact: Duna mailing address
-
-**Children's Privacy Notice** (`childrens-privacy`, 7)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 1. Who this applies to: confirm legal entity
-- field, 1. Who this applies to: Duna mailing address
-- note, 2. How a Child comes to be on Duna: Engineering gap: not built.
-- note, 6. Verifiable parental consent: Owner: choose the method, for example a card verification through Stripe with a small charge or authorization. See `docs/legal/README.md`.
-- note, 8. How long we keep it: Owner: confirm; engineering gap: inactivity deletion not built.
-- field, 10. Contact: Duna mailing address
-
-**Cookie Policy** (`cookies`, 1)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-
-**Service Providers** (`subprocessors`, 8)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- review-note, Introduction: This is the one place in Duna's product copy where providers are named, because privacy law and our customers' contracts expect it.
-- field, 2. Providers: confirm; may be removed
-- field, 2. Providers: confirm hosting
-- field, 2. Providers: confirm sender configured
-- field, 2. Providers: confirm
-- field, 2. Providers: GPU hosting provider, to be confirmed
-- field, 3. Location: Confirm per provider.
-
-**Acceptable Use and Community Rules** (`acceptable-use`, 1)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-
-**Messaging and Notifications Terms** (`messaging`, 4)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 3. Consent to texts: SMS program name
-- note, 4. Opting out and help: Engineering gap: STOP handling today covers only the iMessage channel, and marketing email lacks an unsubscribe link handler. See `docs/legal/README.md`.
-- note, 6. Quiet hours and blocks: Owner: state the hours, for example 9 pm to 8 am
-
-**Content, Video and Likeness Policy** (`content-and-video`, 1)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-
-**Copyright and Takedown Policy** (`copyright`, 7)
-
-- frontmatter, Front matter: effectiveDate: [to be set when approved]
-- field, 2. Designated agent: DMCA agent name
-- field, 2. Designated agent: confirm legal entity
-- field, 2. Designated agent: Duna mailing address
-- field, 2. Designated agent: Agent phone number
-- field, 2. Designated agent: copyright notice email, proposed copyright@duna.coach
-- note, 2. Designated agent: Owner: register and renew every 3 years.
-
-**Turning a document on.** When the owner and counsel have settled a document: replace its placeholders in the Markdown, set `effectiveDate` (YYYY-MM-DD) and `version` in its front matter, remove the "Draft for attorney review" banner line if wanted (the page ignores it either way), then change that entry's `"status": "draft"` to `"status": "in-effect"` in `index.json`. That one line makes the page indexable, adds it to the sitemap and, for Terms, Privacy and HQ Terms, replaces the 2026-08-04 version at `/legal/<slug>`. Acceptance records (`legal_acceptances`, gap G1/G2) and the HQ onboarding version string are separate work.
 
 ## (g) Cookie Policy against the code (28 November 2026)
 

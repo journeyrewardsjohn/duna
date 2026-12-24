@@ -125,16 +125,14 @@ export function marketingScopeFor(
   return "marketing-push";
 }
 
-/**
- * Each person's latest answer per marketing scope. A person with no answer
- * has not said no; their channel choice in Concierge is their consent to
- * hear from the club there.
- */
-async function declinedMarketing(
+type MarketingScope = ReturnType<typeof marketingScopeFor>;
+
+/** Each person's latest answer per marketing scope, where they gave one. */
+async function marketingAnswers(
   personIds: readonly string[],
-): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
-  const declined = new Map<string, Set<string>>();
-  if (personIds.length === 0) return declined;
+): Promise<ReadonlyMap<string, ReadonlyMap<string, boolean>>> {
+  const answers = new Map<string, Map<string, boolean>>();
+  if (personIds.length === 0) return answers;
   const rows = await getDatabase()
     .select({
       personId: consents.personId,
@@ -153,18 +151,21 @@ async function declinedMarketing(
       ),
     )
     .orderBy(desc(consents.occurredAt));
-  const seen = new Set<string>();
   for (const row of rows) {
-    const key = `${row.personId}:${row.scope}`;
-    if (seen.has(key)) continue; // newest first: only the latest answer counts
-    seen.add(key);
-    if (!row.granted) {
-      const set = declined.get(row.personId) ?? new Set<string>();
-      set.add(row.scope);
-      declined.set(row.personId, set);
-    }
+    const scopes = answers.get(row.personId) ?? new Map<string, boolean>();
+    // Newest first: only the latest answer counts.
+    if (!scopes.has(row.scope)) scopes.set(row.scope, row.granted);
+    answers.set(row.personId, scopes);
   }
-  return declined;
+  return answers;
+}
+
+/**
+ * Marketing by email or to a phone number needs a recorded yes (Marketing
+ * Consent Terms, section 7.2). Inside Duna, a person can turn it off.
+ */
+function mayMarket(scope: MarketingScope, answer: boolean | undefined) {
+  return scope === "marketing-push" ? answer !== false : answer === true;
 }
 
 interface ReviewedRecipient {
@@ -185,18 +186,18 @@ function recipientsOf(
   return proposal.recipients as readonly ReviewedRecipient[];
 }
 
-function saidNo(
+function withoutConsent(
   proposal: ConciergeProposalOutput,
-  declined: ReadonlyMap<string, ReadonlySet<string>>,
+  answers: ReadonlyMap<string, ReadonlyMap<string, boolean>>,
 ): boolean {
-  return recipientsOf(proposal).some(
-    (recipient) =>
-      recipient.channel !== undefined &&
-      (declined
-        .get(recipient.person.personId)
-        ?.has(marketingScopeFor(recipient.channel)) ??
-        false),
-  );
+  return recipientsOf(proposal).some((recipient) => {
+    if (recipient.channel === undefined) return false;
+    const scope = marketingScopeFor(recipient.channel);
+    return !mayMarket(
+      scope,
+      answers.get(recipient.person.personId)?.get(scope),
+    );
+  });
 }
 
 export function campaignReviewHash(input: {
@@ -428,13 +429,13 @@ export async function reviewCampaign(input: {
     proposals.push(proposal);
     owners.set(proposal.proposalId, personId);
   }
-  const declined = await declinedMarketing(
+  const answers = await marketingAnswers(
     proposals.flatMap((proposal) =>
       proposal.recipients.map((recipient) => recipient.person.personId),
     ),
   );
   const optedOut = proposals
-    .filter((proposal) => saidNo(proposal, declined))
+    .filter((proposal) => withoutConsent(proposal, answers))
     .map((proposal) => ({
       personId: owners.get(proposal.proposalId)!,
       proposalId: proposal.proposalId,
@@ -609,14 +610,14 @@ export async function confirmCampaign(input: {
       }),
     );
   }
-  const declined = await declinedMarketing(
+  const answers = await marketingAnswers(
     [...proposals.values()].flatMap((proposal) =>
       proposal.recipients.map((recipient) => recipient.person.personId),
     ),
   );
   for (const send of segment.sends) {
     const proposal = proposals.get(send.proposalId)!;
-    if (saidNo(proposal, declined)) {
+    if (withoutConsent(proposal, answers)) {
       await withdraw({ ...input, proposalIds: [send.proposalId] });
       outcomes.push({ ...send, outcome: "marketing-opt-out" });
       continue;

@@ -1,3 +1,4 @@
+import { legalDocument } from "@duna/core/legal-documents";
 import { Icon } from "@duna/ui/tideline";
 import Image from "next/image";
 import { SiteBrand } from "@/components/site/brand";
@@ -124,6 +125,7 @@ export function AuthEntry({
                   : "Continue to Duna"}
             <Icon name="chevron-right" size="control" />
           </a>
+          {signingUp ? <SignUpTerms className="auth__terms" /> : null}
           <p className="auth__secure">
             <Icon name="key" size="inline" />
             <span>Secure authentication · Duna never sees your password</span>
@@ -162,6 +164,19 @@ export function AuthEntry({
   );
 }
 
+/** What creating an account agrees to. Marketing is asked for separately. */
+function SignUpTerms({ className }: { readonly className: string }) {
+  return (
+    <p className={className}>
+      By creating an account you agree to the{" "}
+      <Link href={legalDocument("terms").path}>Terms of Service</Link> and
+      confirm you have read the{" "}
+      <Link href={legalDocument("privacy").path}>Privacy Policy</Link>. Under
+      18, a parent or guardian agrees with you.
+    </p>
+  );
+}
+
 /**
  * Sign in or sign up for a club (CONNECT, Part 3): the club's frame, its
  * name in the headline, one button to Duna's secure sign-in and back here.
@@ -196,6 +211,7 @@ function ClubAuthEntry({
           <Icon name="chevron-right" size="control" />
         </a>
       </div>
+      {signingUp ? <SignUpTerms className="hosted__terms" /> : null}
       <p className="hosted__alternate">
         {signingUp ? "Already have an account? " : "New here? "}
         <Link href={`${signingUp ? "/sign-in" : "/sign-up"}?${search}`}>

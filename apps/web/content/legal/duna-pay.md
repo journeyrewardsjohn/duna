@@ -3,14 +3,12 @@ title: "Duna Pay Terms"
 slug: "duna-pay"
 audience: "Organizations that take payments through Duna"
 summary: "How organizations take payments through Duna and Stripe: fees, when funds are released and paid out, holdbacks, refunds, disputes, negative balances, taxes and suspension."
-version: "1.0-draft"
-effectiveDate: "[to be set when approved]"
-lastUpdated: "2026-11-27"
+version: "2027-01-01"
+effectiveDate: "2027-01-01"
+lastUpdated: "2026-12-24"
 ---
 
 # Duna Pay Terms
-
-> **Draft for attorney review. Not in effect.**
 
 > **The short version** (this summary does not replace the terms below)
 >
@@ -22,7 +20,7 @@ lastUpdated: "2026-11-27"
 
 ## 1. The agreement
 
-1.1 These Duna Pay Terms are part of the [Duna HQ Terms](/legal/hq-terms) and use their definitions. They apply when your Organization takes payments through Duna ("**Duna Pay**").
+1.1 These Duna Pay Terms are part of the [Duna HQ Terms](/hq-terms) and use their definitions. They apply when your Organization takes payments through Duna ("**Duna Pay**").
 
 1.2 **Stripe.** Payment processing services for Organizations on Duna are provided by Stripe and are subject to the [Stripe Connected Account Agreement](https://stripe.com/connect-account/legal/full), which includes the [Stripe Services Agreement](https://stripe.com/legal/ssa) (together, the "**Stripe Services Agreement**"). By agreeing to these Duna Pay Terms or continuing to operate as an Organization on Duna, you agree to be bound by the Stripe Services Agreement, as Stripe may modify it. As a condition of Duna enabling payment processing through Stripe, you agree to give Duna accurate and complete information about you and your business, and you authorize Duna to share it and transaction information related to your use of Stripe's services. Stripe's privacy policy is at <https://stripe.com/privacy>.
 
@@ -52,7 +50,7 @@ lastUpdated: "2026-11-27"
 
 4.1 **Organization Fee.** A percentage of the price of each sale through Duna Pay, set by your plan: Free 5%, Club 2.5%, Scale 0%. It is calculated on the price after discounts, excluding tax and the Service Fee. A different rate applies only if agreed in writing.
 
-4.2 **Processing Cost.** You pay the cost of processing each payment. Duna charges it at the rates shown in billing settings. At the date of this draft: online card payments 3% + $0.35; in-person card payments 2.8% + $0.15; bank (ACH) payments 1%, capped at $6. [Owner: these are Duna's estimates, built into code; confirm they are the published rates.]
+4.2 **Processing Cost.** You pay the cost of processing each payment. Duna charges it at the rates shown in billing settings. On January 1, 2027: online card payments 3% + $0.35; in-person card payments 2.8% + $0.15; bank (ACH) payments 1%, capped at $6.
 
 4.3 **The Service Fee is Duna's.** The Service Fee players pay on some Bookings is Duna's fee for its consumer service. It is not part of your Proceeds. You may not charge players a fee that duplicates it.
 
@@ -62,9 +60,9 @@ lastUpdated: "2026-11-27"
 
 ## 5. How payments flow
 
-5.1 A player pays Duna for your Offering. Duna acts as your limited payment collection agent: once Duna accepts the player's payment, the player has paid you. [Counsel: confirm.]
+5.1 A player pays Duna for your Offering. Duna acts as your limited payment collection agent: once Duna accepts the player's payment, the player has paid you.
 
-5.2 Payments are processed through Stripe, which transfers your Proceeds to your Stripe connected account. Once your account is fully enabled, the charge is made on your behalf and you are the merchant of record for it. [Engineering note: today this applies only when the account's card-payments capability is active.]
+5.2 Payments are processed through Stripe, which transfers your Proceeds to your Stripe connected account. Once your account is fully enabled, the charge is made on your behalf and you are the merchant of record for it.
 
 5.3 Duna manages when Proceeds are released and paid out, under sections 6 to 8. Stripe holds the funds. Duna does not hold your funds in its own accounts, and Duna Pay is not an escrow service.
 
@@ -85,7 +83,7 @@ lastUpdated: "2026-11-27"
 | Digital goods, including drills                                                | When access is given                                                                                                                                      | 3 business days after Settled                                                                                                             |
 | In-person payment                                                              | At payment                                                                                                                                                | 3 business days after Settled                                                                                                             |
 
-6.3 **Start tranche.** If your Organization has had payouts for at least 90 days, with a refund rate under 5% and a dispute rate under 0.75% over the last 90 days, you may choose to release up to 25% of a program, camp or league price when its first session ends. [Owner: thresholds.]
+6.3 **Start tranche.** If your Organization has had payouts for at least 90 days, with a refund rate under 5% and a dispute rate under 0.75% over the last 90 days, you may choose to release up to 25% of a program, camp or league price when its first session ends.
 
 6.4 **Shares.** A program's price is divided equally between its scheduled sessions unless you set different shares when you publish it.
 
@@ -93,7 +91,7 @@ lastUpdated: "2026-11-27"
 
 ## 7. Holdbacks and reserves
 
-7.1 **First payout.** For a new Organization, the first Payout happens no earlier than 7 days after the first successful payment, unless Duna has reviewed and approved the account earlier. [Owner: 7 days.]
+7.1 **First payout.** For a new Organization, the first Payout happens no earlier than 7 days after the first successful payment, unless Duna has reviewed and approved the account earlier.
 
 7.2 **Disputes.** When a player disputes a payment, Duna holds the disputed amount plus the dispute fee from your balance (section 10).
 
@@ -105,9 +103,9 @@ lastUpdated: "2026-11-27"
 - you are in your first 90 days and expected volume is high; or
 - Stripe requires it.
 
-We tell you in writing the reason, the percentage, how long it lasts and when we will review it. The default is 10% for 90 days. No reserve lasts more than 180 days. We review each reserve at least every 30 days, and you may ask for a review at any time. [Owner: defaults.]
+We tell you in writing the reason, the percentage, how long it lasts and when we will review it. The default is 10% for 90 days. No reserve lasts more than 180 days. We review each reserve at least every 30 days, and you may ask for a review at any time.
 
-7.4 **Unredeemed Credit Reserve.** While players hold unredeemed Credits you sold for money, Duna holds 20% of their cash value. The amount is recalculated daily and released as Credits are used or refunded. In your first 90 days, paid credit-pack Proceeds are released only as Credits are used. [Owner: 20%.]
+7.4 **Unredeemed Credit Reserve.** While players hold unredeemed Credits you sold for money, Duna holds 20% of their cash value. The amount is recalculated daily and released as Credits are used or refunded. In your first 90 days, paid credit-pack Proceeds are released only as Credits are used.
 
 7.5 **Other holds.** Duna may hold Proceeds while it investigates suspected fraud, a breach of these terms, a sale of something prohibited, or a legal requirement, and tells you unless the law or a risk prevents it.
 
@@ -115,7 +113,7 @@ We tell you in writing the reason, the percentage, how long it lasts and when we
 
 8.1 **Schedule.** Choose a daily, weekly or monthly payout schedule, or manual payouts, in HQ. Daily is the default.
 
-8.2 **Timing.** On the daily schedule, Duna instructs Stripe to pay out Releasable Proceeds within 3 business days after they become Releasable. On weekly or monthly schedules, Releasable Proceeds are paid out on your next scheduled day. Your bank then usually credits the Payout within 1 to 2 business days. [Engineering gap: daily schedule is hidden in HQ today.]
+8.2 **Timing.** On the daily schedule, Duna instructs Stripe to pay out Releasable Proceeds within 3 business days after they become Releasable. On weekly or monthly schedules, Releasable Proceeds are paid out on your next scheduled day. Your bank then usually credits the Payout within 1 to 2 business days.
 
 8.3 **Minimum.** You may set a minimum Payout amount. Proceeds below it stay in your balance until the next Payout that reaches it. Manual Payouts ignore the minimum.
 
@@ -127,7 +125,7 @@ We tell you in writing the reason, the percentage, how long it lasts and when we
 
 ## 9. Refunds
 
-9.1 **Your policy, Duna's floor.** You set your Club Policy within the Duna Floor in the [Booking and Refund Policy](/legal/booking-and-refunds). You must show it before purchase and honor it.
+9.1 **Your policy, Duna's floor.** You set your Club Policy within the Duna Floor in the [Booking and Refund Policy](/booking-and-refunds). You must show it before purchase and honor it.
 
 9.2 **Who decides.** You decide refund requests under your Club Policy. Duna may refund a player directly, from your Proceeds, where the Duna Floor requires (for example, when you cancel or fail to deliver), for a duplicate or unauthorized charge, or where the law requires.
 
@@ -135,13 +133,12 @@ We tell you in writing the reason, the percentage, how long it lasts and when we
 
 9.4 **Fees on refunds.**
 
-| Who caused the refund                                            | Player gets back            | Organization Fee         | Processing Cost | Service Fee                    |
-| ---------------------------------------------------------------- | --------------------------- | ------------------------ | --------------- | ------------------------------ |
-| You cancel, do not deliver or make a material change             | Everything they paid        | Returned to you pro rata | Borne by you    | Refunded to the player by Duna |
-| Duna's error                                                     | Everything they paid        | Returned to you pro rata | Borne by Duna   | Refunded by Duna               |
-| Player cancels within your policy, or you give a courtesy refund | Price of the refunded items | Returned to you pro rata | Borne by you    | Kept by Duna                   |
+| Refund         | Player gets back     | Organization Fee              | Processing Cost               | Service Fee                          |
+| -------------- | -------------------- | ----------------------------- | ----------------------------- | ------------------------------------ |
+| Full refund    | Everything they paid | Returned to you               | Returned to you               | Refunded to the player               |
+| Partial refund | The part refunded    | The same part returned to you | The same part returned to you | The same part refunded to the player |
 
-[Owner decision; see `docs/legal/README.md`.]
+In each case fees are returned in the same proportion as the refund.
 
 9.5 **Credits.** Purchases paid with Credits are refunded in Credits. You may offer Credits instead of money, but only if the player chooses them.
 
@@ -171,7 +168,7 @@ You may not use Duna Pay to sell anything on Stripe's restricted businesses list
 
 ## 13. Taxes
 
-13.1 **Sales tax.** Where state law makes Duna a marketplace facilitator, or Duna is otherwise the seller for tax purposes, Duna calculates, collects and remits sales tax on your sales through Duna Pay, and that tax is not part of your Proceeds. You must give accurate tax categories and venue addresses. You remain responsible for tax on sales outside Duna Pay and for any tax Duna does not collect. [Counsel: state-by-state facilitator analysis; the code currently treats Duna as the tax seller for automatic tax.]
+13.1 **Sales tax.** Where state law makes Duna a marketplace facilitator, or Duna is otherwise the seller for tax purposes, Duna calculates, collects and remits sales tax on your sales through Duna Pay, and that tax is not part of your Proceeds. You must give accurate tax categories and venue addresses. You remain responsible for tax on sales outside Duna Pay and for any tax Duna does not collect.
 
 13.2 **Income tax reporting.** Stripe or Duna may issue information returns (such as Form 1099-K) as required and need your taxpayer information for that.
 
@@ -185,9 +182,9 @@ You may not use Duna Pay to sell anything on Stripe's restricted businesses list
 
 14.3 No Service Fee is added to in-person payments.
 
-## 15. Contractor payouts
+## 15. Paying your staff and contractors
 
-Contractor payouts are not available today. If they are added, they will be payments you instruct to recipients you choose, from your funds, and Duna will publish terms for them first.
+Where Duna offers payouts to your staff or contractors, those are payments you instruct, from your own funds, to people you choose. You decide the amount, the worker's classification and the tax treatment. Duna is not their employer or your payroll provider.
 
 ## 16. Statements and records
 
@@ -202,8 +199,6 @@ HQ shows each payment, fee, refund, dispute, reserve, release and Payout. Tell u
 - you must deliver, or cancel and refund, outstanding Bookings, programs and unfulfilled orders;
 - held Proceeds are used first for those refunds, and for refunds of unredeemed paid Credits that players request within 60 days of our notice to them;
 - Duna releases the rest 120 days after the last sale, less any amounts you owe.
-
-[Owner: confirm 60 and 120 days.]
 
 ## 18. Changes
 

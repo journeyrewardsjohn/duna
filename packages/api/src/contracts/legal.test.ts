@@ -56,7 +56,7 @@ describe("legal contract and demo fixtures (W3-0)", () => {
     );
   });
 
-  it("registers every drafted document in the legal center manifest", () => {
+  it("registers every document in the legal center manifest", () => {
     const manifest = JSON.parse(
       readFileSync(
         new URL(
@@ -66,10 +66,9 @@ describe("legal contract and demo fixtures (W3-0)", () => {
         "utf8",
       ),
     ) as { documents: { slug: string }[] };
-    const keys = new Set(legalDemo.documents.map((d) => d.documentKey));
-    for (const { slug } of manifest.documents) {
-      if (slug !== "legal-center") expect(keys.has(slug), slug).toBe(true);
-    }
+    expect(legalDemo.documents.map((d) => d.url).sort()).toEqual(
+      manifest.documents.map(({ slug }) => `/${slug}`).sort(),
+    );
   });
 });
 

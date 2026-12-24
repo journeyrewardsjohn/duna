@@ -40,7 +40,7 @@ export function LegalScope({ children }: { readonly children: ReactNode }) {
   return (
     <Tideline
       className="lc-root"
-      ground
+      ground="site"
       id={SCOPE_ID}
       ref={scope}
       suppressHydrationWarning

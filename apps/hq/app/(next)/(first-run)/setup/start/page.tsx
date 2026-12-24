@@ -122,8 +122,8 @@ async function CreateClub({
           planIds.has(query.plan as HqPlan) ? String(query.plan) : "coach"
         }
         plans={plans}
-        privacyUrl={`${publicWebUrl}/legal/privacy`}
-        termsUrl={`${publicWebUrl}/legal/hq-terms`}
+        privacyUrl={`${publicWebUrl}/privacy`}
+        termsUrl={`${publicWebUrl}/hq-terms`}
         termsVersion={HQ_TERMS_VERSION}
       />
     </div>
