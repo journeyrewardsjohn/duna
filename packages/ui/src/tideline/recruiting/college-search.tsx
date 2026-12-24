@@ -2,16 +2,17 @@
 
 import {
   affiliationLabel,
+  countryName,
   recruitingProgramLabel,
   type GoverningBody,
   type NcaaDivision,
   type RecruitingProgram,
 } from "@duna/core/recruiting";
 import type { ReactNode } from "react";
-import { Avatar } from "../avatar/avatar";
 import { Icon } from "../base/icons";
 import { useAsyncSearch } from "../interactions/interactions";
 import { SearchField } from "../search/search-field";
+import { CollegeMark } from "./college-mark";
 
 export interface CollegeOption {
   readonly id: string;
@@ -26,9 +27,17 @@ export interface CollegeOption {
   }[];
 }
 
-/** "Tempe, AZ". */
-export function collegePlace(college: CollegeOption): string {
-  return [college.city, college.state].filter(Boolean).join(", ");
+/** "Tempe, AZ", or "Toronto, Ontario, Canada". */
+export function collegePlace(
+  college: Pick<CollegeOption, "city" | "state" | "country">,
+): string {
+  return [
+    college.city,
+    college.state,
+    college.country === "US" ? undefined : countryName(college.country),
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** "NCAA Division I · Women's volleyball, Beach volleyball". */
@@ -108,7 +117,7 @@ export function CollegeSearch<T extends CollegeOption>({
                   }}
                   type="button"
                 >
-                  <Avatar decorative kind="club" name={college.name} />
+                  <CollegeMark id={college.id} name={college.name} />
                   <span className="td-college-search__text">
                     <span className="td-college-search__name">
                       {college.name}

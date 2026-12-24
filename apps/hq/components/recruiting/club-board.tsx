@@ -2,6 +2,7 @@
 
 import type { RecruitingClubBoard, RecruitingClubPlayer } from "@duna/api";
 import { hqHref } from "@duna/core/hq-routes";
+import { formatPhone } from "@duna/core/phone";
 import {
   collegeInterestLabel,
   interestRank,
@@ -13,17 +14,19 @@ import {
   Button,
   calendarDay,
   Chip,
+  CollegeMark,
+  type DataColumn,
+  DataTable,
   Dialog,
   DialogActions,
   DialogContent,
   EmptyResults,
   EmptyState,
   Field,
-  FilterChip,
+  FilterBar,
   Input,
   Notice,
   PhoneInput,
-  RowList,
   StatTile,
   useAction,
 } from "@duna/ui/tideline";
@@ -31,7 +34,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { saveRecruitingContactAction } from "@/app/(next)/(hq)/recruiting/actions";
 import { reportFailure, unwrap } from "../people/people-result";
-import { PageSection } from "../shell/page-header";
 import { plural } from "./recruiting-model";
 
 const statusWords = {
@@ -69,96 +71,159 @@ function interestWords(player: RecruitingClubPlayer): string {
     .join(" ");
 }
 
-function PlayerRow({ player }: { readonly player: RecruitingClubPlayer }) {
-  const top = strongest(player);
-  return (
-    <li className="recruit-row">
-      <Avatar
-        decorative
-        name={player.person.displayName}
-        src={player.person.avatarUrl}
-      />
-      <div className="recruit-row__who">
-        <Link
-          className="recruit-row__name"
-          href={hqHref("member", { personId: player.person.personId })}
-        >
-          {player.person.displayName}
-        </Link>
-        <span className="recruit-row__meta">
-          {[
-            player.gradYear
-              ? `Class of ${player.gradYear}`
-              : "No graduation year",
-            player.positions.map(recruitingPositionLabel).join(", "),
-            player.teamName,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+const columns: DataColumn<RecruitingClubPlayer>[] = [
+  {
+    id: "player",
+    header: "Player",
+    sortValue: (player) => player.person.displayName,
+    cell: (player) => (
+      <span className="recruit-who">
+        <Avatar
+          decorative
+          name={player.person.displayName}
+          src={player.person.avatarUrl}
+        />
+        <span className="recruit-who__text">
+          <Link
+            className="recruit-who__name"
+            href={hqHref("member", { personId: player.person.personId })}
+          >
+            {player.person.displayName}
+          </Link>
+          <span className="recruit-soft">
+            {[
+              player.positions.map(recruitingPositionLabel).join(", "),
+              player.teamName,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "No team yet"}
+          </span>
         </span>
-      </div>
-      <div className="recruit-row__cell">
-        <span className="recruit-row__label">Top schools</span>
-        {!player.sharesWithClub ? (
-          <span className="recruit-row__soft">Kept private</span>
-        ) : player.topColleges.length ? (
-          <ol className="recruit-row__schools">
-            {player.topColleges.map((college) => (
-              <li key={college.id}>
-                <span>{college.name}</span>
-                <span className="recruit-row__soft">
-                  {[college.label, playerCollegeStageLabel(college.stage)]
-                    .filter(Boolean)
-                    .join(", ")}
-                </span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <span className="recruit-row__soft">None on their list yet</span>
-        )}
-      </div>
-      <div className="recruit-row__cell">
-        <span className="recruit-row__label">College interest</span>
-        <span className="recruit-row__strong">
-          {player.interest
-            ? plural(player.interest.total, "college")
-            : player.sharesWithClub
-              ? "None yet"
-              : "Private"}
-          {top ? (
-            <Chip tone={top === "offer" ? "positive" : "neutral"}>
-              {collegeInterestLabel(top)}
-            </Chip>
-          ) : null}
+      </span>
+    ),
+  },
+  {
+    id: "class",
+    header: "Class",
+    sortValue: (player) => player.gradYear ?? 9999,
+    cell: (player) =>
+      player.gradYear ? (
+        <b className="recruit-figure">{player.gradYear}</b>
+      ) : (
+        <span className="recruit-soft">Not given</span>
+      ),
+  },
+  {
+    id: "schools",
+    header: "Top schools",
+    hideOnPhone: true,
+    cell: (player) =>
+      !player.sharesWithClub ? (
+        <span className="recruit-soft">Kept private</span>
+      ) : player.topColleges.length ? (
+        <ol className="recruit-schools">
+          {player.topColleges.map((college) => (
+            <li key={college.id}>
+              <CollegeMark id={college.id} name={college.name} size="xs" />
+              <span>{college.name}</span>
+              <span className="recruit-soft">
+                {playerCollegeStageLabel(college.stage)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <span className="recruit-soft">None on their list yet</span>
+      ),
+  },
+  {
+    id: "interest",
+    header: "College interest",
+    sortValue: (player) => player.interest?.total ?? 0,
+    hideOnPhone: true,
+    cell: (player) => {
+      const top = strongest(player);
+      return (
+        <span className="recruit-who__text">
+          <span className="recruit-interest">
+            {player.interest ? (
+              <b className="recruit-figure">
+                {plural(player.interest.total, "college")}
+              </b>
+            ) : null}
+            {top ? (
+              <Chip tone={top === "offer" ? "positive" : "neutral"}>
+                {collegeInterestLabel(top)}
+              </Chip>
+            ) : null}
+          </span>
+          <span className="recruit-soft">{interestWords(player)}</span>
         </span>
-        <span className="recruit-row__soft">{interestWords(player)}</span>
-      </div>
-      <div className="recruit-row__end">
-        {player.commitment ? (
-          <Chip tone="positive">
-            {`${player.commitment.status === "signed" ? "Signed" : "Committed"}: ${player.commitment.collegeName}`}
-          </Chip>
-        ) : (
-          <Chip tone={player.status === "live" ? "positive" : "neutral"}>
-            {statusWords[player.status]}
-          </Chip>
-        )}
-      </div>
-    </li>
-  );
-}
+      );
+    },
+  },
+  {
+    id: "family",
+    header: "Family contact",
+    hideOnPhone: true,
+    cell: (player) =>
+      player.contacts.length ? (
+        <ul className="recruit-family">
+          {player.contacts.map((contact) => (
+            <li key={contact.whose}>
+              <span>
+                {contact.name}
+                {contact.whose === "parent" ? (
+                  <span className="recruit-soft"> Parent</span>
+                ) : null}
+              </span>
+              {contact.email ? (
+                <a className="recruit-link" href={`mailto:${contact.email}`}>
+                  {contact.email}
+                </a>
+              ) : null}
+              {contact.phone ? (
+                <a className="recruit-link" href={`tel:${contact.phone}`}>
+                  {formatPhone(contact.phone)}
+                </a>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <span className="recruit-soft">Not shared</span>
+      ),
+  },
+  {
+    id: "page",
+    header: "Page",
+    cell: (player) =>
+      player.commitment ? (
+        <Chip tone="positive">
+          {`${player.commitment.status === "signed" ? "Signed" : "Committed"}: ${player.commitment.collegeName}`}
+        </Chip>
+      ) : (
+        <Chip tone={player.status === "live" ? "positive" : "neutral"}>
+          {statusWords[player.status]}
+        </Chip>
+      ),
+  },
+];
 
 /** A club's players and who is looking at them. */
 export function ClubBoard({ board }: { readonly board: RecruitingClubBoard }) {
   const [year, setYear] = useState<number>();
   const [onlyInterest, setOnlyInterest] = useState(false);
+  const [text, setText] = useState("");
   const years = [
     ...new Set(board.players.flatMap((player) => player.gradYear ?? [])),
   ].sort();
   const players = board.players.filter(
     (player) =>
       (!year || player.gradYear === year) &&
+      `${player.person.displayName} ${player.teamName ?? ""}`
+        .toLowerCase()
+        .includes(text.trim().toLowerCase()) &&
       (!onlyInterest || (player.interest?.total ?? 0) > 0),
   );
   if (!board.players.length) {
@@ -200,46 +265,58 @@ export function ClubBoard({ board }: { readonly board: RecruitingClubBoard }) {
         />
       </div>
       <ContactCard board={board} />
-      <PageSection
-        aside={
-          <span className="recruit-soft">
-            {plural(players.length, "player")}
-          </span>
-        }
-        flush
-        id="recruit-players"
-        title="Players"
-      >
-        <div aria-label="Filters" className="recruit-chips" role="group">
-          {years.map((item) => (
-            <FilterChip
-              key={item}
-              onPressedChange={(pressed) => setYear(pressed ? item : undefined)}
-              pressed={year === item}
-            >
-              {`Class of ${item}`}
-            </FilterChip>
-          ))}
-          <FilterChip onPressedChange={setOnlyInterest} pressed={onlyInterest}>
-            With college interest
-          </FilterChip>
-        </div>
+      <section aria-label="Players" className="recruit-find">
+        <FilterBar
+          filters={[
+            {
+              kind: "select",
+              id: "class",
+              label: "Class",
+              anyLabel: "Every class",
+              options: years.map((item) => ({
+                value: String(item),
+                label: `Class of ${item}`,
+              })),
+              value: year ? String(year) : null,
+              onValueChange: (value) =>
+                setYear(value ? Number(value) : undefined),
+            },
+            {
+              kind: "toggle",
+              id: "interest",
+              label: "With college interest",
+              value: onlyInterest,
+              onValueChange: setOnlyInterest,
+            },
+          ]}
+          label="Find players"
+          result={plural(players.length, "player")}
+          search={{
+            label: "Search players and teams",
+            placeholder: "Player or team",
+            value: text,
+            onValueChange: setText,
+          }}
+        />
         {players.length ? (
-          <RowList className="recruit-rows" label="Players">
-            {players.map((player) => (
-              <PlayerRow key={player.person.personId} player={player} />
-            ))}
-          </RowList>
+          <DataTable
+            className="recruit-table"
+            columns={columns}
+            label="Players"
+            rowId={(player) => player.person.personId}
+            rows={players}
+          />
         ) : (
           <EmptyResults
             clearLabel="Show everyone"
             onClear={() => {
               setYear(undefined);
               setOnlyInterest(false);
+              setText("");
             }}
           />
         )}
-      </PageSection>
+      </section>
       <p className="recruit-fine">
         The rules decide when a college may write to a player. Until that day
         Duna shows you how many are looking, not who they are.
@@ -290,14 +367,16 @@ function ContactCard({ board }: { readonly board: RecruitingClubBoard }) {
         <section aria-label="Who colleges contact" className="recruit-contact">
           <Avatar decorative name={contact.name} />
           <div className="recruit-contact__text">
-            <span className="recruit-row__label">
+            <span className="recruit-soft">
               Colleges contact this person about your players
             </span>
             <span className="recruit-contact__name">
               {[contact.name, contact.title].filter(Boolean).join(", ")}
             </span>
             <span className="recruit-soft">
-              {[contact.email, contact.phone].filter(Boolean).join(" · ")}
+              {[contact.email, contact.phone && formatPhone(contact.phone)]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </div>
           {change}

@@ -13,6 +13,7 @@ import {
   calendarDay,
   Checkbox,
   Chip,
+  CollegeMark,
   collegePlace,
   Notice,
   Switch,
@@ -85,10 +86,9 @@ export function CollegeAccount({
   const status = account.status ? statuses[account.status] : undefined;
   return (
     <>
-      <section aria-label="Your school" className="recruit-card recruit-hero">
-        <Avatar
-          decorative
-          kind="club"
+      <section aria-label="Your school" className="recruit-card recruit-school">
+        <CollegeMark
+          id={college?.id}
           name={college?.name ?? account.organization.name}
           size="lg"
         />
@@ -206,7 +206,7 @@ export function CollegeAccount({
           <ul className="recruit-lines">
             {account.siblings.map((item) => (
               <li key={item.organizationId}>
-                <Avatar decorative kind="club" name={item.name} size="sm" />
+                <CollegeMark id={college?.id} name={item.name} size="sm" />
                 <span className="recruit-lines__text">
                   <span>{item.name}</span>
                   <span className="recruit-soft">

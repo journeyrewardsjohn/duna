@@ -9,13 +9,18 @@ import {
 } from "@duna/core/recruiting";
 import { report } from "@duna/observability";
 import {
-  Avatar,
   Button,
   calendarDay,
   Chip,
+  CollegeMark,
   collegePlace,
   CollegeSearch,
   Icon,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger,
   Notice,
   Select,
   Switch,
@@ -118,12 +123,12 @@ export function CollegeList({
     change(
       rows.map((row) => (row.college.id === id ? { ...row, ...part } : row)),
     );
-  const move = (index: number, by: -1 | 1) => {
+  const move = (index: number, to: number) => {
     const next = [...rows];
     const [row] = next.splice(index, 1);
-    next.splice(index + by, 0, row!);
+    next.splice(to, 0, row!);
     change(next);
-    setSaid(`${row!.college.name} is number ${index + by + 1}`);
+    setSaid(`${row!.college.name} is number ${to + 1}`);
   };
   return (
     <section aria-labelledby="pr-colleges" className="pp-section">
@@ -183,7 +188,7 @@ export function CollegeList({
           {rows.map((row, index) => (
             <li key={row.college.id}>
               <span className="pr-colleges__rank td-num">{index + 1}</span>
-              <Avatar decorative kind="club" name={row.college.name} />
+              <CollegeMark id={row.college.id} name={row.college.name} />
               <span className="pr-rows__text">
                 <b>{row.college.name}</b>
                 <span className="td-meta">{line(row)}</span>
@@ -195,62 +200,71 @@ export function CollegeList({
                   </Chip>
                 ) : null}
               </span>
-              <span className="pr-colleges__move">
-                <Button
-                  aria-label={`Move ${row.college.name} up`}
-                  disabled={index === 0}
-                  onClick={() => move(index, -1)}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <span className="pr-up">
-                    <Icon name="chevron-down" size="sm" />
-                  </span>
-                </Button>
-                <Button
-                  aria-label={`Move ${row.college.name} down`}
-                  disabled={index === rows.length - 1}
-                  onClick={() => move(index, 1)}
-                  size="sm"
-                  variant="ghost"
-                >
-                  <Icon name="chevron-down" size="sm" />
-                </Button>
-              </span>
-              <span className="pr-colleges__set">
-                <Select
-                  aria-label={`Where things stand with ${row.college.name}`}
-                  onValueChange={(value) =>
-                    value &&
-                    set(row.college.id, { stage: value as PlayerCollegeStage })
-                  }
-                  options={PLAYER_COLLEGE_STAGES.map(({ value, label }) => ({
-                    value,
-                    label,
-                  }))}
-                  value={row.stage}
-                />
+              <Select
+                aria-label={`Where things stand with ${row.college.name}`}
+                className="pr-colleges__stage"
+                onValueChange={(value) =>
+                  value &&
+                  set(row.college.id, { stage: value as PlayerCollegeStage })
+                }
+                options={PLAYER_COLLEGE_STAGES.map(({ value, label }) => ({
+                  value,
+                  label,
+                }))}
+                value={row.stage}
+              />
+              <span className="pr-colleges__tell">
                 <Switch
+                  aria-label={`Tell ${row.college.name}`}
                   checked={row.visibleToCollege}
                   label="Tell them"
                   onCheckedChange={(on) =>
                     set(row.college.id, { visibleToCollege: on })
                   }
                 />
-                <Button
-                  aria-label={`Take ${row.college.name} off the list`}
-                  onClick={() => {
-                    change(
-                      rows.filter((item) => item.college.id !== row.college.id),
-                    );
-                    setSaid(`${row.college.name} is off the list`);
-                  }}
-                  size="sm"
+              </span>
+              <Menu>
+                <MenuTrigger
+                  aria-label={`Move or remove ${row.college.name}`}
+                  className="pr-colleges__more"
                   variant="ghost"
                 >
-                  Remove
-                </Button>
-              </span>
+                  <Icon name="more" />
+                </MenuTrigger>
+                <MenuContent align="end">
+                  <MenuItem
+                    disabled={index === 0}
+                    onClick={() => move(index, 0)}
+                  >
+                    Move to the top
+                  </MenuItem>
+                  <MenuItem
+                    disabled={index === 0}
+                    onClick={() => move(index, index - 1)}
+                  >
+                    Move up
+                  </MenuItem>
+                  <MenuItem
+                    disabled={index === rows.length - 1}
+                    onClick={() => move(index, index + 1)}
+                  >
+                    Move down
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem
+                    onClick={() => {
+                      change(
+                        rows.filter(
+                          (item) => item.college.id !== row.college.id,
+                        ),
+                      );
+                      setSaid(`${row.college.name} is off the list`);
+                    }}
+                  >
+                    Take off the list
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
             </li>
           ))}
         </ol>

@@ -1,8 +1,10 @@
 import type { RecruitingSearch } from "@duna/api";
 import {
+  countryName,
   RECRUITING_POSITIONS,
   RECRUITING_PROGRAMS,
   recruitingPositionLabel,
+  recruitingStateLabel,
 } from "@duna/core/recruiting";
 import { feetInches } from "@duna/ui/tideline";
 
@@ -46,6 +48,9 @@ export function searchFromParams(params: Params): Partial<RecruitingSearch> {
     states: many(params.state)
       .filter((value) => value.length >= 2 && value.length <= 60)
       .slice(0, 12),
+    countries: many(params.country)
+      .filter((value) => /^[A-Z]{2}$/.test(value))
+      .slice(0, 12),
     ...(height >= 1000 && height <= 2600
       ? { minHeightMm: Math.round(height) }
       : {}),
@@ -78,14 +83,30 @@ export function playerLine(player: {
     .join(" · ");
 }
 
+/** "California", or "Ontario, Canada" outside the United States. */
+export const homeLine = ({
+  state,
+  country,
+}: {
+  readonly state?: string;
+  readonly country?: string;
+}): string =>
+  [
+    state ? recruitingStateLabel(state) : "",
+    country && (country !== "US" || !state) ? countryName(country) : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+
 export const clubLine = (player: {
   readonly clubName?: string;
   readonly teamName?: string;
   readonly state?: string;
+  readonly country?: string;
 }): string =>
   [
     [player.clubName, player.teamName].filter(Boolean).join(" "),
-    player.state ?? "",
+    homeLine(player),
   ]
     .filter(Boolean)
     .join(" · ");

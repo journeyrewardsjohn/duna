@@ -10,6 +10,7 @@ import type {
   RecruitingMine,
   RecruitingProfileFields,
   RecruitingSharing,
+  RecruitingVideo,
 } from "@duna/api";
 import type { PlayerCollegeStage } from "@duna/core/recruiting";
 import { revalidatePath } from "next/cache";
@@ -73,6 +74,17 @@ export async function saveRecruitingCollegesAction(
     refresh(
       await (await getServerCaller()).player.recruiting.saveColleges(input),
     ),
+  );
+}
+
+/** The player's own Duna film, to choose from. */
+export async function recruitingVideosAction(
+  whose: Pick<Whose, "personId">,
+): Promise<ActionResult<readonly RecruitingVideo[]>> {
+  return runAction(
+    "web.recruiting.videos_failed",
+    async () =>
+      (await (await getServerCaller()).player.recruiting.videos(whose)).videos,
   );
 }
 

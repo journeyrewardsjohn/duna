@@ -150,6 +150,124 @@ export function seasonParts(input: {
   }));
 }
 
+const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+
+/** The twelve months a timeline shows: last month, then the year ahead. */
+export function timelineWindow(today: string): {
+  readonly start: string;
+  readonly end: string;
+} {
+  const now = new Date(at(today));
+  const first = (months: number) =>
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + months, 1);
+  return { start: iso(first(-1)), end: iso(first(11) - DAY) };
+}
+
+export interface TimelineSeason {
+  readonly start: string;
+  /** Inclusive. */
+  readonly end: string;
+  readonly periods: readonly RecruitingPeriod[];
+}
+
+export interface TimelinePart {
+  /** `none`: an ordinary day. `unknown`: no calendar has been published. */
+  readonly kind: SeasonPart["kind"] | "unknown";
+  /** The whole period, also where it starts before the window. */
+  readonly start: string;
+  readonly end: string;
+  /** Days inside the window. */
+  readonly days: number;
+  /** 0 to 1 across the window. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Every season Duna holds, cut to one window, with the gaps said out loud. */
+export function timelineParts(
+  seasons: readonly TimelineSeason[],
+  window: { readonly start: string; readonly end: string },
+): readonly TimelinePart[] {
+  const first = at(window.start);
+  const last = at(window.end) + DAY;
+  const parts: TimelinePart[] = [];
+  const add = (
+    kind: TimelinePart["kind"],
+    start: string,
+    end: string,
+  ): void => {
+    const from = Math.max(at(start), first);
+    const to = Math.min(at(end) + DAY, last);
+    if (to <= from) return;
+    parts.push({
+      kind,
+      start,
+      end,
+      days: Math.round((to - from) / DAY),
+      from: (from - first) / (last - first),
+      to: (to - first) / (last - first),
+    });
+  };
+  let known = first;
+  for (const season of [...seasons].sort((a, b) =>
+    a.start.localeCompare(b.start),
+  )) {
+    if (at(season.start) > known) {
+      add("unknown", iso(known), iso(at(season.start) - DAY));
+    }
+    for (const part of seasonParts(season))
+      add(part.kind, part.start, part.end);
+    known = Math.max(known, at(season.end) + DAY);
+  }
+  if (known < last) add("unknown", iso(known), window.end);
+  return parts;
+}
+
+/** A period this long has room for its own name and dates. */
+const ROOMY_DAYS = 30;
+/** How much of the window one list of short periods needs. */
+const LIST_WIDTH = 0.24;
+
+export const isRoomy = (part: TimelinePart) => part.days >= ROOMY_DAYS;
+
+/**
+ * Runs of periods too short to be written on, each told as one small list
+ * under its stretch of the timeline. Runs too close for two lists are one.
+ */
+export function shortRuns(
+  parts: readonly TimelinePart[],
+): readonly (readonly TimelinePart[])[] {
+  const runs: { from: number; to: number }[] = [];
+  parts.forEach((part, index) => {
+    if (isRoomy(part)) return;
+    const last = runs.at(-1);
+    if (last && part.from - parts[last.from]!.from < LIST_WIDTH) {
+      last.to = index;
+    } else if (last && last.to === index - 1) last.to = index;
+    else runs.push({ from: index, to: index });
+  });
+  return runs.map((run) => parts.slice(run.from, run.to + 1));
+}
+
+/** "Nov 9 to 12", "Dec 17 to Jan 1", "Jun 15". */
+export function dayRange(start: string, end: string): string {
+  const write = (day: string, month: boolean) =>
+    new Intl.DateTimeFormat("en-US", {
+      ...(month ? { month: "short" } : {}),
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(at(day));
+  if (start === end) return write(start, true);
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7);
+  return `${write(start, true)} to ${write(end, !sameMonth)}`;
+}
+
+/** "2026–27 season". A season runs from August to July. */
+export function seasonName(start: string): string {
+  const year = Number(start.slice(0, 4));
+  return `${year}–${String((year + 1) % 100).padStart(2, "0")} season`;
+}
+
 /** How far through a season a day is, 0 to 1; undefined outside it. */
 export function seasonPlace(
   season: { readonly start: string; readonly end: string },
@@ -165,8 +283,12 @@ export function seasonPlace(
 export function seasonMonths(season: {
   readonly start: string;
   readonly end: string;
-}): readonly { readonly label: string; readonly place: number }[] {
-  const months: { label: string; place: number }[] = [];
+}): readonly {
+  readonly label: string;
+  readonly place: number;
+  readonly year: string;
+}[] {
+  const months: { label: string; place: number; year: string }[] = [];
   const first = new Date(at(season.start));
   for (let step = 0; step < 14; step += 1) {
     const month = Date.UTC(
@@ -178,6 +300,7 @@ export function seasonMonths(season: {
     if (place === undefined) continue;
     months.push({
       place,
+      year: String(new Date(month).getUTCFullYear()),
       label: new Intl.DateTimeFormat("en-US", {
         month: "short",
         timeZone: "UTC",

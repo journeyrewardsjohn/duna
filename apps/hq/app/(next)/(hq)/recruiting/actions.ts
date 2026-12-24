@@ -3,6 +3,7 @@
 import type {
   RecruitingCollege,
   RecruitingContact,
+  RecruitingFilmPlayback,
   RecruitingRulesView,
 } from "@duna/api";
 import type {
@@ -150,6 +151,22 @@ export async function playerContactAction(input: {
       caller.operator.recruiting.contact({
         personId: input.personId,
         idempotencyKey: uuid(input.idempotencyKey),
+      }),
+    { reads: true },
+  );
+}
+
+/** A way to play one film, checked again and good for a short while. */
+export async function playFilmAction(input: {
+  readonly personId: string;
+  readonly videoId: string;
+}): Promise<PeopleActionResult<RecruitingFilmPlayback>> {
+  return run(
+    "play-film",
+    (caller) =>
+      caller.operator.recruiting.playFilm({
+        personId: input.personId,
+        videoId: input.videoId,
       }),
     { reads: true },
   );

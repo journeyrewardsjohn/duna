@@ -1,9 +1,14 @@
 "use client";
 
-import type { RecruitingMine, RecruitingProfileFields } from "@duna/api";
+import type {
+  RecruitingMine,
+  RecruitingProfileFields,
+  RecruitingVideo,
+} from "@duna/api";
 import {
   BEACH_POSITIONS,
   INDOOR_POSITIONS,
+  RECRUITING_COUNTRIES,
   RECRUITING_PROGRAMS,
   RECRUITING_STATES,
   type RecruitingPosition,
@@ -12,10 +17,12 @@ import {
 import { report } from "@duna/observability";
 import {
   Button,
+  CountryInput,
   feetInches,
   Field,
   FilterChip,
   Input,
+  Notice,
   parseLength,
   Select,
   Textarea,
@@ -24,6 +31,7 @@ import {
 import { useState } from "react";
 import { unwrap } from "../action-result";
 import { saveRecruitingFieldsAction } from "./actions";
+import { FilmField, filmProblem, isBlankFilm, MOST_FILMS } from "./film-field";
 import type { Whose } from "./recruiting-view";
 
 const LENGTHS = [
@@ -65,6 +73,8 @@ export function PageFields({
   name,
   isSelf,
   senior,
+  videos,
+  addVideo,
   whose,
   onSaved,
 }: {
@@ -72,11 +82,35 @@ export function PageFields({
   readonly name: string;
   readonly isSelf: boolean;
   readonly senior: number;
+  readonly videos?: readonly RecruitingVideo[];
+  readonly addVideo?: string;
   readonly whose: Whose;
   readonly onSaved: (next: RecruitingMine) => void;
 }) {
   const { person } = page;
-  const [fields, setFields] = useState(page.fields);
+  // A recording sent here from Film joins the page, ready to be saved.
+  const [added] = useState(() =>
+    page.fields.films.length < MOST_FILMS &&
+    !page.fields.films.some(
+      (film) => "videoId" in film && film.videoId === addVideo,
+    )
+      ? videos?.find((video) => video.id === addVideo)
+      : undefined,
+  );
+  const [fields, setFields] = useState(() =>
+    added
+      ? {
+          ...page.fields,
+          films: [
+            ...page.fields.films,
+            {
+              title: (added.context ?? added.title).slice(0, 80),
+              videoId: added.id,
+            },
+          ],
+        }
+      : page.fields,
+  );
   const [gpa, setGpa] = useState(
     page.fields.gpa === null ? "" : String(page.fields.gpa),
   );
@@ -111,18 +145,11 @@ export function PageFields({
     gpaValue !== null && !(gpaValue >= 0 && gpaValue <= 5)
       ? "Write it like 3.8."
       : undefined;
-  const films = fields.films;
-  const filmError = (film: (typeof films)[number]) =>
-    !film.title.trim()
-      ? "Name this film."
-      : !/^https?:\/\/[^\s.]+\.\S+$/i.test(film.url.trim())
-        ? "Paste the film's full address."
-        : undefined;
-  const written = films.filter((film) => film.title.trim() || film.url.trim());
+  const written = fields.films.filter((film) => !isBlankFilm(film));
   const invalid =
     Boolean(gpaError) ||
     LENGTHS.some((item) => lengthOf(item).error) ||
-    written.some(filmError);
+    written.some(filmProblem);
 
   const save = useAction(
     async ({ idempotencyKey }: { idempotencyKey: string }) =>
@@ -136,8 +163,9 @@ export function PageFields({
               LENGTHS.map((item) => [item.key, lengthOf(item).value]),
             ) as Record<LengthKey, number | null>),
             films: written.map((film) => ({
+              ...film,
               title: film.title.trim(),
-              url: film.url.trim(),
+              ...("url" in film ? { url: film.url.trim() } : {}),
             })),
           },
           idempotencyKey,
@@ -202,7 +230,7 @@ export function PageFields({
         {isSelf ? "Your page" : `${name}'s page`}
       </h2>
       <form
-        className="pp-form pr-form"
+        className="pp-form pr-card pr-form"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -224,18 +252,39 @@ export function PageFields({
               value={fields.gradYear ? String(fields.gradYear) : null}
             />
           </Field>
-          <Field label="Home state" optional>
-            <Select
-              onValueChange={(value) =>
-                set({ state: value && value !== none ? value : "" })
+          <Field label="Home country">
+            <CountryInput
+              onValueChange={(country) =>
+                // A state belongs to its country.
+                set(country === fields.country ? {} : { country, state: "" })
               }
-              options={[
-                { value: none, label: "Not shown" },
-                ...RECRUITING_STATES,
-              ]}
-              value={fields.state || none}
+              options={RECRUITING_COUNTRIES}
+              value={fields.country}
             />
           </Field>
+          {fields.country === "US" ? (
+            <Field label="Home state" optional>
+              <Select
+                onValueChange={(value) =>
+                  set({ state: value && value !== none ? value : "" })
+                }
+                options={[
+                  { value: none, label: "Not shown" },
+                  ...RECRUITING_STATES,
+                ]}
+                value={fields.state || none}
+              />
+            </Field>
+          ) : fields.country ? (
+            <Field label="Province, state or region" optional>
+              <Input
+                autoComplete="off"
+                maxLength={60}
+                onChange={(event) => set({ state: event.target.value })}
+                value={fields.state}
+              />
+            </Field>
+          ) : null}
         </div>
         <fieldset className="pr-set">
           <legend className="pp-label">Programs</legend>
@@ -338,69 +387,20 @@ export function PageFields({
             value={fields.about}
           />
         </Field>
-        <fieldset className="pr-set">
-          <legend className="pp-label">Film</legend>
-          <p className="td-meta">
-            Links to highlights or full matches. Coaches often start here.
-          </p>
-          {films.map((film, index) => {
-            const change = (part: Partial<typeof film>) =>
-              set({
-                films: films.map((item, at) =>
-                  at === index ? { ...item, ...part } : item,
-                ),
-              });
-            const error =
-              tried && (film.title || film.url) ? filmError(film) : undefined;
-            return (
-              <div className="pr-film" key={index}>
-                <Field confirm={false} label="Name">
-                  <Input
-                    autoComplete="off"
-                    maxLength={80}
-                    onChange={(event) => change({ title: event.target.value })}
-                    placeholder="Junior season highlights"
-                    value={film.title}
-                  />
-                </Field>
-                <Field confirm={false} error={error} label="Address">
-                  <Input
-                    autoComplete="off"
-                    inputMode="url"
-                    onChange={(event) => change({ url: event.target.value })}
-                    placeholder="https://"
-                    value={film.url}
-                  />
-                </Field>
-                <Button
-                  aria-label={`Remove film ${index + 1}`}
-                  onClick={() =>
-                    set({ films: films.filter((_, at) => at !== index) })
-                  }
-                  size="sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  Remove
-                </Button>
-              </div>
-            );
-          })}
-          {films.length < 8 ? (
-            <div>
-              <Button
-                onClick={() =>
-                  set({ films: [...films, { title: "", url: "" }] })
-                }
-                size="sm"
-                type="button"
-                variant="secondary"
-              >
-                Add film
-              </Button>
-            </div>
-          ) : null}
-        </fieldset>
+        {added && !save.buttonProps.done ? (
+          <Notice title={`“${added.title}” is ready to add`} tone="info">
+            Save the page to put it up.
+          </Notice>
+        ) : null}
+        <FilmField
+          films={fields.films}
+          isSelf={isSelf}
+          known={videos}
+          name={name}
+          onChange={(films) => set({ films })}
+          tried={tried}
+          whose={whose}
+        />
         <div className="pr-grid">
           <Field
             hint={

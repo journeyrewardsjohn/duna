@@ -7,11 +7,11 @@ import {
   type RecruitingProgram,
 } from "@duna/core/recruiting";
 import {
-  Avatar,
   Button,
   Checkbox,
   Chip,
   collegeLine,
+  CollegeMark,
   CollegeSearch,
   type CollegeOption,
   Field,
@@ -72,8 +72,11 @@ export function CollegeSignUp({
   }
   return (
     <>
-      <section aria-label="Your college" className="recruit-card recruit-hero">
-        <Avatar decorative kind="club" name={college.name} size="lg" />
+      <section
+        aria-label="Your college"
+        className="recruit-card recruit-school"
+      >
+        <CollegeMark id={college.id} name={college.name} size="lg" />
         <div className="recruit-hero__text">
           <p className="recruit-hero__line">{college.name}</p>
           <p className="recruit-soft">{collegeLine(college)}</p>
@@ -175,7 +178,11 @@ function ExistingAccounts({
       </p>
       <ul className="recruit-lines">
         {accounts.map((account) => (
-          <ExistingAccount account={account} key={account.organizationId} />
+          <ExistingAccount
+            account={account}
+            collegeId={college.id}
+            key={account.organizationId}
+          />
         ))}
       </ul>
       {onSeparate ? (
@@ -190,7 +197,13 @@ function ExistingAccounts({
   );
 }
 
-function ExistingAccount({ account }: { readonly account: Account }) {
+function ExistingAccount({
+  account,
+  collegeId,
+}: {
+  readonly account: Account;
+  readonly collegeId: string;
+}) {
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(account.asked);
   const [message, setMessage] = useState("");
@@ -214,7 +227,7 @@ function ExistingAccount({ account }: { readonly account: Account }) {
   );
   return (
     <li>
-      <Avatar decorative kind="club" name={account.name} />
+      <CollegeMark id={collegeId} name={account.name} />
       <span className="recruit-lines__text">
         <span>{account.name}</span>
         <span className="recruit-soft">

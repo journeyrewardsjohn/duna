@@ -1,15 +1,14 @@
 "use client";
 
 import {
+  RECRUITING_COUNTRIES,
   RECRUITING_POSITIONS,
   RECRUITING_PROGRAMS,
   RECRUITING_STATES,
 } from "@duna/core/recruiting";
-import { Button, Field, Select } from "@duna/ui/tideline";
+import { FilterBar } from "@duna/ui/tideline";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
-
-const any = "any";
 
 /** Filters kept in the address, so a list can be sent to someone. */
 export function PlayerFilters({
@@ -17,13 +16,18 @@ export function PlayerFilters({
   gradYear,
   program,
   position,
+  country,
   state,
+  total,
 }: {
   readonly gradYears: readonly number[];
   readonly gradYear?: number;
   readonly program?: string;
   readonly position?: string;
+  readonly country?: string;
   readonly state?: string;
+  /** How many players the filters leave. */
+  readonly total?: number;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -31,8 +35,10 @@ export function PlayerFilters({
   const set = (name: string, value: string | null) => {
     const next = new URLSearchParams(params);
     next.delete("page");
-    if (!value || value === any) next.delete(name);
-    else next.set(name, value);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    // A state belongs to its country.
+    if (name === "country" && value !== "US") next.delete("state");
     const text = next.toString();
     start(() =>
       router.replace(`/recruiting/players${text ? `?${text}` : ""}`, {
@@ -40,73 +46,71 @@ export function PlayerFilters({
       }),
     );
   };
-  const filters = [
-    {
-      name: "class",
-      label: "Class",
-      value: gradYear ? String(gradYear) : any,
-      options: [
-        { value: any, label: "Any class" },
-        ...gradYears.map((year) => ({
-          value: String(year),
-          label: `Class of ${year}`,
-        })),
-      ],
-    },
-    {
-      name: "program",
-      label: "Program",
-      value: program ?? any,
-      options: [
-        { value: any, label: "Any program" },
-        ...pick(RECRUITING_PROGRAMS),
-      ],
-    },
-    {
-      name: "position",
-      label: "Position",
-      value: position ?? any,
-      options: [
-        { value: any, label: "Any position" },
-        ...pick(RECRUITING_POSITIONS),
-      ],
-    },
-    {
-      name: "state",
-      label: "State",
-      value: state ?? any,
-      options: [{ value: any, label: "Any state" }, ...RECRUITING_STATES],
-    },
-  ];
+  const filter = (
+    id: string,
+    label: string,
+    anyLabel: string,
+    value: string | undefined,
+    options: readonly { readonly value: string; readonly label: string }[],
+  ) => ({
+    kind: "select" as const,
+    id,
+    label,
+    anyLabel,
+    options,
+    value: value ?? null,
+    onValueChange: (next: string | null) => set(id, next),
+  });
   return (
-    <form
-      aria-busy={pending || undefined}
-      aria-label="Filter players"
-      className="site-recruit-filters"
-      onSubmit={(event) => event.preventDefault()}
-    >
-      {filters.map((filter) => (
-        <Field confirm={false} key={filter.name} label={filter.label}>
-          <Select
-            onValueChange={(value) => set(filter.name, value)}
-            options={filter.options}
-            value={filter.value}
-          />
-        </Field>
-      ))}
-      {gradYear || program || position || state ? (
-        <Button
-          onClick={() =>
-            start(() =>
-              router.replace("/recruiting/players", { scroll: false }),
-            )
-          }
-          variant="ghost"
-        >
-          Clear
-        </Button>
-      ) : null}
-    </form>
+    <FilterBar
+      filters={[
+        filter(
+          "class",
+          "Class",
+          "Any class",
+          gradYear ? String(gradYear) : undefined,
+          gradYears.map((year) => ({
+            value: String(year),
+            label: `Class of ${year}`,
+          })),
+        ),
+        filter(
+          "program",
+          "Program",
+          "Any program",
+          program,
+          pick(RECRUITING_PROGRAMS),
+        ),
+        filter(
+          "position",
+          "Position",
+          "Any position",
+          position,
+          pick(RECRUITING_POSITIONS),
+        ),
+        filter(
+          "country",
+          "Home country",
+          "Any country",
+          country,
+          RECRUITING_COUNTRIES,
+        ),
+        ...(!country || country === "US"
+          ? [filter("state", "State", "Any state", state, RECRUITING_STATES)]
+          : []),
+      ]}
+      label="Filter players"
+      onClear={() =>
+        start(() => router.replace("/recruiting/players", { scroll: false }))
+      }
+      result={
+        pending
+          ? "Looking…"
+          : total === undefined
+            ? undefined
+            : `${total} ${total === 1 ? "player" : "players"}`
+      }
+    />
   );
 }
 

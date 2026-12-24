@@ -6,7 +6,7 @@
  * want, what the page says and who sees it. A junior fills it in; only an
  * adult player or a verified guardian puts it up.
  */
-import type { RecruitingMine } from "@duna/api";
+import type { RecruitingMine, RecruitingVideo } from "@duna/api";
 import {
   affiliationLabel,
   collegeInterestLabel,
@@ -18,7 +18,9 @@ import {
   Button,
   calendarDay,
   Chip,
+  CollegeMark,
   EmptyState,
+  Glass,
   Icon,
   Notice,
   OutcomeMoment,
@@ -46,8 +48,14 @@ const statuses = {
 export function RecruitingView({
   initial,
   senior,
+  videos,
+  addVideo,
 }: {
   readonly initial: RecruitingMine;
+  /** The player's Duna film, to choose from. */
+  readonly videos?: readonly RecruitingVideo[];
+  /** A recording sent here from Film. */
+  readonly addVideo?: string;
   readonly senior: number;
 }) {
   const [page, setPage] = useState(initial);
@@ -97,23 +105,37 @@ export function RecruitingView({
             page={page}
             whose={whose}
           />
-          <Interest page={page} />
-          <CollegeList
-            isSelf={isSelf}
-            name={name}
-            onSaved={setPage}
-            page={page}
-            whose={whose}
-          />
-          <PageFields
-            isSelf={isSelf}
-            name={name}
-            onSaved={setPage}
-            page={page}
-            senior={senior}
-            whose={whose}
-          />
-          <Sharing onSaved={setPage} page={page} whose={whose} />
+          <div className="pr-columns">
+            <div className="pr-columns__main">
+              <CollegeList
+                isSelf={isSelf}
+                name={name}
+                onSaved={setPage}
+                page={page}
+                whose={whose}
+              />
+              <PageFields
+                addVideo={addVideo}
+                isSelf={isSelf}
+                name={name}
+                onSaved={setPage}
+                page={page}
+                senior={senior}
+                videos={videos}
+                whose={whose}
+              />
+            </div>
+            <div className="pr-columns__side">
+              <Interest page={page} />
+              <Sharing
+                isSelf={isSelf}
+                name={name}
+                onSaved={setPage}
+                page={page}
+                whose={whose}
+              />
+            </div>
+          </div>
         </>
       )}
     </>
@@ -138,6 +160,10 @@ function Status({
   const status = statuses[page.status];
   const live = page.status === "live";
   const { sharing } = page;
+  const reach =
+    sharing.contactRoute === "club"
+      ? "They write to the club first."
+      : `They write to ${sharing.contactRoute === "parent" ? "a parent" : isSelf ? "you" : name} once their rules allow it.`;
   const set = (next: "live" | "paused") =>
     void confirm.run({
       tier: "confirm",
@@ -147,7 +173,7 @@ function Status({
           : `Pause ${isSelf ? "your page" : `${name}'s page`}?`,
       description:
         next === "live"
-          ? `College coaches that Duna has confirmed see everything filled in below${sharing.sharesSchedule ? ", and the tournaments ahead" : ""}. They reach ${sharing.contactRoute === "club" ? "the club" : "the club first, and your email once the rules allow messages"}.`
+          ? `College coaches that Duna has confirmed see everything filled in below${sharing.sharesSchedule ? ", and the tournaments ahead" : ""}. ${reach}`
           : "Every college stops seeing it now. Your list and everything you filled in stay here.",
       affected:
         next === "live"
@@ -180,7 +206,7 @@ function Status({
       as="section"
       aria-label="Your page"
       className="pr-hero"
-      mesh="tidewater"
+      variant="night-court"
     >
       <Avatar
         decorative
@@ -219,19 +245,31 @@ function Status({
           />
         ) : null}
         {live ? (
-          <Button onClick={() => set("paused")} variant="secondary">
+          <Button onClick={() => set("paused")} variant="light">
             Pause
           </Button>
         ) : page.canAllow ? (
           <Button
             disabled={page.missing.length > 0}
             onClick={() => set("live")}
-            variant="primary"
+            variant="light"
           >
             Show it to colleges
           </Button>
         ) : null}
       </div>
+      <dl className="pr-hero__figures">
+        {[
+          ["Colleges interested", page.interest.total],
+          ["On the list", page.colleges.length],
+          ["Films", page.fields.films.length],
+        ].map(([label, value]) => (
+          <Glass className="pr-hero__figure" key={label} variant="compact">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </Glass>
+        ))}
+      </dl>
       {live ? null : page.missing.length ? (
         <p className="pr-hero__note">
           <Icon name="info" size="sm" />
@@ -253,14 +291,11 @@ function Interest({ page }: { readonly page: RecruitingMine }) {
   const { interest } = page;
   return (
     <section aria-labelledby="pr-interest" className="pp-section">
-      <div className="pp-section__head">
-        <h2 className="pp-h2" id="pr-interest">
-          Colleges interested
-        </h2>
-        <span className="pr-count td-num">{interest.total}</span>
-      </div>
+      <h2 className="pp-h2" id="pr-interest">
+        Colleges interested
+      </h2>
       {interest.total === 0 ? (
-        <p className="td-meta">
+        <p className="pr-empty">
           {page.status === "live"
             ? "No college has marked this page yet. Film and a full tournament schedule help most."
             : "This starts counting once the page is up."}
@@ -270,7 +305,7 @@ function Interest({ page }: { readonly page: RecruitingMine }) {
         <ul className="pr-rows">
           {interest.named.map((item) => (
             <li key={item.college.id}>
-              <Avatar decorative kind="club" name={item.college.name} />
+              <CollegeMark id={item.college.id} name={item.college.name} />
               <span className="pr-rows__text">
                 <b>{item.college.name}</b>
                 <span className="td-meta">

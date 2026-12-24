@@ -1,10 +1,10 @@
 "use client";
 
 import type { RecruitingContact, RecruitingPlayerDetail } from "@duna/api";
+import { formatPhone } from "@duna/core/phone";
 import {
   recruitingPositionLabel,
   recruitingProgramLabel,
-  recruitingStateLabel,
   type RecruitingProgram,
 } from "@duna/core/recruiting";
 import {
@@ -17,9 +17,11 @@ import {
   ContactActions,
   feetInches,
   Field,
+  Glass,
   Icon,
   Notice,
   Segmented,
+  Surface,
   Switch,
   Textarea,
   useAction,
@@ -32,8 +34,9 @@ import {
 } from "@/app/(next)/(hq)/recruiting/actions";
 import { reportFailure, unwrap } from "../people/people-result";
 import { PageSection } from "../shell/page-header";
+import { FilmList } from "./film-list";
 import { MarkMenu } from "./mark-menu";
-import { eventDay, watchTone, watchWords } from "./recruiting-model";
+import { eventDay, homeLine, watchTone, watchWords } from "./recruiting-model";
 
 /** One player, as a confirmed college sees them. */
 export function CollegePlayer({
@@ -58,74 +61,61 @@ export function CollegePlayer({
   return (
     <div className="recruit-player">
       <div className="recruit-player__main">
-        <section aria-label="At a glance" className="recruit-card recruit-hero">
-          <Avatar
-            decorative
-            name={player.person.displayName}
-            size="lg"
-            src={player.person.avatarUrl}
-          />
-          <div className="recruit-hero__text">
-            <p className="recruit-hero__line">
-              {player.positions.map(recruitingPositionLabel).join(", ") ||
-                "Position not given"}
-            </p>
-            <p className="recruit-soft">
-              {[
-                [player.clubName, player.teamName].filter(Boolean).join(" "),
-                player.highSchool,
-                player.state && recruitingStateLabel(player.state),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            <div className="recruit-hero__chips">
-              {player.programs.map((program) => (
-                <Chip key={program} kind="taxonomy">
-                  {recruitingProgramLabel(program)}
-                </Chip>
-              ))}
-              {player.interestedInYou ? (
-                <Chip tone="positive">Interested in you</Chip>
-              ) : null}
-              {player.commitment ? (
-                <Chip tone="attention">{`${player.commitment.status === "signed" ? "Signed with" : "Committed to"} ${player.commitment.collegeName}`}</Chip>
-              ) : null}
+        <Surface
+          aria-label="At a glance"
+          as="section"
+          className="recruit-hero"
+          variant="night-court"
+        >
+          <div className="recruit-hero__head">
+            <Avatar
+              decorative
+              name={player.person.displayName}
+              size="lg"
+              src={player.person.avatarUrl}
+            />
+            <div className="recruit-hero__text">
+              <p className="recruit-hero__line">
+                {player.positions.map(recruitingPositionLabel).join(", ") ||
+                  "Position not given"}
+              </p>
+              <p className="recruit-soft">
+                {[
+                  [player.clubName, player.teamName].filter(Boolean).join(" "),
+                  player.highSchool,
+                  homeLine(player),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <div className="recruit-hero__chips">
+                {player.programs.map((program) => (
+                  <Chip key={program} kind="taxonomy">
+                    {recruitingProgramLabel(program)}
+                  </Chip>
+                ))}
+                {player.interestedInYou ? (
+                  <Chip tone="positive">Interested in you</Chip>
+                ) : null}
+                {player.commitment ? (
+                  <Chip tone="attention">{`${player.commitment.status === "signed" ? "Signed with" : "Committed to"} ${player.commitment.collegeName}`}</Chip>
+                ) : null}
+              </div>
             </div>
           </div>
-        </section>
-        {facts.length ? (
-          <dl className="recruit-facts">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-        <PageSection id="recruit-film" title="Film">
-          {player.films.length ? (
-            <ul className="recruit-films">
-              {player.films.map((film) => (
-                <li key={film.url}>
-                  <a href={film.url} rel="noreferrer" target="_blank">
-                    <span aria-hidden="true" className="recruit-films__play">
-                      <Icon name="media-play" />
-                    </span>
-                    <span>
-                      <span className="recruit-films__title">{film.title}</span>
-                      <span className="recruit-soft">
-                        {new URL(film.url).hostname.replace(/^www\./, "")}
-                      </span>
-                    </span>
-                  </a>
-                </li>
+          {facts.length ? (
+            <dl className="recruit-facts">
+              {facts.map(([label, value]) => (
+                <Glass key={label} variant="compact">
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </Glass>
               ))}
-            </ul>
-          ) : (
-            <p className="recruit-soft">{`${first} has not added film yet.`}</p>
-          )}
+            </dl>
+          ) : null}
+        </Surface>
+        <PageSection id="recruit-film" title="Film">
+          <FilmList player={player} />
         </PageSection>
         {player.about || player.academicInterests ? (
           <PageSection id="recruit-about" title={`About ${first}`}>
@@ -328,75 +318,137 @@ function ContactCard({
       onSuccess: setContact,
     },
   );
-  const { route, clubName } = player.contact;
+  const { people, later } = player.contact;
   // When every program that wants them has to wait for the club too.
   const club = player.rules.map((item) =>
     item.actions.find((action) => action.action === "club"),
   );
-  const clubOpens = club.every((item) => item?.state === "closed")
-    ? club.flatMap((item) => item?.opensOn ?? []).sort()[0]
-    : undefined;
+  const clubOpens =
+    club.length && club.every((item) => item?.state === "closed")
+      ? club.flatMap((item) => item?.opensOn ?? []).sort()[0]
+      : undefined;
+  const clubFirst = people[0]?.whose === "club";
   return (
     <section aria-label="Contact" className="recruit-card">
       <h2>Get in touch</h2>
-      {contact ? (
-        <div aria-live="polite" className="recruit-reach">
-          <p className="recruit-contact__name">
-            {[contact.name, contact.title].filter(Boolean).join(", ")}
-          </p>
-          {contact.clubName ? (
-            <p className="recruit-soft">{contact.clubName}</p>
+      {people.length ? (
+        <>
+          {people[0] ? (
+            <p className="recruit-soft">
+              {clubFirst
+                ? clubOpens
+                  ? `You may talk to ${player.clubName ?? "the club"} about recruiting ${first} from ${calendarDay(clubOpens)}. Until then keep it to schedules and film, and ask compliance first.`
+                  : `The family asks colleges to start with ${player.clubName ?? "the club"}.`
+                : people[0].whose === "parent"
+                  ? `${first}'s family asks colleges to write to a parent first. Your division may do that now.`
+                  : `${first} asks colleges to write directly. Your division may do that now.`}
+            </p>
           ) : null}
-          <div className="recruit-reach__actions">
+          <ol aria-live="polite" className="recruit-reach">
+            {(contact?.people ?? people).map((person) => (
+              <ContactRow
+                key={person.whose}
+                person={person}
+                shown={Boolean(contact)}
+              />
+            ))}
+          </ol>
+          {contact ? null : (
+            <Button
+              loading={look.buttonProps.loading}
+              onClick={look.buttonProps.onClick}
+              onKeyDown={look.buttonProps.onKeyDown}
+              size="sm"
+            >
+              {people.length > 1 ? "Show the contacts" : "Show the contact"}
+            </Button>
+          )}
+        </>
+      ) : (
+        <p className="recruit-soft">
+          {later
+            ? "The family shares a contact, but your rules don't let you use it yet."
+            : `${player.clubName ?? "Their club"} has not named a recruiting contact on Duna yet.`}
+        </p>
+      )}
+      {later ? (
+        <Notice
+          title={
+            later.opensOn
+              ? `More opens ${calendarDay(later.opensOn)}`
+              : "More opens later"
+          }
+        >
+          The family shares {people.length ? "another way" : "a way"} to reach
+          them. It shows here once your rules allow it.
+        </Notice>
+      ) : null}
+      {people.length ? (
+        <p className="recruit-fine">
+          Duna keeps a record of each time a contact is shown.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+const whoseWords = {
+  club: "Club",
+  parent: "Parent or guardian",
+  player: "Player",
+} as const;
+
+/** One person: what there is before the look-up, and how to use it after. */
+function ContactRow({
+  person,
+  shown,
+}: {
+  readonly person:
+    | RecruitingContact["people"][number]
+    | RecruitingPlayerDetail["contact"]["people"][number];
+  readonly shown: boolean;
+}) {
+  const has = [person.email && "email", person.phone && "mobile"]
+    .filter(Boolean)
+    .join(" and ");
+  return (
+    <li>
+      <Avatar decorative name={person.name} size="sm" />
+      <span className="recruit-reach__text">
+        <span className="recruit-contact__name">{person.name}</span>
+        <span className="recruit-soft">
+          {[
+            ("title" in person && person.title) || whoseWords[person.whose],
+            "clubName" in person ? person.clubName : "",
+            shown ? "" : has,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </span>
+      {shown && (person.email || person.phone) ? (
+        <span className="recruit-reach__actions">
+          {typeof person.email === "string" ? (
             <a
-              className={buttonClassName({ variant: "primary", size: "sm" })}
-              href={`mailto:${contact.email}`}
+              className={buttonClassName({ variant: "secondary", size: "sm" })}
+              href={`mailto:${person.email}`}
             >
               <Icon name="mail" size="sm" />
-              {contact.email}
+              {person.email}
             </a>
-            {contact.phone ? (
-              <a
-                className={buttonClassName({
-                  variant: "secondary",
-                  size: "sm",
-                })}
-                href={`tel:${contact.phone}`}
-              >
-                {contact.phone}
-              </a>
-            ) : null}
-          </div>
-        </div>
-      ) : route === "none" ? (
-        <p className="recruit-soft">
-          {`${clubName ?? "Their club"} has not named a recruiting contact on Duna yet.`}
-        </p>
-      ) : (
-        <>
-          <p className="recruit-soft">
-            {route === "family"
-              ? `${first}'s family asked colleges to write to them directly. Your division may message this class now.`
-              : clubOpens
-                ? `You may talk to ${clubName ?? "the club"} about recruiting ${first} from ${calendarDay(clubOpens)}. Until then keep it to schedules and film, and ask compliance first.`
-                : `Your rules let you talk to ${clubName ?? "the club"} about ${first} now.`}
-          </p>
-          <Button
-            loading={look.buttonProps.loading}
-            onClick={look.buttonProps.onClick}
-            onKeyDown={look.buttonProps.onKeyDown}
-            size="sm"
-          >
-            {route === "family"
-              ? "Show the family's email"
-              : "Show the club contact"}
-          </Button>
-          <p className="recruit-fine">
-            Duna keeps a record of each time a contact is shown.
-          </p>
-        </>
-      )}
-    </section>
+          ) : null}
+          {typeof person.phone === "string" ? (
+            <a
+              className={buttonClassName({ variant: "secondary", size: "sm" })}
+              href={`tel:${person.phone}`}
+            >
+              <Icon name="phone-bubble" size="sm" />
+              {formatPhone(person.phone)}
+            </a>
+          ) : null}
+        </span>
+      ) : null}
+    </li>
   );
 }
 

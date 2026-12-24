@@ -7,6 +7,7 @@ import {
   schoolYearOf,
   type GoverningBody,
   type NcaaDivision,
+  type RecruitingAction,
   type RecruitingActionStatus,
   type RecruitingPeriod,
   type RecruitingProgram,
@@ -20,7 +21,7 @@ import { Select } from "../select/select";
 import { Notice } from "../surfaces/surfaces";
 import { ContactActions } from "./contact-actions";
 import { calendarDay, recruitingPeriods } from "./recruiting-core";
-import { SeasonStrip } from "./season-strip";
+import { type SeasonMilestone, SeasonTimeline } from "./season-timeline";
 
 export interface RulesQuestion {
   readonly program: RecruitingProgram;
@@ -30,6 +31,8 @@ export interface RulesQuestion {
 }
 export interface RulesAnswer {
   readonly rulebook?: RecruitingRulebook;
+  /** The season after it, once its dates are approved. */
+  readonly upcoming?: RecruitingRulebook;
   readonly on: string;
   readonly gradYear?: number;
   readonly schoolYear?: string;
@@ -51,6 +54,36 @@ const levels = [
     label: body.value === "other" ? "Another association" : body.label,
   })),
 ];
+
+/** What opens for this class and when, one line per day. */
+function milestonesOf(answer: RulesAnswer): SeasonMilestone[] {
+  const days = new Map<string, string[]>();
+  for (const item of answer.actions) {
+    if (item.state !== "closed" || item.because !== "class") continue;
+    if (!item.opensOn) continue;
+    const words = milestoneWords[item.action];
+    days.set(item.opensOn, [
+      ...new Set([...(days.get(item.opensOn) ?? []), words]),
+    ]);
+  }
+  return [...days].map(([date, words]) => {
+    const list =
+      words.length > 1
+        ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`
+        : words[0]!;
+    return { date, label: `${list[0]!.toUpperCase()}${list.slice(1)} open` };
+  });
+}
+const milestoneWords: Record<RecruitingAction, string> = {
+  materials: "recruiting mail",
+  messages: "messages",
+  calls: "calls",
+  club: "talks with the club",
+  evaluate: "watching off campus",
+  "off-campus": "talks off campus",
+  "unofficial-visit": "unofficial visits",
+  "official-visit": "official visits",
+};
 
 export interface RulesExplorerProps {
   question: RulesQuestion;
@@ -171,10 +204,19 @@ export function RulesExplorer({
             </div>
             <ContactActions actions={answer.actions} />
             {rulebook.periods.length ? (
-              <SeasonStrip
-                end={rulebook.seasonEnd}
-                periods={rulebook.periods}
-                start={rulebook.seasonStart}
+              <SeasonTimeline
+                milestones={milestonesOf(answer)}
+                seasons={[rulebook, answer.upcoming].flatMap((book) =>
+                  book
+                    ? [
+                        {
+                          start: book.seasonStart,
+                          end: book.seasonEnd,
+                          periods: book.periods,
+                        },
+                      ]
+                    : [],
+                )}
                 today={answer.on}
               />
             ) : null}

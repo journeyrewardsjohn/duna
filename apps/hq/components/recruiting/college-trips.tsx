@@ -4,16 +4,19 @@ import type { RecruitingTournament, RecruitingTournaments } from "@duna/api";
 import { hqHref } from "@duna/core/hq-routes";
 import { collegeInterestLabel } from "@duna/core/recruiting";
 import {
+  Avatar,
   AvatarStack,
   Button,
   Chip,
   EmptyState,
+  Glass,
   Icon,
   Meter,
   recruitingPeriods,
   Segmented,
   Select,
   StatTile,
+  Surface,
 } from "@duna/ui/tideline";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -54,6 +57,7 @@ export function CollegeTrips({
   }
   return (
     <>
+      {best ? <BestTrip event={best} total={trips.markedPlayers} /> : null}
       <div className="recruit-stats">
         <StatTile
           label={listId ? "Players on this list" : "Your favorites"}
@@ -63,12 +67,6 @@ export function CollegeTrips({
           label="Tournaments with a favorite"
           note={`of ${trips.tournaments.length} ahead`}
           value={worth.length}
-        />
-        <StatTile
-          capacity={trips.markedPlayers}
-          label="Seen in the best single trip"
-          note={best?.title}
-          value={best?.marked.length ?? 0}
         />
         <StatTile
           label="No tournament on Duna yet"
@@ -138,6 +136,58 @@ export function CollegeTrips({
   );
 }
 
+/** The one to book first, on a dark ground. */
+function BestTrip({
+  event,
+  total,
+}: {
+  readonly event: RecruitingTournament;
+  readonly total: number;
+}) {
+  return (
+    <Surface
+      aria-label="Best trip"
+      as="section"
+      className="recruit-hero"
+      variant="night-court"
+    >
+      <div className="recruit-hero__head recruit-hero__head--plain">
+        <div className="recruit-hero__text">
+          <p className="recruit-eyebrow">Best trip ahead</p>
+          <h2 className="recruit-hero__line">{event.title}</h2>
+          <p className="recruit-soft">
+            {[
+              eventDays(event.startsAt, event.endsAt, event.timezone),
+              event.place,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <AvatarStack
+          label={plural(event.marked.length, "favorite")}
+          people={event.marked.map((item) => ({
+            name: item.person.displayName,
+            src: item.person.avatarUrl,
+          }))}
+        />
+      </div>
+      <dl className="recruit-facts">
+        {[
+          ["Your players there", `${event.marked.length} of ${total}`],
+          ["Others for your programs", String(event.others)],
+          ["On those days", watchWords[event.watch]],
+        ].map(([label, value]) => (
+          <Glass key={label} variant="compact">
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </Glass>
+        ))}
+      </dl>
+    </Surface>
+  );
+}
+
 function Trip({
   event,
   total,
@@ -150,7 +200,10 @@ function Trip({
   return (
     <li className="recruit-trip">
       <div className="recruit-trip__head">
-        <span className="recruit-trip__days">{days}</span>
+        <span className="recruit-trip__days">
+          <b>{days.split(" ")[0]}</b>
+          {days.split(" ").slice(1).join(" ")}
+        </span>
         <div className="recruit-trip__text">
           <h3>{event.title}</h3>
           <span className="recruit-soft">{event.place}</span>
@@ -194,9 +247,15 @@ function Trip({
             <ul className="recruit-lines">
               {event.marked.map((item) => (
                 <li key={item.person.personId}>
+                  <Avatar
+                    decorative
+                    name={item.person.displayName}
+                    size="sm"
+                    src={item.person.avatarUrl}
+                  />
                   <span className="recruit-lines__text">
                     <Link
-                      className="recruit-row__name"
+                      className="recruit-who__name"
                       href={hqHref("recruitingPlayer", {
                         personId: item.person.personId,
                       })}

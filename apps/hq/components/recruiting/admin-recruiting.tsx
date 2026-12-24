@@ -13,10 +13,10 @@ import {
 } from "@duna/core/recruiting";
 import { report } from "@duna/observability";
 import {
-  Avatar,
   Button,
   calendarDay,
   Chip,
+  CollegeMark,
   collegePlace,
   CollegeSearch,
   type CollegeOption,
@@ -174,7 +174,7 @@ function CollegeToConfirm({ account }: { readonly account: Account }) {
   const [note, setNote] = useState("");
   return (
     <li>
-      <Avatar decorative kind="club" name={account.college.name} />
+      <CollegeMark id={account.college.id} name={account.college.name} />
       <span className="recruit-lines__text">
         <span>{account.college.name}</span>
         <span className="recruit-soft">
@@ -303,7 +303,9 @@ function RuleProposal({
       tier: "confirm",
       title: yes ? `Put these rules in force?` : "Dismiss this proposal?",
       description: yes
-        ? `${label}. Every college, club and player sees the new dates at once, and Duna uses them to decide when a college may be named to a player.`
+        ? proposal.current
+          ? `${label}. Every college, club and player sees the new dates at once, and Duna uses them to decide when a college may be named to a player.`
+          : `${label}, the season from ${calendarDay(proposal.proposed.seasonStart)}. It joins the calendar beside this season's dates, which stay as they are, and takes over on its first day.`
         : `${label}. The rules in force stay as they are. The next check looks again.`,
       verb: yes ? "Put in force" : "Dismiss",
       cancelLabel: "Keep reading",
@@ -325,8 +327,11 @@ function RuleProposal({
     <article className="recruit-card">
       <header className="recruit-card__head">
         <h3 className="recruit-hero__line">{label}</h3>
-        <span className="recruit-soft">
-          Found {calendarDay(proposal.createdAt)}
+        <span className="recruit-who">
+          {proposal.current ? null : <Chip tone="info">New season</Chip>}
+          <span className="recruit-soft">
+            Found {calendarDay(proposal.createdAt)}
+          </span>
         </span>
       </header>
       <p className="recruit-body">{proposal.summary}</p>
@@ -341,7 +346,9 @@ function RuleProposal({
             <th data-label="What" scope="row">
               {change.what}
             </th>
-            <td data-label="Now">{change.before ?? "Not there"}</td>
+            <td data-label="Now">
+              {change.before ?? (proposal.current ? "Not there" : "New season")}
+            </td>
             <td data-label="Proposed">{change.after ?? "Removed"}</td>
           </tr>
         ))}
@@ -514,7 +521,10 @@ function ProgramLevel() {
       }}
     >
       <div className="recruit-card__head">
-        <p className="recruit-hero__line">{college.name}</p>
+        <span className="recruit-who">
+          <CollegeMark id={college.id} name={college.name} />
+          <p className="recruit-hero__line">{college.name}</p>
+        </span>
         <Button
           onClick={() => setCollege(undefined)}
           size="sm"

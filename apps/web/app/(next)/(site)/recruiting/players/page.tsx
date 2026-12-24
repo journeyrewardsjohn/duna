@@ -2,11 +2,14 @@ import "../../pages.css";
 import "@/components/site/recruiting/recruiting.css";
 
 import {
+  countryName,
+  RECRUITING_COUNTRIES,
   RECRUITING_POSITIONS,
   RECRUITING_PROGRAMS,
   RECRUITING_STATES,
   recruitingPositionLabel,
   recruitingProgramLabel,
+  recruitingStateLabel,
 } from "@duna/core/recruiting";
 import { Avatar, feetInches, SectionHeadline } from "@duna/ui/tideline";
 import type { Metadata } from "next";
@@ -22,7 +25,7 @@ import { createPublicCaller } from "@/lib/public-api";
 
 const title = "Volleyball players open to colleges";
 const description =
-  "Players who chose an open listing: class, position, height and state. College coaches see the full page once Duna confirms them.";
+  "Players who chose an open listing: class, position, height and home. College coaches see the full page once Duna confirms them.";
 const ogImage = siteOgImage({
   title: "Players open to colleges.",
   eyebrow: "Recruiting on Duna",
@@ -77,6 +80,9 @@ export default async function RecruitingPlayersPage({
   const state = RECRUITING_STATES.find(
     (item) => item.value === one(query.state),
   )?.value;
+  const country = RECRUITING_COUNTRIES.find(
+    (item) => item.value === one(query.country),
+  )?.value;
   const page = Math.min(
     100,
     Math.max(0, Math.floor(Number(one(query.page)) || 0)),
@@ -86,14 +92,22 @@ export default async function RecruitingPlayersPage({
   const gradYears = [0, 1, 2, 3, 4].map((step) => senior + step);
   const gradYear = gradYears.includes(year) ? year : undefined;
   const found = await createPublicCaller()
-    .public.recruiting.players({ gradYear, program, position, state, page })
+    .public.recruiting.players({
+      gradYear,
+      program,
+      position,
+      country,
+      state,
+      page,
+    })
     .catch(() => undefined);
-  const filtered = Boolean(gradYear || program || position || state);
+  const filtered = Boolean(gradYear || program || position || country || state);
   const pageHref = (next: number) => {
     const params = new URLSearchParams();
     if (gradYear) params.set("class", String(gradYear));
     if (program) params.set("program", program);
     if (position) params.set("position", position);
+    if (country) params.set("country", country);
     if (state) params.set("state", state);
     if (next) params.set("page", String(next));
     const text = params.toString();
@@ -147,9 +161,11 @@ export default async function RecruitingPlayersPage({
         <PlayerFilters
           gradYear={gradYear}
           gradYears={gradYears}
+          country={country}
           position={position}
           program={program}
           state={state}
+          total={found?.total}
         />
         {!found ? (
           <p className="site-notice" role="status">
@@ -157,9 +173,6 @@ export default async function RecruitingPlayersPage({
           </p>
         ) : found.players.length ? (
           <>
-            <p className="site-meta" role="status">
-              {found.total} {found.total === 1 ? "player" : "players"}
-            </p>
             <ul className="site-recruit-rows">
               {found.players.map((player, index) => (
                 <li key={`${player.name}-${index}`}>
@@ -181,7 +194,15 @@ export default async function RecruitingPlayersPage({
                     {[
                       player.gradYear ? `Class of ${player.gradYear}` : "",
                       player.heightMm ? feetInches(player.heightMm) : "",
-                      player.state ?? "",
+                      [
+                        player.state ? recruitingStateLabel(player.state) : "",
+                        player.country &&
+                        (player.country !== "US" || !player.state)
+                          ? countryName(player.country)
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(", "),
                     ]
                       .filter(Boolean)
                       .join(" · ")}
