@@ -1,4 +1,9 @@
 import {
+  recruitingDescription,
+  recruitingFaqs,
+  recruitingTitle,
+} from "@/components/site/recruiting/recruiting-content";
+import {
   isMembersOnly,
   membersOnlyWords,
   placeRange,
@@ -227,6 +232,27 @@ export const staticPublicPages = [
       "The scorer: keep score with one hand on your phone or your watch.",
       "Getting paid: once a payment has settled and the session has taken place, Duna pays you out within 3 business days on the daily schedule.",
       "Start free with no monthly fee; a fee applies only to what you sell. See /pricing.",
+    ],
+  },
+  {
+    path: "/recruiting",
+    title: recruitingTitle,
+    description: recruitingDescription,
+    sections: [
+      "Players and families: one page with class, positions, height, film and grades; a list of colleges, best first; and how many colleges are interested. A college's name shows once its rules let it write to that class.",
+      "Clubs: every player by class with their top colleges, how strong college interest is, and one recruiting contact that college coaches reach first.",
+      "College coaches: search by class, position, height, state and film, keep favorites and lists with the whole staff, and see upcoming tournaments ranked by how many of their players are there.",
+      "Contact dates: for NCAA Division I, II and III and NAIA programs, women's, men's and beach, what is open today for a class and what opens when, with the source of each answer. The page has the live answer; the college's compliance office decides.",
+      ...recruitingFaqs.map((item) => `${item.question} ${item.answer}`),
+    ],
+  },
+  {
+    path: "/recruiting/players",
+    title: "Volleyball players open to colleges",
+    description:
+      "Players whose family chose an open listing: class, position, height and state only. Juniors show as a first name and last initial.",
+    sections: [
+      "The list itself is live on the page and is not repeated here. College coaches see the full page once a person at Duna has confirmed their college.",
     ],
   },
   {
@@ -1507,6 +1533,12 @@ Use the event or match \`Where to watch\` section, or call MCP \`find_where_to_w
 2. Prefer a linked canonical Duna player identity over a source-only name.
 3. The player page contains biography, verified links, Duna Rating, official world rank when connected, upcoming events, and verified match history.
 4. World ranking and Duna Rating are distinct signals. Do not combine or substitute them.
+
+### College recruiting and contact dates
+
+1. Start at ${internal("/recruiting.md")}. The live answer for a program, division and high school class is on ${internal("/recruiting#dates")}, with the document each date came from.
+2. Women's, men's and beach programs, and each NCAA division and NAIA, have different rules. Never carry a date from one to another, and say that the college's compliance office decides.
+3. ${internal("/recruiting/players")} holds only players who chose an open listing. Do not use it to identify a junior or to look for contact details; Duna does not publish them.
 
 ### Teams and partnerships
 

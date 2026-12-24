@@ -11,6 +11,7 @@ const columns = [
       { label: "Add a score", href: siteLinks.addScore },
       { label: "Duna Rating", href: siteLinks.dunaRating },
       { label: "Rankings", href: siteLinks.rankings },
+      { label: "Recruiting", href: siteLinks.recruiting },
       { label: "Pro Tour", href: siteLinks.proTour },
     ],
   },
