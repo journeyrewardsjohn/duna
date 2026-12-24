@@ -23,6 +23,7 @@ import {
   useHaptics,
   useTheme,
 } from "@duna/ui/native";
+import { legalDocument } from "@duna/core/legal-documents";
 import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -112,13 +113,50 @@ function GateFrame({
   );
 }
 
+/**
+ * What creating an account agrees to. The sign-up that follows records it
+ * (`termsShown`), so the words here and the record change together.
+ */
+function SignUpTerms({
+  onOpenDocument,
+}: {
+  readonly onOpenDocument: (path: string) => void;
+}) {
+  return (
+    <View>
+      <Text style={styles.center} tone="text-2" variant="phone-meta">
+        By creating an account you agree to the Terms of Service and confirm you
+        have read the Privacy Policy. Under 18, a parent or guardian agrees with
+        you. The terms send most disputes to individual arbitration, and you can
+        opt out within 30 days.
+      </Text>
+      <View style={styles.documents}>
+        {[legalDocument("terms"), legalDocument("privacy")].map((item) => (
+          <Pressable
+            accessibilityRole="link"
+            key={item.key}
+            onPress={() => onOpenDocument(item.path)}
+            style={styles.document}
+          >
+            <Text style={styles.underline} variant="phone-meta" weight={600}>
+              {item.slug === "terms" ? "Terms of Service" : "Privacy Policy"}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** Signed out: create an account or log in. */
 export function SignedOutGate({
   error,
+  onOpenDocument,
   onSignIn,
   onSignUp,
 }: {
   readonly error?: string;
+  readonly onOpenDocument: (path: string) => void;
   readonly onSignIn: () => void;
   readonly onSignUp: () => void;
 }) {
@@ -128,6 +166,7 @@ export function SignedOutGate({
         footer={
           <>
             <GateAction label="Create your free account" onPress={onSignUp} />
+            <SignUpTerms onOpenDocument={onOpenDocument} />
             <GateAction
               kind="quiet"
               label="Log in to Duna"
@@ -325,6 +364,13 @@ const styles = StyleSheet.create({
   brand: { alignItems: "center", gap: 16 },
   body: { gap: 12, alignSelf: "center", width: "100%" },
   center: { textAlign: "center" },
+  documents: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+  },
+  document: { minHeight: 48, justifyContent: "center", paddingHorizontal: 12 },
+  underline: { textDecorationLine: "underline" },
   action: {
     minHeight: 56,
     borderWidth: 1,

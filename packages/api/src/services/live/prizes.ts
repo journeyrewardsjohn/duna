@@ -22,6 +22,7 @@
  * `allocateLargestRemainder`): parts always add up to the whole.
  */
 import {
+  clubEntryTeams,
   divisions,
   eventBlueprints,
   getDatabase,
@@ -129,8 +130,15 @@ export async function divisionFeeBasis(
     .select({
       orderId: registrations.orderId,
       roster: teamEntries.roster,
+      clubAmountMinor: clubEntryTeams.amountMinor,
+      clubOrderStatus: orders.status,
     })
     .from(registrations)
+    .leftJoin(
+      clubEntryTeams,
+      eq(clubEntryTeams.registrationId, registrations.id),
+    )
+    .leftJoin(orders, eq(orders.id, registrations.orderId))
     .leftJoin(teamEntries, eq(teamEntries.registrationId, registrations.id))
     .where(
       and(
@@ -138,18 +146,41 @@ export async function divisionFeeBasis(
         inArray(registrations.status, [...ENTERED]),
       ),
     );
+  // A club pays for several teams, maybe in several divisions, with one
+  // order: each place counts for what it cost. A refunded place is no longer
+  // entered, so it is not among the rows.
+  const clubPlaces = rows.filter(
+    (row) =>
+      row.clubAmountMinor !== null &&
+      (row.clubOrderStatus === "paid" ||
+        row.clubOrderStatus === "partially-refunded"),
+  );
+  const clubMinor = clubPlaces.reduce(
+    (sum, row) => sum + (row.clubAmountMinor ?? 0),
+    0,
+  );
+  const clubEntered = clubPlaces.filter((row) => row.clubAmountMinor! > 0);
   const orderIds = [
     ...new Set(
-      rows.flatMap((row) => [
-        ...(row.orderId ? [row.orderId] : []),
-        ...(row.roster ?? []).flatMap((member) =>
-          member.orderId ? [member.orderId] : [],
-        ),
-      ]),
+      rows.flatMap((row) =>
+        row.clubAmountMinor !== null
+          ? []
+          : [
+              ...(row.orderId ? [row.orderId] : []),
+              ...(row.roster ?? []).flatMap((member) =>
+                member.orderId ? [member.orderId] : [],
+              ),
+            ],
+      ),
     ),
   ];
   if (orderIds.length === 0)
-    return { entries: 0, collectedMinor: 0, refundedMinor: 0, basisMinor: 0 };
+    return {
+      entries: clubEntered.length,
+      collectedMinor: clubMinor,
+      refundedMinor: 0,
+      basisMinor: clubMinor,
+    };
   const [orderRows, refundRows] = await Promise.all([
     database
       .select({
@@ -179,8 +210,8 @@ export async function divisionFeeBasis(
       (refundedOf.get(refund.orderId) ?? 0) + refund.amountMinor,
     );
   }
-  let entries = 0;
-  let collectedMinor = 0;
+  let entries = clubEntered.length;
+  let collectedMinor = clubMinor;
   let refundedMinor = 0;
   for (const order of orderRows) {
     if (order.status !== "paid" && order.status !== "partially-refunded")

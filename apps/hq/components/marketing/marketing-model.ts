@@ -806,7 +806,7 @@ export const reasonWords: Readonly<
   "provider-not-configured": "Their chosen channel isn't set up yet",
   "quiet-hours":
     "Inside their quiet hours, so it isn't sent (or held for later)",
-  "marketing-opt-out": "Said no to club marketing",
+  "marketing-opt-out": "Hasn’t agreed to marketing on this channel",
   "changed-since-review":
     "Something changed after the review, so it wasn't sent",
 };

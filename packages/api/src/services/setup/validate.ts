@@ -6,6 +6,8 @@
  * silently accepted; what is not on the page is dropped, never invented.
  */
 import { type PhoneCountry, toE164 } from "@duna/core/phone";
+import { teamFacts } from "@duna/core/club-roster";
+import { isAdultTeam } from "@duna/core/club-roster-draft";
 import { foregroundFor, parseHexColor } from "@duna/tideline-core/club-mark";
 import type { setupProposalCategories } from "@duna/db/schema";
 import type {
@@ -75,6 +77,28 @@ export function normaliseKey(value: string): string {
     .replace(/[^a-z0-9 ]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** "ERIC HOWARD", set in capitals as a heading, reads as "Eric Howard". */
+function personName(value: string): string {
+  const name = value.replace(/\s+/g, " ").trim();
+  if (name.length < 4 || name !== name.toUpperCase()) return name;
+  return name
+    .toLowerCase()
+    .replace(
+      /(^|[\s'’.-])(\p{L})/gu,
+      (_, before: string, letter: string) => `${before}${letter.toUpperCase()}`,
+    );
+}
+
+/**
+ * "U12-U14 Gold Teams" is a tier with several teams, not a team. "14-1" is a
+ * team: its second number is not a later age.
+ */
+function namesSeveralTeams(name: string): boolean {
+  if (/\bteams\b/i.test(name)) return true;
+  const ages = /\bu?(\d{1,2})u?\s*[-–—/&]\s*u?(\d{1,2})u?\b/i.exec(name);
+  return Boolean(ages && Number(ages[2]) > Number(ages[1]) && +ages[1]! > 7);
 }
 
 function shortQuote(text: string): string {
@@ -246,6 +270,26 @@ export function validatePageExtraction(
   const inQuote = (quote: string, value: string) => {
     const v = normaliseForMatch(value);
     return v.length > 0 && normaliseForMatch(quote).includes(v);
+  };
+  /**
+   * A staff page sets the name as a heading and the role on a line below it,
+   * and the model may quote only that line. It still names this person when it
+   * follows their name closely; the name is then what is quoted.
+   */
+  const underName = (name: string, quote: string) => {
+    const wanted = normaliseForMatch(name);
+    const said = normaliseForMatch(quote);
+    if (wanted.length < 4 || said.length < 3) return undefined;
+    for (
+      let at = pageText.indexOf(wanted);
+      at >= 0;
+      at = pageText.indexOf(wanted, at + 1)
+    ) {
+      const after = at + wanted.length;
+      if (pageText.slice(after, after + 80 + said.length).includes(said))
+        return name;
+    }
+    return undefined;
   };
   const add = (
     fact: Omit<SetupFact, "quote" | "checks" | "confidence"> & {
@@ -564,8 +608,11 @@ export function validatePageExtraction(
   }
 
   for (const person of raw.staff) {
-    const name = person.name.trim();
-    if (name.split(/\s+/).length > 6 || !inQuote(person.quote, name)) {
+    const name = personName(person.name);
+    const quote = inQuote(person.quote, name)
+      ? person.quote
+      : underName(name, person.quote);
+    if (name.split(/\s+/).length > 6 || !quote) {
       reject();
       continue;
     }
@@ -580,9 +627,51 @@ export function validatePageExtraction(
           role: staffRoleMap[person.role] ?? "coach",
           ...(person.title ? { title: person.title.trim() } : {}),
         },
-        quote: person.quote,
+        quote,
       },
       [name, person.title],
+    );
+  }
+
+  const disciplines = { beach: "beach-2s", grass: "grass", indoor: "indoor" };
+  for (const team of raw.teams) {
+    const name = team.name.replace(/\s+/g, " ").trim();
+    if (!name || !inQuote(team.quote, name) || namesSeveralTeams(name)) {
+      reject();
+      continue;
+    }
+    const said = teamFacts(name);
+    const ageLimit =
+      said.ageLimit ??
+      (team.ageLimit !== null && quoteStatesNumber(team.quote, team.ageLimit)
+        ? team.ageLimit
+        : undefined);
+    const gender =
+      said.gender ?? (team.gender === "unknown" ? undefined : team.gender);
+    const level = team.level?.trim();
+    const coach = team.coach ? personName(team.coach) : undefined;
+    add(
+      {
+        category: "team",
+        fieldKey: "team.squad",
+        mergeKey: `team.squad:${normaliseKey(name)}`,
+        label: name,
+        value: {
+          name,
+          kind: isAdultTeam({ ageLimit, gender }) ? "adult" : "junior",
+          ...(team.discipline === "unknown"
+            ? {}
+            : { discipline: disciplines[team.discipline] }),
+          ...(gender ? { gender } : {}),
+          ...(ageLimit ? { ageLimit } : {}),
+          ...(level && inQuote(team.quote, level) ? { level } : {}),
+          ...(coach && pageText.includes(normaliseForMatch(coach))
+            ? { coach }
+            : {}),
+        },
+        quote: team.quote,
+      },
+      [name, level, coach],
     );
   }
 
@@ -677,6 +766,13 @@ export function validatePageExtraction(
   return { facts, dropped };
 }
 
+function isNeutral(colour: string): boolean {
+  const rgb = parseHexColor(colour);
+  return (
+    !rgb || Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b) < 24
+  );
+}
+
 /** Logo and colours come from the site's own styles (the reader's branding), not the model. */
 export function brandingFacts(
   branding: SetupReaderBranding | undefined,
@@ -684,28 +780,89 @@ export function brandingFacts(
 ): SetupFact[] {
   if (!branding) return [];
   const facts: SetupFact[] = [];
-  if (branding.logo) {
-    const checked = normaliseSetupUrl(branding.logo);
-    if (checked.ok && checked.url.startsWith("https://")) {
+  const logo = [branding.logo, branding.icon].find((candidate) => {
+    const checked = candidate ? normaliseSetupUrl(candidate) : undefined;
+    return checked?.ok && checked.url.startsWith("https://");
+  });
+  if (logo) {
+    const checked = normaliseSetupUrl(logo);
+    const icon = logo !== branding.logo;
+    // The icon rides along: a wordmark has no square mark of its own.
+    const mark =
+      !icon && branding.icon ? normaliseSetupUrl(branding.icon) : undefined;
+    if (checked.ok) {
       facts.push({
         category: "identity",
         fieldKey: "identity.logo",
         mergeKey: "identity.logo",
         label: "Logo",
-        value: { url: checked.url },
-        quote: { page, text: "Logo on your home page" },
-        confidence: "stated",
-        checks: [],
+        value: {
+          url: checked.url,
+          ...(mark?.ok && mark.url.startsWith("https://")
+            ? { icon: mark.url }
+            : {}),
+        },
+        quote: {
+          page,
+          text: icon ? "Your website's icon" : "Logo on your home page",
+        },
+        confidence: icon ? "inferred" : "stated",
+        checks: icon
+          ? ["This is your website's small icon: upload your full logo later"]
+          : [],
       });
     }
+  }
+  const photo = branding.photo ? normaliseSetupUrl(branding.photo) : undefined;
+  if (
+    photo?.ok &&
+    photo.url.startsWith("https://") &&
+    photo.url !== facts[0]?.value.url
+  ) {
+    facts.push({
+      category: "identity",
+      fieldKey: "identity.photo",
+      mergeKey: "identity.photo",
+      label: "Club photo",
+      value: { url: photo.url },
+      quote: {
+        page,
+        text: branding.lookedAt
+          ? "A photo on your home page"
+          : "The picture your website shares with its links",
+      },
+      confidence: "inferred",
+      checks: ["Keep it only if your club may use this photo"],
+    });
+  }
+  const video = branding.video ? normaliseSetupUrl(branding.video) : undefined;
+  if (video?.ok && video.url.startsWith("https://")) {
+    facts.push({
+      category: "identity",
+      fieldKey: "identity.video",
+      mergeKey: "identity.video",
+      label: "Club video",
+      value: { url: video.url },
+      quote: { page, text: "The video on your home page" },
+      confidence: "inferred",
+      checks: ["Keep it only if your club may use this video"],
+    });
   }
   const hex = (value: string | undefined) => {
     const rgb = value ? parseHexColor(value) : null;
     if (!rgb) return undefined;
     return `#${[rgb.r, rgb.g, rgb.b].map((c) => c.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
   };
-  const primary = hex(branding.colors?.primary);
-  const accent = hex(branding.colors?.accent ?? branding.colors?.secondary);
+  // Not every site names a primary colour: the first that carries the club.
+  // White, black and grey are a page's ground, never its identity.
+  const colours = branding.colors ?? {};
+  const [primary, accent] = [
+    ...new Set(
+      [colours.primary, colours.accent, colours.secondary, colours.link]
+        .map(hex)
+        .filter((value): value is string => value !== undefined),
+    ),
+  ].sort((left, right) => Number(isNeutral(left)) - Number(isNeutral(right)));
   if (primary) {
     const contrast = foregroundFor(primary);
     facts.push({

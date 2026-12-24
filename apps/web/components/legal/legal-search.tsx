@@ -54,7 +54,7 @@ export function LegalSearch({
             }.`,
         }}
         onValueChange={setQuery}
-        placeholder="Search, for example “refund” or “cookies”"
+        placeholder="Search, for example “refund”"
         resultCount={results.length}
         stale={query !== debounced}
         status={status}
@@ -70,9 +70,7 @@ export function LegalSearch({
                   <span className="lc-search__title">{entry.title}</span>
                   <span className="lc-search__context">
                     {entry.kind === "document"
-                      ? entry.status === "draft"
-                        ? "Document · Draft for review"
-                        : "Document · In effect"
+                      ? "Document"
                       : `Section of ${entry.documentTitle}`}
                   </span>
                 </Link>

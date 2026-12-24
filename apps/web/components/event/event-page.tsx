@@ -550,6 +550,23 @@ export function EventPage({
               </article>
             ))}
           </Rally>
+          {event.kind === "tournament" &&
+          (phase === "open" || phase === "waitlist") ? (
+            <aside className="event-clubs">
+              <div>
+                <h3 className="club-card__title">Entering a club’s teams?</h3>
+                <p className="site-body">
+                  Enter every team at once and pay once. Add players after.
+                </p>
+              </div>
+              <LinkButton
+                href={`/events/${event.slug}/enter-club`}
+                variant="secondary"
+              >
+                Enter your club’s teams
+              </LinkButton>
+            </aside>
+          ) : null}
         </Section>
       ) : null}
 

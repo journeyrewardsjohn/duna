@@ -70,6 +70,49 @@ describe("validation: the model proposes, code verifies against the page", () =>
     ]);
   });
 
+  it("reads a staff page that sets names as headings, and leaves tiers out of the teams", () => {
+    const { facts, dropped } = validatePageExtraction(
+      {
+        ...emptySetupExtraction,
+        staff: [
+          {
+            name: "MARLO QUIST",
+            role: "director",
+            title: "Club Director",
+            quote: "- Role: Club Director",
+          },
+          {
+            name: "SAGE O'NEIL-WHITLOCK",
+            role: "coach",
+            title: null,
+            quote: "- Role: Club Director",
+          },
+        ],
+        teams: ["U12-U14 Gold Teams", "U15 Gold", "14-1 Girls"].map((name) => ({
+          name,
+          gender: "girls" as const,
+          ageLimit: null,
+          level: null,
+          discipline: "unknown" as const,
+          coach: null,
+          quote: name,
+        })),
+      },
+      {
+        page: "/staff",
+        text: `### MARLO QUIST\n- Role: Club Director\n${"Bio. ".repeat(40)}\n### SAGE O'NEIL-WHITLOCK\n- Role: Head Coach\nU12-U14 Gold Teams\nU15 Gold\n14-1 Girls`,
+        ...usd,
+      },
+    );
+    expect(facts.map((fact) => fact.label)).toEqual([
+      "Marlo Quist",
+      "U15 Gold",
+      "14-1 Girls",
+    ]);
+    // Another person's role is no proof of this one's.
+    expect(dropped).toBe(2);
+  });
+
   it("clears a court count the page does not state and flags the address", () => {
     const [venue] = factsFor("/contact").filter(
       (fact) => fact.fieldKey === "places.venue",
@@ -144,6 +187,29 @@ describe("validation: the model proposes, code verifies against the page", () =>
       accent: "#F2C14E",
       contrast: { foreground: "#F4F2EC", passesGraphics: true },
     });
+    // A site that names no primary colour still has one.
+    expect(
+      brandingFacts(
+        {
+          icon: "https://harborsands.club/icon.png",
+          colors: { primary: "#FFFFFF", link: "#0A5C8F" },
+        },
+        "/",
+      ),
+    ).toMatchObject([
+      {
+        fieldKey: "identity.logo",
+        value: { url: "https://harborsands.club/icon.png" },
+        confidence: "inferred",
+      },
+      {
+        fieldKey: "identity.colors",
+        value: expect.objectContaining({
+          primary: "#0A5C8F",
+          accent: "#FFFFFF",
+        }),
+      },
+    ]);
     const pale = brandingFacts({ colors: { primary: "#777777" } }, "/");
     expect(pale[0]?.checks[0]).toMatch(/hard to read/);
     expect(brandingFacts({ logo: "http://10.0.0.1/logo.png" }, "/")).toEqual(
@@ -325,6 +391,7 @@ describe("merging across pages", () => {
       socials: { instagram: "https://instagram.com/harborsands_fixture" },
       hours: [],
       venues: new Map([["harbor sands courts", 4]]),
+      squads: new Set(),
       team: new Set(["maya okafor"]),
       offerings: new Map([
         ["private lesson", 9500],

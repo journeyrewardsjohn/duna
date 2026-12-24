@@ -3,14 +3,12 @@ title: "Consumer Health Data Privacy Policy"
 slug: "consumer-health-privacy"
 audience: "Anyone who uses Duna Health, including residents of Washington and Nevada"
 summary: "How Duna collects, uses, shares, keeps and deletes health data from Apple Health, as required by Washington's My Health My Data Act and Nevada law."
-version: "1.0-draft"
-effectiveDate: "[to be set when approved]"
-lastUpdated: "2026-11-27"
+version: "2027-01-01"
+effectiveDate: "2027-01-01"
+lastUpdated: "2026-12-24"
 ---
 
 # Consumer Health Data Privacy Policy
-
-> **Draft for attorney review. Not in effect.**
 
 > **The short version** (this summary does not replace the policy below)
 >
@@ -22,18 +20,18 @@ lastUpdated: "2026-11-27"
 
 ## 1. Scope
 
-1.1 This policy explains how Beach Elite LLC, doing business as Duna, [confirm legal entity], handles "consumer health data" as defined by Washington's My Health My Data Act (RCW 19.373) and Nevada law (NRS 603A, as amended by SB 370). It applies to everyone who uses Duna Health, wherever they live in the US. It adds to the [Privacy Policy](/legal/privacy).
+1.1 This policy explains how Duna, LLC, a North Carolina limited liability company, handles "consumer health data" as defined by Washington's My Health My Data Act (RCW 19.373) and Nevada law (NRS 603A, as amended by SB 370). It applies to everyone who uses Duna Health, wherever they live in the US. It adds to the [Privacy Policy](/privacy).
 
-1.2 This policy is linked from the Duna home page.
+1.2 This policy is linked from the bottom of the Duna home page.
 
 ## 2. Who can use Duna Health
 
-| Age           | Duna Health                                                                                                                            |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 18 and over   | Available                                                                                                                              |
-| 13 to 17      | Only with the teen's own consent and a verified Guardian's approval, once that option is available in the app. Until then, adults only |
-| Under 13      | Not available                                                                                                                          |
-| Age not given | Not available                                                                                                                          |
+| Age           | Duna Health                                                         |
+| ------------- | ------------------------------------------------------------------- |
+| 18 and over   | Available                                                           |
+| 13 to 17      | Only with the teen's own consent and a verified Guardian's approval |
+| Under 13      | Not available                                                       |
+| Age not given | Not available                                                       |
 
 Duna Health is available only to people using a US App Store account.
 
@@ -80,17 +78,14 @@ To show you your own training and recovery trends; to add heart rate to your mat
 
 ## 7. How we protect it
 
-Health values are encrypted before they are stored, in the United States, and never in iCloud. Access is limited to you and the people you share with. Logs and error reports never contain health values.
+Health values are encrypted before they are stored. Access is limited to you and the people you share with. Logs and error reports never contain health values.
 
 ## 8. How long we keep it
 
 - Adults: data older than 24 months is deleted automatically.
 - Teens: data older than 12 months is deleted automatically.
-- After 12 months without a sync, all Duna Health data is deleted.
-- When you disconnect, withdraw consent or delete your account, data is deleted within 7 days, and leaves backups within 6 months.
-- Records of consents and access are kept for 6 years.
-
-[Engineering gap: automatic time-based deletion is not built yet; today data is kept until you disconnect or delete your account. Must ship before this policy takes effect.]
+- When you disconnect, withdraw consent or delete your account, what Duna imported is deleted. Account deletion happens after the 7-day period in which you can cancel it. Backups clear on their own schedule after that.
+- Records of consents, shares and access are kept as proof that we followed your choices. They contain no health values.
 
 ## 9. Your rights
 
@@ -101,8 +96,8 @@ You may:
 - withdraw consent to collection or sharing;
 - appeal a decision on your request.
 
-Use the app, or email privacy@duna.coach. We respond within 45 days (and may extend once by 45 days where reasonably necessary, telling you why). We do not charge for requests. Guardians can make requests for teens. To appeal, reply to our decision; we respond within 45 days, and you may contact the Washington or Nevada Attorney General if you disagree.
+Use the app, or email legal@duna.coach. We respond within 45 days (and may extend once by 45 days where reasonably necessary, telling you why). We do not charge for requests. Guardians can make requests for teens. To appeal, reply to our decision; we respond within 45 days, and you may contact the Washington or Nevada Attorney General if you disagree.
 
 ## 10. Changes and contact
 
-We will ask for your consent again before using health data in a new way. Contact privacy@duna.coach or [Duna mailing address].
+We will ask for your consent again before using health data in a new way. Contact legal@duna.coach, or Duna, LLC, 9830 Windygap Rd, Charlotte, NC 28278.

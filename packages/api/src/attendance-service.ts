@@ -24,6 +24,7 @@ import type {
   OperatorMutationResult,
 } from "./contracts";
 import type { ApiActor } from "./context";
+import { ownRegistration } from "./services/club-entries/entered-by-club";
 
 export type AttendanceReliability = {
   readonly score?: number;
@@ -611,6 +612,7 @@ async function memberCandidates(input: {
       .where(
         and(
           eq(registrations.personId, input.personId),
+          ownRegistration(),
           inArray(registrations.status, ["confirmed", "checked-in"]),
           or(
             eq(programs.organizationId, input.organizationId),
