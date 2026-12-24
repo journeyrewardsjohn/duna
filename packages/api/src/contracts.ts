@@ -5419,6 +5419,8 @@ export const operatorSessionDetailSchema = z.object({
         divisionName: z.string(),
         teamId: z.string().uuid().optional(),
         name: z.string(),
+        /** The name the organizer gave it, if any. */
+        ownName: z.string().optional(),
         captainName: z.string(),
         registrationStatus: z.enum([
           "pending",

@@ -1,4 +1,4 @@
-# The team board: moving players and pasting a list
+# The team board: moving players, naming teams and pasting a list
 
 Where: HQ, an event's division page (`/events/<event>/divisions/<division>`), section "Players by team". It shows for divisions with teams of two or more. Owners, managers and directors can change teams (`sessions:write`); everyone else who can open the page reads.
 
@@ -14,6 +14,10 @@ Why (owner, 23 December 2026): "we should also work in Duna to allow for easy dr
 - **Places stay.** A team that a move leaves short keeps its place and its seed.
 - Refused, with the reason: a team that has started a match, a finished or cancelled event, a team whose captain hasn't finished paying, a player who is paying right now or hasn't accepted their invitation, and a team that changed since the screen was read.
 - The draw follows: a team's name in the bracket is updated, its place in it isn't.
+
+## Naming a team
+
+"Name team" (or "Rename") on a team gives it its own name, up to 80 characters, with Undo. Leave it empty and the team goes by its first two players. The draw, the schedule and Duna Live show the new name. It works while matches are being played, because nobody moves, but not once the event is over. Two teams in a division can't share a name, however it is spelled. If someone else changed the name meanwhile, the change is refused.
 
 ## Adding teams from a list
 
@@ -31,7 +35,7 @@ The list is refused if the division hasn't enough room ("Make the field bigger" 
 
 ## Code
 
-`packages/api/src/services/team-board/` (`plan.ts` has the rules without a database, `move.ts`, `import.ts`), router `operator.teamBoard`, HQ `apps/hq/components/events/team-board*.tsx` and `team-list*.tsx`. A team's own name and positions are `team_entries.team_name` and `team_entries.positions`. Model: `docs/state-machines/tla/TeamMoves.tla`.
+`packages/api/src/services/team-board/` (`plan.ts` has the rules without a database, `move.ts`, `rename.ts`, `import.ts`), router `operator.teamBoard`, HQ `apps/hq/components/events/team-board*.tsx` and `team-list*.tsx`. A team's own name and positions are `team_entries.team_name` and `team_entries.positions`. Model: `docs/state-machines/tla/TeamMoves.tla`.
 
 ## Complimentary entry
 
