@@ -10660,6 +10660,7 @@ export const legalAcceptances = pgTable(
       .$type<{
         termsUrl: string;
         privacyUrl?: string;
+        privacyVersion?: string;
         selectedPlan?: string;
         pricingSnapshot?: Record<string, unknown>;
       }>()
@@ -13628,6 +13629,7 @@ export * from "./schema/training-scene-ai";
 export * from "./schema/concierge";
 export * from "./schema/website-workspace";
 export * from "./schema/website-sources";
+export * from "./schema/website-previews";
 export * from "./schema/website-templates";
 export * from "./schema/facility";
 export * from "./schema/search";

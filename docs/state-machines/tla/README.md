@@ -44,6 +44,7 @@ Since PR #467 the as-built configurations of every fixed finding (F1, F2, F3, F4
 | `OfferingSessions`   | An offering on set dates and its sessions: two editors saving dates and coaches, bringing the calendar in line, publishing, taking a guest coach off the team, a player booking                                                                                                                                     | two editors whose plan is read, then applied; a player            | 2 dates, 2 guest coaches, 3 saves                                                                                   |
 
 | `WebsiteComp` | The website plan, paid by card or comped by Duna staff: monthly credits, ending and giving a comp again, a payment page left open | super admin, owner, payment provider | 3 months of 2 changes |
+| `OnSiteEditor` | Editing a club's website on its own address: the preview link, the sign-in code and token, two people asking at once, a role taken away, an owner publishing while a newer version finishes | two people whose roles change, Duna's work | 2 people, 3 versions, 2 changes |
 | `WebsiteChange` | A bespoke club website: changes on their own previews, credits, publish, undo and restore, runs that die half way, staff pushing to the same branch | owner, managers, workers, hosting, Duna staff | 2 changes of 2 rounds each, 4 versions, 1 staff push, 1 crash |
 
 ## Properties

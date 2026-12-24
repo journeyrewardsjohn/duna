@@ -97,17 +97,17 @@ export default async function AccountPage() {
             <PageSection id="agreements" title="Agreements and privacy">
               <ul className="st-links">
                 <li>
-                  <a className="st-link" href={webUrl("/legal/hq-terms")}>
+                  <a className="st-link" href={webUrl("/hq-terms")}>
                     Duna HQ Organization Terms
                   </a>
                 </li>
                 <li>
-                  <a className="st-link" href={webUrl("/legal/privacy")}>
+                  <a className="st-link" href={webUrl("/privacy")}>
                     Privacy Policy
                   </a>
                 </li>
                 <li>
-                  <a className="st-link" href={webUrl("/legal/terms")}>
+                  <a className="st-link" href={webUrl("/terms")}>
                     Consumer Terms
                   </a>
                 </li>

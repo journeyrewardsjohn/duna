@@ -66,7 +66,10 @@ interface WorkOSMobileAuth {
   readonly organizations: readonly WorkOSMobileOrganization[];
   readonly selectOrganization: (organizationId: string) => Promise<void>;
   readonly signIn: () => Promise<void>;
-  readonly signUp: () => Promise<void>;
+  /** `termsShown`: the screen says that creating an account agrees to the terms. */
+  readonly signUp: (options?: {
+    readonly termsShown?: boolean;
+  }) => Promise<void>;
   readonly signOut: () => Promise<void>;
   readonly user?: WorkOSMobileUser;
 }
@@ -248,6 +251,7 @@ export function WorkOSMobileAuthProvider({
   // This package is used by Duna's native apps, whose callback scheme is an
   // explicit required input. Building the URI directly also keeps clean native
   // builds independent of Expo's optional embedded manifest resource.
+  const signUpTermsShownRef = useRef(false);
   const redirectUri = `${scheme}://auth/callback`;
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
@@ -431,7 +435,11 @@ export function WorkOSMobileAuthProvider({
     }
     setError(undefined);
     void mobileAuthFetch(`${baseUrl}/api/auth/mobile/exchange`, {
-      body: JSON.stringify({ code, codeVerifier }),
+      body: JSON.stringify({
+        code,
+        codeVerifier,
+        ...(signUpTermsShownRef.current ? { signUpTermsShown: true } : {}),
+      }),
       headers: { "content-type": "application/json" },
       method: "POST",
     })
@@ -473,6 +481,7 @@ export function WorkOSMobileAuthProvider({
     }
   }, [refreshSession]);
   const signIn = useCallback(async () => {
+    signUpTermsShownRef.current = false;
     setError(undefined);
     if (!clientId || !request?.url) {
       setError("WorkOS is not configured for this build.");
@@ -480,16 +489,20 @@ export function WorkOSMobileAuthProvider({
     }
     await promptAsync();
   }, [clientId, promptAsync, request]);
-  const signUp = useCallback(async () => {
-    setError(undefined);
-    if (!clientId || !request?.url) {
-      setError("WorkOS is not configured for this build.");
-      return;
-    }
-    const url = new URL(request.url);
-    url.searchParams.set("screen_hint", "sign-up");
-    await promptAsync({ url: url.toString() });
-  }, [clientId, promptAsync, request]);
+  const signUp = useCallback(
+    async (options?: { readonly termsShown?: boolean }) => {
+      signUpTermsShownRef.current = options?.termsShown === true;
+      setError(undefined);
+      if (!clientId || !request?.url) {
+        setError("WorkOS is not configured for this build.");
+        return;
+      }
+      const url = new URL(request.url);
+      url.searchParams.set("screen_hint", "sign-up");
+      await promptAsync({ url: url.toString() });
+    },
+    [clientId, promptAsync, request],
+  );
   const createOrganization = useCallback(
     async (
       input: CreateWorkOSMobileOrganizationInput,

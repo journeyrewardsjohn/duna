@@ -37,7 +37,14 @@ export interface SiteHosting {
   /** The end of a failed build's log, for the editor to fix. */
   buildError(buildId: string): Promise<string>;
   /** A link that opens a protected preview without a hosting account. */
-  shareLink(build: SiteBuild): Promise<string | undefined>;
+  shareLink(build: Pick<SiteBuild, "id" | "url">): Promise<string | undefined>;
+  /**
+   * What Duna's own server sends to read a protected preview: a cookie for
+   * that build alone, or undefined when hosting won't give one.
+   */
+  previewCookie(
+    build: Pick<SiteBuild, "id" | "url">,
+  ): Promise<string | undefined>;
   connectDomain(projectId: string, domain: string): Promise<SiteDomain>;
 }
 
@@ -180,6 +187,23 @@ export const dunaHosting: SiteHosting = {
       if (error instanceof HostingError) return undefined;
       throw error;
     }
+  },
+  async previewCookie(build) {
+    const link = await dunaHosting.shareLink(build);
+    if (!link) return undefined;
+    const response = await withProviderCall("siteHosting", "openPreview", () =>
+      fetch(link, {
+        cache: "no-store",
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+      }),
+    );
+    await response.body?.cancel();
+    const cookies = response.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(";")[0]!.trim())
+      .filter((cookie) => cookie.startsWith("_vercel_jwt="));
+    return cookies[0];
   },
   async connectDomain(projectId, domain) {
     interface Domain {

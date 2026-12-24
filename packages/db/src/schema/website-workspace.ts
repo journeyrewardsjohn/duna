@@ -247,6 +247,14 @@ export const websiteChangePages = pgTable(
 );
 
 /** A helper agent's job on a change ("2 of 3 jobs"). */
+export interface WebsiteJobDoing {
+  /** In words a person reads: "Changing the Clinic page". */
+  readonly say: string;
+  /** Words of the site in the places being changed, before and after. */
+  readonly was: readonly string[];
+  readonly now: readonly string[];
+}
+
 export const websiteChangeJobs = pgTable(
   "website_change_jobs",
   {
@@ -259,6 +267,8 @@ export const websiteChangeJobs = pgTable(
     status: varchar("status", { length: 10 }).notNull().default("queued"),
     /** What the job needs from a person, when status = needs-you. */
     question: text("question"),
+    /** What Duna is doing in this step right now, for the person watching. */
+    doing: jsonb("doing").$type<WebsiteJobDoing>(),
     attempts: integer("attempts").notNull().default(0),
     errorCode: varchar("error_code", { length: 64 }),
     startedAt: at("started_at"),

@@ -314,13 +314,6 @@
       gap: var(--td-space-2);
     }
 
-    .people-segment-count {
-      margin-inline-start: var(--td-space-1);
-      color: var(--td-text-3);
-      font-family: var(--td-font-mono);
-      font-variant-numeric: tabular-nums;
-    }
-
     .people-listhead {
       display: flex;
       flex-wrap: wrap;
