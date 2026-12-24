@@ -117,6 +117,14 @@ export const websiteWorkspaceJobSchema = z.object({
   title: z.string().min(1),
   status: websiteWorkspaceJobStatusSchema,
   question: z.string().optional(),
+  /** What Duna is doing now, and words of the site where it is doing it. */
+  doing: z
+    .object({
+      say: z.string(),
+      was: z.array(z.string()),
+      now: z.array(z.string()),
+    })
+    .optional(),
   errorCode: z.string().max(64).optional(),
   startedAt: w3DateTimeSchema.optional(),
   finishedAt: w3DateTimeSchema.optional(),

@@ -22,6 +22,7 @@ CREATE TABLE "website_previews" (
 	CONSTRAINT "website_preview_code_valid" CHECK ("website_previews"."code" ~ '^[a-z0-9]{20}$')
 );
 --> statement-breakpoint
+ALTER TABLE "website_change_jobs" ADD COLUMN "doing" jsonb;--> statement-breakpoint
 ALTER TABLE "website_edit_grants" ADD CONSTRAINT "website_edit_grants_site_id_club_websites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."club_websites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_edit_grants" ADD CONSTRAINT "website_edit_grants_person_id_people_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."people"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "website_previews" ADD CONSTRAINT "website_previews_site_id_club_websites_id_fk" FOREIGN KEY ("site_id") REFERENCES "public"."club_websites"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

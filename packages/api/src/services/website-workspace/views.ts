@@ -258,6 +258,13 @@ export async function changeView(
       title: job.title,
       status: job.status as WebsiteWorkspaceChange["jobs"][number]["status"],
       question: job.question ?? undefined,
+      doing: job.doing
+        ? {
+            say: job.doing.say,
+            was: [...job.doing.was],
+            now: [...job.doing.now],
+          }
+        : undefined,
       errorCode: job.errorCode ?? undefined,
       startedAt: maybe(job.startedAt),
       finishedAt: maybe(job.finishedAt),

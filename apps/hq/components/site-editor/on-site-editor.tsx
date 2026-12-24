@@ -8,10 +8,12 @@ import {
   Button,
   buttonClassName,
   EmptyState,
+  HorizonSweep,
   IconButton,
+  MicroRally,
   Notice,
   OutcomeMoment,
-  RallyLoader,
+  Skeleton,
   useAction,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -150,17 +152,43 @@ export function OnSiteEditor({
 
   // The page inside says where it is; the site's address bar follows.
   const page = useRef<HTMLIFrameElement>(null);
+  const scrolled = useRef(0);
   const previewOrigin = view?.previewOrigin;
+  const tell = useCallback(
+    (what: object) => {
+      if (previewOrigin)
+        page.current?.contentWindow?.postMessage(what, previewOrigin);
+    },
+    [previewOrigin],
+  );
+
+  // The parts Duna is changing wear a skeleton until the new version is in.
+  const doing = change?.jobs.find((job) => job.doing)?.doing;
+  const making = JSON.stringify(
+    working && showing === "preview" ? (doing?.was ?? []) : [],
+  );
+  const made = useRef<readonly string[]>([]);
+  useEffect(() => {
+    if (working) made.current = doing?.now ?? [];
+  }, [doing, working]);
+  useEffect(() => {
+    tell({ duna: "making", places: JSON.parse(making) as string[] });
+  }, [making, path, tell]);
   useEffect(() => {
     const hear = (event: MessageEvent) => {
-      const said = event.data as { duna?: unknown; path?: unknown } | null;
+      const said = event.data as {
+        duna?: unknown;
+        path?: unknown;
+        y?: unknown;
+      } | null;
       if (
         event.origin !== previewOrigin ||
-        event.source !== page.current?.contentWindow ||
-        said?.duna !== "page" ||
-        typeof said.path !== "string"
+        event.source !== page.current?.contentWindow
       )
         return;
+      if (said?.duna === "scroll" && typeof said.y === "number")
+        scrolled.current = said.y;
+      if (said?.duna !== "page" || typeof said.path !== "string") return;
       setPath(said.path);
       if (address && window.parent !== window)
         window.parent.postMessage(
@@ -195,11 +223,22 @@ export function OnSiteEditor({
     <div className="se" data-panel={editor && !folded ? "" : undefined}>
       <main className="se-page">
         {origin ? (
-          <PageFrame
-            key={`${showing}:${view.version ?? "live"}`}
+          <PageFrames
+            making={working}
+            of={`${showing}:${view.version ?? "live"}`}
+            onReady={(again) => {
+              if (again && showing === "preview")
+                tell({
+                  duna: "made",
+                  places: made.current,
+                  y: scrolled.current,
+                });
+              made.current = [];
+              tell({ duna: "making", places: JSON.parse(making) as string[] });
+            }}
             origin={origin}
+            page={page}
             path={path}
-            ref={page}
             title={`${view.name}, ${showing === "live" ? "live now" : "preview"}`}
           />
         ) : (
@@ -227,11 +266,11 @@ export function OnSiteEditor({
       ) : editor ? (
         <Button
           className="se-open"
-          icon={<DunaMark size={18} />}
+          icon={working ? <MicroRally /> : <DunaMark size={18} />}
           onClick={() => setFolded(false)}
           variant="secondary"
         >
-          Ask Duna
+          {working ? "Duna is working" : "Ask Duna"}
         </Button>
       ) : (
         <aside aria-label="About this preview" className="se-guest">
@@ -257,37 +296,150 @@ export function OnSiteEditor({
   );
 }
 
-/** The site itself. Mounted again for each version, on the same page. */
-function PageFrame({
+/**
+ * The site itself. A new version opens behind the one on the screen and
+ * fades in over it once it is there, so the page is never blank in between.
+ */
+function PageFrames({
+  making,
+  of,
+  onReady,
   origin,
+  page,
   path,
   title,
-  ref,
 }: {
+  readonly making: boolean;
+  /** Which page this is: another value opens it again. */
+  readonly of: string;
+  /** `again` when it took the place of another version. */
+  readonly onReady: (again: boolean) => void;
   readonly origin: string;
+  readonly page: React.RefObject<HTMLIFrameElement | null>;
   readonly path: string;
   readonly title: string;
-  readonly ref: React.Ref<HTMLIFrameElement>;
+}) {
+  const [shown, setShown] = useState<string>();
+  const [under, setUnder] = useState<string>();
+  useEffect(() => {
+    if (!under) return;
+    const timer = setTimeout(() => setUnder(undefined), 600);
+    return () => clearTimeout(timer);
+  }, [under]);
+  const opening = shown !== of;
+  const old = opening ? shown : under === of ? undefined : under;
+  return (
+    <>
+      {[...(old ? [old] : []), of].map((key) => (
+        <PageFrame
+          key={key}
+          onLoad={() => {
+            if (key !== of || !opening) return;
+            setUnder(shown);
+            setShown(of);
+            onReady(shown !== undefined);
+          }}
+          origin={origin}
+          page={key === of ? page : undefined}
+          path={path}
+          ready={key !== of || !opening}
+          title={title}
+        />
+      ))}
+      {shown === undefined ? (
+        <div className="se-loading" role="status">
+          <span className="td-sr">Opening the page</span>
+          <Skeleton height="28px" kind="block" width="38%" />
+          <Skeleton height="min(38dvh, 380px)" kind="block" />
+          <Skeleton height="40px" kind="block" width="62%" />
+          <Skeleton lines={3} />
+          <div className="se-loading__row">
+            <Skeleton kind="card" />
+            <Skeleton kind="card" />
+            <Skeleton kind="card" />
+          </div>
+        </div>
+      ) : making || opening ? (
+        <HorizonSweep
+          className="se-sweep"
+          label={making ? "Duna is changing the page" : "Opening the page"}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function PageFrame({
+  onLoad,
+  origin,
+  page,
+  path,
+  ready,
+  title,
+}: {
+  readonly onLoad: () => void;
+  readonly origin: string;
+  readonly page?: React.Ref<HTMLIFrameElement>;
+  readonly path: string;
+  readonly ready: boolean;
+  readonly title: string;
 }) {
   // Following a link inside must not load the page a second time.
   const [src] = useState(() => new URL(path, origin).toString());
-  const [ready, setReady] = useState(false);
   return (
-    <>
-      <iframe
-        className="se-frame"
-        data-ready={ready || undefined}
-        onLoad={() => setReady(true)}
-        ref={ref}
-        src={src}
-        title={title}
-      />
-      {ready ? null : (
-        <div className="se-loading">
-          <RallyLoader label="Opening the page" size="sm" />
-        </div>
-      )}
-    </>
+    <iframe
+      className="se-frame"
+      data-ready={ready || undefined}
+      inert={!page}
+      onLoad={onLoad}
+      ref={page}
+      src={src}
+      title={title}
+    />
+  );
+}
+
+/** What Duna is doing right now, step by step, as the work itself says it. */
+function Steps({
+  jobs,
+}: {
+  readonly jobs: NonNullable<Editor["change"]>["jobs"];
+}) {
+  return (
+    <div className="se-steps">
+      <ol>
+        {jobs.map((job) => {
+          const now = job.status === "working";
+          const words = now && job.doing ? job.doing.say : job.title;
+          return (
+            <li
+              aria-current={now ? "step" : undefined}
+              data-status={job.status}
+              key={job.jobId}
+            >
+              <span aria-hidden="true" className="se-steps__mark">
+                {now ? (
+                  <MicroRally />
+                ) : job.status === "done" ? (
+                  <Icon name="check" size="inline" />
+                ) : null}
+              </span>
+              <span className="se-steps__say" key={words}>
+                {words}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="ws-quiet">
+        Usually a few minutes. You can keep looking round, and the page changes
+        by itself.
+      </p>
+      <p className="td-sr" role="status">
+        {jobs.find((job) => job.status === "working")?.title ??
+          "Duna is starting"}
+      </p>
+    </div>
   );
 }
 
@@ -441,15 +593,7 @@ function Panel({
             and it appears here for you alone until an owner publishes it.
           </p>
         )}
-        {working ? (
-          <div className="ws-working" role="status">
-            <RallyLoader label="Duna is working on it" size="sm" />
-            <p>
-              Duna is working on it. The page changes by itself when it&apos;s
-              ready, usually in a few minutes.
-            </p>
-          </div>
-        ) : null}
+        {working ? <Steps jobs={change.jobs} /> : null}
         {change && !finished && !working && change.pages.length ? (
           <ul aria-label="Pages it changes" className="se-pages">
             {change.pages.map((page) => (
