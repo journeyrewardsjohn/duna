@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  cancelHiggsfieldJob,
   checkHiggsfieldCredentials,
   createHiggsfieldImage,
   createHiggsfieldVideo,
@@ -7,9 +8,32 @@ import {
   uploadHiggsfieldReference,
 } from "./higgsfield";
 
-// No database here: the settings resolve from the server settings alone.
+const KEY = "fake-key-id-NOT-REAL:fake-secret-NOT-REAL-000000";
+const REQUEST_ID = "d7e6c0f3-6699-4f6c-bb45-2ad7fd9158ff";
+const queued = {
+  status: "queued",
+  request_id: REQUEST_ID,
+  status_url: `https://api.higgsfield.ai/requests/${REQUEST_ID}/status`,
+  cancel_url: `https://api.higgsfield.ai/requests/${REQUEST_ID}/cancel`,
+};
+
+type FetchMock = ReturnType<
+  typeof vi.fn<(url: string, init?: RequestInit) => Promise<Response>>
+>;
+const call = (mock: FetchMock, index: number) => {
+  const [url, init] = mock.mock.calls[index]!;
+  return {
+    url,
+    init: init ?? {},
+    body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+  };
+};
+
+// No database here: the settings resolve from the server setting alone.
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "");
+  vi.stubEnv("HF_API_BASE_URL", "");
+  vi.stubEnv("HF_CREDENTIALS", KEY);
 });
 
 afterEach(() => {
@@ -17,173 +41,244 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Higgsfield artwork provider", () => {
-  it("uploads a Duna-owned reference and confirms it before generation", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", "test-token");
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "test-workspace");
-    const fetchMock = vi
+describe("Higgsfield API client", () => {
+  it("copies a reference to a signed upload URL without the API key and returns its public URL", async () => {
+    const fetchMock: FetchMock = vi
       .fn()
       .mockResolvedValueOnce(
         new Response(new Uint8Array([1, 2, 3]), {
           status: 200,
-          headers: { "content-type": "image/jpeg" },
+          headers: { "content-type": "image/png" },
         }),
       )
       .mockResolvedValueOnce(
         Response.json({
-          id: "00000000-0000-4000-8000-000000000001",
-          upload_url: "https://uploads.example.test/reference.jpg",
+          public_url: "https://cdn.example.test/input/reference.png",
+          upload_url: "https://storage.example.test/signed",
+          content_type: "image/png",
+          upload_headers: {
+            "Content-Type": "image/png",
+            "x-amz-tagging": "retention=temporary",
+          },
         }),
       )
-      .mockResolvedValueOnce(new Response(null, { status: 200 }))
-      .mockResolvedValueOnce(Response.json({ accepted: true }));
+      .mockResolvedValueOnce(new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(
-      uploadHiggsfieldReference("https://example.test/reference.jpg"),
-    ).resolves.toBe("00000000-0000-4000-8000-000000000001");
+      uploadHiggsfieldReference("https://example.test/reference.png"),
+    ).resolves.toBe("https://cdn.example.test/input/reference.png");
 
-    expect(String(fetchMock.mock.calls[1]?.[0])).toContain(
-      "/developer/v2alpha/media?type=image",
+    const slot = call(fetchMock, 1);
+    expect(slot.url).toBe(
+      "https://api.higgsfield.ai/files/generate-upload-url",
     );
-    expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
+    expect(slot.body).toEqual({ content_type: "image/png" });
+    expect(slot.init.headers).toMatchObject({ Authorization: `Key ${KEY}` });
+
+    const put = call(fetchMock, 2);
+    expect(put.url).toBe("https://storage.example.test/signed");
+    expect(put.init).toMatchObject({
       method: "PUT",
-      headers: { "Content-Type": "image/jpeg" },
+      credentials: "omit",
+      headers: {
+        "Content-Type": "image/png",
+        "x-amz-tagging": "retention=temporary",
+      },
     });
-    expect(String(fetchMock.mock.calls[3]?.[0])).toContain(
-      "/developer/v2alpha/media/00000000-0000-4000-8000-000000000001/confirm?type=image",
-    );
+    expect(JSON.stringify(put.init.headers)).not.toContain(KEY);
   });
 
-  it("submits and retrieves an image job through the developer API", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", "test-token");
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "test-workspace");
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(
-        Response.json({
-          id: "00000000-0000-4000-8000-000000000011",
-          status: "queued",
-          job_type: "gpt_image_2",
-        }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({
-          id: "00000000-0000-4000-8000-000000000011",
-          status: "completed",
-          job_type: "gpt_image_2",
-          result_url: "https://cdn.example.test/poster.png",
-        }),
-      );
+  it("submits an image with references, an idempotency key and the Key scheme", async () => {
+    const fetchMock: FetchMock = vi.fn(async () => Response.json(queued));
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(
       createHiggsfieldImage({
-        jobType: "gpt_image_2",
-        prompt: "A beach-volleyball profile hero.",
-        imageReferenceIds: ["00000000-0000-4000-8000-000000000001"],
+        prompt: "A calm beach court at golden hour",
+        referenceUrls: ["https://cdn.example.test/input/logo.png"],
         aspectRatio: "16:9",
-        resolution: "2k",
-        quality: "high",
+        resolution: "1k",
+        idempotencyKey: "card-1-frame",
       }),
-    ).resolves.toMatchObject({ status: "queued", jobType: "gpt_image_2" });
-    await expect(
-      getHiggsfieldJob("00000000-0000-4000-8000-000000000011"),
-    ).resolves.toMatchObject({
-      status: "completed",
-      resultUrl: "https://cdn.example.test/poster.png",
+    ).resolves.toEqual({
+      id: REQUEST_ID,
+      status: "queued",
+      resultUrl: undefined,
+      failureReason: undefined,
     });
 
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain(
-      "/developer/v2alpha/images/gpt_image_2/generations",
+    const submit = call(fetchMock, 0);
+    expect(submit.url).toBe(
+      "https://api.higgsfield.ai/marketing-studio/image/flare",
     );
-    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
-      params: {
-        prompt: "A beach-volleyball profile hero.",
-        aspect_ratio: "16:9",
-        resolution: "2k",
-        quality: "high",
-        image_references: [
-          {
-            id: "00000000-0000-4000-8000-000000000001",
-            type: "media_input",
-          },
-        ],
+    expect(submit.init).toMatchObject({
+      method: "POST",
+      redirect: "error",
+      headers: {
+        Authorization: `Key ${KEY}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": "card-1-frame",
       },
+    });
+    expect(submit.body).toEqual({
+      prompt: "A calm beach court at golden hour",
+      image_urls: ["https://cdn.example.test/input/logo.png"],
+      aspect_ratio: "16:9",
+      resolution: "1k",
+      quality: "high",
+      enhance_prompt: false,
     });
   });
 
-  it("asks for a loop by giving the same frame as the start and the end", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", "test-token");
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "test-workspace");
-    const fetchMock = vi.fn().mockResolvedValueOnce(
-      Response.json({
-        id: "00000000-0000-4000-8000-000000000021",
-        job_type: "seedance1_5",
-      }),
+  it("strips a pasted 'Key ' prefix from the server setting", async () => {
+    vi.stubEnv("HF_CREDENTIALS", `Key ${KEY}`);
+    const fetchMock: FetchMock = vi.fn(async () => Response.json(queued));
+    vi.stubGlobal("fetch", fetchMock);
+    await getHiggsfieldJob(REQUEST_ID);
+    expect(call(fetchMock, 0).init.headers).toMatchObject({
+      Authorization: `Key ${KEY}`,
+    });
+  });
+
+  it("asks Seedance for a silent loop that starts and ends on the same frame", async () => {
+    const fetchMock: FetchMock = vi.fn(async () => Response.json(queued));
+    vi.stubGlobal("fetch", fetchMock);
+    const frame = "https://cdn.example.test/frame.png";
+
+    await createHiggsfieldVideo({
+      model: "bytedance/seedance-2.0/image-to-video",
+      prompt: "Slow light over the sand",
+      startImageUrl: frame,
+      endImageUrl: frame,
+      durationSeconds: 4,
+      resolution: "720p",
+      idempotencyKey: "card-1-loop",
+    });
+
+    const submit = call(fetchMock, 0);
+    expect(submit.url).toBe(
+      "https://api.higgsfield.ai/bytedance/seedance-2.0/image-to-video",
     );
+    expect(submit.body).toEqual({
+      prompt: "Slow light over the sand",
+      image_url: frame,
+      end_image_url: frame,
+      duration: 4,
+      resolution: "720p",
+      generate_audio: false,
+    });
+  });
+
+  it("maps the loop onto Kling O3's first and last frame with sound off", async () => {
+    const fetchMock: FetchMock = vi.fn(async () => Response.json(queued));
+    vi.stubGlobal("fetch", fetchMock);
+    const frame = "https://cdn.example.test/frame.png";
+
+    await createHiggsfieldVideo({
+      model: "kling-video/o3/first-last-frame",
+      prompt: "Slow light over the sand",
+      startImageUrl: frame,
+      endImageUrl: frame,
+      durationSeconds: 4,
+      resolution: "720p",
+    });
+
+    expect(call(fetchMock, 0).body).toEqual({
+      prompt: "Slow light over the sand",
+      first_frame_url: frame,
+      last_frame_url: frame,
+      duration: 4,
+      sound: "off",
+    });
+  });
+
+  it("reads a completed image, a completed video and an nsfw refusal", async () => {
+    const fetchMock: FetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          ...queued,
+          status: "completed",
+          images: [{ url: "https://cdn.example.test/out.png" }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          ...queued,
+          status: "completed",
+          video: { url: "https://cdn.example.test/out.mp4" },
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ ...queued, status: "nsfw" }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(
-      createHiggsfieldVideo({
-        jobType: "seedance1_5",
-        prompt: "A calm loop.",
-        startImageId: "frame-1",
-        endImageId: "frame-1",
-        aspectRatio: "16:9",
-        durationSeconds: 4,
-        resolution: "720p",
-        idempotencyKey: "request-1-loop",
-      }),
-    ).resolves.toMatchObject({ status: "queued", jobType: "seedance1_5" });
-
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(String(url)).toContain(
-      "/developer/v2alpha/videos/seedance1_5/generations",
+    await expect(getHiggsfieldJob(REQUEST_ID)).resolves.toMatchObject({
+      status: "completed",
+      resultUrl: "https://cdn.example.test/out.png",
+    });
+    await expect(getHiggsfieldJob(REQUEST_ID)).resolves.toMatchObject({
+      status: "completed",
+      resultUrl: "https://cdn.example.test/out.mp4",
+    });
+    await expect(getHiggsfieldJob(REQUEST_ID)).resolves.toMatchObject({
+      status: "nsfw",
+      failureReason: "The content check refused this request.",
+    });
+    expect(call(fetchMock, 0).url).toBe(
+      `https://api.higgsfield.ai/requests/${REQUEST_ID}/status`,
     );
-    expect(init.headers).toMatchObject({ "Idempotency-Key": "request-1-loop" });
-    expect(JSON.parse(String(init.body))).toEqual({
-      params: {
-        prompt: "A calm loop.",
-        aspect_ratio: "16:9",
-        duration: 4,
-        resolution: "720p",
-        with_sound: false,
-        start_image: { id: "frame-1", type: "media_input" },
-        end_image: { id: "frame-1", type: "media_input" },
-      },
+  });
+
+  it("sends cancel to the service and reports when the request had already started", async () => {
+    const fetchMock: FetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 202 }))
+      .mockResolvedValueOnce(
+        Response.json({ detail: "Already started" }, { status: 400 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(cancelHiggsfieldJob(REQUEST_ID)).resolves.toBe(true);
+    await expect(cancelHiggsfieldJob(REQUEST_ID)).resolves.toBe(false);
+    expect(call(fetchMock, 0)).toMatchObject({
+      url: `https://api.higgsfield.ai/requests/${REQUEST_ID}/cancel`,
+      init: { method: "POST" },
     });
   });
 
-  it("refuses a model name that is not a model name before calling anyone", async () => {
-    vi.stubEnv("HIGGSFIELD_API_TOKEN", "test-token");
-    vi.stubEnv("HIGGSFIELD_WORKSPACE_ID", "test-workspace");
+  it("says the key was refused without echoing it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ detail: "Invalid credentials" }, { status: 401 }),
+      ),
+    );
+    const failure = getHiggsfieldJob(REQUEST_ID);
+    await expect(failure).rejects.toThrow("refused the saved API key");
+    await expect(failure).rejects.not.toThrow(KEY);
+  });
+
+  it("is not configured without a key", async () => {
+    vi.stubEnv("HF_CREDENTIALS", "");
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await expect(
-      createHiggsfieldVideo({
-        jobType: "../jobs",
-        prompt: "x",
-        startImageId: "a",
-        aspectRatio: "16:9",
-        durationSeconds: 4,
-        resolution: "720p",
-      }),
-    ).rejects.toThrow("The video model name is not valid.");
+    await expect(getHiggsfieldJob(REQUEST_ID)).rejects.toThrow(
+      "not configured",
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
-describe("checking credentials with the video service", () => {
+describe("checking a key with the video service", () => {
   const credentials = {
-    apiUrl: "https://service.example.test/fnf",
-    token: "fake-token-NOT-REAL-0000000000000000",
-    workspaceId: "fake-workspace-NOT-REAL",
+    apiUrl: "https://service.example.test",
+    apiKey: KEY,
   };
 
   it.each([
     [401, "rejected"],
-    [403, "rejected"],
+    [403, "accepted"],
     [404, "accepted"],
     [200, "accepted"],
     [429, "unreachable"],
@@ -200,7 +295,7 @@ describe("checking credentials with the video service", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("makes one read-only request to the service's own address and follows no redirect", async () => {
+  it("makes one read-only status request to the service's own address and follows no redirect", async () => {
     const fetchMock = vi.fn<
       (url: string, init: RequestInit) => Promise<Response>
     >(async () => new Response(null, { status: 404 }));
@@ -208,24 +303,21 @@ describe("checking credentials with the video service", () => {
     await checkHiggsfieldCredentials(credentials);
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(
-      "https://service.example.test/fnf/developer/v2alpha/jobs/00000000-0000-4000-8000-000000000000",
+      "https://service.example.test/requests/00000000-0000-4000-8000-000000000000/status",
     );
     expect(init).toMatchObject({
       method: "GET",
       redirect: "error",
-      headers: {
-        Authorization: `Bearer ${credentials.token}`,
-        "hf-workspace-id": credentials.workspaceId,
-      },
+      headers: { Authorization: `Key ${KEY}` },
     });
     expect(init.body).toBeUndefined();
   });
 
-  it("says nothing can be said when the service does not answer, without the credentials in an error", async () => {
+  it("says nothing can be said when the service does not answer", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
-        throw new Error(`network down ${credentials.token}`);
+        throw new Error("network down");
       }),
     );
     await expect(checkHiggsfieldCredentials(credentials)).resolves.toBe(

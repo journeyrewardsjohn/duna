@@ -37,11 +37,13 @@ const columns = [
     heading: "Legal",
     links: [
       { label: "Legal center", href: "/legal" },
-      { label: "Terms of Service", href: "/legal/terms" },
-      { label: "Duna HQ Terms", href: "/legal/hq-terms" },
-      { label: "Privacy Policy", href: "/legal/privacy" },
-      { label: "Cookie Policy", href: "/legal/cookies" },
-      { label: "Booking and refunds", href: "/legal/booking-and-refunds" },
+      { label: "Terms of Service", href: "/terms" },
+      { label: "Duna HQ Terms", href: "/hq-terms" },
+      { label: "Privacy Policy", href: "/privacy" },
+      { label: "California privacy", href: "/ccpa" },
+      { label: "Health data privacy", href: "/consumer-health-privacy" },
+      { label: "Cookie Policy", href: "/cookies" },
+      { label: "Booking and refunds", href: "/booking-and-refunds" },
     ],
   },
 ] as const;

@@ -9,9 +9,11 @@
     "./discovery-ranking": "./src/discovery-ranking.ts",
     "./workos-environment": "./src/workos-environment.ts",
     "./context": "./src/context.ts",
+    "./legal-acceptance": "./src/legal-acceptance.ts",
     "./observability": "./src/observability/index.ts",
     "./payments": "./src/payments.ts",
     "./rate-limit": "./src/rate-limit.ts",
+    "./higgsfield": "./src/higgsfield.ts",
     "./moments-revoke": "./src/services/moments/revoke-hook.ts",
     "./messaging-delivery": "./src/messaging-delivery.ts",
     "./messaging-wakeups": "./src/messaging-wakeups.ts",
@@ -21,6 +23,7 @@
     "./team-pay-compute": "./src/services/team-pay/compute.ts",
     "./brand": "./src/services/brand/index.ts",
     "./brand-limits": "./src/services/brand/limits.ts",
+    "./brand-website": "./src/services/brand/from-website.ts",
     "./brand-router": "./src/routers/brand.ts",
     "./webhooks": "./src/webhooks.ts",
     "./ask-duna-contracts": "./src/ask-duna-contracts.ts",
@@ -30,6 +33,7 @@
     "./premium-iap-webhook": "./src/services/premium-iap/webhook.ts",
     "./website-billing": "./src/website-billing.ts",
     "./website-workspace": "./src/services/website-workspace/index.ts",
+    "./website-preview-address": "./src/services/website-workspace/preview-address.ts",
     "./sendblue-outbox": "./src/sendblue-outbox.ts",
     "./connect": "./src/services/connect/index.ts",
     "./demo-view-as": "./src/services/demo-view-as/index.ts",
@@ -47,7 +51,8 @@
     "pretest": "pnpm --workspace-root run knowledge:generate",
     "test": "vitest run --testTimeout=20000",
     "test:watch": "vitest",
-    "verify:firecrawl-parity": "tsx scripts/verify-firecrawl-parity.ts"
+    "verify:firecrawl-parity": "tsx scripts/verify-firecrawl-parity.ts",
+    "example:higgsfield": "node --env-file-if-exists=../../.env.local --import tsx scripts/higgsfield/index.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1102.0",
@@ -69,12 +74,16 @@
     "@vercel/functions": "3.9.3",
     "@workos-inc/node": "10.9.0",
     "drizzle-orm": "^0.45.2",
+    "fflate": "0.8.3",
     "jose": "^6.2.5",
+    "parse5": "7.3.0",
     "pdf-lib": "^1.17.1",
+    "sharp": "0.35.3",
     "stripe": "^22.4.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@higgsfield/client": "0.2.6",
     "vitest": "^4.1.10"
   }
 }

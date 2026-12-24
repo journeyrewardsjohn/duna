@@ -156,6 +156,8 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.trainingProgramSettings]: [
     `/training/programs/${program}/settings`,
   ],
+  // Club teams: the demo's first team.
+  [hqRoutes.clubTeam]: ["/training/teams/d0280000-0000-4000-8000-000000000021"],
   [hqRoutes.trainingDrill]: [`/training/drills/${drill}`],
   [hqRoutes.trainingDrillEdit]: [`/training/drills/${drill}/edit`],
   [hqRoutes.trainingDrillPrint]: [`/training/drills/${drill}/print`],
@@ -210,6 +212,8 @@ const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.placeDetails]: [`/setup/places/${venue}/details`],
   [hqRoutes.placeCourtCreate]: [`/setup/places/${venue}/courts/create`],
   [hqRoutes.placeCourt]: [`/setup/places/${venue}/courts/${court}`],
+  // The on-site editor: any code opens the demo club's reviewed change.
+  [hqRoutes.siteEditor]: ["/site-editor/k7m2q9x4t6b8n3w5p1ra"],
   [hqRoutes.adminOrganization]: [`/admin/organizations/${missing}`],
 };
 

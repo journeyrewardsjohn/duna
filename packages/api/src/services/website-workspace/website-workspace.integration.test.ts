@@ -39,12 +39,11 @@ vi.mock("../../payments", () => ({
   createBillingPortalSession: vi.fn(),
 }));
 vi.mock("../../ask-duna-store", () => ({
-  resolveAskDunaActor: async (personId: string, organizationId: string) => ({
-    ...owner,
-    personId,
-    organizationId,
-    roles: state.roles,
-  }),
+  resolveAskDunaActor: async (personId: string, organizationId: string) => {
+    if (!state.roles.length)
+      throw Object.assign(new Error("gone"), { code: "FORBIDDEN" });
+    return { ...owner, personId, organizationId, roles: state.roles };
+  },
 }));
 vi.mock("../../duna-ai", () => ({
   resolveDunaAiGatewayCredential: () => "test",
@@ -62,6 +61,8 @@ vi.mock("./repository", async (importOriginal) => ({
 }));
 
 import { HostingError, type BuildState, type SiteHosting } from "./hosting";
+import * as onSite from "./on-site";
+import * as links from "./preview-address";
 import { runWebsiteWork } from "./worker";
 import * as workspace from "./workspace";
 
@@ -237,8 +238,17 @@ class FakeHosting implements SiteHosting {
     state: this.builds.get(id)!.state,
   });
   buildError = async () => "Type error in app/page.tsx";
-  shareLink: SiteHosting["shareLink"] = async (build) =>
-    `${build.url}/?share=1`;
+  // Like the real one: a build has one link, and asking again gets nothing.
+  shared = new Set<string>();
+  shareLink: SiteHosting["shareLink"] = async (build) => {
+    if (this.shared.has(build.id)) return undefined;
+    this.shared.add(build.id);
+    return `${build.url}/?share=1`;
+  };
+  previewCookie: SiteHosting["previewCookie"] = async (build) =>
+    (build.link ?? (await this.shareLink(build)))
+      ? `seen=${build.id}`
+      : undefined;
   connectDomain: SiteHosting["connectDomain"] = async (_project, domain) => ({
     domain,
     ready: true,
@@ -914,5 +924,218 @@ describe("attachments, approved websites and connecting", () => {
       await workspace.listPages(owner, connected.siteId),
     );
     websiteWorkspaceSitesSchema.parse(await workspace.listSites(owner));
+  });
+});
+
+describe("editing on the site's own address", () => {
+  const PREVIEWS = "preview.duna.page";
+  beforeEach(() => vi.stubEnv("DUNA_SITE_PREVIEW_HOST", PREVIEWS));
+  const link = async (changeId?: string) =>
+    (await onSite.openPreview(manager, { siteId, changeId })).code;
+  /** Signs in the way a browser does: HQ, back with a code, then a token. */
+  const signIn = async (code: string, path = "/book") => {
+    const { url } = await onSite.startEditing({ personId: person, code, path });
+    const secret = new URL(url).hash.replace("#edit=", "");
+    const { token } = await onSite.acceptEditing(code, secret);
+    return { url, secret, token };
+  };
+  const askHere = (
+    code: string,
+    token: string,
+    text = "Say Aloha",
+    id = key(),
+  ) =>
+    onSite.actOnSite(code, token, {
+      do: "ask",
+      text,
+      attachmentIds: [],
+      path: "/book",
+      key: id,
+    });
+  const view = async (code: string, token?: string) =>
+    (await onSite.onSiteView(code, token))!;
+
+  it("goes from a link to a live version without leaving the site", async () => {
+    const code = await link();
+    expect(code).toMatch(/^[a-z0-9]{20}$/);
+    expect(await link()).toBe(code);
+    expect(await onSite.previewSource(code, hosting)).toEqual({
+      origin: "https://testclub.duna.page",
+      address: "testclub.duna.page",
+    });
+
+    const { url, token } = await signIn(code);
+    expect(url).toMatch(
+      new RegExp(
+        `^https://testclub\\.duna\\.page/book\\?preview=${code}#edit=`,
+      ),
+    );
+    editor.mockImplementationOnce(async (input) => {
+      expect(input.request).toContain("Say Aloha");
+      expect(input.request).toContain("the page /book");
+      return retitle("Aloha")(input);
+    });
+    const { changeId } = await askHere(code, token);
+    // What the person typed is what the conversation shows.
+    expect((await see(changeId!)).messages[0]!.body).toBe("Say Aloha");
+    expect((await view(code)).version).toBeUndefined();
+    await run();
+    await run();
+    const shown = await view(code, token);
+    expect(shown.version).toMatch(/^[0-9a-f]{40}$/);
+    expect(shown.previewOrigin).toBe(`https://${code}.${PREVIEWS}`);
+    expect(await onSite.previewSource(code, hosting)).toEqual({
+      origin: "https://build-1.example.com",
+      cookie: "seen=build-1",
+      address: "testclub.duna.page",
+    });
+    expect(repository.live()["lib/content.ts"]).toContain("Welcome");
+
+    await onSite.actOnSite(code, token, {
+      do: "publish",
+      version: shown.version!,
+      key: key(),
+    });
+    await run();
+    expect((await view(code, token)).editor?.publishing?.status).toBe(
+      "deploying",
+    );
+    await run();
+    expect(repository.live()["lib/content.ts"]).toContain("Aloha");
+    // The link shows the live site again, and the next request starts afresh.
+    expect((await onSite.previewSource(code, hosting))?.origin).toBe(
+      "https://testclub.duna.page",
+    );
+    const next = await askHere(code, token, "Now say Mahalo");
+    expect(next.changeId).not.toBe(changeId);
+  });
+
+  it("keeps showing the last finished version while Duna works", async () => {
+    const changeId = await ready("Aloha");
+    const code = await link(changeId);
+    const { token } = await signIn(code);
+    const before = await view(code);
+    expect(before.version).toBeDefined();
+    await askHere(code, token, "Make it Mahalo");
+    expect((await view(code)).version).toBe(before.version);
+    expect((await onSite.previewSource(code, hosting))?.cookie).toBeDefined();
+    // The next version is ready between the owner's look and their press.
+    editor.mockImplementationOnce(retitle("Mahalo"));
+    await run();
+    await run();
+    await expect(
+      onSite.actOnSite(code, token, {
+        do: "publish",
+        version: before.version!,
+        key: key(),
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect((await view(code)).version).not.toBe(before.version);
+  });
+
+  it("shows only the preview to someone with just the link", async () => {
+    const code = await link(await ready("Aloha"));
+    expect((await view(code)).editor).toBeUndefined();
+    for (const token of ["", "x", "a".repeat(43)]) {
+      expect((await view(code, token)).editor).toBeUndefined();
+      await expect(askHere(code, token)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    }
+  });
+
+  it("uses a sign-in once, for its site, within its minute", async () => {
+    const code = await link();
+    const { secret, token } = await signIn(code);
+    await expect(onSite.acceptEditing(code, secret)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    const { url } = await onSite.startEditing({ personId: person, code });
+    await db
+      .update(schema.websiteEditGrants)
+      .set({ codeExpiresAt: new Date(Date.now() - 1000) });
+    await expect(
+      onSite.acceptEditing(code, new URL(url).hash.replace("#edit=", "")),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await onSite.endEditing(code, token);
+    expect((await view(code, token)).editor).toBeUndefined();
+  });
+
+  it("reads the role again each time", async () => {
+    const code = await link(await ready("Aloha"));
+    const { token } = await signIn(code);
+    const { version } = await view(code);
+    const publish = () =>
+      onSite.actOnSite(code, token, {
+        do: "publish",
+        version: version!,
+        key: key(),
+      });
+    state.roles = ["manager"];
+    expect((await view(code, token)).editor?.permissions).toEqual({
+      edit: true,
+      publish: false,
+    });
+    await expect(publish()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    for (const roles of [["coach"], []]) {
+      state.roles = roles;
+      expect((await view(code, token)).editor).toBeUndefined();
+      await expect(askHere(code, token)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      await expect(
+        onSite.startEditing({ personId: person, code }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+  });
+
+  it("starts one change when two people ask first", async () => {
+    const code = await link();
+    const { token } = await signIn(code);
+    const same = key();
+    const results = await Promise.allSettled([
+      askHere(code, token, "Say Aloha", same),
+      askHere(code, token, "Say Mahalo"),
+    ]);
+    const { changes } = await workspace.listChanges(owner, siteId);
+    expect(changes).toHaveLength(1);
+    expect(results.some((result) => result.status === "fulfilled")).toBe(true);
+  });
+
+  it("opens nothing with an old or wrong code", async () => {
+    const code = await link();
+    const { token } = await signIn(code);
+    const replaced = await onSite.actOnSite(code, token, {
+      do: "replace-link",
+    });
+    expect(await onSite.onSiteView(code)).toBeUndefined();
+    expect(await onSite.previewSource(code, hosting)).toBeUndefined();
+    expect((await view(replaced.code!, token)).editor).toBeDefined();
+    expect(await onSite.onSiteView("nope")).toBeUndefined();
+  });
+
+  it("keeps clubs apart", async () => {
+    await expect(
+      onSite.openPreview({ ...manager, organizationId: otherOrg }, { siteId }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("knows a preview's address, and only sends people to the site", async () => {
+    const code = await link();
+    expect(links.previewCodeOf(`${code}.${PREVIEWS}`)).toBe(code);
+    for (const host of [
+      null,
+      "hq.duna.coach",
+      PREVIEWS,
+      `x.${PREVIEWS}`,
+      `${code}.${PREVIEWS}.evil.com`,
+      `a.${code}.${PREVIEWS}`,
+    ])
+      expect(links.previewCodeOf(host)).toBeUndefined();
+    for (const path of ["//evil.com", "https://evil.com", "/a?b=c", "/\\x"])
+      expect(links.sitePath(path)).toBe("/");
+    vi.stubEnv("DUNA_SITE_PREVIEW_HOST", "");
+    expect(links.previewOrigin(code)).toBeUndefined();
+    expect(links.previewCodeOf(`${code}.${PREVIEWS}`)).toBeUndefined();
   });
 });

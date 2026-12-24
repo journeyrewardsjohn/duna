@@ -416,7 +416,7 @@ describe("sites that cannot be read get a plain reason", () => {
     [
       "robots.txt disallows everything",
       { robots: "User-agent: *\nDisallow: /" },
-      "blocked-by-site",
+      "robots-disallowed",
     ],
     [
       "the site refuses the reader",
@@ -459,6 +459,36 @@ describe("sites that cannot be read get a plain reason", () => {
       failureReason: reason,
     });
     expect(recorder.modelInputs).toEqual([]);
+  });
+
+  it("reads past robots.txt once the club allows it, and keeps who did", async () => {
+    const { deps } = harness({ robots: "User-agent: *\nDisallow: /" });
+    const started = await startSetupRun({
+      organizationId: org,
+      personId: owner,
+      request: {
+        sourceKind: "website",
+        sourceUrl: `${harborOrigin}/`,
+        allowReading: true,
+      },
+      now,
+      deps,
+    });
+    await advanceSetupRun(started.id, deps);
+    const run = await getSetupRun({
+      organizationId: org,
+      runId: started.id,
+      now,
+      deps,
+    });
+    expect(run).toMatchObject({ status: "review" });
+    expect(run.pagesTotal).toBeGreaterThan(1);
+    const { rows } = await pg.query(
+      `SELECT reading_allowed_by_person_id AS by, reading_allowed_at AS at
+         FROM setup_runs WHERE id = $1`,
+      [started.id],
+    );
+    expect(rows).toEqual([{ by: owner, at: now }]);
   });
 
   it("refuses an unsafe address before creating a run", async () => {
@@ -504,6 +534,214 @@ describe("sites that cannot be read get a plain reason", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("teams, coaches and the helpers around a read", () => {
+  const site = "https://bay.example.com";
+  const page = (url: string, markdown: string, links: string[] = []) => ({
+    finalUrl: url,
+    statusCode: 200,
+    markdown,
+    links,
+  });
+  const squad = (name: string, coach: string | null = null) => ({
+    name,
+    gender: "unknown" as const,
+    ageLimit: null,
+    level: null,
+    discipline: "indoor" as const,
+    coach,
+    quote: `${name}${coach ? `, coach ${coach}` : ""}`,
+  });
+  const pages = {
+    [`${site}/`]: page(
+      `${site}/`,
+      "Welcome to our volleyball club on the bay. Indoor volleyball.",
+      ["/girls", "/news", "/crew"],
+    ),
+    [`${site}/girls`]: page(
+      `${site}/girls`,
+      "16 Gold, coach Sage Whitlock\n15 Gold\nSetter: Robin Player",
+    ),
+    [`${site}/crew`]: page(`${site}/crew`, "Sage Whitlock, head coach"),
+  };
+  const extractions = {
+    "/girls": {
+      ...emptySetupExtraction,
+      teams: [
+        squad("16 Gold", "Sage Whitlock"),
+        squad("15 Gold"),
+        squad("14 Invented"),
+      ],
+    },
+    "/crew": {
+      ...emptySetupExtraction,
+      staff: [
+        {
+          name: "Sage Whitlock",
+          role: "coach" as const,
+          title: "Head coach",
+          quote: "Sage Whitlock, head coach",
+        },
+      ],
+    },
+  };
+  const read = async (deps: SetupRunDependencies) => {
+    const started = await startSetupRun({
+      organizationId: org,
+      personId: owner,
+      request: { sourceKind: "website", sourceUrl: site },
+      now,
+      deps,
+    });
+    await advanceSetupRun(started.id, deps);
+    const run = await getSetupRun({
+      organizationId: org,
+      runId: started.id,
+      now,
+      deps,
+    });
+    const { proposals } = await listSetupProposals({
+      organizationId: org,
+      runId: run.id,
+    });
+    return { run, proposals };
+  };
+
+  it("reads the pages the planner picked and creates the kept teams with their coach", async () => {
+    const { deps } = harness({ pages, extractions });
+    const planner = vi.fn(async () => [3, 1, 99, 1]);
+    const { run, proposals } = await read({ ...deps, planner });
+    expect(planner).toHaveBeenCalledWith(
+      [
+        { id: 1, path: "/girls", label: "" },
+        { id: 2, path: "/news", label: "" },
+        { id: 3, path: "/crew", label: "" },
+      ],
+      expect.any(Number),
+    );
+    expect(run.pages.map((row) => [row.title, row.status])).toEqual([
+      ["Home", "read"],
+      ["Crew", "read"],
+      ["Girls", "read"],
+    ]);
+    const teams = proposals.filter((row) => row.fieldKey === "team.squad");
+    expect(teams.map((row) => row.payload)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "16 Gold",
+          kind: "junior",
+          discipline: "indoor",
+          ageLimit: 16,
+          coach: "Sage Whitlock",
+        }),
+        expect.objectContaining({ name: "15 Gold", ageLimit: 15 }),
+      ]),
+    );
+    expect(teams).toHaveLength(2);
+
+    await decideSetupProposalGroup({
+      organizationId: org,
+      personId: owner,
+      runId: run.id,
+      category: "team",
+      decision: "kept",
+      now,
+    });
+    await applySetupProposals({
+      organizationId: org,
+      personId: owner,
+      runId: run.id,
+      idempotencyKey: "teams-1",
+      requestId: "test",
+      now,
+    });
+    const { rows } = await pg.query(`
+      SELECT t.name, t.age_limit, p.display_name AS coach, m.role
+        FROM club_teams t
+        LEFT JOIN club_team_members m ON m.team_id = t.id
+        LEFT JOIN people p ON p.id = m.person_id
+       ORDER BY t.name`);
+    expect(rows).toEqual([
+      { name: "15 Gold", age_limit: 15, coach: null, role: null },
+      {
+        name: "16 Gold",
+        age_limit: 16,
+        coach: "Sage Whitlock",
+        role: "head-coach",
+      },
+    ]);
+    // The same website again: they are the club's teams now.
+    const again = await read({ ...deps, planner });
+    expect(again.proposals.filter((row) => row.category === "team")).toEqual(
+      [],
+    );
+  });
+
+  it("goes on with its own rules when a helper fails", async () => {
+    const { deps } = harness({
+      pages: { ...pages, [`${site}/teams`]: pages[`${site}/girls`]! },
+      extractions,
+    });
+    const { run } = await read({
+      ...deps,
+      planner: async () => {
+        throw new Error("busy");
+      },
+      lookPicker: async () => {
+        throw new Error("busy");
+      },
+      outsideSearch: async () => {
+        throw new Error("busy");
+      },
+    });
+    expect(run.status).toBe("review");
+  });
+
+  it("looks beyond the site once, only for what it does not say", async () => {
+    const [{ name }] = (
+      await pg.query<{ name: string }>(
+        `SELECT name FROM organizations WHERE id = '${org}'`,
+      )
+    ).rows as [{ name: string }];
+    const directory = "https://region.example.org/clubs";
+    const outsideSearch = vi.fn(async () => [
+      directory,
+      "https://elsewhere.example.net/list",
+    ]);
+    const { deps } = harness({
+      pages: {
+        [`${site}/`]: page(`${site}/`, pages[`${site}/`]!.markdown),
+        [directory]: page(directory, `${name}: 16 Gold`),
+        "https://elsewhere.example.net/list": page(
+          "https://elsewhere.example.net/list",
+          "Another club: 16 Gold",
+        ),
+      },
+      extractions: {
+        "/clubs": { ...emptySetupExtraction, teams: [squad("16 Gold")] },
+        "/list": { ...emptySetupExtraction, teams: [squad("16 Gold")] },
+      },
+    });
+    const { run, proposals } = await read({ ...deps, outsideSearch });
+    expect(outsideSearch).toHaveBeenCalledTimes(1);
+    expect(outsideSearch).toHaveBeenCalledWith({
+      clubName: name,
+      host: "bay.example.com",
+      missing: ["teams", "coaches"],
+    });
+    expect(run.pages).toHaveLength(3);
+    expect(proposals).toEqual([
+      expect.objectContaining({
+        fieldKey: "team.squad",
+        sourcePages: ["region.example.org/clubs"],
+        needsCheck: true,
+        checkNote: expect.stringContaining(
+          "Found on region.example.org, not on your website",
+        ),
+      }),
+    ]);
   });
 });
 
@@ -720,7 +958,8 @@ describe("review and apply", () => {
       [org],
     );
     expect(counts.rows[0]).toEqual({
-      audits: report.applied,
+      // One per kept item, and one for the brand now on the club page.
+      audits: report.applied + 1,
       items: 4,
       venues: 1,
     });

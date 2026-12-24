@@ -3,6 +3,7 @@
  * mappers, and the club's current records (what a re-read diffs against).
  */
 import {
+  clubTeams,
   catalogItems,
   catalogPrices,
   courts,
@@ -19,7 +20,7 @@ import {
   setupRuns,
   venues,
 } from "@duna/db";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { SetupProposal, SetupRun } from "../../contracts/setup";
 import type { SetupCurrentRecords } from "./merge";
 import { normaliseKey } from "./validate";
@@ -146,6 +147,8 @@ export async function loadCurrentRecords(
     offeringRows,
     refundRows,
     noteRows,
+    importedRows,
+    squadRows,
   ] = await Promise.all([
     executor
       .select({
@@ -163,6 +166,9 @@ export async function loadCurrentRecords(
     executor
       .select({
         logoUrl: organizationThemes.logoUrl,
+        heroType: organizationThemes.heroMediaType,
+        heroUrl: organizationThemes.heroMediaUrl,
+        heroPosterUrl: organizationThemes.heroPosterUrl,
         palette: organizationThemes.palette,
       })
       .from(organizationThemes)
@@ -221,6 +227,32 @@ export async function loadCurrentRecords(
           ne(organizationBrandKnowledgeSources.status, "archived"),
         ),
       ),
+    executor
+      .select({
+        payload: setupProposals.payload,
+        edited: setupProposals.editedPayload,
+      })
+      .from(setupProposals)
+      .where(
+        and(
+          eq(setupProposals.organizationId, organizationId),
+          eq(setupProposals.decision, "applied"),
+          inArray(setupProposals.fieldKey, [
+            "identity.logo",
+            "identity.photo",
+            "identity.video",
+          ]),
+        ),
+      ),
+    executor
+      .select({ name: clubTeams.name })
+      .from(clubTeams)
+      .where(
+        and(
+          eq(clubTeams.organizationId, organizationId),
+          eq(clubTeams.status, "active"),
+        ),
+      ),
   ]);
 
   const policies = new Map<
@@ -257,6 +289,15 @@ export async function loadCurrentRecords(
     socials: profile?.socials ?? {},
     hours: [...(profile?.hours.weekly ?? [])],
     logoUrl: theme?.logoUrl ?? undefined,
+    ...(theme?.heroType === "video"
+      ? {
+          videoUrl: theme.heroUrl ?? undefined,
+          photoUrl: theme.heroPosterUrl ?? undefined,
+        }
+      : { photoUrl: theme?.heroUrl ?? undefined }),
+    importedImages: new Set(
+      importedRows.map((row) => String((row.edited ?? row.payload).url ?? "")),
+    ),
     palette: theme?.palette
       ? { primary: theme.palette.primary, accent: theme.palette.accent }
       : undefined,
@@ -264,6 +305,7 @@ export async function loadCurrentRecords(
       venueRows.map((row) => [normaliseKey(row.name), Number(row.courtCount)]),
     ),
     team: new Set(teamRows.map((row) => normaliseKey(row.displayName))),
+    squads: new Set(squadRows.map((row) => normaliseKey(row.name))),
     offerings: new Map(
       offeringRows.map((row) => [
         normaliseKey(row.title),

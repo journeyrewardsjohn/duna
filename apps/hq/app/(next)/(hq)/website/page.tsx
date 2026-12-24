@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shell/page-header";
 import { ShellPage } from "@/components/shell/shell-context";
 import { ChangeView } from "@/components/website/change-view";
+import { HowItWorks } from "@/components/website/how-it-works";
 import {
   loadChange,
   loadWebsite,
@@ -57,7 +58,18 @@ export default async function WebsitePage({
             key={opened.change.changeId}
           />
         ) : (
-          <WebsiteHome planOutcome={query.plan} view={opened.view} />
+          <WebsiteHome
+            planOutcome={query.plan}
+            view={
+              // The demo club has the plan; `?plan=none` shows it without.
+              opened.view.demo && query.plan === "none"
+                ? {
+                    ...opened.view,
+                    plan: { ...opened.view.plan, active: false },
+                  }
+                : opened.view
+            }
+          />
         )}
       </>
     );
@@ -81,18 +93,21 @@ export default async function WebsitePage({
             grantedBy={`an owner of ${context.organization}`}
           />
         ) : opened.state === "empty" ? (
-          <EmptyState
-            actions={
-              <a
-                className={buttonClassName({ variant: "primary" })}
-                href="mailto:support@duna.coach?subject=A%20website%20for%20our%20club"
-              >
-                Ask Duna to build it
-              </a>
-            }
-            description="Duna designs and builds each club's site with them, connected to your events, bookings and payments. Once it is live, you change it here by asking."
-            title={`${context.organization} doesn't have a website yet`}
-          />
+          <>
+            <EmptyState
+              actions={
+                <a
+                  className={buttonClassName({ variant: "primary" })}
+                  href="mailto:support@duna.coach?subject=A%20website%20for%20our%20club"
+                >
+                  Ask Duna to build it
+                </a>
+              }
+              description="Duna designs and builds each club's site with them, connected to your events, bookings and payments. Once it is live, you change it here by asking."
+              title={`${context.organization} doesn't have a website yet`}
+            />
+            <HowItWorks address="yourclub.com" club={context.organization} />
+          </>
         ) : opened.state === "missing" ? (
           <EmptyState
             actions={back(hqHref("website"), "Back to Website")}

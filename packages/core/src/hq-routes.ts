@@ -67,6 +67,10 @@ export const hqRoutes = {
   trainingProgramPlans: "/training/programs/[programId]/plans",
   trainingProgramSettings: "/training/programs/[programId]/settings",
   /** One practice or event: coaches, plan or focus, cancel, after practice. */
+  /** The club's standing teams, with or without a program (CLUB-TEAMS). */
+  clubTeams: "/training/teams",
+  clubTeamsImport: "/training/teams/import",
+  clubTeam: "/training/teams/[teamId]",
   trainingPractice: "/training/practices/[eventId]",
   trainingPracticePlans: "/training/practice-plans",
   trainingPracticePlanCreate: "/training/practice-plans/create",
@@ -171,6 +175,10 @@ export const hqRoutes = {
 
   // Grow.
   website: "/website",
+  /** Sign-in for the on-site editor: checks the role, then returns to the club's site. */
+  websiteOnSite: "/website/on-site",
+  /** What a club's own site frames for `?preview=<code>`: that version, with Ask Duna. */
+  siteEditor: "/site-editor/[code]",
   /** Marketing (H-MARKETING): campaigns; audiences and promo codes are its tabs. */
   marketing: "/marketing",
   /** Write, review and confirm a campaign (`?audience=`, `?from=` a draft). */

@@ -1,13 +1,14 @@
-import { Chip, Icon } from "@duna/ui/tideline";
+import { legalDocument } from "@duna/core/legal-documents";
+import { Icon, Surface } from "@duna/ui/tideline";
 import Link from "next/link";
+import { LegalContact } from "./legal-contact";
 import {
+  formatLegalDate,
   legalHub,
   legalSearchEntries,
   type LegalHubGroup,
-  type LegalHubRow,
 } from "./legal-library";
 import { LegalSearch } from "./legal-search";
-import { DRAFT_NOTICE } from "./legal-status";
 
 /** "Which terms apply to me?": who reads what, by slug, in reading order. */
 const guide: readonly {
@@ -23,7 +24,7 @@ const guide: readonly {
       "fees-and-premium",
       "booking-and-refunds",
       "privacy",
-      "acceptable-use",
+      "marketing",
       "eula",
     ],
   },
@@ -76,42 +77,6 @@ const guide: readonly {
   },
 ];
 
-function Row({ row }: { readonly row: LegalHubRow }) {
-  return (
-    <li className="lc-row">
-      <h3 className="lc-row__title">
-        <Link href={row.href}>{row.title}</Link>
-      </h3>
-      <p className="lc-row__summary">{row.description}</p>
-      <p className="lc-row__meta">
-        {row.status === "in-effect" ? (
-          <Chip tone="positive">In effect</Chip>
-        ) : (
-          <span className="lc-row__draft">
-            <Icon name="info" size="inline" />
-            {DRAFT_NOTICE}
-          </span>
-        )}
-        <span>
-          {row.dateTime ? (
-            <time dateTime={row.dateTime}>{row.dateLabel}</time>
-          ) : (
-            row.dateLabel
-          )}
-        </span>
-        <span className="td-num">Version {row.version}</span>
-      </p>
-      {row.draftHref ? (
-        <p className="lc-row__revision">
-          <Link href={row.draftHref}>
-            A revised version is in review: read the draft
-          </Link>
-        </p>
-      ) : null}
-    </li>
-  );
-}
-
 function Group({ group }: { readonly group: LegalHubGroup }) {
   const id = `legal-group-${group.id}`;
   return (
@@ -121,7 +86,15 @@ function Group({ group }: { readonly group: LegalHubGroup }) {
       </h2>
       <ul className="lc-rows">
         {group.rows.map((row) => (
-          <Row key={row.slug} row={row} />
+          <li className="lc-row" key={row.slug}>
+            <div className="lc-row__text">
+              <h3 className="lc-row__title">
+                <Link href={row.href}>{row.title}</Link>
+              </h3>
+              <p className="lc-row__summary">{row.description}</p>
+            </div>
+            <Icon className="lc-row__go" name="chevron-right" size="control" />
+          </li>
         ))}
       </ul>
     </section>
@@ -130,6 +103,7 @@ function Group({ group }: { readonly group: LegalHubGroup }) {
 
 export function LegalHub({ lead }: { readonly lead: string }) {
   const groups = legalHub();
+  const { effectiveDate } = legalDocument("terms");
   const titles = new Map(
     groups.flatMap((group) =>
       group.rows.map((row) => [row.slug, row] as const),
@@ -138,78 +112,62 @@ export function LegalHub({ lead }: { readonly lead: string }) {
 
   return (
     <main className="lc-main lc-hub" id="main" tabIndex={-1}>
-      <header className="lc-hub__header">
-        <h1 className="td-display lc-hub__title">Duna Legal Center</h1>
-        <p className="lc-hub__lead">{lead}</p>
-      </header>
+      <Surface as="header" className="lc-hero" variant="first-light">
+        <h1 className="td-display lc-hero__title">Duna Legal Center</h1>
+        <p className="lc-hero__lead">{lead}</p>
+        <LegalSearch entries={legalSearchEntries()} />
+        <p className="lc-hero__date">
+          Effective{" "}
+          <time dateTime={effectiveDate}>{formatLegalDate(effectiveDate)}</time>
+        </p>
+      </Surface>
 
-      <LegalSearch entries={legalSearchEntries()} />
-
-      <section aria-labelledby="legal-guide" className="lc-guide">
+      <section aria-labelledby="legal-guide" className="lc-group">
         <h2 className="lc-group__title" id="legal-guide">
           Which terms apply to me?
         </h2>
-        <ul className="lc-guide__list">
+        <div className="lc-guide">
           {guide.map((item) => (
-            <li key={item.who}>
-              <details className="lc-guide__item">
-                <summary className="lc-guide__who">
-                  <span>{item.who}</span>
-                  <Icon
-                    className="lc-guide__chevron"
-                    name="chevron-down"
-                    size="inline"
-                  />
-                </summary>
-                <div className="lc-guide__body">
-                  <p>{item.note}</p>
-                  <ul>
-                    {item.slugs.flatMap((slug) => {
-                      const row = titles.get(slug);
-                      return row
-                        ? [
-                            <li key={slug}>
-                              <Link href={row.href}>{row.title}</Link>
-                              {row.status === "draft" ? (
-                                <span className="lc-guide__draft">
-                                  {" "}
-                                  (draft)
-                                </span>
-                              ) : null}
-                            </li>,
-                          ]
-                        : [];
-                    })}
-                  </ul>
-                </div>
-              </details>
-            </li>
+            <details className="lc-guide__item" key={item.who}>
+              <summary className="lc-guide__who">
+                <Icon
+                  className="lc-guide__chevron"
+                  name="chevron-down"
+                  size="control"
+                />
+                <span>{item.who}</span>
+              </summary>
+              <div className="lc-guide__body">
+                <p>{item.note}</p>
+                <ul>
+                  {item.slugs.flatMap((slug) => {
+                    const row = titles.get(slug);
+                    return row
+                      ? [
+                          <li key={slug}>
+                            <Link className="lc-guide__link" href={row.href}>
+                              {row.title}
+                            </Link>
+                          </li>,
+                        ]
+                      : [];
+                  })}
+                </ul>
+              </div>
+            </details>
           ))}
-        </ul>
+        </div>
       </section>
 
       {groups.map((group) => (
         <Group group={group} key={group.id} />
       ))}
 
-      <section aria-labelledby="legal-contact" className="lc-contact">
+      <section aria-labelledby="legal-contact" className="lc-group">
         <h2 className="lc-group__title" id="legal-contact">
-          Questions or requests
+          Talk to us
         </h2>
-        <ul>
-          <li>
-            Legal notices:{" "}
-            <a href="mailto:legal@duna.coach">legal@duna.coach</a>
-          </li>
-          <li>
-            Privacy and data requests:{" "}
-            <a href="mailto:privacy@duna.coach">privacy@duna.coach</a>
-          </li>
-          <li>
-            Help with an account or booking:{" "}
-            <a href="mailto:support@duna.coach">support@duna.coach</a>
-          </li>
-        </ul>
+        <LegalContact />
       </section>
     </main>
   );

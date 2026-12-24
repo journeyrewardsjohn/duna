@@ -12,7 +12,11 @@
     "./phone": "./src/phone.ts",
     "./providers": "./src/providers.ts",
     "./hq-routes": "./src/hq-routes.ts",
+    "./legal-documents": "./src/legal-documents.ts",
     "./stream-links": "./src/stream-links.ts",
+    "./club-roster": "./src/club-roster.ts",
+    "./club-roster-draft": "./src/club-roster-draft.ts",
+    "./marketing-consent": "./src/marketing-consent.ts",
     "./team-list": "./src/team-list.ts",
     "./training-scene": "./src/training-scene/index.ts",
     "./volleyball/*": "./src/volleyball/*.ts"

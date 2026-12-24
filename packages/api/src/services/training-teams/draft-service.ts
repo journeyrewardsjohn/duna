@@ -59,6 +59,7 @@ import type {
   trainingTeamsTeamInputSchema,
   trainingTeamsUnplacePlayerInputSchema,
 } from "../../contracts/training-teams";
+import { syncProgramTeams } from "../club-teams/program-teams";
 import { deliverTeamNoticesQuietly, queueTeamNotices } from "./notices";
 import {
   assertClubPeople,
@@ -434,6 +435,10 @@ export async function writeSet(
     }
     const write: WriteStep = { tx, set, program, deliver: false };
     await step(write);
+    await syncProgramTeams(tx, set.id, {
+      now: context.now,
+      actorPersonId: context.actor.personId,
+    });
     const [after] = await tx
       .update(trainingTeamSets)
       .set({

@@ -28,6 +28,8 @@ export const hq: SurfaceContract = {
     "apps/hq/components/schedule/",
     "apps/hq/app/(next)/(hq)/training/",
     "apps/hq/components/training/",
+    // A club's teams (docs/product/club-teams.md), under Training.
+    "apps/hq/components/club-teams/",
     "apps/hq/app/(next)/(hq)/events/",
     "apps/hq/components/events/",
     // League seasons (docs/product/leagues.md), under Events.
@@ -38,6 +40,8 @@ export const hq: SurfaceContract = {
     "apps/hq/components/reports/",
     "apps/hq/app/(next)/(hq)/website/",
     "apps/hq/components/website/",
+    "apps/hq/app/(next)/site-editor/",
+    "apps/hq/components/site-editor/",
     "apps/hq/app/(next)/(hq)/settings/",
     "apps/hq/app/(next)/(hq)/account/",
     "apps/hq/app/(next)/(hq)/demo/",
@@ -110,6 +114,7 @@ export const hq: SurfaceContract = {
       "apps/hq/components/leagues",
       "apps/hq/components/reports",
       "apps/hq/components/website",
+      "apps/hq/components/site-editor",
       "apps/hq/components/settings",
       "apps/hq/components/marketing",
       "apps/hq/components/admin",

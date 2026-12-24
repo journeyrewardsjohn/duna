@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PersonRole } from "@duna/core";
+import { clubEntriesDemoIds } from "@duna/core/demo/club-entries";
 import type { z } from "zod";
 import { createDemoActor, scopesForRoles } from "./context";
 import {
@@ -18,6 +19,7 @@ import {
   type OperatorDivisionDetail,
 } from "./contracts";
 import { checkInResolveSchema } from "./contracts/check-in";
+import { clubEntryHostListSchema } from "./contracts/club-entries";
 import { reportsOverviewSchema } from "./contracts/reports";
 import {
   trainingDrillsPurchaseSchema,
@@ -349,6 +351,27 @@ describe("operator procedures return money only to payments roles", () => {
       expect(purchases.items.every((item) => item.status)).toBe(true);
     }
   });
+
+  // What another club paid to enter its teams.
+  it.each(ROLES)("operator.clubEntries.list as %s", async (role) => {
+    const call = callerFor(role).operator.clubEntries.list({
+      sessionId: clubEntriesDemoIds.session,
+    });
+    const scopes = scopesForRoles([role]);
+    if (!scopes.includes("*") && !scopes.includes("sessions:read")) {
+      await expect(call).rejects.toThrow();
+      return;
+    }
+    const { entries } = await call;
+    expect(entries[0]?.teams.length).toBeGreaterThan(0);
+    if (SEES_AMOUNTS[role]) {
+      expect(entries[0]?.totalMinor).toBeGreaterThan(0);
+      expect(entries[0]?.teams[0]?.amountMinor).toBeGreaterThan(0);
+    } else {
+      expectRedacted("clubEntriesList", { entries }, role);
+      expect(JSON.stringify(entries)).not.toMatch(/Minor"/);
+    }
+  });
 });
 
 const MONEY_LIKE =
@@ -399,6 +422,7 @@ describe("every money-like output field is reviewed", () => {
     trainingDrillPurchases: trainingDrillsPurchasesSchema,
     trainingDrillPurchase: trainingDrillsPurchaseSchema,
     checkInResolve: checkInResolveSchema,
+    clubEntriesList: clubEntryHostListSchema,
   };
   it.each(Object.keys(schemas) as MoneyRedactedOutput[])("%s", (output) => {
     const reviewed = new Set<string>([

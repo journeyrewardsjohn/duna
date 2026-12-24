@@ -4,15 +4,13 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * The legal center (/legal): every document in the index is on the hub,
- * each document renders with one h1 and working section links, drafts say
- * so, search finds a heading, nothing scrolls sideways at 375 px, and print
- * gives clean pages.
+ * each document renders at its own address with one h1 and working section
+ * links, search finds a heading, nothing scrolls sideways at 375 px, and
+ * print gives clean pages.
  */
 interface IndexEntry {
   readonly slug: string;
   readonly title: string;
-  readonly group: string | null;
-  readonly status: "draft" | "in-effect";
 }
 
 const index = JSON.parse(
@@ -21,9 +19,7 @@ const index = JSON.parse(
     "utf8",
   ),
 ) as { documents: IndexEntry[] };
-const documents = index.documents.filter((entry) => entry.group !== null);
-/** Published before the legal center; their 1.0 drafts live at /draft. */
-const published = new Set(["terms", "privacy", "hq-terms"]);
+const documents = index.documents;
 
 async function expectNoHorizontalOverflow(page: Page) {
   const { clientWidth, scrollWidth } = await page.evaluate(() => ({
@@ -41,7 +37,7 @@ test.describe("Legal center", () => {
     );
   });
 
-  test("the hub lists every document in the index, with its status", async ({
+  test("the hub lists every document in the index at its own address", async ({
     page,
   }) => {
     await page.goto("/legal");
@@ -51,26 +47,13 @@ test.describe("Legal center", () => {
     await expect(page.locator("h1")).toHaveCount(1);
     const main = page.getByRole("main");
     for (const entry of documents) {
-      const href = `/legal/${entry.slug}`;
       await expect(
-        main.locator(`.lc-row a[href="${href}"]`),
+        main.locator(`.lc-row a[href="/${entry.slug}"]`),
         entry.slug,
-      ).toHaveCount(1);
+      ).toHaveText(entry.title);
     }
-    await expect(main.locator('.lc-row a[href="/legal/eula"]')).toHaveCount(1);
-    // A draft row says so plainly.
-    const cookies = main.locator(".lc-row", {
-      has: page.locator('a[href="/legal/cookies"]'),
-    });
-    await expect(cookies).toContainText("Draft for review. Not yet in effect.");
-    // A published document keeps its address, with the revision one step away.
-    const terms = main.locator(".lc-row", {
-      has: page.locator('a[href="/legal/terms"]'),
-    });
-    await expect(terms).toContainText("In effect");
-    await expect(
-      terms.getByRole("link", { name: /read the draft/ }),
-    ).toHaveAttribute("href", "/legal/terms/draft");
+    await expect(main.getByText("legal@duna.coach")).toBeVisible();
+    await expect(main.locator('a[href^="tel:"]')).toHaveCount(0);
     // Which terms apply to me?
     await main.getByText("I run a club").click();
     await expect(
@@ -89,7 +72,7 @@ test.describe("Legal center", () => {
     await expect(result).toBeVisible();
     await expect(result).toContainText("Section of Cookie Policy");
     await result.click();
-    await expect(page).toHaveURL(/\/legal\/cookies#4-what-we-do-not-use$/);
+    await expect(page).toHaveURL(/\/cookies#4-what-we-do-not-use$/);
 
     await page.goto("/legal");
     await page
@@ -105,19 +88,20 @@ test.describe("Legal center", () => {
   });
 
   for (const entry of documents) {
-    const path = published.has(entry.slug)
-      ? `/legal/${entry.slug}/draft`
-      : `/legal/${entry.slug}`;
-    test(`${path} renders one h1, working section links and its status`, async ({
+    const path = `/${entry.slug}`;
+    test(`${path} renders one h1, its date and working section links`, async ({
       page,
     }) => {
-      await page.goto(path);
-      await expect(page.locator("h1")).toHaveCount(1);
-      if (entry.status === "draft") {
-        await expect(
-          page.getByText("Draft for review. Not yet in effect."),
-        ).toBeVisible();
-      }
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(200);
+      expect(new URL(page.url()).pathname).toBe(path);
+      await expect(page.locator("h1")).toHaveText(entry.title);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        "href",
+        new RegExp(`${path}$`),
+      );
+      await expect(page.locator(".lc-meta")).toContainText("January 1, 2027");
+      await expect(page.locator(".lc-tbc")).toHaveCount(0);
       const list = page
         .getByRole("navigation", { name: /^Sections of the / })
         .first();
@@ -128,49 +112,19 @@ test.describe("Legal center", () => {
       await target.click();
       await expect(page).toHaveURL(new RegExp(`${href}$`));
       await expect(page.locator(`[id="${href.slice(1)}"]`)).toBeInViewport();
-      // No raw bracketed placeholder reads as final text.
-      const text = await page.locator(".td-doc-prose").innerText();
-      expect(text).not.toMatch(
-        /\[(?:Duna mailing address|State of governing law|confirm legal entity)\]/,
-      );
     });
   }
 
-  test("the published Terms stay at their address, with old section links", async ({
-    page,
-  }) => {
-    await page.goto(
-      "/legal/terms#14-suspension-termination-and-account-deletion",
-    );
-    await expect(
-      page.getByRole("heading", {
-        name: "14. Suspension, termination, and account deletion",
-      }),
-    ).toBeInViewport();
-    await expect(
-      page.getByText("A revised version is being reviewed"),
-    ).toBeVisible();
-  });
-
-  test("placeholders are marked to be confirmed", async ({ page }) => {
-    await page.goto("/legal/terms/draft");
-    const mark = page
-      .locator(".lc-tbc", { hasText: "Duna mailing address" })
-      .first();
-    await expect(mark).toContainText("To be confirmed");
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-      "content",
-      /noindex/,
-    );
-  });
-
-  test("short addresses redirect and an unknown document offers search", async ({
-    page,
-  }) => {
-    await page.goto("/privacy");
-    await expect(page).toHaveURL(/\/legal\/privacy$/);
-    await page.goto("/refunds");
-    await expect(page).toHaveURL(/\/legal\/booking-and-refunds$/);
+  test("the addresses from before lead to the new ones", async ({ page }) => {
+    for (const [from, to] of [
+      ["/legal/terms", "/terms"],
+      ["/legal/terms/draft", "/terms"],
+      ["/legal/eula", "/eula"],
+      ["/refunds", "/booking-and-refunds"],
+    ] as const) {
+      await page.goto(from);
+      expect(new URL(page.url()).pathname, from).toBe(to);
+    }
     await page.goto("/legal/no-such-document");
     await expect(
       page.getByText("We couldn’t find that document"),
@@ -178,6 +132,36 @@ test.describe("Legal center", () => {
     await expect(
       page.getByRole("searchbox", { name: "Search terms and policies" }),
     ).toBeVisible();
+  });
+
+  test("every document has a Markdown companion", async ({ request }) => {
+    for (const path of ["/legal", ...documents.map((d) => `/${d.slug}`)]) {
+      const response = await request.get(`${path}.md`);
+      expect(response.status(), path).toBe(200);
+      expect(response.headers()["content-type"]).toContain("text/markdown");
+    }
+    const terms = await (await request.get("/terms.md")).text();
+    expect(terms).toContain("Duna, LLC, a North Carolina limited liability");
+  });
+
+  test("moving between documents keeps the root address", async ({ page }) => {
+    await page.goto("/terms");
+    await page.locator('.lc-pager a[data-direction="next"]').click();
+    await expect(page).toHaveURL(/\/guardians-and-youth$/);
+    await expect(page.locator("h1")).toHaveText("Guardian and Youth Terms");
+  });
+
+  test("sign-up links to the terms and the privacy policy", async ({
+    page,
+  }) => {
+    await page.goto("/sign-up");
+    const main = page.getByRole("main");
+    await expect(
+      main.getByRole("link", { name: "Terms of Service" }),
+    ).toHaveAttribute("href", "/terms");
+    await expect(
+      main.getByRole("link", { name: "Privacy Policy" }),
+    ).toHaveAttribute("href", "/privacy");
   });
 
   test("the footer has a Legal group", async ({ page }) => {
@@ -188,12 +172,12 @@ test.describe("Legal center", () => {
     ).toHaveAttribute("href", "/legal");
     await expect(
       footer.getByRole("link", { name: "Cookie Policy" }),
-    ).toHaveAttribute("href", "/legal/cookies");
+    ).toHaveAttribute("href", "/cookies");
   });
 
   test("skip link, keyboard and copy link", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await page.goto("/legal/cookies");
+    await page.goto("/cookies");
     await page.keyboard.press("Tab");
     const skip = page.getByRole("link", { name: "Skip to content" });
     await expect(skip).toBeFocused();
@@ -215,15 +199,15 @@ test.describe("Legal center", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     for (const path of [
       "/legal",
-      "/legal/duna-pay",
-      "/legal/subprocessors",
-      "/legal/terms/draft",
-      "/legal/privacy",
+      "/duna-pay",
+      "/subprocessors",
+      "/terms",
+      "/privacy",
     ]) {
       await page.goto(path);
       await expectNoHorizontalOverflow(page);
     }
-    await page.goto("/legal/duna-pay");
+    await page.goto("/duna-pay");
     const table = page.getByRole("region", { name: "Release by product type" });
     const widths = await table.evaluate((element) => ({
       client: element.clientWidth,
@@ -243,7 +227,7 @@ test.describe("Legal center", () => {
 
   test("dark theme and reduced motion", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
-    await page.goto("/legal/cookies");
+    await page.goto("/cookies");
     await expect(page.locator("#legal-scope")).toHaveAttribute(
       "data-theme",
       "dark",
@@ -252,7 +236,7 @@ test.describe("Legal center", () => {
   });
 
   test("print renders clean pages", async ({ page }) => {
-    await page.goto("/legal/duna-pay");
+    await page.goto("/duna-pay");
     await page.emulateMedia({ media: "print" });
     await expect(page.locator(".site-header")).toBeHidden();
     await expect(page.locator(".td-doc-toc")).toBeHidden();
