@@ -31,6 +31,7 @@ import {
   canDiscard,
   CHECK_NAMES,
   fileSize,
+  onSiteHref,
   PAGE_KIND,
   pageAddress,
   STATUS,
@@ -95,7 +96,11 @@ export function ChangeView({
         perform: async ({ idempotencyKey }) =>
           unwrap(
             await publishAction(
-              { changeId: change.changeId, confirmed: true },
+              {
+                changeId: change.changeId,
+                version: change.version,
+                confirmed: true,
+              },
               idempotencyKey,
             ),
           ),
@@ -141,7 +146,14 @@ export function ChangeView({
                 Discard
               </Button>
             ) : null}
-            {change.previewUrl && !working ? (
+            {frame.setup.onSite && canDiscard(change.status) && !goingLive ? (
+              <a
+                className={buttonClassName({ variant: "secondary" })}
+                href={onSiteHref({ change: change.changeId })}
+              >
+                Edit on the site
+              </a>
+            ) : change.previewUrl && !working ? (
               <a
                 className={buttonClassName({ variant: "secondary" })}
                 href={change.previewUrl}

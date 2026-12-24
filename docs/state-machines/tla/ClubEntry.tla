@@ -148,7 +148,7 @@ Spec == Init /\ [][Next]_vars
 ----------------------------------------------------------------------------
 NeverOverfull == Cardinality(Entered) <= Capacity
 (* Whoever pays while their places are held gets those places. Late news   *)
-(* of another payment breaks this (F44): that club was here first.         *)
+(* of another payment breaks this (F45): that club was here first.         *)
 HeldIsKept == lost = {}
 (* Money is never taken for places that were given back.                   *)
 NoMoneyForNothing == \A c \in Clubs : ~(order[c] = "cancelled" /\ page[c] = "complete")

@@ -46,6 +46,7 @@ Since PR #467 the as-built configurations of every fixed finding (F1, F2, F3, F4
 | `ClubInvitation`     | Invitations to one player: a corrected address, approvals, a sender that may die, two accounts accepting                                                                                                                                                                                                            | a finished send racing an acceptance                              | 2 addresses, 2 accounts, 2 approvals                                                                                |
 
 | `WebsiteComp` | The website plan, paid by card or comped by Duna staff: monthly credits, ending and giving a comp again, a payment page left open | super admin, owner, payment provider | 3 months of 2 changes |
+| `OnSiteEditor` | Editing a club's website on its own address: the preview link, the sign-in code and token, two people asking at once, a role taken away, an owner publishing while a newer version finishes | two people whose roles change, Duna's work | 2 people, 3 versions, 2 changes |
 | `WebsiteChange` | A bespoke club website: changes on their own previews, credits, publish, undo and restore, runs that die half way, staff pushing to the same branch | owner, managers, workers, hosting, Duna staff | 2 changes of 2 rounds each, 4 versions, 1 staff push, 1 crash |
 
 ## Properties
@@ -116,9 +117,9 @@ Safety (invariants) and liveness (under the fairness above). "As built" says wha
 | OfferingSessions   | `CalendarFollows`, `LiveHasSession`: once saves are done the calendar is the offering, and what is on sale can be booked | safety   | fail as built (F41), hold fixed                                       |
 | OfferingSessions   | `Settles`: every save finishes bringing the calendar in line                                                             | liveness | holds                                                                 |
 | ClubEntry          | `NeverOverfull`, `Together`: never more teams than places; an unpaid entry's places are held or freed together           | safety   | hold                                                                  |
-| ClubEntry          | `HeldIsKept`: whoever pays while their places are held gets them                                                         | safety   | holds when payment news beats the hold; fails when it is later (F44)  |
+| ClubEntry          | `HeldIsKept`: whoever pays while their places are held gets them                                                         | safety   | holds when payment news beats the hold; fails when it is later (F45)  |
 | ClubEntry          | `NoMoneyForNothing`, `RefundedOnce`, `OutMeansRefunded`                                                                  | safety   | hold                                                                  |
-| ClubEntry          | `OnePlayerOneTeam`                                                                                                       | safety   | fails without one roster at a time (F43), holds fixed                 |
+| ClubEntry          | `OnePlayerOneTeam`                                                                                                       | safety   | fails without one roster at a time (F44), holds fixed                 |
 | ClubInvitation     | `OnlyApprovedMail`, `OneOwner`, `AcceptedStays`, `OneLiveAddress`                                                        | safety   | hold                                                                  |
 
 ## Where a model was tightened

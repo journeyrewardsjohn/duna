@@ -13,12 +13,14 @@ import {
   user,
   type AgentInputItem,
 } from "@openai/agents";
+import type { WebsiteJobDoing } from "@duna/db";
 import { z } from "zod";
 import { resolveDunaAiGatewayCredential } from "../../duna-ai";
 import { withProviderCall } from "../../observability";
 import { readApprovedImage, readApprovedPage, sniffMedia } from "./domains";
 import { sitePathAccess } from "./harness/manifest";
 import { checkSiteFile } from "./harness/policy";
+import { watchProgress } from "./progress";
 import type { SiteDraft } from "./site-draft";
 
 export interface EditorAttachment {
@@ -45,6 +47,8 @@ export interface EditorRequest {
   /** What the last build of this change said, when it failed. */
   readonly buildError?: string;
   readonly readAttachment: (id: string) => Promise<Uint8Array>;
+  /** Told what the editor does as it does it. */
+  readonly doing?: (doing: WebsiteJobDoing) => Promise<void>;
   readonly signal: AbortSignal;
 }
 export type EditorOutcome =
@@ -115,6 +119,7 @@ function describeSite(draft: SiteDraft) {
 export function editorTools(input: EditorRequest) {
   const { draft } = input;
   let outcome: EditorOutcome | undefined;
+  const progress = watchProgress(draft.manifest, input.doing);
   const refuse = (path: string, after: string | undefined) =>
     checkSiteFile({
       manifest: draft.manifest,
@@ -153,7 +158,8 @@ export function editorTools(input: EditorRequest) {
         path: z.string(),
         fromLine: z.number().int().min(1).nullable(),
       }),
-      execute: answer(({ path, fromLine }) => {
+      execute: answer(async ({ path, fromLine }) => {
+        await progress.reading(path);
         const text = draft.read(path);
         if (text === undefined)
           return draft.has(path)
@@ -175,7 +181,8 @@ export function editorTools(input: EditorRequest) {
       description:
         "Find text in the site's files. Plain text, not a pattern; upper and lower case are the same.",
       parameters: z.object({ text: z.string().min(2).max(200) }),
-      execute: answer(({ text }) => {
+      execute: answer(async ({ text }) => {
+        await progress.say("Looking through your site");
         const needle = text.toLowerCase();
         const found: string[] = [];
         for (const path of draft.paths())
@@ -198,7 +205,7 @@ export function editorTools(input: EditorRequest) {
         find: z.string().min(1),
         replace: z.string(),
       }),
-      execute: answer(({ path, find, replace }) => {
+      execute: answer(async ({ path, find, replace }) => {
         const text = draft.read(path);
         if (text === undefined) return `There is no ${path}.`;
         const count = text.split(find).length - 1;
@@ -210,6 +217,7 @@ export function editorTools(input: EditorRequest) {
         const problem = refuse(path, next);
         if (problem) return `Not changed.\n${problem}`;
         draft.write(path, next);
+        await progress.changing(path, find, replace);
         return "Changed.";
       }),
     }),
@@ -217,10 +225,12 @@ export function editorTools(input: EditorRequest) {
       name: "write_file",
       description: "Write a whole text file: a new one, or a full rewrite.",
       parameters: z.object({ path: z.string(), text: z.string() }),
-      execute: answer(({ path, text }) => {
+      execute: answer(async ({ path, text }) => {
+        const before = draft.read(path) ?? "";
         const problem = refuse(path, text);
         if (problem) return `Not written.\n${problem}`;
         draft.write(path, text);
+        await progress.changing(path, before, text);
         return "Written.";
       }),
     }),
@@ -248,6 +258,7 @@ export function editorTools(input: EditorRequest) {
         );
         if (!attachment || attachment.kind === "document")
           return "That isn't an attached image or video.";
+        await progress.say(`Placing ${attachment.fileName}`);
         const data = await input.readAttachment(attachmentId);
         const problem = placeable(path, sniffMedia(data)?.extension ?? "");
         if (problem) return problem;
@@ -261,11 +272,14 @@ export function editorTools(input: EditorRequest) {
             name: "read_website",
             description: `Read a page's words and image addresses. Only on: ${input.approvedDomains.join(", ")}`,
             parameters: z.object({ address: z.string().max(2_000) }),
-            execute: answer(async ({ address }) =>
-              JSON.stringify(
-                await readApprovedPage(address, input.approvedDomains),
-              ),
-            ),
+            execute: answer(async ({ address }) => {
+              const page = await readApprovedPage(
+                address,
+                input.approvedDomains,
+              );
+              await progress.say(`Reading ${new URL(address).hostname}`);
+              return JSON.stringify(page);
+            }),
           }),
           tool({
             name: "import_image",
@@ -311,7 +325,8 @@ export function editorTools(input: EditorRequest) {
             "content: words and pictures. design: how it looks or is laid out. new-capability: a new page or part.",
           ),
       }),
-      execute: answer(({ title, summary, kind }) => {
+      execute: answer(async ({ title, summary, kind }) => {
+        await progress.say("Checking the change");
         if (!draft.writes().length)
           return "Nothing has changed yet. Make the change, or ask the person.";
         const { problems } = draft.review();
