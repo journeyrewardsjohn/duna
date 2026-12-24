@@ -140,6 +140,7 @@ import { scheduleOperatorRouter } from "./routers/schedule";
 import { assertMayRecordSessionAttendance } from "./services/schedule";
 import { teamPayOperatorRouter } from "./routers/team-pay";
 import { peopleOperatorRouter } from "./routers/people";
+import { teamBoardRouter } from "./routers/team-board";
 import { reportsOperatorRouter } from "./routers/reports";
 import { marketingOperatorRouter } from "./routers/marketing";
 import { teamPayoutsOperatorRouter } from "./routers/team-payouts";
@@ -14996,6 +14997,7 @@ const operatorRouter = router({
   // HQ People (PEOPLE-API): import, merge, notes, tags, households,
   // documents and membership changes.
   people: peopleOperatorRouter,
+  teamBoard: teamBoardRouter,
   // H-REPORTS: the club's reports for a period (./routers/reports.ts).
   reports: reportsOperatorRouter,
   // H-MARKETING: audiences and campaigns (./routers/marketing.ts).

@@ -3,8 +3,10 @@ import type {
   OperatorDivisionDetail,
   OperatorSessionDetail,
   OperatorWorkspace,
+  TeamListPreview,
   TournamentCompetitionSnapshot,
 } from "@duna/api";
+import { comparableName } from "@duna/core/team-list";
 
 /**
  * The demo club's events (no Duna Database): a tournament that is live right
@@ -56,6 +58,8 @@ export interface DemoEventsStore {
   readonly fees: Readonly<Record<string, number>>;
   /** Division id → its field size, raised by the director. */
   readonly capacity: Readonly<Record<string, number>>;
+  /** Team entry id → its players (by their place in the fixtures), captain first. */
+  readonly rosters: Readonly<Record<string, readonly number[]>>;
 }
 
 export const emptyDemoEvents: DemoEventsStore = {
@@ -74,6 +78,7 @@ export const emptyDemoEvents: DemoEventsStore = {
   notes: [],
   fees: {},
   capacity: {},
+  rosters: {},
 };
 
 const record = (value: unknown) =>
@@ -100,6 +105,7 @@ export function parseDemoEvents(value: string | undefined): DemoEventsStore {
       notes: list(parsed.notes),
       fees: record(parsed.fees) as DemoEventsStore["fees"],
       capacity: record(parsed.capacity) as DemoEventsStore["capacity"],
+      rosters: record(parsed.rosters) as DemoEventsStore["rosters"],
     };
   } catch {
     return emptyDemoEvents;
@@ -167,6 +173,10 @@ const players = [
   "Theo Vance",
 ] as const;
 
+/** The demo players' ids, so the team board can move them. */
+const playerId = (name: string) =>
+  id(700 + players.indexOf(name as (typeof players)[number]));
+
 const surname = (name: string) => name.split(" ").at(-1)!;
 
 interface Place {
@@ -219,6 +229,94 @@ function sessionStatus(
   if (base === "draft" && store.published.includes(sessionId))
     return "registration-open";
   return base;
+}
+
+/**
+ * Two demo doubles teams' players changed places. Answers the new rosters, or
+ * nothing when the teams or players aren't the demo's.
+ */
+export function swapDemoPlayers(
+  store: DemoEventsStore,
+  input: {
+    readonly sessionId: string;
+    readonly divisionId: string;
+    readonly personId: string;
+    readonly fromTeamEntryId: string;
+    readonly toTeamEntryId: string;
+    readonly swapWithPersonId: string;
+    readonly fromCaptainId?: string;
+    readonly toCaptainId?: string;
+  },
+): DemoEventsStore["rosters"] | undefined {
+  const division = divisionsOf(input.sessionId, 0, store).find(
+    (candidate) => candidate.id === input.divisionId,
+  );
+  const names = (teamId: string) =>
+    division?.teams.find((team) => team.id === teamId)?.players;
+  const from = names(input.fromTeamEntryId);
+  const to = names(input.toTeamEntryId);
+  const mover = from?.find((name) => playerId(name) === input.personId);
+  const other = to?.find((name) => playerId(name) === input.swapWithPersonId);
+  if (!from || !to || !mover || !other || from === to) return undefined;
+  const roster = (
+    team: readonly string[],
+    leaves: string,
+    joins: string,
+    captainId: string | undefined,
+  ) => {
+    const next = [...team.filter((name) => name !== leaves), joins];
+    const captain = next.find((name) => playerId(name) === captainId);
+    return (
+      captain ? [captain, ...next.filter((name) => name !== captain)] : next
+    ).map((name) => players.indexOf(name as (typeof players)[number]));
+  };
+  return {
+    ...store.rosters,
+    [input.fromTeamEntryId]: roster(from, mover, other, input.fromCaptainId),
+    [input.toTeamEntryId]: roster(to, other, mover, input.toCaptainId),
+  };
+}
+
+/** Who the demo club knows from a pasted list, as the API answers it. */
+export function demoTeamListPreview(
+  store: DemoEventsStore,
+  input: {
+    readonly sessionId: string;
+    readonly divisionId: string;
+    readonly names: readonly string[];
+  },
+): TeamListPreview | undefined {
+  const divisions = divisionsOf(input.sessionId, 0, store);
+  const division = divisions.find(({ id }) => id === input.divisionId);
+  if (!division) return undefined;
+  const entered = new Set(
+    divisions.flatMap(({ teams }) => teams.flatMap((team) => team.players)),
+  );
+  return {
+    room: Math.max(0, division.maximumTeams - division.teams.length),
+    teamNames: division.teams.map((team) => team.name),
+    matches: input.names.flatMap((name) => {
+      const known = players.find(
+        (player) => comparableName(player) === comparableName(name),
+      );
+      return known
+        ? [
+            {
+              name,
+              people: [
+                {
+                  personId: playerId(known),
+                  displayName: known,
+                  handle: known.toLowerCase().replace(" ", ""),
+                  connection: "club" as const,
+                  entered: entered.has(known),
+                },
+              ],
+            },
+          ]
+        : [];
+    }),
+  };
 }
 
 /** The fixture events as the workspace lists them. */
@@ -290,7 +388,7 @@ interface DemoTeam {
   readonly id: string;
   readonly registrationId: string;
   readonly name: string;
-  readonly players: readonly [string, string];
+  readonly players: readonly [string, ...string[]];
   readonly seed?: number;
   readonly selection: "confirmed" | "waitlisted" | "pending";
   readonly paid: number;
@@ -368,10 +466,21 @@ function divisionsOf(
   const registered = nowMs - 30 * DAY;
   const withStore = (division: DemoDivision): DemoDivision => {
     const teams = division.teams.map((team) => {
+      const moved = (store.rosters[team.id] ?? []).flatMap((at) =>
+        players[at] ? [players[at]] : [],
+      );
+      const [captain, ...others] = moved;
+      const current: DemoTeam = captain
+        ? {
+            ...team,
+            players: [captain, ...others],
+            name: [captain, ...others.slice(0, 1)].map(surname).join(" / "),
+          }
+        : team;
       const changed = store.selection[team.id];
-      if (!changed) return team;
+      if (!changed) return current;
       return {
-        ...team,
+        ...current,
         selection: changed.status as DemoTeam["selection"],
         ...(changed.seed ? { seed: changed.seed } : {}),
       };
@@ -726,6 +835,7 @@ export function demoEvent(
     needsAttention: team.paid < 2,
     expiresAt: new Date(startsAt).toISOString(),
     roster: team.players.map((name, index) => ({
+      personId: playerId(name),
       displayName: name,
       status: index === 0 ? ("captain" as const) : ("selected" as const),
       paid: index < team.paid,

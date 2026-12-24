@@ -36,9 +36,26 @@ import { cx } from "../base/cx";
 import { Icon } from "../base/icons";
 import {
   asksBeforeClosing,
+  createDragWatch,
+  DRAG_EVENTS,
   holdsUnsavedInput,
   mayDismiss,
 } from "./dialog-core";
+
+/** One watch for the page: only one finger or pointer drags a sheet. */
+const dragWatch = createDragWatch();
+
+function useDragWatch() {
+  useEffect(() => {
+    // Added once however many dialogs ask: the browser drops repeats.
+    for (const type of DRAG_EVENTS) {
+      document.addEventListener(type, dragWatch.see, {
+        capture: true,
+        passive: true,
+      });
+    }
+  }, []);
+}
 
 type Styled<Props> = Omit<Props, "className"> & { className?: string };
 
@@ -94,6 +111,7 @@ function useInputHold(
   dismissible = true,
   open: boolean | undefined,
 ) {
+  useDragWatch();
   const [changed, setChanged] = useState(false);
   const [asking, setAsking] = useState(false);
   // A screen that closes its own dialog (after a save) starts the next one clean.
@@ -179,6 +197,11 @@ export function Dialog({
           onDismissAttempt?.(details);
         }}
         onOpenChange={(open, details) => {
+          // The sheet's content grew and pushed it out: put it back.
+          if (!open && dragWatch.leftByItself(details.reason)) {
+            details.cancel();
+            return;
+          }
           rule.moved(open);
           onOpenChange?.(open, details);
         }}
@@ -327,6 +350,11 @@ export function Sheet({
           onDismissAttempt?.(details);
         }}
         onOpenChange={(open, details) => {
+          // The sheet's content grew and pushed it out: put it back.
+          if (!open && dragWatch.leftByItself(details.reason)) {
+            details.cancel();
+            return;
+          }
           rule.moved(open);
           onOpenChange?.(open, details);
         }}
