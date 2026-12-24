@@ -3,14 +3,12 @@ title: "Acceptable Use and Community Rules"
 slug: "acceptable-use"
 audience: "Everyone who uses Duna, including organizations and their staff"
 summary: "The rules for how everyone behaves on Duna: safeguarding, respect, fair results and ratings, content standards and platform integrity."
-version: "1.0-draft"
-effectiveDate: "[to be set when approved]"
-lastUpdated: "2026-11-27"
+version: "2027-01-01"
+effectiveDate: "2027-01-01"
+lastUpdated: "2026-12-24"
 ---
 
 # Acceptable Use and Community Rules
-
-> **Draft for attorney review. Not in effect.**
 
 > **The short version** (this summary does not replace the rules below)
 >
@@ -22,7 +20,7 @@ lastUpdated: "2026-11-27"
 
 ## 1. Scope
 
-These rules apply to everyone who uses Duna, including Organizations and their Authorized Users. They are part of the [Duna Terms of Service](/legal/terms) and the [Duna HQ Terms](/legal/hq-terms).
+These rules apply to everyone who uses Duna, including Organizations and their Authorized Users. They are part of the [Duna Terms of Service](/terms) and the [Duna HQ Terms](/hq-terms).
 
 ## 2. Safeguarding young players
 
@@ -56,7 +54,7 @@ These rules apply to everyone who uses Duna, including Organizations and their A
 
 ## 6. Platform integrity
 
-- Do not scrape, copy or harvest data from Duna without our written permission, other than through public pages for personal use.
+- Do not scrape or harvest data from Duna in bulk without our written permission. Search engines and AI answer services may read the public pages we make available to them.
 - Do not try to get around security, rate limits, age gates, Guardian controls or payment rules.
 - Do not upload malware or interfere with the Service.
 - Do not use bots or automation in ways that are not authorized.
@@ -65,7 +63,7 @@ These rules apply to everyone who uses Duna, including Organizations and their A
 
 ## 7. Reporting
 
-Report a message, profile, video or result in the app, or email support@duna.coach. For safeguarding concerns involving a Junior, we aim to review reports within 24 hours. If someone is in immediate danger, call 911.
+Report a message in the app. For a profile, video, result or anything else, email support@duna.coach with a link. For safeguarding concerns involving a Junior, we aim to review reports within 24 hours. If someone is in immediate danger, call 911.
 
 ## 8. What we do
 

@@ -372,15 +372,10 @@ export const publicWeb: SurfaceContract = {
         "DocumentSectionList",
         "SectionHeading",
         'className="td-display lc-doc__title"',
-        "<DraftNotice",
+        "<LegalPrint",
       ],
       message:
-        "Legal documents keep one Jost title, the section list, linkable headings and the draft notice",
-    },
-    {
-      kind: "includes",
-      file: "apps/web/components/legal/legal-status.tsx",
-      values: ['"Draft for review. Not yet in effect."'],
+        "Legal documents keep one Jost title, the section list, linkable headings and a way to print",
     },
     {
       kind: "includes",

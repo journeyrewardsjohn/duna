@@ -83,6 +83,20 @@
   margin: 0;
 }
 
+.auth__terms {
+  color: var(--td-text-2);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.auth__terms a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
 .auth__alternate {
   border-top: 1px solid var(--td-line);
   color: var(--td-text-2);
@@ -297,7 +311,9 @@
 .hosted__primary:focus-visible,
 .hosted__secondary:focus-visible,
 .hosted__back:focus-visible,
-.hosted__alternate a:focus-visible {
+.hosted__terms a:focus-visible,
+.hosted__alternate a:focus-visible,
+.auth__terms a:focus-visible {
   outline: 2px solid var(--td-focus-ring);
   outline-offset: 3px;
 }
@@ -308,6 +324,15 @@
   text-align: center;
 }
 
+.hosted__terms {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.hosted__terms a,
 .hosted__alternate a,
 .hosted__back {
   color: inherit;

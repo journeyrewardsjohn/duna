@@ -1,4 +1,14 @@
+import { readFileSync } from "node:fs";
 import { withSentryConfig } from "@sentry/nextjs/config";
+
+/**
+ * Each legal document has its own address at the root of the site (`/terms`,
+ * `/eula`). The pages are built at `/legal/<slug>` from the same index.
+ */
+const legalSlugs = JSON.parse(
+  readFileSync(new URL("./content/legal/index.json", import.meta.url), "utf8"),
+).documents.map((document) => document.slug);
+const legalSlugPattern = `:slug(${legalSlugs.join("|")})`;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -33,8 +43,32 @@ const nextConfig = {
     // AVIF first, WebP for browsers without it (docs/design/website.md §6).
     formats: ["image/avif", "image/webp"],
   },
+  async redirects() {
+    return [
+      // The addresses the documents had before, and the short form for refunds.
+      {
+        source: `/legal/${legalSlugPattern}/draft`,
+        destination: "/:slug",
+        permanent: true,
+      },
+      {
+        source: `/legal/${legalSlugPattern}`,
+        destination: "/:slug",
+        permanent: true,
+      },
+      {
+        source: "/refunds",
+        destination: "/booking-and-refunds",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
+      {
+        source: `/${legalSlugPattern}`,
+        destination: "/legal/:slug",
+      },
       {
         // Duna's presentation for clubs: a self-contained page in public/,
         // shared by link (see the noindex header below).

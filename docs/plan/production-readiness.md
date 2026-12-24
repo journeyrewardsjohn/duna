@@ -289,7 +289,7 @@ Updated by O1 (`docs/OBSERVABILITY.md`). Structured JSON logging with enforced r
 - App Privacy "nutrition labels" for each app (data types: health & fitness, location, contacts, photos/video, identifiers, purchases, user content, diagnostics; linked to identity; tracking = none unless analytics is added).
 - App Review information: contact, notes, and a working demo account for each app. Sign-in is WorkOS AuthKit with no password in the apps; the reviewer needs a pre-seeded WorkOS user (production environment) with the right organisation membership and, for Pro, a reader/Tap-to-Pay explanation (review notes should explain Tap to Pay and that HealthKit is read-only, per `HEALTH_PRIVACY.md`).
 - Age rating questionnaire (user-generated content, live video, messaging between users incl. minors/guardian flows, location, health data) and Kids/Made-for-Kids decision (docs describe minors and guardians).
-- Privacy policy URL, support URL, marketing URL (legal pages exist in `apps/web/lib/legal-documents.ts`; confirm public URLs).
+- Privacy policy URL, support URL, marketing URL (legal pages are `apps/web/content/legal/`, listed in `packages/core/src/legal-documents.ts`; confirm public URLs).
 - Export compliance (already declared exempt via `ITSAppUsesNonExemptEncryption`; answer matching ASC question).
 - Health-data review justification; account-deletion in-app path (Guideline 5.1.1(v); docs mention export/deletion flows, verify in-app); app description, keywords, category, version notes.
 - Google Play (if Android ships): organisation developer account, data-safety form, signing, service account.

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 // Concierge (B7) routing is tested in services/concierge; here it finds nothing.
 vi.mock("./services/concierge/inbound", () => ({
+  OPT_OUT_KEYWORDS: /^(stop|unsubscribe|cancel|end|quit|opt out|revoke)$/i,
   routeConciergePhoneInbound: mocks.concierge,
 }));
 vi.mock("@duna/db", () => ({
@@ -100,6 +101,13 @@ describe("Sendblue ingress", () => {
         [payload.to_number],
       ).disposition,
     ).toBe("opted-out");
+    // The other words the Messaging Terms promise.
+    for (const content of ["REVOKE", "opt out", "Quit"])
+      expect(
+        classifySendblueInbound({ ...payload, content }, [payload.to_number])
+          .disposition,
+        content,
+      ).toBe("opted-out");
   });
   it("uses a locked durable receipt and reuses the same message id on retries", async () => {
     mocks.returning
