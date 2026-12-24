@@ -14,7 +14,7 @@ import {
   type AdmissionCredentialKind,
 } from "@duna/core";
 import { SignJWT, jwtVerify } from "jose";
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 
 export type PlayerAdmissionPass = {
   readonly id: string;
@@ -282,7 +282,7 @@ async function ticketPassRows(input: {
       sessionId: sessions.id,
       ownerPersonId: tickets.ownerPersonId,
       eventTitle: sessions.title,
-      holderName: people.displayName,
+      holderName: sql<string>`coalesce(${tickets.holderName}, ${people.displayName})`,
       startsAt: sessions.startsAt,
       endsAt: sessions.endsAt,
       timezone: sessions.timezone,

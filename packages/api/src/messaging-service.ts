@@ -1,4 +1,5 @@
 import { verifiedGuardianMembership } from "./messaging-guardian-access";
+import { attendeesByBooking } from "./services/attendees";
 import {
   createConversationInputSchema,
   decideMessagingPermission,
@@ -1825,7 +1826,10 @@ async function organizationAudienceForContext(input: {
       // session. Its roster is the people holding an active booking now, so
       // someone who cancels leaves the thread at the next club send.
       const catalogRows = await database
-        .select({ personId: catalogFulfillments.personId })
+        .select({
+          id: catalogFulfillments.id,
+          personId: catalogFulfillments.personId,
+        })
         .from(catalogFulfillments)
         .innerJoin(
           catalogSessionOccurrences,
@@ -1861,7 +1865,20 @@ async function organizationAudienceForContext(input: {
           ),
         );
       if (catalogRows.length > 0) {
-        return [...new Set(catalogRows.map((row) => row.personId))];
+        // Everyone playing hears about it, and whoever booked.
+        const named = await attendeesByBooking(
+          catalogRows.map((row) => row.id),
+        );
+        return [
+          ...new Set(
+            catalogRows.flatMap((row) => [
+              row.personId,
+              ...(named.get(row.id) ?? []).flatMap((attendee) =>
+                attendee.personId ? [attendee.personId] : [],
+              ),
+            ]),
+          ),
+        ];
       }
     }
     const rows = await database

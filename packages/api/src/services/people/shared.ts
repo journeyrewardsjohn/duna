@@ -8,6 +8,7 @@
  */
 import {
   auditLog,
+  catalogBookingAttendees,
   catalogFulfillments,
   catalogSessionOccurrences,
   getDatabase,
@@ -109,6 +110,10 @@ export async function clubPersonIds(
     select ${catalogFulfillments.personId} from ${catalogFulfillments}
       where ${catalogFulfillments.organizationId} = ${organizationId}
         and ${inArray(catalogFulfillments.personId, ids)}
+    union
+    select ${catalogBookingAttendees.personId} from ${catalogBookingAttendees}
+      where ${catalogBookingAttendees.organizationId} = ${organizationId}
+        and ${inArray(catalogBookingAttendees.personId, ids)}
   `);
   return new Set(
     rowsOf<{ person_id: string }>(rows).map((row) => row.person_id),
@@ -141,6 +146,15 @@ export async function coachedPersonIds(
       where ${catalogFulfillments.organizationId} = ${organizationId}
         and ${coachPersonId} = any(${catalogSessionOccurrences.coachPersonIds})
         and ${inArray(catalogFulfillments.personId, ids)}
+    union
+    select ${catalogBookingAttendees.personId} from ${catalogBookingAttendees}
+      join ${catalogFulfillments}
+        on ${catalogFulfillments.id} = ${catalogBookingAttendees.catalogFulfillmentId}
+      join ${catalogSessionOccurrences}
+        on ${catalogSessionOccurrences.id} = ${catalogFulfillments.catalogSessionOccurrenceId}
+      where ${catalogFulfillments.organizationId} = ${organizationId}
+        and ${coachPersonId} = any(${catalogSessionOccurrences.coachPersonIds})
+        and ${inArray(catalogBookingAttendees.personId, ids)}
   `);
   return new Set(
     rowsOf<{ person_id: string }>(rows).map((row) => row.person_id),

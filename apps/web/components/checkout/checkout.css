@@ -303,6 +303,15 @@
       }
     }
 
+    /* A row for each place: who it is for. */
+    .ck-places {
+      display: grid;
+      gap: var(--td-space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
     .ck-between {
       display: flex;
       flex-wrap: wrap;
