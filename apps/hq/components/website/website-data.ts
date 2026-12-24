@@ -98,7 +98,13 @@ async function frameOf(site: Site): Promise<WebsiteFrame> {
     uploadFolder: attachmentFolder(actor?.organizationId ?? "", site.siteId),
     permissions: context.permissions,
     setup: context.demo
-      ? { editor: true, hosting: true, reader: true, uploads: true }
+      ? {
+          editor: true,
+          hosting: true,
+          reader: true,
+          uploads: true,
+          onSite: false,
+        }
       : websiteWorkspaceSetup(),
     plan: {
       active: billing?.active ?? context.demo,

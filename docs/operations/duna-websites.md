@@ -13,6 +13,17 @@ Every club website on Duna is bespoke: its own design and code in the `duna-site
 
 A person's own assistant can read the site's files and send finished ones (`propose_website_change`). They pass the same checks. It can't publish; the answer carries a link to the change in HQ.
 
+## Editing on the site itself
+
+`https://club.duna.page/any-page?preview=code` shows that page in the change's newest finished version. The address bar follows the page. An owner or manager who presses **Sign in to edit** gets Ask Duna beside it; it knows which page is open. **Edit on the site** in HQ goes there too. Everything asked for is saved as a version; only an owner's **Publish** puts one live, and only the version on their screen.
+
+- The code opens the preview and nothing else. Anyone who has the link can look, so **Get a new link** closes the old one. Once a change is published or discarded, its link shows the live site.
+- Editing needs a sign-in in HQ. It lasts 12 hours in that tab, for that site, and the person's role is read again on every request.
+- Each preview has an address of its own, `code.preview.duna.page`, so it never shares a sign-in with HQ or the live site. It only shows pages: booking, payment and sign-in don't work in it.
+- The site's own part is in `@duna/site-kit` (`sessionProxy`). A site with an older kit opens its live page and ignores the code.
+
+To set it up: add `*.preview.duna.page` as a domain of the HQ hosting project (the domain's DNS is with the same host), then set `DUNA_SITE_PREVIEW_HOST=preview.duna.page` on HQ and deploy. Without it, HQ hides **Edit on the site**.
+
 ## What can't be changed
 
 `duna.site.json` in the site's folder says which files are the club's, which are Duna's, and what each page must keep using. It is read from the live version, never from the change. Locked on every site: packages and settings, server routes, sign-in, checkout, environment files and the file itself. Site code also can't call other services, store data on a visitor's device, add forms or scripts, load files from other websites, or hide Duna's notices. See `harness/manifest.ts` and `harness/policy.ts`. The site checks its manifest again when it builds.
@@ -42,6 +53,7 @@ All on the HQ app. Each missing one shows as "not set up yet" on Website; the re
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | `DUNA_SITES_GITHUB_TOKEN`                              | Reading and committing to `duna-sites`. A fine-grained token with Contents read and write on that repository only. |
 | `DUNA_SITES_VERCEL_TOKEN`, `DUNA_SITES_VERCEL_TEAM_ID` | Previews, publishing and domains                                                                                   |
+| `DUNA_SITE_PREVIEW_HOST`                               | Editing on the site itself: where previews are served, `preview.duna.page`                                         |
 | `AI_GATEWAY_API_KEY`                                   | The editor; `DUNA_WEBSITE_MODEL` picks another model                                                               |
 | `BLOB_READ_WRITE_TOKEN`                                | Attached files                                                                                                     |
 | `FIRECRAWL_API_KEY`                                    | Reading approved websites                                                                                          |

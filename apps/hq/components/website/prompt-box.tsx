@@ -40,6 +40,18 @@ const ACCEPT = [
 ].join(",");
 const MOST_FILES = 12;
 
+/** What the box needs to know about the site. */
+export type PromptFrame = Pick<
+  WebsiteFrame,
+  "demo" | "setup" | "uploadFolder"
+> & {
+  readonly site: { readonly siteId: string };
+  readonly plan: Pick<
+    WebsiteFrame["plan"],
+    "active" | "creditsAvailable" | "changeCredits"
+  >;
+};
+
 type Attached = {
   readonly key: string;
   readonly name: string;
@@ -64,9 +76,13 @@ export function PromptBox({
   send,
   sendLabel,
   onSent,
+  attach = attachAction,
+  uploadHeaders,
+  rows = 4,
+  sendVariant = "primary",
   children,
 }: {
-  readonly frame: WebsiteFrame;
+  readonly frame: PromptFrame;
   readonly label: string;
   readonly placeholder: string;
   readonly sendLabel: string;
@@ -75,6 +91,12 @@ export function PromptBox({
     idempotencyKey: string,
   ) => Promise<WebsiteActionResult<{ readonly changeId: string }>>;
   readonly onSent: (changeId: string) => void;
+  /** Registers an uploaded file; the on-site editor has its own way in. */
+  readonly attach?: typeof attachAction;
+  readonly uploadHeaders?: Record<string, string>;
+  readonly rows?: number;
+  /** Secondary where another button, like Publish, is the screen's main one. */
+  readonly sendVariant?: "primary" | "secondary";
   /** Under the box: examples, or what this costs. */
   readonly children?: ReactNode;
 }) {
@@ -124,13 +146,12 @@ export function PromptBox({
           clientPayload: JSON.stringify(details),
           contentType: file.type,
           handleUploadUrl: "/api/website/upload",
+          headers: uploadHeaders,
           onUploadProgress: ({ percentage }) =>
             patch(key, { progress: Math.round(percentage) }),
         },
       );
-      const attached = unwrap(
-        await attachAction({ ...details, url: stored.url }),
-      );
+      const attached = unwrap(await attach({ ...details, url: stored.url }));
       patch(key, {
         state: "ready",
         bytes: file.size,
@@ -274,7 +295,7 @@ export function PromptBox({
             choose(event.clipboardData.files);
           }}
           placeholder={placeholder}
-          rows={4}
+          rows={rows}
           value={text}
         />
       </Field>
@@ -357,7 +378,7 @@ export function PromptBox({
           disabled={Boolean(blocked)}
           loading={ask.pending}
           type="submit"
-          variant="primary"
+          variant={sendVariant}
         >
           {sendLabel}
         </Button>

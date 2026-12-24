@@ -206,7 +206,12 @@ export async function discardAction(input: {
 
 /** An owner puts a reviewed change live. */
 export async function publishAction(
-  input: { readonly changeId: string; readonly confirmed: boolean },
+  input: {
+    readonly changeId: string;
+    /** The version on the owner's screen; a newer one isn't published. */
+    readonly version?: string;
+    readonly confirmed: boolean;
+  },
   idempotencyKey: string,
 ): Promise<WebsiteActionResult<{ readonly jobId: string }>> {
   if (input.confirmed !== true) return unconfirmed("publish");
@@ -215,6 +220,7 @@ export async function publishAction(
     async (api) => {
       const { jobId } = await api.publish({
         changeId: input.changeId,
+        version: input.version,
         idempotencyKey,
       });
       return { jobId };

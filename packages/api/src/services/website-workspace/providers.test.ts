@@ -159,6 +159,24 @@ describe("Duna Hosting", () => {
     expect(await dunaHosting.shareLink(build)).toBeUndefined();
   });
 
+  it("reads a protected preview with a cookie for that build alone", async () => {
+    const build = { id: "dpl_1", url: "https://one.example.com" };
+    answer({ protectionBypass: { key1: { scope: "shareable-link" } } });
+    fetched.mockResolvedValueOnce(
+      new Response(null, {
+        status: 307,
+        headers: [
+          ["Set-Cookie", "other=1; Path=/"],
+          ["Set-Cookie", "_vercel_jwt=abc.def; Path=/; HttpOnly"],
+        ],
+      }),
+    );
+    expect(await dunaHosting.previewCookie(build)).toBe("_vercel_jwt=abc.def");
+    expect(fetched.mock.lastCall?.[0]).toBe(
+      "https://one.example.com/?_vercel_share=key1",
+    );
+  });
+
   it("connects only a domain the club can own", () => {
     expect(normaliseSiteDomain(" Club.com. ")).toBe("club.com");
     for (const domain of ["x.duna.page", "a.vercel.app", "club", "http://a.b"])
