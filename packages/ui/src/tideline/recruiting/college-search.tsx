@@ -1,0 +1,135 @@
+"use client";
+
+import {
+  affiliationLabel,
+  recruitingProgramLabel,
+  type GoverningBody,
+  type NcaaDivision,
+  type RecruitingProgram,
+} from "@duna/core/recruiting";
+import type { ReactNode } from "react";
+import { Avatar } from "../avatar/avatar";
+import { Icon } from "../base/icons";
+import { useAsyncSearch } from "../interactions/interactions";
+import { SearchField } from "../search/search-field";
+
+export interface CollegeOption {
+  readonly id: string;
+  readonly name: string;
+  readonly city?: string;
+  readonly state?: string;
+  readonly country: string;
+  readonly programs: readonly {
+    readonly program: RecruitingProgram;
+    readonly body?: GoverningBody;
+    readonly division?: NcaaDivision;
+  }[];
+}
+
+/** "Tempe, AZ". */
+export function collegePlace(college: CollegeOption): string {
+  return [college.city, college.state].filter(Boolean).join(", ");
+}
+
+/** "NCAA Division I · Women's volleyball, Beach volleyball". */
+export function collegeLine(college: CollegeOption): string {
+  const levels = [
+    ...new Set(
+      college.programs.flatMap(
+        (row) => affiliationLabel(row.body, row.division) ?? [],
+      ),
+    ),
+  ];
+  return [
+    collegePlace(college),
+    levels.join(", "),
+    college.programs
+      .map((row) => recruitingProgramLabel(row.program))
+      .join(", "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export interface CollegeSearchProps {
+  label: string;
+  placeholder?: string;
+  search: (
+    query: string,
+    signal: AbortSignal,
+  ) => Promise<readonly CollegeOption[]>;
+  onPick: (college: CollegeOption) => void;
+  /** Already chosen: they show a check and can't be picked again. */
+  picked?: ReadonlySet<string>;
+  /** What the button at the end of a row says. */
+  action?: ReactNode;
+}
+
+/** Finds a college by name, city or initials, and picks it. */
+export function CollegeSearch({
+  label,
+  placeholder = "Search by college or city",
+  search,
+  onPick,
+  picked,
+  action = "Add",
+}: CollegeSearchProps) {
+  const found = useAsyncSearch<CollegeOption>({
+    search: async (query, signal) => [...(await search(query, signal))],
+    getKey: (college) => college.id,
+    minLength: 2,
+  });
+  return (
+    <SearchField
+      className="td-college-search"
+      label={label}
+      messages={{
+        empty: (query) =>
+          `No college with volleyball matches “${query}”. Try its full name.`,
+      }}
+      onRetry={found.submit}
+      onSubmit={found.submit}
+      onValueChange={found.setQuery}
+      placeholder={placeholder}
+      resultCount={found.results.length}
+      stale={found.stale}
+      status={found.status}
+      value={found.query}
+    >
+      {found.results.length ? (
+        <ul className="td-college-search__list">
+          {found.results.map((college) => {
+            const chosen = picked?.has(college.id) ?? false;
+            return (
+              <li key={college.id}>
+                <button
+                  className="td-college-search__row"
+                  disabled={chosen}
+                  onClick={() => {
+                    onPick(college);
+                    found.setQuery("");
+                  }}
+                  type="button"
+                >
+                  <Avatar decorative kind="club" name={college.name} />
+                  <span className="td-college-search__text">
+                    <span className="td-college-search__name">
+                      {college.name}
+                    </span>
+                    <span className="td-college-search__meta">
+                      {collegeLine(college)}
+                    </span>
+                  </span>
+                  <span className="td-college-search__act">
+                    {chosen ? <Icon name="check" size="sm" /> : null}
+                    {chosen ? "Added" : action}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </SearchField>
+  );
+}

@@ -83,6 +83,10 @@ export { runArrivalRetention } from "./services/arrival";
 export { reconcileAppleSubscriptions } from "./services/premium-iap";
 export { runScheduledTeamPublishes } from "./services/training-teams/publish-service";
 export { runRecruitingJobs } from "./services/recruiting/jobs";
+export {
+  checkCollegeSoon,
+  startCollegeForOwner,
+} from "./services/recruiting/signup";
 export { runSharedBookingJobs } from "./services/shared-bookings";
 export { sweepPartnerPosts } from "./services/partner-board";
 export type { HealthRetentionResult } from "./services/health/retention";

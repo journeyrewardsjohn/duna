@@ -19,6 +19,7 @@ import type {
   RecruitingAccount,
   RecruitingCollegeAccounts,
 } from "../../contracts/recruiting";
+import { noticeCollegeReviewed, noticeJoinAsked } from "./notices";
 import { isDemoOrganization } from "../../demo-workspaces";
 import { grantOrganizationAccess } from "../../organization-access-service";
 import {
@@ -304,6 +305,11 @@ export async function askToJoin(
       createdAt: context.now,
     });
   });
+  await noticeJoinAsked({
+    organizationId: input.organizationId,
+    personId: context.actor.personId,
+    message: input.message,
+  });
   return { ok: true };
 }
 
@@ -416,4 +422,5 @@ export async function reviewAccount(
       createdAt: context.now,
     });
   });
+  await noticeCollegeReviewed({ ...input, now: context.now });
 }

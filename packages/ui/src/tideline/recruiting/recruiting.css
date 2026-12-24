@@ -1,0 +1,403 @@
+/* Tideline recruiting family: contact actions, the season strip, the rules
+   explorer and the college search. Tokens only. */
+@layer tideline {
+  .td {
+    /* ---------- What is open today ---------- */
+
+    .td-contact {
+      display: grid;
+      gap: var(--td-space-5);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    }
+
+    .td-contact__group {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .td-contact__label {
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-contact__list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .td-contact__row {
+      display: grid;
+      align-items: start;
+      gap: 0 var(--td-space-3);
+      grid-template-columns: 24px minmax(0, 1fr);
+      padding-block: var(--td-space-3);
+    }
+
+    .td-contact__row + .td-contact__row {
+      border-top: 1px solid var(--td-line);
+    }
+
+    .td-contact__icon {
+      display: grid;
+      grid-row: span 2;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface-sunken);
+      color: var(--td-text-2);
+    }
+
+    .td-contact__row[data-state="open"] .td-contact__icon {
+      background: var(--td-positive-wash);
+      color: var(--td-positive);
+    }
+
+    .td-contact__name {
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .td-contact__state {
+      grid-column: 2;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .td-contact__row[data-state="open"] .td-contact__state {
+      color: var(--td-positive);
+    }
+
+    .td-contact__note {
+      grid-column: 2;
+      margin-top: var(--td-space-1);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    /* ---------- The season ---------- */
+
+    .td-season {
+      display: grid;
+      gap: var(--td-space-4);
+      min-width: 0;
+    }
+
+    .td-season__chart {
+      position: relative;
+      padding-top: var(--td-space-6);
+    }
+
+    .td-season__bar {
+      display: flex;
+      overflow: hidden;
+      height: 28px;
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-sunken);
+    }
+
+    .td-season__part {
+      flex: 1 1 0;
+      min-width: 1px;
+    }
+
+    .td-season__part[data-kind="contact"],
+    .td-season__swatch[data-kind="contact"] {
+      background: var(--td-positive);
+    }
+
+    .td-season__part[data-kind="evaluation"],
+    .td-season__swatch[data-kind="evaluation"] {
+      background: var(--td-tideblue-300);
+    }
+
+    .td-season__part[data-kind="quiet"],
+    .td-season__swatch[data-kind="quiet"] {
+      background: var(--td-line-strong);
+    }
+
+    .td-season__part[data-kind="dead"],
+    .td-season__swatch[data-kind="dead"] {
+      background: repeating-linear-gradient(
+        135deg,
+        var(--td-text) 0 3px,
+        var(--td-text-2) 3px 6px
+      );
+    }
+
+    .td-season__today {
+      position: absolute;
+      top: 0;
+      bottom: var(--td-space-5);
+      width: 2px;
+      margin-inline-start: -1px;
+      background: var(--td-text);
+    }
+
+    .td-season__today > span {
+      position: absolute;
+      top: 0;
+      color: var(--td-text);
+      font: var(--td-type-micro);
+      inset-inline-start: var(--td-space-2);
+    }
+
+    .td-season__months {
+      position: relative;
+      height: var(--td-space-5);
+      margin-top: var(--td-space-1);
+      color: var(--td-text-2);
+      font: var(--td-type-micro);
+    }
+
+    .td-season__months > span {
+      position: absolute;
+    }
+
+    .td-season__key {
+      display: grid;
+      gap: var(--td-space-2) var(--td-space-5);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      margin: 0;
+      padding: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      list-style: none;
+    }
+
+    .td-season__key > li {
+      display: grid;
+      align-items: start;
+      gap: var(--td-space-2);
+      grid-template-columns: 16px minmax(0, 1fr);
+    }
+
+    .td-season__key strong {
+      display: block;
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .td-season__swatch {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      border-radius: var(--td-radius-xs);
+    }
+
+    .td-season__dates > summary {
+      display: flex;
+      align-items: center;
+      min-height: 48px;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      cursor: pointer;
+    }
+
+    .td-season__dates > summary:focus-visible {
+      border-radius: var(--td-radius-sm);
+      box-shadow: var(--td-focus-ring);
+      outline: none;
+    }
+
+    .td-season__dates > ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .td-season__dates li {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-1) var(--td-space-4);
+      justify-content: space-between;
+      padding-block: var(--td-space-2);
+      border-top: 1px solid var(--td-line);
+      color: var(--td-text);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .td-season__dates li > span:last-child {
+      color: var(--td-text-2);
+    }
+
+    /* ---------- The explorer ---------- */
+
+    .td-rules {
+      display: grid;
+      gap: var(--td-space-6);
+      min-width: 0;
+    }
+
+    .td-rules__ask {
+      display: grid;
+      gap: var(--td-space-4);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    }
+
+    .td-rules__answer {
+      display: grid;
+      gap: var(--td-space-6);
+      min-width: 0;
+      transition: opacity var(--td-duration-hover) var(--td-ease-ui);
+    }
+
+    .td-rules[data-pending] .td-rules__answer {
+      opacity: 0.55;
+    }
+
+    .td-rules__now {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .td-rules__headline {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-24);
+      text-wrap: balance;
+    }
+
+    .td-rules__line {
+      max-width: 68ch;
+      margin: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+    }
+
+    .td-rules__notes {
+      display: grid;
+      gap: var(--td-space-2);
+      max-width: 72ch;
+      margin: 0;
+      padding-inline-start: var(--td-space-5);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-rules__sources {
+      display: grid;
+      gap: var(--td-space-3);
+      padding-top: var(--td-space-4);
+      border-top: 1px solid var(--td-line);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-rules__sources p {
+      max-width: 72ch;
+      margin: 0;
+    }
+
+    .td-rules__sources ul {
+      display: grid;
+      gap: var(--td-space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .td-rules__sources li {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 var(--td-space-3);
+    }
+
+    .td-rules__sources a {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-text);
+      text-decoration: underline;
+      text-decoration-color: var(--td-line-strong);
+      text-underline-offset: 3px;
+    }
+
+    .td-rules__sources a:focus-visible {
+      border-radius: var(--td-radius-xs);
+      box-shadow: var(--td-focus-ring);
+      outline: none;
+    }
+
+    /* ---------- Finding a college ---------- */
+
+    .td-college-search__list {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      list-style: none;
+    }
+
+    .td-college-search__list > li + li {
+      border-top: 1px solid var(--td-line);
+    }
+
+    .td-college-search__row {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-3);
+      width: 100%;
+      min-height: 64px;
+      padding: var(--td-space-2) var(--td-space-4);
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+
+    .td-college-search__row:hover:not(:disabled) {
+      background: var(--td-surface-subtle);
+    }
+
+    .td-college-search__row:disabled {
+      cursor: default;
+    }
+
+    .td-college-search__row:focus-visible {
+      box-shadow: var(--td-focus-ring);
+      outline: none;
+    }
+
+    .td-college-search__text {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .td-college-search__name {
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    .td-college-search__meta {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .td-college-search__act {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-text);
+      font: var(--td-type-label);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .td-rules__answer {
+        transition: none;
+      }
+    }
+  }
+}

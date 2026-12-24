@@ -494,7 +494,7 @@ export function demoRecruitingTournaments(
         timezone: "America/Los_Angeles",
         place: event.place,
         marked,
-        others: going.length - marked.length + 6 + index * 3,
+        others: going.length - marked.length,
         score: marked.reduce((sum, item) => sum + weight[item.interest], 0),
         ...(period ? { period } : {}),
         watch: recruitingStatus({

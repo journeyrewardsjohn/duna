@@ -43,6 +43,12 @@ export const hqRoutes = {
   /** The club's own page about this player. */
   memberClubProfile: "/people/[personId]/club-profile",
   memberHealth: "/people/[personId]/health",
+  /** Recruiting (docs/product/recruiting.md): a club's board, or a college's players. */
+  recruiting: "/recruiting",
+  recruitingPlayer: "/recruiting/players/[personId]",
+  recruitingTrips: "/recruiting/trips",
+  recruitingRules: "/recruiting/rules",
+  recruitingAccount: "/recruiting/account",
   /** Team (H-TEAM): the roster, coverage, pay, and each member as an object. */
   team: "/team",
   teamInvite: "/team/invite",
@@ -222,6 +228,7 @@ export const hqRoutes = {
   adminVideo: "/admin/video",
   adminFlags: "/admin/flags",
   adminPeople: "/admin/people",
+  adminRecruiting: "/admin/recruiting",
   adminSandData: "/admin/sand-data",
   adminProTour: "/admin/pro-tour",
   adminPlayerIntelligence: "/admin/player-intelligence",
