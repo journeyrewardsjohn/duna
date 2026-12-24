@@ -3,7 +3,7 @@
  * picker and the Instagram lookup card. "Is this your playing history?" is
  * in ./playing-history.
  */
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { PRO_TOURS, proTourById, type ProTourDiscipline } from "@duna/core";
 import type { InstagramLookupResult, UniversityResult } from "@duna/api";
 import { report } from "@duna/observability";
@@ -16,6 +16,63 @@ import { cleanHandle, compactCount } from "./onboarding-model";
 import { ActionButton, Chip, GlassField, GlassPanel, Note } from "./parts";
 
 const SEARCH_DEBOUNCE_MS = 220;
+const webUrl = (
+  process.env.EXPO_PUBLIC_DUNA_WEB_URL?.trim() || "https://duna.coach"
+).replace(/\/+$/, "");
+
+/** A school's own mark on white. A cap of its initials stays when it has none. */
+function SchoolMark({
+  id,
+  name,
+}: {
+  readonly id: string;
+  readonly name: string;
+}) {
+  const { tokens } = useTheme();
+  const [state, setState] = useState<"waiting" | "shown" | "none">("waiting");
+  const initials = name
+    .replace(/\b(?:of|the|at|and|for|in|de|la|du)\b/gi, " ")
+    .trim()
+    .split(/\s+/)
+    .map((word) => word[0])
+    .filter((_, index, all) => index === 0 || index === all.length - 1)
+    .join("")
+    .toUpperCase();
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.mark,
+        {
+          borderRadius: tokens.radius.md,
+          backgroundColor: tokens.brand.white,
+        },
+      ]}
+    >
+      {state === "shown" ? null : (
+        <Text
+          style={{ color: tokens.brand["night-court"] }}
+          variant="phone-meta"
+          weight={600}
+        >
+          {initials}
+        </Text>
+      )}
+      {state === "none" ? null : (
+        <Image
+          onError={() => setState("none")}
+          onLoad={() => setState("shown")}
+          resizeMode="contain"
+          source={{
+            uri: `${webUrl}/api/college-logo/${encodeURIComponent(id)}`,
+          }}
+          style={styles.markImage}
+        />
+      )}
+    </View>
+  );
+}
 
 export function CollegePicker({
   client,
@@ -63,7 +120,7 @@ export function CollegePicker({
     return (
       <GlassPanel compact>
         <View style={[styles.row, { gap: tokens.space["3"] }]}>
-          <Icon color={tokens.brand.dune} name="check" size="control" />
+          <SchoolMark id={college.id} name={college.name} />
           <Text
             style={[styles.fill, { color: colors["on-sf"] }]}
             variant="phone-body"
@@ -71,6 +128,7 @@ export function CollegePicker({
           >
             {college.name}
           </Text>
+          <Icon color={tokens.brand.dune} name="check" size="control" />
           <ActionButton
             kind="text"
             label="Change"
@@ -115,23 +173,28 @@ export function CollegePicker({
                   backgroundColor: colors["glass-fill"],
                   borderColor: colors["glass-edge"],
                   paddingHorizontal: tokens.space["4"],
+                  gap: tokens.space["3"],
                   opacity: pressed ? 0.8 : 1,
                 },
               ]}
             >
-              <Text
-                style={{ color: colors["on-sf"] }}
-                variant="phone-body"
-                weight={600}
-              >
-                {row.name}
-              </Text>
-              <Text
-                style={{ color: colors["on-sf-muted"] }}
-                variant="phone-meta"
-              >
-                {[row.state, row.country].filter(Boolean).join(", ")}
-              </Text>
+              <SchoolMark id={row.id} name={row.name} />
+              <View style={styles.fill}>
+                {" "}
+                <Text
+                  style={{ color: colors["on-sf"] }}
+                  variant="phone-body"
+                  weight={600}
+                >
+                  {row.name}
+                </Text>
+                <Text
+                  style={{ color: colors["on-sf-muted"] }}
+                  variant="phone-meta"
+                >
+                  {[row.state, row.country].filter(Boolean).join(", ")}
+                </Text>
+              </View>{" "}
             </Pressable>
           ))}
         </View>
@@ -351,9 +414,18 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   row: { flexDirection: "row", alignItems: "center" },
   wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
+  mark: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  markImage: { position: "absolute", top: 4, right: 4, bottom: 4, left: 4 },
   result: {
     minHeight: 56,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 10,
     borderWidth: 1,
   },

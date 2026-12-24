@@ -9,6 +9,7 @@
     .recruit-find {
       display: grid;
       gap: var(--td-space-5);
+      grid-template-columns: minmax(0, 1fr);
       min-width: 0;
     }
 
@@ -244,6 +245,7 @@
     }
 
     .recruit-schools li {
+      white-space: nowrap;
       display: flex;
       align-items: center;
       gap: var(--td-space-2);
@@ -251,9 +253,16 @@
     }
 
     .recruit-family li {
-      display: grid;
-      justify-items: start;
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-1);
       color: var(--td-text);
+      white-space: nowrap;
+    }
+
+    .recruit-family__name {
+      display: grid;
+      margin-inline-end: var(--td-space-1);
     }
 
     @media (max-width: 760px) {
@@ -563,6 +572,17 @@
     .recruit-trip__days > b {
       font: var(--td-type-label);
       font-weight: 600;
+    }
+
+    /* The words under a trip line up with its name, not its date. */
+    .recruit-trip > :not(.recruit-trip__head) {
+      margin-inline-start: calc(72px + var(--td-space-4));
+    }
+
+    @container hqs-main (max-width: 520px) {
+      .recruit-trip > :not(.recruit-trip__head) {
+        margin-inline-start: 0;
+      }
     }
 
     .recruit-trip__text {

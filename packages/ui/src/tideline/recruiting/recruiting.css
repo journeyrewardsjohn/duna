@@ -278,8 +278,12 @@
       border: 0 solid transparent;
       border-inline-width: 1px;
       border-radius: 12px;
-      background-clip: padding-box !important;
       container-type: inline-size;
+    }
+
+    /* Twice, so each colour's own background can't undo the gap. */
+    .td-season__part.td-season__part {
+      background-clip: padding-box;
     }
 
     .td-season__part:not(:has(> span)) {
@@ -585,9 +589,10 @@
       gap: var(--td-space-2);
       max-width: 72ch;
       margin: 0;
-      padding-inline-start: var(--td-space-5);
+      padding: 0;
       color: var(--td-text-2);
       font: var(--td-type-meta);
+      list-style: none;
     }
 
     .td-rules__sources {

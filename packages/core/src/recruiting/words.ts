@@ -28,6 +28,12 @@ export const COLLEGE_INTEREST = [
 ] as const;
 export type CollegeInterest = (typeof COLLEGE_INTEREST)[number]["value"];
 
+/** The same mark as the player, the family and the club read it. */
+export const collegeInterestSeenLabel = (interest: CollegeInterest): string =>
+  interest === "priority"
+    ? "Top of their list"
+    : collegeInterestLabel(interest);
+
 /** Where a player says they are with a college. */
 export const PLAYER_COLLEGE_STAGES = [
   { value: "interested", label: "Interested" },

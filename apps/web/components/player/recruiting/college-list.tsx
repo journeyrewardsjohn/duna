@@ -3,7 +3,7 @@
 import type { RecruitingCollege, RecruitingMine } from "@duna/api";
 import {
   affiliationLabel,
-  collegeInterestLabel,
+  collegeInterestSeenLabel,
   PLAYER_COLLEGE_STAGES,
   type PlayerCollegeStage,
 } from "@duna/core/recruiting";
@@ -196,7 +196,7 @@ export function CollegeList({
                 {row.interest ? (
                   <Chip tone="positive">
                     They marked {isSelf ? "you" : name}:{" "}
-                    {collegeInterestLabel(row.interest)}
+                    {collegeInterestSeenLabel(row.interest)}
                   </Chip>
                 ) : null}
               </span>

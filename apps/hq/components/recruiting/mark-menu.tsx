@@ -73,8 +73,8 @@ export function MarkMenu({
       <MenuTrigger
         aria-label={
           mark
-            ? `${player.person.displayName}: ${collegeInterestLabel(mark)}. Change`
-            : `Add ${player.person.displayName} to favorites`
+            ? `${collegeInterestLabel(mark)}: ${player.person.displayName}. Change`
+            : `Favorite ${player.person.displayName}`
         }
         className="recruit-mark"
         data-marked={mark ? "" : undefined}

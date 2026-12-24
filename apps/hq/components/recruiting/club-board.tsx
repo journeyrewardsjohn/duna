@@ -4,7 +4,7 @@ import type { RecruitingClubBoard, RecruitingClubPlayer } from "@duna/api";
 import { hqHref } from "@duna/core/hq-routes";
 import { formatPhone } from "@duna/core/phone";
 import {
-  collegeInterestLabel,
+  collegeInterestSeenLabel,
   interestRank,
   playerCollegeStageLabel,
   recruitingPositionLabel,
@@ -12,6 +12,7 @@ import {
 import {
   Avatar,
   Button,
+  buttonClassName,
   calendarDay,
   Chip,
   CollegeMark,
@@ -24,6 +25,7 @@ import {
   EmptyState,
   Field,
   FilterBar,
+  Icon,
   Input,
   Notice,
   PhoneInput,
@@ -153,7 +155,7 @@ const columns: DataColumn<RecruitingClubPlayer>[] = [
             ) : null}
             {top ? (
               <Chip tone={top === "offer" ? "positive" : "neutral"}>
-                {collegeInterestLabel(top)}
+                {collegeInterestSeenLabel(top)}
               </Chip>
             ) : null}
           </span>
@@ -171,20 +173,30 @@ const columns: DataColumn<RecruitingClubPlayer>[] = [
         <ul className="recruit-family">
           {player.contacts.map((contact) => (
             <li key={contact.whose}>
-              <span>
+              <span className="recruit-family__name">
                 {contact.name}
-                {contact.whose === "parent" ? (
-                  <span className="recruit-soft"> Parent</span>
-                ) : null}
+                <span className="recruit-soft">
+                  {contact.whose === "parent" ? "Parent" : "Player"}
+                </span>
               </span>
               {contact.email ? (
-                <a className="recruit-link" href={`mailto:${contact.email}`}>
-                  {contact.email}
+                <a
+                  aria-label={`Email ${contact.name}`}
+                  className={buttonClassName({ variant: "ghost", size: "sm" })}
+                  href={`mailto:${contact.email}`}
+                  title={contact.email}
+                >
+                  <Icon name="mail" size="sm" />
                 </a>
               ) : null}
               {contact.phone ? (
-                <a className="recruit-link" href={`tel:${contact.phone}`}>
-                  {formatPhone(contact.phone)}
+                <a
+                  aria-label={`Call ${contact.name}`}
+                  className={buttonClassName({ variant: "ghost", size: "sm" })}
+                  href={`tel:${contact.phone}`}
+                  title={formatPhone(contact.phone)}
+                >
+                  <Icon name="phone-bubble" size="sm" />
                 </a>
               ) : null}
             </li>

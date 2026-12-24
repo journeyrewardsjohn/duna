@@ -74,7 +74,7 @@ export function SeasonTimeline({
   const isUnder = (month: number) =>
     place > 0.9
       ? month > place - 0.13 && month < place + 0.02
-      : month > place - 0.05 && month < place + 0.11;
+      : month > place - 0.05 && month < place + 0.085;
   const months = seasonMonths(window);
   const turn = months.find((month) => month.label === "Aug")!;
   const turnYear = Number(turn.year);

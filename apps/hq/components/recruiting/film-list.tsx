@@ -68,11 +68,7 @@ export function FilmList({
         {player.films.map((film, index) => (
           <li key={film.videoId ?? film.url ?? index}>
             {film.videoId ? (
-              <button
-                aria-label={`Play ${film.title}`}
-                onClick={() => void play(film)}
-                type="button"
-              >
+              <button onClick={() => void play(film)} type="button">
                 <FilmTile
                   length={lengthOf(film.durationSeconds)}
                   meta="Plays here"

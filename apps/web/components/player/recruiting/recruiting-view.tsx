@@ -9,7 +9,7 @@
 import type { RecruitingMine, RecruitingVideo } from "@duna/api";
 import {
   affiliationLabel,
-  collegeInterestLabel,
+  collegeInterestSeenLabel,
   recruitingProgramLabel,
 } from "@duna/core/recruiting";
 import { report } from "@duna/observability";
@@ -328,7 +328,7 @@ function Interest({ page }: { readonly page: RecruitingMine }) {
                     : "neutral"
                 }
               >
-                {collegeInterestLabel(item.interest)}
+                {collegeInterestSeenLabel(item.interest)}
               </Chip>
             </li>
           ))}
