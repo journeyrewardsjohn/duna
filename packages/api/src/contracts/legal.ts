@@ -112,6 +112,19 @@ export const legalOrganizationAcceptInputSchema = z.object({
   locale: z.string().max(16).optional(),
 });
 
+/** The one-time screen: has this player agreed to the current terms? */
+export const legalTermsStatusSchema = z.object({
+  accepted: z.boolean(),
+  version: legalDocumentVersionStringSchema,
+  effectiveDate: z.iso.date(),
+});
+export const legalAcceptTermsInputSchema = z.object({
+  /** The version the screen showed; refused when it is no longer current. */
+  version: legalDocumentVersionStringSchema,
+  surface: z.enum(["web-settings", "player-app"]),
+});
+
+export type LegalTermsStatus = z.infer<typeof legalTermsStatusSchema>;
 export type LegalDocumentVersion = z.infer<typeof legalDocumentVersionSchema>;
 export type LegalAcceptance = z.infer<typeof legalAcceptanceSchema>;
 export type LegalRequirement = z.infer<typeof legalRequirementSchema>;

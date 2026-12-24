@@ -15,10 +15,13 @@ import {
   applyAllMigrations,
   createCatalogTestDatabase,
 } from "./catalog-booking.test-support";
+import { createApiContext, createDemoActor } from "./context";
 import {
   recordSignUpAcceptance,
   recordSignUpAcceptanceSafely,
+  termsStatus,
 } from "./legal-acceptance";
+import { appRouter } from "./router";
 
 const { pg, db } = createCatalogTestDatabase();
 state.db = db;
@@ -110,6 +113,53 @@ describe("agreeing to the terms at sign-up", () => {
       }),
     ).toBe(false);
     expect(await rowsFor("user_old")).toHaveLength(0);
+  });
+
+  it("asks a player who already had an account once, and saves the answer", async () => {
+    const person = await pg.query<{ id: string }>(
+      `INSERT INTO people (display_name, handle, email, workos_user_id, age_band)
+       VALUES ('Olly Old', 'olly-old', 'olly@example.test', 'user_olly', 'adult') RETURNING id`,
+    );
+    const personId = person.rows[0]!.id;
+    await pg.query(
+      `INSERT INTO legal_acceptances (person_id, document_key, document_version, evidence)
+       VALUES ($1, 'consumer-terms', '2026-08-04', '{"termsUrl":"/terms"}')`,
+      [personId],
+    );
+    const { version } = legalDocument("terms");
+    const context = createApiContext({
+      actor: { ...createDemoActor(["player"]), personId, isDemo: false },
+      ipAddress: "203.0.113.9",
+      now,
+    });
+    vi.stubEnv("DUNA_DATA_SOURCE", "database");
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "false");
+    const { legal } = appRouter.createCaller(context).player;
+    expect(await legal.terms()).toMatchObject({ accepted: false, version });
+    await expect(
+      legal.acceptTerms({ version: "2026-08-04", surface: "player-app" }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect((await termsStatus(personId)).accepted).toBe(false);
+
+    await legal.acceptTerms({ version, surface: "player-app" });
+    await legal.acceptTerms({ version, surface: "player-app" });
+    expect((await legal.terms()).accepted).toBe(true);
+    const rows = await rowsFor("user_olly");
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.document_version === version)).toMatchObject({
+      surface: "player-app",
+      ip_address: "203.0.113.9",
+    });
+
+    const viewer = appRouter.createCaller({
+      ...context,
+      actor: { ...context.actor!, viewAs: { startedBy: "x" } as never },
+    }).player.legal;
+    expect((await viewer.terms()).accepted).toBe(true);
+    await expect(
+      viewer.acceptTerms({ version, surface: "web-settings" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    vi.unstubAllEnvs();
   });
 
   it("lets the sign-in finish when the record can't be saved", async () => {

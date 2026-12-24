@@ -1,0 +1,50 @@
+/* The one-time terms screen (`tgate`). Tokens only, in the `app` layer. */
+@layer ui-sdk, tideline, site, app;
+
+@layer app {
+  .td {
+    .tgate {
+      display: grid;
+      max-width: 40rem;
+      gap: var(--td-space-5);
+      margin-inline: auto;
+      padding-block: var(--td-space-4);
+
+      h1,
+      p {
+        margin: 0;
+      }
+
+      a {
+        color: var(--td-link);
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+    }
+
+    .tgate__button {
+      min-height: 48px;
+
+      @media (max-width: 767px) {
+        width: 100%;
+        min-height: 56px;
+      }
+    }
+
+    .tgate__points {
+      display: grid;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: var(--td-space-5);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      font: var(--td-type-body);
+      list-style: none;
+
+      strong {
+        display: block;
+      }
+    }
+  }
+}
