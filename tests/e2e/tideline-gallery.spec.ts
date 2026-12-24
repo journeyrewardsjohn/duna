@@ -782,7 +782,9 @@ test.describe("Tideline gallery, interaction kit", () => {
 
   test("a double click or double tap books once", async ({ page }) => {
     const lab = page.locator("section#interactions");
-    await lab.getByRole("radio", { name: "600ms" }).click();
+    // A slow fake server, so every click lands while the first is in flight
+    // however busy the machine is.
+    await lab.getByRole("radio", { name: "2s" }).click();
     const book = lab.getByRole("button", { name: "Book court 2" });
     await book.dblclick();
     await book.click({ force: true });
@@ -829,19 +831,32 @@ test.describe("Tideline gallery, interaction kit", () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "Typing, on desktop");
     const lab = page.locator("section#interactions");
-    await lab.getByRole("radio", { name: "150ms" }).click();
+    const fast = lab.getByRole("radio", { name: "150ms" });
+    await fast.click();
+    await expect(fast).toBeChecked();
     const input = lab.getByRole("textbox", { name: "Find a player" });
     const counts = lab.getByTestId("latest-counts");
     const results = lab.getByTestId("latest-results");
 
+    // The page's clock is held and moved by hand, so the order of the answers
+    // never depends on how fast the machine types and looks. Each step ends on
+    // what the page shows, so its timers are set before the clock moves again.
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(1_000);
+
     // "sa" is a burst: one request, which this fake server answers slowly.
     await input.pressSequentially("sa", { delay: 30 });
+    await page.clock.fastForward(250);
     await expect(counts).toHaveText("Requests: 1 · stale answers ignored: 0");
     // A second burst while it is in flight: one more request, answered fast.
     await input.pressSequentially("m rivera", { delay: 30 });
+    await page.clock.fastForward(250);
+    await expect(counts).toHaveText("Requests: 2 · stale answers ignored: 0");
+    await page.clock.fastForward(200);
     await expect(results).toHaveText("Results for “sam rivera”: Sam Rivera");
     await expect(counts).toHaveText("Requests: 2 · stale answers ignored: 0");
     // The first answer arrives late and is dropped: the results stay.
+    await page.clock.fastForward(1_000);
     await expect(counts).toHaveText("Requests: 2 · stale answers ignored: 1");
     await expect(results).toHaveText("Results for “sam rivera”: Sam Rivera");
   });

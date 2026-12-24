@@ -12,6 +12,7 @@
  *   number or email; nothing else from the address book leaves the phone.
  */
 import type { PersonSummary } from "@duna/core";
+import { deviceCountry, type PhoneCountry, toE164 } from "@duna/core/phone";
 import type { BookingParticipant } from "../../courts/court-types";
 
 export const MAX_GUESTS = 11;
@@ -170,15 +171,12 @@ export function rosterSeats(input: {
   return seats;
 }
 
-/** A mobile number as E.164 (US numbers without a country code get +1). Pure. */
-export function phoneE164(value: string | undefined): string | undefined {
-  if (!value) return undefined;
-  const digits = value.replace(/\D/g, "");
-  if (value.trim().startsWith("+") && digits.length >= 8 && digits.length <= 15)
-    return `+${digits}`;
-  if (digits.length === 10) return `+1${digits}`;
-  if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
-  return undefined;
+/** A mobile number as E.164; without its code, one from this phone's country. */
+export function phoneE164(
+  value: string | undefined,
+  country: PhoneCountry = deviceCountry(),
+): string | undefined {
+  return value ? toE164(value, country) : undefined;
 }
 
 export function normalEmail(value: string | undefined): string | undefined {
@@ -258,7 +256,7 @@ export function manualGuest(
     return {
       error: value.includes("@")
         ? "That email doesn't look complete."
-        : "Enter a mobile number (with its country code outside the US) or an email.",
+        : "Check the mobile number, or use an email. A number from another country needs its code, like +44.",
     };
   return {
     guest: contactToGuest(

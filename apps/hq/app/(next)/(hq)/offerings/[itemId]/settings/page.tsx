@@ -1,14 +1,15 @@
+import { catalogAttendeeNamePolicy, isScheduledSessionOffer } from "@duna/core";
 import { hqHref } from "@duna/core/hq-routes";
 import type { Metadata } from "next";
 import {
   IncludesForm,
   MembershipForm,
-  OptionsForm,
+  StockSettingsForm,
   StockReceiver,
   VersionList,
+  AttendeeNamesForm,
   VisibilityForm,
 } from "@/components/offerings/settings-forms";
-import { optionsFromVariants } from "@/components/offerings/offering-model";
 import {
   loadCatalog,
   loadVersions,
@@ -83,6 +84,25 @@ export default async function OfferingSettingsPage({
           visibility={item.visibility}
         />
       </PageSection>
+      {item.type !== "plan" ? (
+        <PageSection
+          id="names"
+          title={
+            isScheduledSessionOffer(item)
+              ? "Player names at checkout"
+              : "Names at checkout"
+          }
+        >
+          <AttendeeNamesForm
+            canWrite={context.access.write}
+            itemId={item.id}
+            live={live}
+            players={item.type === "service"}
+            policy={catalogAttendeeNamePolicy(item)}
+            title={item.title}
+          />
+        </PageSection>
+      ) : null}
       {isMembership ? (
         <PageSection id="terms" title="Membership terms">
           <MembershipForm
@@ -143,16 +163,12 @@ export default async function OfferingSettingsPage({
       ) : null}
       {item.type === "good" ? (
         <>
-          <PageSection id="options" title="Options and stock settings">
-            <OptionsForm
+          <PageSection id="stock-settings" title="Stock settings">
+            <StockSettingsForm
               canWrite={context.access.write}
               configuration={item.configuration}
               itemId={item.id}
               live={live}
-              options={optionsFromVariants(item).map(({ name, values }) => ({
-                name,
-                values,
-              }))}
               title={item.title}
             />
           </PageSection>

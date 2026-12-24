@@ -6,6 +6,7 @@ import { buttonClassName, type ButtonStyleOptions } from "./button-style";
 import { cx } from "../base/cx";
 import { useDelayedLoading } from "../interactions/interactions";
 import { MicroRally } from "../loaders/brand-loaders";
+import { Icon } from "../base/icons";
 
 type UiButtonProps = ComponentProps<typeof UiButton>;
 
@@ -24,11 +25,25 @@ export interface ButtonProps
    * Promise does the same until it settles, without this prop.
    */
   loading?: boolean;
+  /**
+   * The press worked: a check Rises in where the icon was (or before the
+   * label) and `doneLabel`, if given, replaces the label. Hold it for
+   * `SUCCESS_HOLD_MS`, then set it back; `useAction` does this for you.
+   */
+  done?: boolean;
+  /** Said while `done`: "Saved", "Booked", "Sent". */
+  doneLabel?: ReactNode;
   /** Renders a link that looks like a button. */
   href?: string;
   target?: string;
   rel?: string;
 }
+
+const check = (
+  <span aria-hidden="true" className="td-btn__done">
+    <Icon name="check" />
+  </span>
+);
 
 /** The brand's in-button loader: the micro mark with its crest swelling. */
 const busy = (
@@ -55,6 +70,8 @@ export function Button({
   icon,
   iconEnd,
   loading = false,
+  done = false,
+  doneLabel,
   disabled,
   href,
   target,
@@ -68,6 +85,7 @@ export function Button({
       className={buttonClassName({ variant, size, block }, className)}
       data-loading={loading ? "" : undefined}
       data-spinning={spinning ? "" : undefined}
+      data-done={done && !loading ? "" : undefined}
       disabled={disabled || loading}
       // A loading button keeps focus and stays in the tab order.
       focusableWhenDisabled={loading || props.focusableWhenDisabled}
@@ -81,12 +99,18 @@ export function Button({
       {icon ? (
         <span className="td-btn__icon td-btn__icon--start">
           {icon}
+          {check}
           {busy}
         </span>
       ) : (
-        busy
+        <>
+          {check}
+          {busy}
+        </>
       )}
-      <span className="td-btn__label">{children}</span>
+      <span className="td-btn__label">
+        {done && doneLabel ? doneLabel : children}
+      </span>
       {iconEnd ? <span className="td-btn__icon">{iconEnd}</span> : null}
     </UiButton>
   );

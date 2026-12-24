@@ -83,6 +83,18 @@ describe("organization commercial policy", () => {
     expect(resolveOrganizationCommissionPolicy(organization).rateBps).toBe(0);
   });
 
+  it("calls an assigned paid plan comped only when no card pays for it", () => {
+    const comped = (row: Partial<typeof organizations.$inferSelect>) =>
+      resolveOrganizationPlanPolicy(organizationRow(row)).comped;
+    for (const adminPlanOverride of ["small-club", "club"])
+      expect(comped({ plan: "club", adminPlanOverride })).toBe(true);
+    expect(
+      comped({ adminPlanOverride: "club", stripeSubscriptionStatus: "active" }),
+    ).toBe(false);
+    expect(comped({ adminPlanOverride: "coach" })).toBe(false);
+    expect(comped({ plan: "club" })).toBe(false);
+  });
+
   it("surfaces the last Stripe subscription discount without mixing it into the organization fee", () => {
     const organization = organizationRow({
       plan: "small-club",

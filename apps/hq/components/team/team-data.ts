@@ -142,9 +142,10 @@ export const loadTeamWorkspace = cache(
     const demo = usesDemoData() && workspace.data.staff.length === 0;
     const staff = demo
       ? demoTeam(session.roles)
-      : [...workspace.data.staff].sort((a, b) =>
-          a.displayName.localeCompare(b.displayName),
-        );
+      : workspace.data.staff
+          // A guest coach the club removed is off the team, not paused.
+          .filter((member) => member.active || !member.guest)
+          .sort((a, b) => a.displayName.localeCompare(b.displayName));
     return {
       state: "ok",
       data: {

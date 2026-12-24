@@ -12,7 +12,11 @@
  * empty and must be set (free is a choice: 0). Nothing here talks to the
  * server or the browser; `event-studio.tsx` does.
  */
-import type { KobCompetitionConfig, KobStageConfig } from "@duna/core";
+import type {
+  AttendeeNamePolicy,
+  KobCompetitionConfig,
+  KobStageConfig,
+} from "@duna/core";
 
 import type { StudioLive } from "./studio-live";
 
@@ -151,6 +155,8 @@ export interface StudioDivision {
   readonly priceBasis: "per-person" | "per-team";
   /** Minor units; null until the director sets it (0 is free). */
   readonly feeMinor: number | null;
+  /** No fee because the club gives entry: shown as complimentary, not free. */
+  readonly complimentary: boolean;
   readonly rating: {
     readonly enabled: boolean;
     readonly minimum: number | null;
@@ -182,6 +188,8 @@ export interface StudioTicket {
   readonly approvalRequired: boolean;
   readonly availableOnline: boolean;
   readonly availableInPerson: boolean;
+  /** Whether checkout asks who each ticket is for (absent: it does not). */
+  readonly attendeeNames?: AttendeeNamePolicy;
   /**
    * The sales window, as wall times in the event's zone. Empty (or absent,
    * in a draft kept before the fields existed): on sale until the event.
@@ -441,6 +449,7 @@ export function newDivision(name = "Open"): StudioDivision {
     seeding: "duna-rating-best-8",
     priceBasis: "per-team",
     feeMinor: null,
+    complimentary: false,
     rating: { enabled: false, minimum: null, maximum: null },
     age: { enabled: false, minimum: null, maximum: null },
     entered: 0,
@@ -462,6 +471,7 @@ export function newTicket(name = "Spectator"): StudioTicket {
     approvalRequired: false,
     availableOnline: true,
     availableInPerson: true,
+    attendeeNames: "off",
     salesStartsAt: "",
     salesEndsAt: "",
     sold: 0,
@@ -640,6 +650,7 @@ export interface DraftEditorLike {
     readonly gender: Gender;
     readonly priceBasis: "per-person" | "per-team";
     readonly priceMinor: number;
+    readonly complimentaryEntry?: boolean;
     readonly ratingEnabled: boolean;
     readonly ratingMinimum?: number;
     readonly ratingMaximum?: number;
@@ -666,6 +677,7 @@ export interface DraftEditorLike {
     readonly approvalRequired: boolean;
     readonly availableOnline: boolean;
     readonly availableInPerson: boolean;
+    readonly attendeeNames: AttendeeNamePolicy;
     readonly localSalesStartsAt?: string;
     readonly localSalesEndsAt?: string;
     readonly soldCount: number;
@@ -748,6 +760,7 @@ export function draftFromEditor(editor: DraftEditorLike): StudioDraft {
       seeding: division.seeding,
       priceBasis: division.priceBasis,
       feeMinor: division.priceMinor,
+      complimentary: division.complimentaryEntry === true,
       rating: {
         enabled: division.ratingEnabled,
         minimum: division.ratingMinimum ?? null,
@@ -778,6 +791,7 @@ export function draftFromEditor(editor: DraftEditorLike): StudioDraft {
       approvalRequired: ticket.approvalRequired,
       availableOnline: ticket.availableOnline,
       availableInPerson: ticket.availableInPerson,
+      attendeeNames: ticket.attendeeNames,
       salesStartsAt: ticket.localSalesStartsAt ?? "",
       salesEndsAt: ticket.localSalesEndsAt ?? "",
       sold: ticket.soldCount,
@@ -1104,6 +1118,8 @@ export function toPayload(
       gender: division.gender,
       priceBasis: division.priceBasis,
       priceMinor: division.feeMinor ?? 0,
+      complimentaryEntry:
+        division.complimentary && (division.feeMinor ?? 0) === 0,
       ratingEnabled: division.rating.enabled,
       ...(division.rating.enabled && division.rating.minimum !== null
         ? { ratingMinimum: division.rating.minimum }
@@ -1137,6 +1153,7 @@ export function toPayload(
       approvalRequired: ticket.approvalRequired,
       availableOnline: ticket.availableOnline,
       availableInPerson: ticket.availableInPerson,
+      ...(ticket.attendeeNames ? { attendeeNames: ticket.attendeeNames } : {}),
       ...(ticket.salesStartsAt
         ? { localSalesStartsAt: ticket.salesStartsAt }
         : {}),
@@ -1221,6 +1238,8 @@ export function entryWord(division: Pick<StudioDivision, "teamFormat">) {
 }
 
 export function feeWords(division: StudioDivision, currency: string): string {
+  if (division.complimentary && (division.feeMinor ?? 0) === 0)
+    return "Complimentary";
   const fee = moneyWords(division.feeMinor, currency);
   if (division.feeMinor === null || division.feeMinor === 0) return fee;
   return `${fee} ${division.priceBasis === "per-person" ? "a player" : "a team"}`;

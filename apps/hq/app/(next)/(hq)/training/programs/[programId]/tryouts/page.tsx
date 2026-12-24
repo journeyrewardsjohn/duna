@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   loadAttendees,
+  loadTryoutChoices,
   loadTryouts,
   programForTab,
 } from "@/components/training/teams-data";
@@ -64,7 +65,10 @@ export default async function ProgramTryoutsPage({
     started.at(-1) ??
     items.find((item) => item.status === "scheduled") ??
     items[0];
-  const attendees = selected ? await loadAttendees(selected.id) : undefined;
+  const [attendees, choices] = await Promise.all([
+    selected ? loadAttendees(selected.id) : Promise.resolve(undefined),
+    loadTryoutChoices(),
+  ]);
 
   return (
     <ProgramScreen askStarters={starters} program={program} tab="tryouts">
@@ -82,6 +86,7 @@ export default async function ProgramTryoutsPage({
                 ),
               }
             : {})}
+        choices={choices}
         programId={programId}
         programTitle={tryouts.data.programTitle}
         timezone={tryouts.data.timezone}

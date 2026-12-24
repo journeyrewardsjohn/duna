@@ -8,6 +8,12 @@
 /* eslint-disable @typescript-eslint/no-empty-object-type */
 import type { z } from "zod";
 import {
+  clubProfileFieldsSchema,
+  clubProfileMineSchema,
+  clubProfilePublicListSchema,
+  clubProfileSchema,
+} from "./contracts/club-profiles";
+import {
   adminOverviewSchema,
   adminVideoOverviewSchema,
   adminVisionOverviewSchema,
@@ -93,15 +99,15 @@ import {
   trainingDrillsStoreSchema,
 } from "./contracts/training-drills";
 import {
+  trainingProgramsComingSchema,
+  trainingProgramsComingSessionSchema,
   trainingProgramsPracticePlanSchema,
   trainingProgramsProgramSchema,
+  trainingProgramsSessionAnswersSchema,
   trainingProgramsSessionSchema,
   trainingProgramsSessionsSchema,
 } from "./contracts/training-programs";
-import {
-  websiteWorkspaceChangeSchema,
-  websiteWorkspacePublishResultSchema,
-} from "./contracts/website-workspace";
+import { websiteWorkspaceChangeSchema } from "./contracts/website-workspace";
 import {
   playerTrainingWorkspaceSchema,
   trainingDrillSchema,
@@ -692,6 +698,30 @@ export const trainingProgramsSessionOutput: z.ZodType<
   z.input<typeof trainingProgramsSessionSchema>
 > = trainingProgramsSessionSchema;
 
+export interface TrainingProgramsComingSessionOutput extends z.infer<
+  typeof trainingProgramsComingSessionSchema
+> {}
+export const trainingProgramsComingSessionOutput: z.ZodType<
+  TrainingProgramsComingSessionOutput,
+  z.input<typeof trainingProgramsComingSessionSchema>
+> = trainingProgramsComingSessionSchema;
+
+export interface TrainingProgramsComingOutput extends z.infer<
+  typeof trainingProgramsComingSchema
+> {}
+export const trainingProgramsComingOutput: z.ZodType<
+  TrainingProgramsComingOutput,
+  z.input<typeof trainingProgramsComingSchema>
+> = trainingProgramsComingSchema;
+
+export interface TrainingProgramsSessionAnswersOutput extends z.infer<
+  typeof trainingProgramsSessionAnswersSchema
+> {}
+export const trainingProgramsSessionAnswersOutput: z.ZodType<
+  TrainingProgramsSessionAnswersOutput,
+  z.input<typeof trainingProgramsSessionAnswersSchema>
+> = trainingProgramsSessionAnswersSchema;
+
 export interface TrainingProgramsSessionsOutput extends z.infer<
   typeof trainingProgramsSessionsSchema
 > {}
@@ -707,14 +737,6 @@ export const websiteWorkspaceChangeOutput: z.ZodType<
   WebsiteWorkspaceChangeOutput,
   z.input<typeof websiteWorkspaceChangeSchema>
 > = websiteWorkspaceChangeSchema;
-
-export interface WebsiteWorkspacePublishResultOutput extends z.infer<
-  typeof websiteWorkspacePublishResultSchema
-> {}
-export const websiteWorkspacePublishResultOutput: z.ZodType<
-  WebsiteWorkspacePublishResultOutput,
-  z.input<typeof websiteWorkspacePublishResultSchema>
-> = websiteWorkspacePublishResultSchema;
 
 export interface PlayerTrainingWorkspaceOutput extends z.infer<
   typeof playerTrainingWorkspaceSchema
@@ -739,3 +761,31 @@ export const trainingWorkspaceOutput: z.ZodType<
   TrainingWorkspaceOutput,
   z.input<typeof trainingWorkspaceSchema>
 > = trainingWorkspaceSchema;
+
+export interface ClubProfileFieldsOutput extends z.infer<
+  typeof clubProfileFieldsSchema
+> {}
+export const clubProfileFieldsOutput: z.ZodType<
+  ClubProfileFieldsOutput,
+  z.input<typeof clubProfileFieldsSchema>
+> = clubProfileFieldsSchema;
+
+export type ClubProfileMineOutput = z.infer<typeof clubProfileMineSchema>;
+export const clubProfileMineOutput: z.ZodType<
+  ClubProfileMineOutput,
+  z.input<typeof clubProfileMineSchema>
+> = clubProfileMineSchema;
+
+export interface ClubProfilePublicListOutput extends z.infer<
+  typeof clubProfilePublicListSchema
+> {}
+export const clubProfilePublicListOutput: z.ZodType<
+  ClubProfilePublicListOutput,
+  z.input<typeof clubProfilePublicListSchema>
+> = clubProfilePublicListSchema;
+
+export interface ClubProfileOutput extends z.infer<typeof clubProfileSchema> {}
+export const clubProfileOutput: z.ZodType<
+  ClubProfileOutput,
+  z.input<typeof clubProfileSchema>
+> = clubProfileSchema;

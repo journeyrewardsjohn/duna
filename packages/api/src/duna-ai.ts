@@ -724,7 +724,9 @@ function buildOrganizationOperatingContext(
   return {
     eventOpportunities,
     coachAvailability: workspace.staff
-      .filter((person) => person.active && person.role === "coach")
+      .filter(
+        (person) => person.active && person.role === "coach" && !person.guest,
+      )
       .map((person) => ({
         personId: person.personId,
         displayName: person.displayName,
@@ -1110,7 +1112,7 @@ async function searchDunaKnowledge(input: {
         kind: "person",
         id: teammate.personId,
         title: teammate.displayName,
-        detail: `${teammate.role.replaceAll("-", " ")} · ${teammate.upcomingSessions} upcoming sessions · ${teammate.active ? "active" : "inactive"}`,
+        detail: `${teammate.guest ? "guest " : ""}${teammate.role.replaceAll("-", " ")} · ${teammate.upcomingSessions} upcoming sessions · ${teammate.active ? "active" : "inactive"}`,
         href: `/team/${teammate.personId}`,
         searchText: `${teammate.email ?? ""} ${teammate.handle} ${teammate.homeMarket ?? ""} coach staff team`,
       });

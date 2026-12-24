@@ -5,6 +5,7 @@
  * (`participationDisplay` + `renderParticipationCopy`). Pure, so it is shared
  * by offerings and, later, event sessions and divisions.
  */
+import { bookingRosterName } from "@duna/core";
 import type { operatorCatalogSessionOccurrenceSchema } from "@duna/api";
 import {
   formatParticipationTime,
@@ -25,10 +26,29 @@ export type OperatorOccurrence = z.infer<
 
 export type SessionState = ParticipationState | "open";
 
+function guardiansOf(
+  attendees: readonly {
+    readonly name: string;
+    readonly guardianDisplayName?: string;
+  }[] = [],
+): { readonly guardians?: string } {
+  const playing = new Set(attendees.map((attendee) => attendee.name));
+  const names = new Set(
+    attendees.flatMap(({ guardianDisplayName: name }) =>
+      name && !playing.has(name) ? [name] : [],
+    ),
+  );
+  return names.size > 0 ? { guardians: [...names].join(", ") } : {};
+}
+
 export interface SessionBooking {
   readonly id: string;
   readonly personId: string;
   readonly name: string;
+  /** Everyone playing on it: "Ana, Mia + 1". */
+  readonly players: string;
+  /** Who to ask about a junior on it, when that is someone else. */
+  readonly guardians?: string;
   /** Places this booking holds (a parent booking twins holds 2). */
   readonly quantity: number;
   readonly method: "credit" | "card" | "cash" | "other";
@@ -226,6 +246,8 @@ export function sessionFromOccurrence(
       id: booking.fulfillmentId,
       personId: booking.personId,
       name: booking.displayName,
+      players: bookingRosterName(booking),
+      ...guardiansOf(booking.attendees),
       quantity: booking.quantity,
       method: method(booking.paymentMethod),
       reservedCredits: booking.reservedCredits,

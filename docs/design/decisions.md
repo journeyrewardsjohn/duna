@@ -272,6 +272,65 @@ everyday UI. Celebrations are the exception the owner asked for:
   it only from the HQ origin and its parent frame, and re-reads the page.
   Pages may be framed by HQ only while viewing as someone.
 
+## Forms and feedback (22 December)
+
+> "All form fields should get green check marks once complete AND if required
+> fields, they should say as much. Duna should add that including info help
+> into our design systems by default that we use WHENEVER generating Duna sites
+> and across Duna. We should also always build using UI-SDK.dev for agent use,
+> etc."
+
+> "We need better animations an debounce to also be a requirement in all
+> design systems we implement. Celebrations on success, beautiful error
+> messages, debounce on loading or things working, skeleton loaders that are
+> detailed, etc."
+
+- **In Tideline:** `Field` shows "Required" for a required control, a green
+  check once a field holds a valid answer and the person has moved on, and an
+  `info` button that opens help in a popover. All three are on by default
+  ([`interaction-kit.md`](interaction-kit.md), Forms). The feedback defaults
+  (delayed loaders, debounce, detailed skeletons, success moments, error
+  states) are listed there under Feedback defaults and are required on every
+  screen.
+- **UI SDK.** Tideline is already built on UI SDK (`@ui-sdk/react`, Vercel
+  Labs, ui-sdk.dev), which gives every control its keyboard, focus and ARIA
+  behaviour and lets an agent read and fill a form with a person approving.
+  New controls wrap a UI SDK part; they never re-implement one. Duna Sites
+  follow the same rule.
+- **Duna Sites** ship the same three field defaults and feedback rules in each
+  site's own look; the site kit carries the behaviour.
+
+> "Our button styles should also have some rules around how we design buttons
+> in general. Hover effects, use of color, icons or not, debounce elements, and
+> more. Buttons are a way to bring the site alive and shouldn't ever be just
+> generic form buttons either. Just like form focus should generally be soft
+> and not have hard borders inside, etc."
+
+- **Buttons and focus** are in [`buttons.md`](buttons.md): pills, one dark
+  button, icons only when they add meaning, a 1 px lift and wider shadow on
+  hover with a Dune light crossing the primary once, a check when done, and
+  soft focus (halo and lift, no ring) on buttons and fields. This settles the
+  open "hover lift" question: a 1 px lift is allowed; scale on hover still is
+  not.
+- **Default (unconfirmed):** on a Duna Site, the club's own colour may fill the
+  primary button when its label passes 4.5:1.
+
+> "The dropdowns in general should be custom … more beautiful instead of stock
+> browser dropdowns. Like this should add some depth." "Our dropdowns should
+> all be custom too where possible and on brand."
+
+- **Dropdowns** are never the browser's stock popup, in Duna or on a Duna
+  Site: Tideline's `Select`, `Combobox` and `Menu` (UI SDK underneath) with a
+  raised, shadowed panel; sites build theirs on UI SDK in their own look (site
+  kit README, Dropdowns).
+
+- **Phones:** "intelligently handle phone numbers, with our country code being
+  a selector dropdown" (22 December). `PhoneInput` and `ContactInput`
+  everywhere; see [`interaction-kit.md`](interaction-kit.md).
+  "More beautiful … so it includes the flags", padding between the dropdown
+  and the number, and forms that "always work seamlessly with auto-complete /
+  auto-fill best practices" (23 December).
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup
@@ -279,6 +338,35 @@ everyday UI. Celebrations are the exception the owner asked for:
   Ask Duna staging values and a person saving.
 - Keep the Mapbox satellite layout studio for outdoor facilities ("our layout
   screens were even cooler"): simplify the chrome around the map, never the map.
+- 19 December: HQ is SaaS first. "We don't need excessive imagery inside HQ
+  … the larger images could be better as more typical SaaS like rows, etc.
+  for space and ease of understanding and actions." Lists are rows with a
+  40px thumbnail or an avatar; no photo cards or photo sheet headers. Avatars
+  and the Tideline 5 gradients stay (the live summary, "starts next",
+  schedule blocks). The parts are the Tideline `data` family:
+  [`tideline-data.md`](tideline-data.md).
+- Products have options (22 December: "age groups is a thing (aka options) to
+  allow for flexibility"). Any product can have them, such as age
+  group, level or size, with one price or a price for each, on a new or an
+  existing product. Adding one shows what players will see beside the form.
+- Players move between a division's teams by drag and drop (23 December: "easy
+  drag and dropping or moving of players between teams"). Every drag has a
+  button that does the same, and saves with Undo. **Default (unconfirmed):**
+  dropping on a player swaps the two, a pasted list asks about any name it
+  isn't sure of, and a team's first listed player is its captain. Rules:
+  [`team-board.md`](../product/team-board.md).
+- A club can add a **guest coach** with only a name (24 December: "add the
+  coaches without their emails, we need a concept of a guest coach").
+  **Default (unconfirmed):** they coach offerings on set dates only, players
+  see their name, and they have no hours, pay or access. Rules:
+  [`team.md`](../product/team.md#guest-coaches).
+- 24 December: the elevated HQ prototype is the look of the design system
+  itself, not of one screen ("fully updating our Tideline design system with
+  our updated Duna HQ design components"; "move everything on to the newer,
+  more rich design system"). Tideline's own fields, chips, dropdowns, tabs,
+  segmented control, cards and avatars take it, so every screen that uses them
+  changes together; there is no second, opt-in look. Details:
+  [`tideline-components.md`](tideline-components.md#fields-chips-and-filters).
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 

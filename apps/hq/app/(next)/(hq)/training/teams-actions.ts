@@ -263,6 +263,18 @@ export async function draftWriteAction(input: {
         });
       case "delete-team":
         return api.deleteTeam({ ...base, teamId: op.teamId });
+      case "step-down":
+        return api.setStepDownTeam({
+          ...base,
+          teamId: op.teamId,
+          stepDownTeamId: op.stepDownTeamId,
+        });
+      case "invitation":
+        return api.setInvitation({
+          ...base,
+          asksToAccept: op.asksToAccept,
+          answerBy: op.answerBy,
+        });
     }
   });
 }

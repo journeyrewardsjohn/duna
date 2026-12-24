@@ -390,7 +390,8 @@ export function OfferingPage({
         </section>
       ) : null}
 
-      {item.type === "good" && item.variants.length ? (
+      {item.variants.length > 1 ||
+      (item.type === "good" && item.variants.length) ? (
         <DetailSection id="options" title="Choose at checkout">
           <ul className="of-rows">
             {item.variants.map((variant) => {
@@ -400,11 +401,9 @@ export function OfferingPage({
                 <li className="of-option" key={variant.id}>
                   <span>
                     <strong>{variant.title}</strong>
-                    {Object.entries(variant.optionCoordinates).length ? (
+                    {item.options?.length ? (
                       <span className="site-meta">
-                        {Object.entries(variant.optionCoordinates)
-                          .map(([key, value]) => `${key}: ${value}`)
-                          .join(" · ")}
+                        {item.options.map(({ name }) => name).join(" and ")}
                       </span>
                     ) : null}
                   </span>

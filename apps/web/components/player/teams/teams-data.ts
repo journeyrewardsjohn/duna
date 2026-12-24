@@ -12,6 +12,7 @@ import type { AppSession } from "@/components/app-shell/session-types";
 import { getServerCaller } from "@/lib/api";
 import { settleServerRead, type ServerRead } from "@/lib/server-read";
 import type {
+  ComingSession,
   Notice,
   OpenTryout,
   ResultCard,
@@ -27,16 +28,29 @@ async function readResults(): Promise<ResultCard[]> {
 
 export interface TeamsHubData {
   readonly session: AppSession;
+  readonly coming: ServerRead<readonly ComingSession[]>;
   readonly tryouts: ServerRead<readonly OpenTryout[]>;
   readonly results: ServerRead<readonly ResultCard[]>;
   readonly notices: ServerRead<readonly Notice[]>;
+}
+
+/** Practices and matches coming up, of one program or every one. */
+async function readComing(
+  programId?: string,
+): Promise<readonly ComingSession[]> {
+  const caller = await getServerCaller();
+  const { items } = await caller.player.trainingPrograms.coming(
+    programId ? { programId } : {},
+  );
+  return items;
 }
 
 /** The hub: open tryouts (of one program, or every club's), results and notices. */
 export async function loadTeamsHub(programId?: string): Promise<TeamsHubData> {
   const session = await getAppSession();
   const caller = await getServerCaller();
-  const [tryouts, results, notices] = await Promise.all([
+  const [coming, tryouts, results, notices] = await Promise.all([
+    settleServerRead(() => readComing(programId), "web.teams.coming_failed"),
     settleServerRead(
       async () =>
         (
@@ -52,7 +66,29 @@ export async function loadTeamsHub(programId?: string): Promise<TeamsHubData> {
       "web.teams.notices_failed",
     ),
   ]);
-  return { session, tryouts, results, notices };
+  return { session, coming, tryouts, results, notices };
+}
+
+export interface TryoutData {
+  readonly session: AppSession;
+  /** Undefined when it ended, was cancelled, or is not open to them. */
+  readonly tryout?: OpenTryout;
+}
+
+/** One tryout to register for, found through its program (`?program=`). */
+export async function loadTryout(
+  tryoutId: string,
+  programId: string | undefined,
+): Promise<ServerRead<TryoutData>> {
+  const session = await getAppSession();
+  return settleServerRead(async () => {
+    const caller = await getServerCaller();
+    const { items } = await caller.player.trainingTeams.openTryouts(
+      programId ? { programId } : {},
+    );
+    const tryout = items.find((item) => item.id === tryoutId);
+    return { session, ...(tryout ? { tryout } : {}) };
+  }, "web.teams.tryout_failed");
 }
 
 export type ResultData =
@@ -109,6 +145,8 @@ export type TeamData =
       /** Whose place on the team this page is about. */
       readonly personId?: string;
       readonly notices: readonly Notice[];
+      /** The team's coming sessions, for this person to answer. */
+      readonly coming: ServerRead<readonly ComingSession[]>;
     };
 
 /** A team page, as the person (or the junior named in `for`) sees it. */
@@ -132,15 +170,22 @@ export async function loadTeam(
         return { kind: "missing", session } as const;
       throw error;
     }
-    const notices = await caller.player.trainingTeams
-      .notices()
-      .then((answer) => answer.items)
-      .catch(() => [] as Notice[]);
+    const [notices, coming] = await Promise.all([
+      caller.player.trainingTeams
+        .notices()
+        .then((answer) => answer.items)
+        .catch(() => [] as Notice[]),
+      settleServerRead(
+        () => readComing(team.programId),
+        "web.teams.coming_failed",
+      ),
+    ]);
     return {
       kind: "team",
       session,
       team,
       ...(personId ? { personId } : {}),
+      coming,
       notices: notices.filter(
         (notice) => notice.kind !== "results" && notice.teamId === team.teamId,
       ),

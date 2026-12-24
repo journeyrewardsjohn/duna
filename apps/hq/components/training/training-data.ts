@@ -175,6 +175,15 @@ export const loadOutcome = cache(async (sessionId: string) => {
   );
 });
 
+/** Who is coming: the athletes' answers, with the reasons for coaches. */
+export const loadSessionAnswers = cache(async (sessionId: string) => {
+  const caller = await getServerCaller();
+  return settle(
+    () => caller.operator.trainingPrograms.sessionAnswers({ sessionId }),
+    "sessionAnswers",
+  );
+});
+
 export const loadPracticePlans = cache(async () => {
   const caller = await getServerCaller();
   return settle(
@@ -300,6 +309,7 @@ export const loadCoaches = cache(async (): Promise<CoachOption[]> => {
     .filter(
       (member) =>
         member.active &&
+        !member.guest &&
         (member.role === "coach" ||
           member.role === "director" ||
           member.role === "manager"),

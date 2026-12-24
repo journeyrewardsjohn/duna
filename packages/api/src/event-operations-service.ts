@@ -55,7 +55,10 @@ import {
 } from "./catalog-service";
 import type { OperatorMutationResult } from "./contracts";
 import type { ApiActor } from "./context";
-import { eventCaptainPaymentComplete } from "./event-entry-payment";
+import {
+  eventCaptainPaymentComplete,
+  eventEntryPaymentNote,
+} from "./event-entry-payment";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
@@ -71,6 +74,7 @@ interface MutationContext {
 }
 
 interface DivisionSettings {
+  readonly complimentaryEntry?: boolean;
   readonly tournamentFormat?:
     | "kob-qob"
     | "single-elimination"
@@ -913,6 +917,8 @@ interface TeamOperationalSummary {
   readonly divisionId: string;
   readonly divisionName: string;
   readonly name: string;
+  /** The name the organizer gave it; without one, `name` is its players. */
+  readonly ownName?: string;
   readonly captainName: string;
   readonly registrationStatus:
     | "pending"
@@ -931,6 +937,7 @@ interface TeamOperationalSummary {
   readonly paidPlayers: number;
   readonly fullyPaid: boolean;
   readonly fullyPaidAt?: string;
+  readonly entryPayment?: "complimentary" | "paid-outside";
   readonly registeredAt: string;
   readonly averageRating?: number;
   readonly qualificationScore?: number;
@@ -947,6 +954,8 @@ interface TeamOperationalSummary {
     readonly status: "captain" | "selected" | "invited" | "claimed";
     readonly deliveryStatus?: "queued" | "sent" | "failed";
     readonly paid: boolean;
+    /** What they play, when the organizer said: "Setter". */
+    readonly position?: string;
     readonly ratingDisplay?: number;
     readonly qualificationRating?: number;
   }[];
@@ -991,6 +1000,8 @@ async function loadDivisionRecord(
       expectedTeamSize: teamEntries.expectedTeamSize,
       paymentMode: teamEntries.paymentMode,
       roster: teamEntries.roster,
+      teamName: teamEntries.teamName,
+      positions: teamEntries.positions,
       entryStatus: teamEntries.status,
       claimExpiresAt: teamEntries.claimExpiresAt,
       registrationId: registrations.id,
@@ -1139,6 +1150,7 @@ async function loadDivisionRecord(
         avatarUrl: row.captainAvatarUrl ?? undefined,
         status: "captain" as const,
         paid: captainPaid,
+        position: row.positions[row.captainId],
         ratingDisplay: ratingById.get(row.captainId)?.display,
         qualificationRating: qualificationRatingById.get(row.captainId),
       },
@@ -1159,6 +1171,9 @@ async function loadDivisionRecord(
           deliveryStatus: member.deliveryStatus,
           paid:
             row.paymentMode === "team" ? captainPaid : Boolean(member.paidAt),
+          position: member.personId
+            ? row.positions[member.personId]
+            : undefined,
           ratingDisplay: member.personId
             ? ratingById.get(member.personId)?.display
             : undefined,
@@ -1211,10 +1226,13 @@ async function loadDivisionRecord(
       teamId: row.teamId ?? undefined,
       divisionId,
       divisionName: owned.division.name,
-      name: roster
-        .slice(0, 2)
-        .map((member) => member.displayName)
-        .join(" / "),
+      name:
+        row.teamName ??
+        roster
+          .slice(0, 2)
+          .map((member) => member.displayName)
+          .join(" / "),
+      ownName: row.teamName ?? undefined,
       captainName: row.captainName,
       registrationStatus:
         row.registrationStatus === "invited"
@@ -1231,6 +1249,10 @@ async function loadDivisionRecord(
       paidPlayers,
       fullyPaid,
       fullyPaidAt: fullyPaidAt?.toISOString(),
+      entryPayment: eventEntryPaymentNote({
+        eligibilityDecision: row.eligibilityDecision,
+        orderStatus: row.orderStatus,
+      }),
       registeredAt: row.registeredAt.toISOString(),
       averageRating:
         numericRatings.length > 0
@@ -1283,6 +1305,7 @@ interface DivisionOperationsDetail {
     readonly capacity: number;
     readonly maximumTeams?: number;
     readonly entryFeeMinor: number;
+    readonly complimentaryEntry?: boolean;
     readonly seeding: string;
     readonly tournamentFormat: string;
     readonly poolPlay?: DivisionSettings["poolPlay"];
@@ -1442,6 +1465,10 @@ export async function loadOperatorDivisionDetail(input: {
       capacity: record.division.capacity,
       maximumTeams: record.division.maximumTeams ?? undefined,
       entryFeeMinor: record.division.entryFeeMinor,
+      ...(record.division.entryFeeMinor === 0 &&
+      settings.complimentaryEntry === true
+        ? { complimentaryEntry: true }
+        : {}),
       seeding: settings.seeding ?? "first-come",
       tournamentFormat: settings.tournamentFormat ?? "single-elimination",
       poolPlay: settings.poolPlay,
@@ -2258,8 +2285,16 @@ export function planDivisionSelection(input: {
       left.registeredAt.localeCompare(right.registeredAt)
     );
   };
+  // A place a person gave by hand holds even while the team is short or
+  // unpaid: the organizer may be moving players between teams.
+  const placedByHand = (team: DivisionSelectionCandidate) =>
+    team.selectionLocked &&
+    (team.selectionStatus === "confirmed" ||
+      team.selectionStatus === "waitlisted");
   const eligible = input.teams.filter(
-    (team) => team.fullyPaid && team.selectionStatus !== "withdrawn",
+    (team) =>
+      (team.fullyPaid || placedByHand(team)) &&
+      team.selectionStatus !== "withdrawn",
   );
   const lockedConfirmed = eligible
     .filter(
@@ -2320,11 +2355,49 @@ export function planDivisionSelection(input: {
   }));
 }
 
+/** Who is on a team, in order, and the registration it stands on. */
+function teamPlayersKey(team: {
+  readonly registrationId: string;
+  readonly roster: readonly { readonly personId?: string }[];
+}): string {
+  return [
+    team.registrationId,
+    ...team.roster.map((member) => member.personId ?? "open"),
+  ].join(" ");
+}
+
+interface ReconcileSelectionInput extends MutationContext {
+  readonly divisionId: string;
+  readonly force?: boolean;
+}
+
+/** A team changed between reading the division and writing its places. */
+class TeamsChangedMeanwhile extends Error {}
+
+/**
+ * Gives places and seeds to a division's teams. It copies every team's name
+ * and players from what it read, so when an organizer moves a player at the
+ * same moment it reads again rather than putting the old teams back
+ * (TeamMoves.tla, RosterAgrees).
+ */
 export async function reconcileDivisionSelection(
-  input: MutationContext & {
-    readonly divisionId: string;
-    readonly force?: boolean;
-  },
+  input: ReconcileSelectionInput,
+): Promise<OperatorMutationResult> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await reconcileDivisionSelectionOnce(input);
+    } catch (error) {
+      if (!(error instanceof TeamsChangedMeanwhile) || attempt >= 5) {
+        throw error instanceof TeamsChangedMeanwhile
+          ? new Error("The teams are changing right now. Try again.")
+          : error;
+      }
+    }
+  }
+}
+
+async function reconcileDivisionSelectionOnce(
+  input: ReconcileSelectionInput,
 ): Promise<OperatorMutationResult> {
   requireDatabase();
   const organizationId = requireOrganization(input.actor);
@@ -2385,6 +2458,42 @@ export async function reconcileDivisionSelection(
   const decisionById = new Map(plan.map((decision) => [decision.id, decision]));
   const database = getTransactionalDatabase();
   await database.transaction(async (transaction) => {
+    if (record.teams.length) {
+      const current = await transaction
+        .select({
+          id: teamEntries.id,
+          registrationId: teamEntries.registrationId,
+          payingPersonId: teamEntries.payingPersonId,
+          roster: teamEntries.roster,
+          teamName: teamEntries.teamName,
+        })
+        .from(teamEntries)
+        .where(
+          inArray(
+            teamEntries.id,
+            record.teams.map((team) => team.id),
+          ),
+        )
+        .orderBy(teamEntries.id)
+        .for("update");
+      const readPlayers = new Map(
+        record.teams.map((team) => [team.id, teamPlayersKey(team)]),
+      );
+      const readNames = new Map(
+        record.teams.map((team) => [team.id, team.ownName]),
+      );
+      for (const entry of current) {
+        const now = teamPlayersKey({
+          registrationId: entry.registrationId,
+          roster: [{ personId: entry.payingPersonId }, ...entry.roster],
+        });
+        if (
+          now !== readPlayers.get(entry.id) ||
+          (entry.teamName ?? undefined) !== readNames.get(entry.id)
+        )
+          throw new TeamsChangedMeanwhile();
+      }
+    }
     for (const summary of record.teams) {
       if (summary.selectionStatus === "withdrawn") continue;
       const decision = decisionById.get(summary.id)!;
@@ -3145,7 +3254,12 @@ export async function refundEventRegistration(
   if (result.status === "failed") return result;
   if (row.teamEntryId) {
     const refundedCaptain = order.id === row.registration.orderId;
-    const roster = (row.teamRoster ?? []).map((member) =>
+    // Read again: the refund took a moment, and the roster may have changed.
+    const current = await getDatabase().query.teamEntries.findFirst({
+      columns: { roster: true },
+      where: eq(teamEntries.id, row.teamEntryId),
+    });
+    const roster = (current?.roster ?? row.teamRoster ?? []).map((member) =>
       member.orderId === order.id ? { ...member, paidAt: undefined } : member,
     );
     await getDatabase().batch([

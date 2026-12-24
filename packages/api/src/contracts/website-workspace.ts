@@ -1,9 +1,11 @@
 /**
- * Contract: website-workspace (owner: B8a). The Website Changes model: a
- * site's page tree, change requests in four lanes on their own preview,
- * helper jobs, self-checks, a chat per change, and publish / undo / restore
- * by a person. Frozen by W3-0: B8a implements the service; H12 builds the UI
- * against these shapes and `@duna/core/demo/website-workspace`.
+ * Contract: website-workspace (owner: B8a). The Website Changes model for
+ * bespoke club sites: a site's page tree, changes asked for in words (or
+ * sent as files over MCP) on their own preview, with attachments and
+ * approved websites to read from, helper jobs, self-checks, a chat per
+ * change, and publish / undo / restore by a person. The service is
+ * ../services/website-workspace; HQ builds against these shapes and
+ * `@duna/core/demo/website-workspace`.
  * Procedures: `operator.websiteWorkspace.*` (docs/plan/w3-contracts.md).
  *
  * Copy never names the hosting or database vendor: "Duna Hosting".
@@ -16,9 +18,11 @@ import {
   websiteChangeMessageRoles,
   websiteChangePageKinds,
   websiteChangeStatuses,
+  websiteAttachmentKinds,
   websitePageManagers,
   websitePageStatuses,
   websitePublishEventKinds,
+  websitePublishJobStatuses,
 } from "@duna/db/schema";
 import { z } from "zod";
 import {
@@ -55,6 +59,21 @@ export const websiteWorkspaceSiteStateSchema = z.enum([
   "paused",
 ]);
 
+/**
+ * A publish, undo or restore on its way. Going live takes hosting a minute
+ * or two; until then the site shows what it showed before.
+ */
+export const websiteWorkspacePublishingSchema = z.object({
+  jobId: w3IdSchema,
+  siteId: w3IdSchema,
+  kind: websiteWorkspacePublishKindSchema,
+  status: z.enum(websitePublishJobStatuses),
+  changeId: w3IdSchema.optional(),
+  /** Why it didn't go live, written for people. */
+  error: z.string().optional(),
+  startedAt: w3DateTimeSchema,
+});
+
 export const websiteWorkspaceSiteSchema = z.object({
   siteId: w3IdSchema,
   name: z.string().min(1),
@@ -68,15 +87,21 @@ export const websiteWorkspaceSiteSchema = z.object({
   position: z.number().int().positive(),
   siteLimit: z.number().int().positive(),
   openChanges: z.number().int().nonnegative(),
+  /** The latest publish, while it is under way or when it failed. */
+  publishing: websiteWorkspacePublishingSchema.optional(),
 });
 export const websiteWorkspaceSitesSchema = z.object({
   sites: z.array(websiteWorkspaceSiteSchema),
 });
 
+/** A page's address; `[slug]` stands for a page made for each name. */
+export const websitePagePathSchema = z
+  .string()
+  .regex(/^\/[A-Za-z0-9/_.[\]-]*$/);
 export const websiteWorkspacePageSchema = z.object({
   pageId: w3IdSchema,
   parentPageId: w3IdSchema.optional(),
-  path: z.string().regex(/^\/[a-z0-9/_-]*$/),
+  path: websitePagePathSchema,
   title: z.string().min(1),
   position: z.number().int().nonnegative(),
   managedBy: websiteWorkspacePageManagerSchema,
@@ -113,6 +138,14 @@ export const websiteWorkspaceMessageSchema = z.object({
   author: w3PersonRefSchema.optional(),
   body: z.string().min(1),
   createdAt: w3DateTimeSchema,
+});
+export const websiteWorkspaceAttachmentSchema = z.object({
+  attachmentId: w3IdSchema,
+  kind: z.enum(websiteAttachmentKinds),
+  fileName: z.string().min(1),
+  contentType: z.string().min(1),
+  bytes: z.number().int().positive(),
+  url: z.url(),
 });
 export const websiteWorkspaceFactProposalSchema = z.object({
   entityType: z.string().min(1),
@@ -175,6 +208,7 @@ export const websiteWorkspaceChangeSchema =
     jobs: z.array(websiteWorkspaceJobSchema),
     checks: z.array(websiteWorkspaceCheckSchema),
     messages: z.array(websiteWorkspaceMessageSchema),
+    attachments: z.array(websiteWorkspaceAttachmentSchema),
     factProposal: websiteWorkspaceFactProposalSchema.optional(),
     capabilityPlan: websiteWorkspaceCapabilityPlanSchema.optional(),
     /** Who may publish it (role names), shown before review. */
@@ -184,25 +218,23 @@ export const websiteWorkspaceChangeInputSchema = z.object({
   changeId: w3IdSchema,
 });
 
+const attachmentIds = z.array(w3IdSchema).max(12).default([]);
 export const websiteWorkspaceCreateChangeInputSchema = z.object({
   siteId: w3IdSchema,
   requestText: z.string().trim().min(3).max(4000),
-  /** Override the lane Duna would choose. */
-  lane: websiteWorkspaceLaneSchema.optional(),
+  attachmentIds,
+  /** Chosen by the caller, so asking twice makes one change. */
+  changeId: w3IdSchema,
 });
 export const websiteWorkspaceSendMessageInputSchema = z.object({
   changeId: w3IdSchema,
   body: z.string().trim().min(1).max(4000),
+  attachmentIds,
 });
 export const websiteWorkspaceAnswerJobInputSchema = z.object({
   changeId: w3IdSchema,
   jobId: w3IdSchema,
   answer: z.string().trim().min(1).max(2000),
-});
-export const websiteWorkspaceScheduleInputSchema = z.object({
-  changeId: w3IdSchema,
-  scheduledFor: w3DateTimeSchema,
-  idempotencyKey: w3IdempotencyKeySchema,
 });
 export const websiteWorkspacePublishInputSchema = z.object({
   changeId: w3IdSchema,
@@ -220,10 +252,8 @@ export const websiteWorkspacePublishEventSchema = z.object({
   actor: w3PersonRefSchema,
   occurredAt: w3DateTimeSchema,
   liveNow: z.boolean(),
-});
-export const websiteWorkspacePublishResultSchema = z.object({
-  change: websiteWorkspaceChangeSchema,
-  event: websiteWorkspacePublishEventSchema,
+  /** What the version changed, in words. */
+  title: z.string().optional(),
 });
 export const websiteWorkspaceVersionsSchema = z.object({
   siteId: w3IdSchema,
@@ -241,10 +271,114 @@ export const websiteWorkspaceRestoreInputSchema = z.object({
   idempotencyKey: w3IdempotencyKeySchema,
 });
 
+/** A file a person uploaded to Duna's storage, ready to send with a request. */
+export const websiteWorkspaceAttachInputSchema = z.object({
+  siteId: w3IdSchema,
+  url: z.url().max(2000),
+  fileName: z.string().trim().min(1).max(180),
+  contentType: z.string().min(3).max(100),
+  bytes: z.number().int().positive(),
+});
+
+export const websiteWorkspaceApprovedDomainsSchema = z.object({
+  siteId: w3IdSchema,
+  domains: z.array(
+    z.object({
+      domain: z.string().min(1),
+      approvedBy: w3PersonRefSchema.optional(),
+      approvedAt: w3DateTimeSchema,
+    }),
+  ),
+});
+export const websiteWorkspaceDomainInputSchema = z.object({
+  siteId: w3IdSchema,
+  domain: z.string().trim().min(3).max(300),
+});
+/** Connecting the club's own domain: the records to add until it works. */
+export const websiteWorkspaceDomainStatusSchema = z.object({
+  domain: z.string().min(1),
+  ready: z.boolean(),
+  records: z.array(
+    z.object({ type: z.string(), name: z.string(), value: z.string() }),
+  ),
+});
+
+/** The site's files and rules, for a person's own assistant. */
+export const websiteWorkspaceFilesInputSchema = z.object({
+  siteId: w3IdSchema,
+  /** Read the change's files instead of the live ones. */
+  changeId: w3IdSchema.optional(),
+});
+export const websiteWorkspaceFilesSchema = z.object({
+  siteId: w3IdSchema,
+  rules: z.array(z.string()),
+  guides: z.array(z.string()),
+  files: z.array(
+    z.object({
+      path: z.string(),
+      access: z.enum(["editable", "media", "read-only"]),
+      bytes: z.number().int().nonnegative(),
+    }),
+  ),
+});
+export const websiteWorkspaceFileInputSchema =
+  websiteWorkspaceFilesInputSchema.extend({ path: z.string().max(200) });
+export const websiteWorkspaceFileSchema = z.object({
+  path: z.string(),
+  text: z.string(),
+});
+export const websiteWorkspaceProposeFilesInputSchema = z.object({
+  siteId: w3IdSchema,
+  /** Add to an open change; leave out to start one. */
+  changeId: w3IdSchema.optional(),
+  title: z.string().trim().min(3).max(80),
+  summary: z.string().trim().min(3).max(700),
+  files: z
+    .array(
+      z.union([
+        z.object({ path: z.string().max(200), text: z.string() }).strict(),
+        z
+          .object({ path: z.string().max(200), attachmentId: w3IdSchema })
+          .strict(),
+        z
+          .object({
+            path: z.string().max(200),
+            imageAddress: z.url().max(2000),
+          })
+          .strict(),
+        z
+          .object({ path: z.string().max(200), remove: z.literal(true) })
+          .strict(),
+      ]),
+    )
+    .min(1)
+    .max(40),
+});
+
+/** Duna staff only: point a club's website at its code and hosting. */
+export const websiteWorkspaceConnectInputSchema = z.object({
+  organizationSlug: z.string().min(1).max(120),
+  name: z.string().trim().min(2).max(100),
+  repository: z.string().min(3).max(200),
+  directory: z.string().min(1).max(200),
+  branch: z.string().min(1).max(200),
+  hostingProjectId: z.string().min(3).max(100),
+  address: z
+    .string()
+    .max(253)
+    .regex(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/),
+});
+
 export type WebsiteWorkspaceSite = z.infer<typeof websiteWorkspaceSiteSchema>;
 export type WebsiteWorkspaceChange = z.infer<
   typeof websiteWorkspaceChangeSchema
 >;
 export type WebsiteWorkspacePublishEvent = z.infer<
   typeof websiteWorkspacePublishEventSchema
+>;
+export type WebsiteWorkspacePublishing = z.infer<
+  typeof websiteWorkspacePublishingSchema
+>;
+export type WebsiteWorkspaceAttachment = z.infer<
+  typeof websiteWorkspaceAttachmentSchema
 >;

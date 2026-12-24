@@ -1,3 +1,4 @@
+import { type ContactResult, readContact } from "@duna/core/phone";
 import type {
   OperatorWorkspace,
   TeamAvailabilityStaff,
@@ -53,6 +54,10 @@ const roleWords: Record<StaffRole, string> = {
 export function roleLabel(role: StaffRole, isOwner = false): string {
   return isOwner ? "Owner and director" : roleWords[role];
 }
+
+/** What a guest coach is, said wherever one is added or shown. */
+export const guestCoachNote =
+  "A name you can put on sessions with set dates. No email, account, hours or pay in Duna, and nothing is sent to them.";
 
 /** One line under each role preset in the invite form and on Access. */
 export const roleSummaries: Record<StaffRole, string> = {
@@ -205,42 +210,11 @@ export function possessive(name: string): string {
 
 /* ----------------------------------------------------------- invitation */
 
-export type InviteContact =
-  | { readonly kind: "none" }
-  | { readonly kind: "email"; readonly email: string }
-  | { readonly kind: "phone"; readonly phoneE164: string }
-  | { readonly kind: "invalid"; readonly problem: string };
+export type InviteContact = ContactResult;
 
-/**
- * Reads the one "email or mobile" field. A mobile number is accepted with
- * its country code (+44…) or as a ten-digit US number.
- */
+/** Reads the one "email or mobile" field, as `ContactInput` fills it. */
 export function parseInviteContact(value: string): InviteContact {
-  const text = value.trim();
-  if (!text) return { kind: "none" };
-  if (text.includes("@")) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)
-      ? { kind: "email", email: text.toLowerCase() }
-      : {
-          kind: "invalid",
-          problem: "That email address doesn't look complete.",
-        };
-  }
-  const digits = text.replace(/[^\d+]/g, "");
-  const e164 = digits.startsWith("+")
-    ? digits
-    : digits.length === 10
-      ? `+1${digits}`
-      : digits.length === 11 && digits.startsWith("1")
-        ? `+${digits}`
-        : digits;
-  return /^\+[1-9]\d{7,14}$/.test(e164)
-    ? { kind: "phone", phoneE164: e164 }
-    : {
-        kind: "invalid",
-        problem:
-          "Enter an email address, or a mobile number with its country code.",
-      };
+  return readContact(value);
 }
 
 export function invitationStatusCopy(

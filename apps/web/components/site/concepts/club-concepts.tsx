@@ -53,9 +53,9 @@ function Tick() {
 /* ------------------------------------------------------------------ */
 
 const FILL = [
-  { taken: 2, collected: 24 },
-  { taken: 3, collected: 36 },
-  { taken: 4, collected: 48 },
+  { taken: 9, collected: 108 },
+  { taken: 10, collected: 120 },
+  { taken: 12, collected: 144 },
 ] as const;
 const FILL_HOLDS = [1800, 2000, 3200] as const;
 
@@ -65,26 +65,26 @@ export function ConceptGameFill() {
     rest: 1,
   });
   const now = FILL[step]!;
-  const full = now.taken === 4;
+  const full = now.taken === 12;
   return (
     <Glass className="site-gamecard dp-fill" ref={ref} variant="frame">
       <GlassCard>
         <p className="site-card-head">
           <b>
-            Open doubles, Thu <span className="td-num">6:30 PM</span>
+            Open gym, Thu <span className="td-num">6:30 PM</span>
           </b>
           <span className="site-example">Example</span>
         </p>
         <p className="site-meta">
           Intermediate,{" "}
           <span className="td-num dp-tick" key={now.taken}>
-            {full ? "full" : `${now.taken} of 4 places taken`}
+            {full ? "full" : `${now.taken} of 12 places taken`}
           </span>
         </p>
         <div
           aria-hidden="true"
           className="site-capbar"
-          style={vars({ "--site-cap": `${now.taken * 25}%` })}
+          style={vars({ "--site-cap": `${(now.taken / 12) * 100}%` })}
         >
           <i />
         </div>
@@ -94,7 +94,7 @@ export function ConceptGameFill() {
             <span className="dp-tick" key={now.collected}>
               ${now.collected}
             </span>{" "}
-            of $48
+            of $144
           </b>
         </p>
       </GlassCard>

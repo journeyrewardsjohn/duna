@@ -409,6 +409,15 @@ function DivisionRow({
               value={division.feeMinor}
             />
           </Field>
+          {(division.feeMinor ?? 0) === 0 ? (
+            <Switch
+              checked={division.complimentary}
+              label="Complimentary entry"
+              onCheckedChange={(complimentary) =>
+                set("complimentary", complimentary)
+              }
+            />
+          ) : null}
         </td>
         <td>
           <Field label="Charged to">

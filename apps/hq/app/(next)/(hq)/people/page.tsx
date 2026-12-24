@@ -67,6 +67,9 @@ export default async function PeoplePage({
                 Import
               </Button>
             ) : null}
+            <Button href={hqHref("peopleFields")} variant="secondary">
+              Profile fields
+            </Button>
             <Button href={hqHref("memberInvite")} variant="primary">
               Add a person
             </Button>

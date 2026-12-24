@@ -36,6 +36,21 @@ const plainCodes = new Set([
   "TOO_MANY_REQUESTS",
 ]);
 
+/**
+ * An answer the API's own schema refused arrives as a JSON list of issues.
+ * People see the first issue's words, never the JSON.
+ */
+function plainMessage(message: string): string {
+  if (!message.trimStart().startsWith("[")) return message;
+  try {
+    const [first] = JSON.parse(message) as readonly { message?: unknown }[];
+    if (typeof first?.message === "string") return first.message;
+  } catch {
+    // Not a list of issues after all.
+  }
+  return "One of the answers can't be saved as written. Check them and try again.";
+}
+
 async function run<T>(
   action: string,
   perform: () => Promise<T>,
@@ -72,7 +87,7 @@ async function run<T>(
     log.warn("hq.setup.action_failed", { action, code: code ?? "unknown" });
     const plain =
       code && plainCodes.has(code) && error instanceof Error && error.message
-        ? error.message
+        ? plainMessage(error.message)
         : undefined;
     return {
       ok: false,

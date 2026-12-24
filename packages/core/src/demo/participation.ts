@@ -261,6 +261,7 @@ function demoRoster(session: DemoSession, index: number) {
     reservedCredits: number;
     isMinor: boolean;
     guardianDisplayName?: string;
+    attendees?: readonly { name: string; isMinor: boolean }[];
   }[] = [];
   let seat = 0;
   for (let place = 0; place < session.booked; place += 1) {
@@ -288,6 +289,15 @@ function demoRoster(session: DemoSession, index: number) {
           : (session.rule?.tiers[0]?.creditsPerPlayer ?? 2) * quantity,
       isMinor: junior,
       ...(junior ? { guardianDisplayName: demoPlayer.displayName } : {}),
+      // The parent does not play: each place names a twin.
+      ...(quantity === 2
+        ? {
+            attendees: [
+              { name: "June Alder", isMinor: false },
+              { name: "Ivy Alder", isMinor: false },
+            ],
+          }
+        : {}),
     });
     seat += 1;
   }

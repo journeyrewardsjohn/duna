@@ -10,6 +10,7 @@ import {
   SessionCoaches,
   SessionPlan,
 } from "@/components/training/practice-actions";
+import { ComingAnswers } from "@/components/training/session-answers";
 import {
   sessionKindLabels,
   sessionStateCopy,
@@ -24,6 +25,7 @@ import {
   loadPracticePlan,
   loadPracticePlans,
   loadProgram,
+  loadSessionAnswers,
   loadSessionsBetween,
   trainingContext,
 } from "@/components/training/training-data";
@@ -73,8 +75,8 @@ export default async function PracticePage({
   }
   const session = sessions.data.items.find((row) => row.id === eventId);
   if (!session) notFound();
-  const [program, conflicts, coaches, plans, outcome, plan] = await Promise.all(
-    [
+  const [program, conflicts, coaches, plans, outcome, plan, answers] =
+    await Promise.all([
       session.programId ? loadProgram(session.programId) : undefined,
       session.programId ? loadConflicts(session.programId) : undefined,
       loadCoaches(),
@@ -85,8 +87,10 @@ export default async function PracticePage({
       session.plan.mode === "plan" && context.canWrite
         ? loadPracticePlan(session.plan.practicePlanId)
         : undefined,
-    ],
-  );
+      session.status === "planned" || session.status === "ready"
+        ? loadSessionAnswers(session.id)
+        : undefined,
+    ]);
   const canRun =
     program?.state === "ok"
       ? canRunProgram(context, program.data)
@@ -163,6 +167,19 @@ export default async function PracticePage({
           />
         </PageSection>
       </div>
+      {answers ? (
+        <PageSection id="coming" title="Who’s coming">
+          {answers.state === "ok" ? (
+            <ComingAnswers answers={answers.data} />
+          ) : (
+            <TrainingBlockState
+              loaded={answers}
+              organization={context.organization}
+              what="who’s coming"
+            />
+          )}
+        </PageSection>
+      ) : null}
       {plan?.state === "ok" && session.status !== "cancelled" ? (
         <PageSection id="coach-mode" title="Coach mode">
           <RunPlan plan={plan.data} startsAt={clock} />

@@ -180,22 +180,248 @@
 
     /* ---------- Forms ---------- */
 
-    .of-new {
-      display: grid;
-      gap: var(--td-space-4);
-      max-width: 52rem;
-    }
-
     .of-new__fields {
       display: grid;
       gap: var(--td-space-4);
       max-width: 32rem;
     }
 
-    .of-choices {
+    .of-new__note {
+      flex: 1 1 16rem;
+      margin: 0;
+    }
+
+    .of-issue {
+      margin: 0;
+      color: var(--td-danger);
+      font: var(--td-type-meta);
+    }
+
+    /* What it is: three cards, then the starting points as pills. */
+    .of-kinds {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--td-space-3);
+    }
+
+    .of-kind {
+      position: relative;
+      align-content: start;
+      padding: var(--td-space-3) var(--td-space-4);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
+      transition: box-shadow var(--td-duration-quick) var(--td-ease-ui);
+
+      &:hover {
+        box-shadow: inset 0 0 0 1px var(--td-border-control);
+      }
+
+      &:has([data-checked]) {
+        box-shadow: inset 0 0 0 2px var(--td-action);
+      }
+
+      &:has(:focus-visible) {
+        box-shadow: var(--td-focus-soft);
+      }
+
+      /* The whole card is the target, and its outline the state. */
+      & .td-radio__row::after {
+        position: absolute;
+        inset: 0;
+        content: "";
+      }
+
+      & .td-radio__dot {
+        position: absolute;
+        inset-block-start: var(--td-space-4);
+        inset-inline-end: var(--td-space-4);
+      }
+
+      & .td-radio__description {
+        margin: 0;
+        padding: 0;
+      }
+    }
+
+    .of-kind__label {
+      display: grid;
       gap: var(--td-space-2);
+      font: var(--td-type-label);
+    }
+
+    .of-kind__icon {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-sunken);
+    }
+
+    .of-starts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .of-start {
+      & .td-radio__row {
+        gap: 0;
+        padding-inline: var(--td-space-4);
+        border-radius: var(--td-radius-pill);
+        box-shadow: inset 0 0 0 1px var(--td-line-strong);
+        font: var(--td-type-label);
+        transition:
+          background-color var(--td-duration-quick) var(--td-ease-ui),
+          box-shadow var(--td-duration-quick) var(--td-ease-ui);
+      }
+
+      & .td-radio__row:hover {
+        box-shadow: inset 0 0 0 1px var(--td-border-control);
+      }
+
+      & .td-radio__row:has([data-checked]) {
+        background: var(--td-action);
+        box-shadow: none;
+        color: var(--td-on-action);
+      }
+
+      & .td-radio__row:has(:focus-visible) {
+        box-shadow: var(--td-focus-ring);
+      }
+
+      /* The pill says which one is picked; the dot stays for its keys. */
+      & .td-radio__dot {
+        position: absolute;
+        opacity: 0;
+      }
+    }
+
+    /* ---------- Options and their prices ---------- */
+
+    .of-options {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .of-options__rows {
+      display: grid;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .of-options__row {
+      display: grid;
+      grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto;
+      gap: var(--td-space-2);
+      align-items: start;
+    }
+
+    .of-options__add {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+    }
+
+    .of-prices {
+      display: grid;
+      gap: var(--td-space-2);
+      justify-items: start;
+    }
+
+    .of-prices__list {
+      width: 100%;
+      max-width: 36rem;
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+      list-style: none;
+
+      &[data-long] {
+        max-height: 30rem;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+    }
+
+    .of-prices__row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(8rem, 12rem);
+      gap: var(--td-space-3);
+      align-items: center;
+      padding: var(--td-space-2) var(--td-space-3) var(--td-space-2)
+        var(--td-space-4);
+
+      & + & {
+        border-block-start: 1px solid var(--td-line);
+      }
+    }
+
+    .of-prices__name {
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .of-prices__amount {
+      display: grid;
+      gap: var(--td-space-1);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .of-prices__error {
+      color: var(--td-danger);
+      font: var(--td-type-meta);
+    }
+
+    .of-choice-group {
+      display: grid;
+      gap: var(--td-space-2);
+    }
+
+    .of-choice-group__label {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .of-choice-group__items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      max-height: 11rem;
+      overflow-y: auto;
+    }
+
+    .of-choice {
+      min-width: 3rem;
+      min-height: 3rem;
+      padding: 0 var(--td-space-3);
+      border: 0;
+      border-radius: var(--td-radius-pill);
+      background: var(--td-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      color: var(--td-text);
+      font: var(--td-type-label);
+      cursor: pointer;
+
+      &:hover {
+        box-shadow: inset 0 0 0 1px var(--td-border-control);
+      }
+
+      &[aria-pressed="true"] {
+        background: var(--td-action);
+        box-shadow: none;
+        color: var(--td-on-action);
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: var(--td-focus-ring);
+      }
     }
 
     .of-form {
@@ -465,6 +691,17 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .of-preview__amount {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-heading-20);
+      font-variant-numeric: tabular-nums;
+
+      &[data-empty] {
+        color: var(--td-text-3);
+      }
+    }
+
     .of-preview__ladder {
       display: grid;
       gap: var(--td-space-1);
@@ -544,6 +781,19 @@
     }
 
     @container hqs-main (max-width: 640px) {
+      .of-kinds {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .of-options__row {
+        grid-template-columns: minmax(0, 1fr) auto;
+
+        & > .td-tokens {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+      }
+
       .of-row {
         grid-template-columns: minmax(0, 1fr) auto;
         grid-template-areas:

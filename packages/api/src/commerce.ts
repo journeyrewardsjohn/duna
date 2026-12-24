@@ -1175,7 +1175,8 @@ export async function scanTicketConnected(input: {
     }
     const detail = await getDatabase()
       .select({
-        ownerName: people.displayName,
+        // Who the ticket is for, when the buyer said; otherwise who owns it.
+        ownerName: sql<string>`coalesce(${tickets.holderName}, ${people.displayName})`,
         ticketName: ticketTypes.name,
         eventTitle: sessions.title,
       })

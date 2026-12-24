@@ -1,6 +1,7 @@
 import "@/components/player/player.css";
 import "@/components/player/teams/teams.css";
 
+import { sessionsFor } from "@duna/core";
 import { Button, EmptyState } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -77,10 +78,15 @@ export default async function TeamPage({
         )
       : undefined;
   const whose = junior ? `${junior.firstName}’s team` : undefined;
+  // Answered here as the person the page is about, never the whole family.
+  const about = data.personId ?? data.session.person?.id;
   const replay = replayHref(data.team);
   return (
     <TeamView
       notices={data.notices}
+      {...(data.coming.ok
+        ? { coming: sessionsFor(data.coming.value, about) }
+        : {})}
       team={data.team}
       viewerTimeZone={viewerTimeZone}
       {...(replay ? { replayHref: replay } : {})}

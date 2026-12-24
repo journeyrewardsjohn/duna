@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhone, readContact } from "@duna/core/phone";
 import { FinishFlow } from "@/components/player/flow/finish-flow-links";
 import type {
   CourtAvailability,
@@ -19,9 +20,10 @@ import {
 import { report } from "@duna/observability";
 import { priceConsumerOrder } from "@duna/pricing";
 import {
-  buttonClassName,
   Button,
+  buttonClassName,
   Checkbox,
+  ContactInput,
   createIdempotencyKey,
   DatePicker,
   DayStrip,
@@ -582,16 +584,14 @@ export function CourtBooking({
   };
 
   const invite = () => {
-    const value = inviteValue.trim();
-    if (!value) return;
-    const email = value.includes("@") ? value.toLowerCase() : undefined;
-    const phoneE164 = /^\+[1-9]\d{7,14}$/.test(value) ? value : undefined;
-    if (!email && !phoneE164) {
-      setNotice(
-        "Enter an email or an international phone number such as +17045550123.",
-      );
+    const contact = readContact(inviteValue);
+    if (contact.kind === "none") return;
+    if (contact.kind === "invalid") {
+      setNotice(contact.problem);
       return;
     }
+    const email = contact.kind === "email" ? contact.email : undefined;
+    const phoneE164 = contact.kind === "phone" ? contact.phoneE164 : undefined;
     if (
       players.some(
         (player) =>
@@ -606,7 +606,7 @@ export function CourtBooking({
       ...current,
       {
         key: createIdempotencyKey(),
-        name: email ?? phoneE164 ?? "Invited player",
+        name: email ?? (phoneE164 ? formatPhone(phoneE164) : "Invited player"),
         email,
         phoneE164,
       },
@@ -1703,16 +1703,16 @@ export function CourtBooking({
                     </ul>
                   ) : null}
                   <div className="vn-invite">
-                    <Input
+                    <ContactInput
                       aria-label="Invite by email or phone"
-                      onChange={(event) => setInviteValue(event.target.value)}
+                      onValueChange={setInviteValue}
                       onKeyDown={(event) => {
                         if (event.key === "Enter") {
                           event.preventDefault();
                           invite();
                         }
                       }}
-                      placeholder="Email or +1 phone number"
+                      placeholder="Email or phone number"
                       value={inviteValue}
                     />
                     <Button onClick={invite} size="sm" variant="secondary">

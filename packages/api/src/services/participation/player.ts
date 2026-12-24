@@ -21,6 +21,7 @@ import {
 import { and, eq, gt, inArray, or, isNull } from "drizzle-orm";
 import { assertGuardianCanBookFor } from "../../catalog-checkout";
 import type { ApiActor } from "../../context";
+import { bookingIncludesPerson } from "../attendees";
 import { myWaitlistEntry } from "./waitlist";
 import {
   ACTIVE_BOOKING_STATUSES,
@@ -61,7 +62,7 @@ export async function personHoldsPlace(input: {
     .where(
       and(
         eq(catalogFulfillments.catalogSessionOccurrenceId, input.occurrenceId),
-        eq(catalogFulfillments.personId, input.personId),
+        bookingIncludesPerson([input.personId]),
         inArray(catalogFulfillments.status, [...ACTIVE_BOOKING_STATUSES]),
         or(
           inArray(orders.status, ["paid", "partially-refunded"]),

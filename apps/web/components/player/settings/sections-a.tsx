@@ -13,6 +13,7 @@ import {
   Field,
   Input,
   Notice,
+  PhoneInput,
   Segmented,
   Select,
   Switch,
@@ -238,15 +239,9 @@ export function ProfileSection({
               value={form.email}
             />
           </Field>
-          <Field
-            hint="With the country code, like +15551234567"
-            label="Phone"
-            optional
-          >
-            <Input
-              autoComplete="tel"
+          <Field label="Phone" optional>
+            <PhoneInput
               onValueChange={set("phoneE164")}
-              type="tel"
               value={form.phoneE164}
             />
           </Field>
@@ -254,6 +249,7 @@ export function ProfileSection({
         <div className="pp-fieldrow">
           <Field label="Home area" optional>
             <Input
+              autoComplete="address-level2"
               maxLength={120}
               onValueChange={set("homeMarket")}
               value={form.homeMarket}
@@ -328,6 +324,7 @@ export function ProfileSection({
             label="Birth date"
           >
             <Input
+              autoComplete="bday"
               max={new Date().toISOString().slice(0, 10)}
               onValueChange={(value) => setBirthDate(String(value ?? ""))}
               required

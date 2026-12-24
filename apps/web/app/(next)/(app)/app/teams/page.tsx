@@ -4,7 +4,9 @@ import "@/components/player/teams/teams.css";
 import { Button, Card, EmptyState, Icon } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { sessionsFor, sessionsWaiting } from "@duna/core";
 import { ReadFailed } from "@/components/player/states";
+import { ComingList } from "@/components/player/teams/coming-list";
 import { NoticeList } from "@/components/player/teams/notice-list";
 import { loadTeamsHub } from "@/components/player/teams/teams-data";
 import {
@@ -53,6 +55,8 @@ export default async function TeamsPage({
   const actingId = acting?.personId ?? null;
   const results = hub.results.ok ? resultsFor(hub.results.value, actingId) : [];
   const notices = hub.notices.ok ? noticesFor(hub.notices.value, actingId) : [];
+  const coming = hub.coming.ok ? sessionsFor(hub.coming.value, actingId) : [];
+  const waiting = sessionsWaiting(coming);
   const firstSealed = results.find((card) => card.state === "sealed");
 
   return (
@@ -65,8 +69,8 @@ export default async function TeamsPage({
               : "Tryouts and teams"}
           </h1>
           <p className="td-lead">
-            Sign up for a club’s tryout, open your result when it’s out, and
-            meet your team.
+            Say if you’re coming to practice, sign up for a club’s tryout, and
+            open your result when it’s out.
           </p>
         </div>
       </header>
@@ -93,6 +97,24 @@ export default async function TeamsPage({
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {!hub.coming.ok ? (
+        <ReadFailed
+          busy={hub.coming.busy}
+          reference={hub.coming.reference}
+          what="Your practices"
+        />
+      ) : coming.length ? (
+        <section aria-labelledby="tm-coming" className="tm-section">
+          <h2 className="td-heading" id="tm-coming">
+            Coming up
+            {waiting ? (
+              <span className="td-meta td-num"> · {waiting} to answer</span>
+            ) : null}
+          </h2>
+          <ComingList label="Coming up" sessions={coming} />
         </section>
       ) : null}
 
@@ -194,12 +216,21 @@ function ResultRow({
           </Button>
         ) : card.state === "opened" && card.teamId ? (
           <>
-            <Button
-              href={teamPath(card.teamId, card.person.personId)}
-              variant="secondary"
-            >
-              See the team
-            </Button>
+            {card.answer === "pending" ? (
+              <Button
+                href={resultPath(card.resultId)}
+                variant={primary ? "primary" : "secondary"}
+              >
+                Answer the club
+              </Button>
+            ) : (
+              <Button
+                href={teamPath(card.teamId, card.person.personId)}
+                variant="secondary"
+              >
+                See the team
+              </Button>
+            )}
             <Button
               href={`${resultPath(card.resultId)}?replay=1`}
               variant="ghost"

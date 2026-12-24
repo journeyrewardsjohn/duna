@@ -1,6 +1,7 @@
 "use client";
 
 import { hqHref } from "@duna/core/hq-routes";
+import { formatPhone, toE164 } from "@duna/core/phone";
 import {
   Button,
   Checkbox,
@@ -8,9 +9,10 @@ import {
   Field,
   Input,
   PaneTransition,
+  PhoneInput,
   Progress,
-  riseClassName,
   rallyStyle,
+  riseClassName,
   Textarea,
   useAction,
 } from "@duna/ui/tideline";
@@ -80,11 +82,20 @@ const checkLabels: Readonly<Record<StepKey, string>> = {
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** The field hands over E.164 once the number is whole; anything else isn't. */
+function phoneProblem(phone: string): string | undefined {
+  return phone && !toE164(phone)
+    ? "Check the phone number and its country."
+    : undefined;
+}
+
 function problemFor(step: StepKey, facts: HandFacts): string | undefined {
   if (step === "name" && facts.name.trim().length < 2)
     return "Write your club's name.";
   if (step === "sports" && facts.sports.length === 0)
     return "Pick at least one.";
+  if (step === "contact" && phoneProblem(facts.phone))
+    return phoneProblem(facts.phone);
   if (
     step === "contact" &&
     facts.email &&
@@ -112,7 +123,9 @@ function summary(step: StepKey, facts: HandFacts): string {
       );
     case "contact":
       return (
-        [facts.phone, facts.email].filter(Boolean).join(" · ") || "Not yet"
+        [facts.phone && formatPhone(facts.phone), facts.email]
+          .filter(Boolean)
+          .join(" · ") || "Not yet"
       );
     case "hours":
       return hoursSummary(facts.weekly);
@@ -178,6 +191,8 @@ export function HandForm({ initial }: { readonly initial: HandFacts }) {
     },
   );
 
+  const phoneTrouble =
+    problem && step.key === "contact" ? phoneProblem(facts.phone) : undefined;
   const go = (next: number) => {
     if (next > index) {
       const found = problemFor(step.key, facts);
@@ -337,20 +352,18 @@ export function HandForm({ initial }: { readonly initial: HandFacts }) {
           ) : null}
           {step.key === "contact" ? (
             <>
-              <Field
-                hint="With the country code outside North America."
-                label="Phone"
-                optional
-              >
-                <Input
-                  autoComplete="tel"
+              <Field error={phoneTrouble} label="Phone" optional>
+                <PhoneInput
                   autoFocus
-                  inputMode="tel"
-                  onChange={(event) => set("phone", event.currentTarget.value)}
+                  onValueChange={(value) => set("phone", value)}
                   value={facts.phone}
                 />
               </Field>
-              <Field error={problem} label="Email" optional>
+              <Field
+                error={phoneTrouble ? undefined : problem}
+                label="Email"
+                optional
+              >
                 <Input
                   autoComplete="email"
                   inputMode="email"

@@ -38,3 +38,5 @@ export { default as trainingScene } from "./training-scene";
 export { default as site } from "./site";
 export { default as eventDay } from "./event-day";
 export { default as outcome } from "./outcome";
+export { default as data } from "./data";
+export { default as filters } from "./filters";

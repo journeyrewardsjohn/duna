@@ -52,13 +52,18 @@
 
     .td-option__check {
       display: inline-flex;
-      color: var(--td-link);
+      color: var(--td-ink);
     }
 
     .td-listbox__empty {
       padding: var(--td-space-3);
       color: var(--td-text-2);
       font: var(--td-type-body);
+
+      /* Empty until nothing matches: it stays for screen readers, not as a gap. */
+      &:empty {
+        padding: 0;
+      }
     }
 
     .td-select {
@@ -130,8 +135,8 @@
 
     .td-option,
     .td-menu__item {
-      padding: var(--td-space-1) var(--td-space-2);
-      border-radius: var(--td-radius-sm);
+      padding: var(--td-space-1) var(--td-space-3);
+      border-radius: var(--td-radius-lg);
 
       &[data-highlighted] {
         background: var(--td-surface-sunken);

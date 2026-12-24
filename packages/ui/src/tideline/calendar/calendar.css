@@ -58,7 +58,7 @@
       font-variant-numeric: tabular-nums;
       cursor: pointer;
       user-select: none;
-      border-radius: var(--td-radius-sm);
+      border-radius: var(--td-radius-lg);
 
       &:hover:not(
           [data-outside],
@@ -185,7 +185,8 @@
       .td-datepicker__trigger {
         width: var(--td-control);
         height: var(--td-control);
-        box-shadow: inset 0 0 0 1px var(--td-border-control);
+        border-radius: var(--td-radius-field);
+        background: var(--td-field-fill, var(--td-surface-sunken));
         color: var(--td-ink);
       }
 
@@ -204,6 +205,131 @@
       padding: var(--td-space-4);
     }
 
+    /* ---------- DateTimePicker ---------- */
+
+    .td-datetime {
+      min-width: 0;
+    }
+
+    .td-datetime__aside {
+      display: contents;
+    }
+
+    /* One field that holds a date, a hairline and a time. */
+
+    .td-datetime__box:has(:focus-visible) {
+      outline: 2px solid transparent;
+      background: var(--td-surface);
+      box-shadow: var(--td-focus-soft);
+    }
+
+    .td-datetime__date {
+      min-width: 9ch;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .td-datetime .td-datetime__time {
+      flex: none;
+      min-width: 0;
+      padding-inline-start: var(--td-space-2);
+      border-inline-start: 1px solid var(--td-line);
+
+      &:has(:focus-visible) {
+        box-shadow: none;
+      }
+
+      [data-slot="time-input-segment"]:not([data-type="literal"]) {
+        width: calc(2ch + 8px);
+        min-width: 0;
+        padding: 0 2px;
+      }
+
+      [data-slot="time-input-segment"][data-type="dayPeriod"] {
+        width: calc(3ch + 8px);
+      }
+    }
+
+    .td-datetime__popup {
+      width: max-content;
+      max-width: min(100vw - 24px, 480px);
+      padding: 0;
+    }
+
+    .td-datetime__panes {
+      display: grid;
+      grid-template-columns: auto minmax(112px, 1fr);
+    }
+
+    .td-datetime__month {
+      display: grid;
+      gap: var(--td-space-2);
+      align-content: start;
+      padding: var(--td-space-3);
+    }
+
+    /* The times take the month's height and scroll inside it. */
+
+    .td-datetime__times {
+      display: grid;
+      gap: 2px;
+      align-content: start;
+      height: 0;
+      min-height: 100%;
+      padding: var(--td-space-3) var(--td-space-2);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-inline-start: 1px solid var(--td-line);
+    }
+
+    .td-datetime__slot {
+      display: grid;
+      place-items: center;
+      min-height: 40px;
+      margin: 0;
+      padding: 0 var(--td-space-2);
+      border: 0;
+      border-radius: var(--td-radius-lg);
+      background: transparent;
+      color: var(--td-text);
+      font: var(--td-type-body);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      cursor: pointer;
+
+      &:hover {
+        background: var(--td-surface-sunken);
+      }
+
+      &[data-checked] {
+        background: var(--td-action);
+        color: var(--td-on-action);
+        font-weight: var(--td-type-label-weight);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--td-focus-color);
+        outline-offset: -2px;
+      }
+    }
+
+    .td-datetime__foot {
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      gap: var(--td-space-2);
+      align-items: center;
+      justify-content: flex-end;
+      padding: var(--td-space-2) var(--td-space-3);
+      border-top: 1px solid var(--td-line);
+      background: var(--td-surface-raised);
+    }
+
+    .td-datetime__zone {
+      margin-inline-end: auto;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
     .td-timeinput {
       display: inline-flex;
       align-items: center;
@@ -212,9 +338,8 @@
       font-variant-numeric: tabular-nums;
 
       &:has(:focus-visible) {
-        outline: 2px solid var(--td-focus-color);
-        outline-offset: 2px;
-        box-shadow: inset 0 0 0 1px var(--td-focus);
+        outline: 2px solid transparent;
+        box-shadow: var(--td-focus-soft);
       }
 
       [data-slot="time-input-segment"] {

@@ -4,6 +4,8 @@ import { OrganizationAccessControls } from "./organization-access";
 import { OrganizationCommissionControls } from "./organization-commission";
 import { OrganizationPlanControls } from "./organization-plan";
 import { OrganizationVideoAllowanceControls } from "./organization-video-allowance";
+import { OrganizationWebsiteConnect } from "./organization-website-connect";
+import { OrganizationWebsitePlan } from "./organization-website-plan";
 function toneForStatus(status: string): "positive" | "warning" | "neutral" {
   return ["healthy", "configured", "connected"].includes(status)
     ? "positive"
@@ -117,6 +119,18 @@ export function AdminOrganizationDetailView({
       <OrganizationPlanControls
         billing={detail.billing}
         canManage={detail.canManageCommission}
+      />
+
+      <OrganizationWebsitePlan
+        canManage={detail.canManageCommission}
+        organizationId={organization.id}
+        website={detail.billing.website}
+      />
+
+      <OrganizationWebsiteConnect
+        canManage={detail.canManageCommission}
+        organizationId={organization.id}
+        organizationSlug={organization.slug}
       />
 
       <OrganizationCommissionControls

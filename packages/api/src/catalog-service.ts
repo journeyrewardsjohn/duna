@@ -62,12 +62,19 @@ import {
 } from "@duna/db";
 import {
   assertBalancedJournal,
+  assignVariantSkus,
+  catalogVariantMatrix,
   membershipSubscriptionPolicy,
+  normalizeCatalogOptions,
   readParticipationRuleV2,
+  resolveVariantPrices,
   reverseLedgerPostings,
+  sortVariantsByOptions,
   validateMembershipSubscriptionPolicy,
   type LedgerPosting,
   type MembershipSubscriptionPolicy,
+  type OptionCoordinates,
+  type VariantPriceInput,
 } from "@duna/core";
 import { demoOrganization, demoPeople } from "@duna/core/demo";
 import {
@@ -131,8 +138,17 @@ import {
   loadBookingAvailability,
 } from "./services/team-availability";
 import { lessonCoaches, loadCoachingStaff } from "./coaching-staff";
+import {
+  assertSessionsFitCoaches,
+  CatalogSessionFitError,
+  liveChangeRefused,
+  sessionInputsOf,
+  sessionRowsFor,
+  sessionSeatsOf,
+  syncSessionsToSchedule,
+} from "./catalog-session-fit";
 import { resolveCatalogTaxCode } from "./tax-policy";
-import { notLeagueOffer } from "./services/leagues/offer";
+import { notHiddenOffer } from "./services/hidden-offers";
 
 type CatalogItemType = OperatorWorkspace["catalog"][number]["type"];
 type CatalogItemSubtype = string;
@@ -347,38 +363,65 @@ function defaultFulfillment(type: CatalogItemType, subtype: string): string {
   return "membership";
 }
 
-function optionCode(value: string): string {
-  return slugBase(value).replaceAll("-", "_").slice(0, 48);
+/** Each item's options as the club named and ordered them. */
+function groupCatalogOptions(
+  rows: readonly (typeof catalogOptions.$inferSelect)[],
+) {
+  const grouped = new Map<
+    string,
+    { code: string; name: string; values: readonly string[] }[]
+  >();
+  for (const { catalogItemId, code, name, values } of rows) {
+    const list = grouped.get(catalogItemId) ?? [];
+    list.push({ code, name, values });
+    grouped.set(catalogItemId, list);
+  }
+  return grouped;
 }
 
-function variantMatrix(
-  options: readonly {
-    readonly name: string;
-    readonly values: readonly string[];
-  }[],
-): readonly Record<string, string>[] {
-  if (options.length === 0) return [{}];
-  let matrix: readonly Record<string, string>[] = [{}];
-  for (const option of options) {
-    const code = optionCode(option.name);
-    const values = [
-      ...new Set(option.values.map((value) => value.trim()).filter(Boolean)),
-    ];
-    if (!code || values.length === 0) {
+function skuPrefix(slug: string): string {
+  return slug.toUpperCase().replaceAll("-", "_");
+}
+
+/** What each combination costs, and the cases one price table can't hold. */
+function optionPrices(
+  input: Pick<
+    CreateCatalogItemInput,
+    | "priceMinor"
+    | "variantPrices"
+    | "annualPriceMinor"
+    | "memberPriceMinor"
+    | "nonMemberPriceMinor"
+    | "allowCard"
+    | "allowCash"
+  >,
+  coordinates: readonly OptionCoordinates[],
+): readonly (number | undefined)[] {
+  if (input.variantPrices?.length) {
+    if (
+      input.memberPriceMinor !== undefined ||
+      input.nonMemberPriceMinor !== undefined
+    ) {
       throw new Error(
-        "Every product option needs a name and at least one value.",
+        "Options can have their own prices, or members can have theirs, not both.",
       );
     }
-    matrix = matrix.flatMap((coordinates) =>
-      values.map((value) => ({ ...coordinates, [code]: value })),
-    );
-    if (matrix.length > 500) {
+    if (input.annualPriceMinor !== undefined) {
       throw new Error(
-        "This option matrix creates more than 500 variants. Split it into smaller batches.",
+        "Options can't have their own prices while a yearly price is offered. Turn one of them off.",
+      );
+    }
+    if (!input.allowCard && !input.allowCash) {
+      throw new Error(
+        "Option prices need card or desk payments. Turn one on, or remove the option prices.",
       );
     }
   }
-  return matrix;
+  return resolveVariantPrices(
+    coordinates,
+    input.priceMinor,
+    input.variantPrices,
+  );
 }
 
 function variantTitle(
@@ -520,12 +563,13 @@ export async function loadOperatorCommerceWorkspace(
     proposalRows,
     productOrderRows,
     productRefundRows,
+    optionRows,
   ] = await Promise.all([
     database
       .select()
       .from(catalogItems)
       .where(
-        and(eq(catalogItems.organizationId, organizationId), notLeagueOffer()),
+        and(eq(catalogItems.organizationId, organizationId), notHiddenOffer()),
       )
       .orderBy(asc(catalogItems.type), asc(catalogItems.title))
       .limit(1_000),
@@ -789,6 +833,12 @@ export async function loadOperatorCommerceWorkspace(
         ),
       )
       .limit(100_000),
+    database
+      .select()
+      .from(catalogOptions)
+      .where(eq(catalogOptions.organizationId, organizationId))
+      .orderBy(asc(catalogOptions.sortOrder))
+      .limit(10_000),
   ]);
 
   const variantsByItem = new Map<string, typeof variantRows>();
@@ -833,8 +883,10 @@ export async function loadOperatorCommerceWorkspace(
     }
   }
 
+  const optionsByItem = groupCatalogOptions(optionRows);
   const catalog: OperatorWorkspace["catalog"] = itemRows.map((item) => {
     const inventory = stockByItem.get(item.id) ?? { onHand: 0, reserved: 0 };
+    const options = optionsByItem.get(item.id) ?? [];
     return {
       id: item.id,
       type: item.type,
@@ -856,7 +908,11 @@ export async function loadOperatorCommerceWorkspace(
       membershipRequired: item.membershipRequired,
       defaultFulfillment: item.defaultFulfillment,
       configuration: item.configuration,
-      variants: (variantsByItem.get(item.id) ?? []).map((variant) => ({
+      options,
+      variants: sortVariantsByOptions(
+        variantsByItem.get(item.id) ?? [],
+        options,
+      ).map((variant) => ({
         id: variant.id,
         title: variant.title,
         sku: variant.sku ?? undefined,
@@ -1943,7 +1999,7 @@ export async function loadPublicOrganizationStorefront(
           eq(catalogItems.organizationId, organization.id),
           eq(catalogItems.status, "active"),
           inArray(catalogItems.visibility, ["public", "members"]),
-          notLeagueOffer(),
+          notHiddenOffer(),
         ),
       )
       .orderBy(asc(catalogItems.type), asc(catalogItems.title)),
@@ -2021,6 +2077,7 @@ export async function loadPublicOrganizationStorefront(
     stockRows,
     occurrenceRows,
     occurrenceFulfillmentRows,
+    optionRows,
   ] = await Promise.all([
     variantIds.length === 0
       ? Promise.resolve([])
@@ -2100,8 +2157,16 @@ export async function loadPublicOrganizationStorefront(
               sql`${catalogFulfillments.catalogSessionOccurrenceId} IS NOT NULL`,
             ),
           ),
+    itemIds.length === 0
+      ? Promise.resolve([])
+      : database
+          .select()
+          .from(catalogOptions)
+          .where(inArray(catalogOptions.catalogItemId, itemIds))
+          .orderBy(asc(catalogOptions.sortOrder)),
   ]);
 
+  const optionsByItem = groupCatalogOptions(optionRows);
   const pricesByVariant = new Map<string, typeof priceRows>();
   const variantsByItem = new Map<string, typeof variantRows>();
   const mediaByItem = new Map<string, typeof mediaRows>();
@@ -2205,6 +2270,7 @@ export async function loadPublicOrganizationStorefront(
         personId: coach.personId,
         displayName: coach.displayName,
         email: coach.email ?? undefined,
+        ...(coach.guest ? { guest: true } : {}),
         availability: coach.availability,
         staffAvailability: staffAvailability.get(coach.personId),
         busyRanges: coachBusyRows
@@ -2340,6 +2406,7 @@ export async function loadPublicOrganizationStorefront(
         membershipRequired: item.membershipRequired,
         defaultFulfillment: item.defaultFulfillment,
         configuration: item.configuration,
+        options: optionsByItem.get(item.id) ?? [],
         ...(itemParticipationRules
           ? {
               participation: {
@@ -2356,7 +2423,10 @@ export async function loadPublicOrganizationStorefront(
             }
           : {}),
         upcomingOccurrences,
-        variants: (variantsByItem.get(item.id) ?? []).map((variant) => ({
+        variants: sortVariantsByOptions(
+          variantsByItem.get(item.id) ?? [],
+          optionsByItem.get(item.id) ?? [],
+        ).map((variant) => ({
           id: variant.id,
           title: variant.title,
           sku: variant.sku ?? undefined,
@@ -3240,6 +3310,8 @@ export interface CreateCatalogItemInput {
     readonly name: string;
     readonly values: readonly string[];
   }[];
+  /** Combinations priced differently from `priceMinor` ("U18: $3,450"). */
+  readonly variantPrices?: readonly VariantPriceInput[];
   readonly media: readonly {
     readonly kind: "image" | "video";
     readonly url: string;
@@ -3630,17 +3702,20 @@ export async function createCatalogItem(
     creditCost: input.creditCost,
     now: input.now,
   });
-  const coordinates = variantMatrix(input.options);
+  const coordinates = catalogVariantMatrix(input.options);
+  const variantAmounts = optionPrices(input, coordinates);
   const itemId = crypto.randomUUID();
   const slug = await uniqueCatalogSlug(organizationId, input.title);
+  const skus = assignVariantSkus(
+    skuPrefix(slug),
+    coordinates.map(() => ({})),
+    [],
+  );
   const variantValues = coordinates.map((optionCoordinates, index) => ({
     id: crypto.randomUUID(),
     organizationId,
     catalogItemId: itemId,
-    sku:
-      input.type === "good"
-        ? `${slug.toUpperCase().replaceAll("-", "_")}-${String(index + 1).padStart(3, "0")}`
-        : undefined,
+    sku: input.type === "good" ? skus[index] : undefined,
     title: variantTitle(input.title.trim(), optionCoordinates),
     optionCoordinates,
     status: "active" as const,
@@ -3802,10 +3877,10 @@ export async function createCatalogItem(
       }
     }
   };
-  for (const variant of variantValues) {
+  for (const [index, variant] of variantValues.entries()) {
     addMonetaryPrices({
       variantId: variant.id,
-      priceMinor: input.priceMinor,
+      priceMinor: variantAmounts[index],
       memberPriceMinor: input.memberPriceMinor,
       nonMemberPriceMinor: input.nonMemberPriceMinor,
       recurringInterval: input.recurringInterval,
@@ -3833,89 +3908,30 @@ export async function createCatalogItem(
       });
     }
   }
-  const optionValues = input.options.map((option, sortOrder) => ({
-    id: crypto.randomUUID(),
-    organizationId,
-    catalogItemId: itemId,
-    code: optionCode(option.name),
-    name: option.name.trim(),
-    values: [
-      ...new Set(option.values.map((value) => value.trim()).filter(Boolean)),
-    ],
-    sortOrder,
-  }));
-  const deliveryConfiguration =
-    input.type === "service"
-      ? parseSessionDeliveryConfiguration(normalizedConfiguration)
-      : undefined;
-  let sessionOccurrenceValues: (typeof catalogSessionOccurrences.$inferInsert)[] =
-    [];
-  if (
-    deliveryConfiguration?.sessionSchedule &&
-    deliveryConfiguration.sessionSchedule.mode !== "flexible"
-  ) {
-    const coachRows = await database
-      .select({
-        personId: organizationStaffProfiles.personId,
-        displayName: people.displayName,
-        email: people.email,
-        availability: organizationStaffProfiles.availability,
-      })
-      .from(organizationStaffProfiles)
-      .innerJoin(people, eq(organizationStaffProfiles.personId, people.id))
-      .where(
-        and(
-          eq(organizationStaffProfiles.organizationId, organizationId),
-          eq(organizationStaffProfiles.active, true),
-          inArray(
-            organizationStaffProfiles.personId,
-            deliveryConfiguration.coachPersonIds,
-          ),
-        ),
-      );
-    // B3a: schedules, blackouts and approved time off from the new tables.
-    const staffAvailability = await loadBookingAvailability({
-      organizationId,
-      personIds: coachRows.map((coach) => coach.personId),
-      range: {
-        startsAt: input.now,
-        endsAt: new Date(input.now.getTime() + 731 * 86_400_000),
-      },
-    });
-    const occurrences = generateBookableSessionOccurrences({
-      configuration: deliveryConfiguration,
-      coaches: coachRows.map((coach) => ({
-        personId: coach.personId,
-        displayName: coach.displayName,
-        email: coach.email ?? undefined,
-        availability: coach.availability,
-        staffAvailability: staffAvailability.get(coach.personId),
-      })),
-      now: input.now,
-      horizonDays: 730,
-      limit: 2_000,
-    });
-    const capacity = Number(normalizedConfiguration.capacity ?? 1);
-    sessionOccurrenceValues = occurrences.map((occurrence) => ({
+  const optionValues = normalizeCatalogOptions(input.options).map(
+    (option, sortOrder) => ({
       id: crypto.randomUUID(),
       organizationId,
       catalogItemId: itemId,
-      startsAt: new Date(occurrence.startsAt),
-      endsAt: new Date(occurrence.endsAt),
-      timezone: occurrence.timezone,
-      localDate: occurrence.localDate,
-      localTime: occurrence.localTime,
-      coachPersonIds: occurrence.availableCoaches
-        .slice(0, occurrence.requiredCoachCount)
-        .map((coach) => coach.personId),
-      capacity: Number.isSafeInteger(capacity) && capacity > 0 ? capacity : 1,
-    }));
-    if (sessionOccurrenceValues.length === 0) {
-      throw new Error(
-        "No configured session time overlaps the availability of the required coaches.",
-      );
-    }
-  }
+      code: option.code,
+      name: option.name,
+      values: option.values,
+      sortOrder,
+    }),
+  );
+  // A draft may save with no sessions: its dates are the template's until the
+  // club sets them. Going on sale is what needs a session its coaches can run
+  // (assertSessionsFitCoaches).
+  const sessionOccurrenceValues =
+    input.type === "service"
+      ? await sessionRowsFor({
+          organizationId,
+          timezone: organization.timezone,
+          catalogItemId: itemId,
+          configuration: normalizedConfiguration,
+          now: input.now,
+        })
+      : [];
   const membershipEntitlementValues =
     input.type === "plan" && input.subtype === "membership"
       ? [
@@ -4011,7 +4027,8 @@ export async function createCatalogItem(
       values: optionValues,
     })),
     variants: variantValues.map(
-      ({ sku, title, optionCoordinates, status }) => ({
+      ({ id, sku, title, optionCoordinates, status }) => ({
+        id,
         sku,
         title,
         optionCoordinates,
@@ -4020,6 +4037,7 @@ export async function createCatalogItem(
     ),
     prices: prices.map(
       ({
+        catalogVariantId,
         audience,
         paymentKind,
         amountMinor,
@@ -4028,6 +4046,7 @@ export async function createCatalogItem(
         recurringInterval,
         recurringIntervalCount,
       }) => ({
+        catalogVariantId,
         audience,
         paymentKind,
         amountMinor,
@@ -4308,24 +4327,31 @@ export async function replaceCatalogItem(
     );
   }
 
-  const coordinates = variantMatrix(input.options);
+  const coordinates = catalogVariantMatrix(input.options);
+  const variantAmounts = optionPrices(input, coordinates);
   const existingByCoordinate = new Map(
     existingVariants.map((variant) => [
       stableHash(variant.optionCoordinates),
       variant,
     ]),
   );
+  const keptVariants = coordinates.map((optionCoordinates) =>
+    existingByCoordinate.get(stableHash(optionCoordinates)),
+  );
+  // A kept variant keeps its SKU; a new one never takes a retired one's.
+  const skus = assignVariantSkus(
+    skuPrefix(item.slug),
+    keptVariants.map((variant) => ({ sku: variant?.sku })),
+    existingVariants.map((variant) => variant.sku),
+  );
   const nextVariants = coordinates.map((optionCoordinates, index) => {
-    const existing = existingByCoordinate.get(stableHash(optionCoordinates));
+    const existing = keptVariants[index];
     return {
       id: existing?.id ?? crypto.randomUUID(),
       existing: Boolean(existing),
       organizationId,
       catalogItemId: item.id,
-      sku:
-        input.type === "good"
-          ? `${item.slug.toUpperCase().replaceAll("-", "_")}-${String(index + 1).padStart(3, "0")}`
-          : undefined,
+      sku: input.type === "good" ? skus[index] : undefined,
       title: variantTitle(input.title.trim(), optionCoordinates),
       optionCoordinates,
       status: "active" as const,
@@ -4334,7 +4360,7 @@ export async function replaceCatalogItem(
   const variantById = new Map(
     nextVariants.map((variant) => [variant.id, variant]),
   );
-  const priceRows = nextVariants.flatMap((variant) => {
+  const priceRows = nextVariants.flatMap((variant, index) => {
     const money = (
       [
         input.allowCard ? "card" : undefined,
@@ -4349,7 +4375,7 @@ export async function replaceCatalogItem(
         catalogVariantId: variant.id,
         audience: "everyone" as const,
         paymentKind,
-        amountMinor: input.priceMinor ?? 0,
+        amountMinor: variantAmounts[index] ?? 0,
         currency: organization.currency,
         recurringInterval: input.recurringInterval,
         recurringIntervalCount: input.recurringIntervalCount,
@@ -4391,18 +4417,18 @@ export async function replaceCatalogItem(
         ]
       : [...money, ...annualMoney];
   });
-  const optionRows = input.options.map((option, sortOrder) => ({
-    id: crypto.randomUUID(),
-    organizationId,
-    catalogItemId: item.id,
-    code: optionCode(option.name),
-    name: option.name.trim(),
-    values: [
-      ...new Set(option.values.map((value) => value.trim()).filter(Boolean)),
-    ],
-    required: true,
-    sortOrder,
-  }));
+  const optionRows = normalizeCatalogOptions(input.options).map(
+    (option, sortOrder) => ({
+      id: crypto.randomUUID(),
+      organizationId,
+      catalogItemId: item.id,
+      code: option.code,
+      name: option.name,
+      values: option.values,
+      required: true,
+      sortOrder,
+    }),
+  );
   const staysLive = item.status === "active" && !input.asDraft;
   const mediaRows = input.media.map((media, sortOrder) => {
     const variant =
@@ -4456,7 +4482,22 @@ export async function replaceCatalogItem(
         prices: priceRows,
         cardSetupRequired: !item.allowCard,
       });
+      if (
+        item.type === "service" &&
+        sessionInputsOf(values.configuration) !==
+          sessionInputsOf(item.configuration)
+      ) {
+        await assertSessionsFitCoaches({
+          organizationId,
+          timezone: organization.timezone,
+          configuration: values.configuration,
+          now: input.now,
+        });
+      }
     } catch (error) {
+      if (error instanceof CatalogSessionFitError) {
+        throw liveChangeRefused(error);
+      }
       throw new Error(
         `This product is on sale, so the change was not saved. ${
           error instanceof Error
@@ -4481,12 +4522,15 @@ export async function replaceCatalogItem(
       name,
       values: optionValues,
     })),
-    variants: nextVariants.map(({ sku, title, optionCoordinates, status }) => ({
-      sku,
-      title,
-      optionCoordinates,
-      status,
-    })),
+    variants: nextVariants.map(
+      ({ id, sku, title, optionCoordinates, status }) => ({
+        id,
+        sku,
+        title,
+        optionCoordinates,
+        status,
+      }),
+    ),
     prices: priceRows,
     media: mediaRows.map(
       ({ kind, url, posterUrl, alt, sortOrder, catalogVariantId }) => ({
@@ -4644,6 +4688,14 @@ export async function replaceCatalogItem(
       now: input.now,
     });
   }
+  if (sessionsMoved(item, values.configuration)) {
+    await syncSessionsToSchedule({
+      organizationId,
+      timezone: organization.timezone,
+      catalogItemId: item.id,
+      now: input.now,
+    });
+  }
   return { id: item.id, entity: "catalog-item", status: values.status };
 }
 
@@ -4689,6 +4741,47 @@ export async function loadCatalogItemVersions(input: {
   });
 }
 
+/**
+ * The prices an old version gave single options. Versions saved before
+ * options could have their own prices don't name their variants, and had one
+ * price for all of them.
+ */
+function snapshotVariantPrices(
+  snapshot: Record<string, unknown>,
+  prices: readonly Record<string, unknown>[],
+  basePriceMinor: number | undefined,
+): readonly VariantPriceInput[] {
+  if (!Array.isArray(snapshot.variants)) return [];
+  return snapshot.variants.flatMap((entry) => {
+    const variant = entry as {
+      readonly id?: unknown;
+      readonly status?: unknown;
+      readonly optionCoordinates?: OptionCoordinates;
+    };
+    if (
+      typeof variant.id !== "string" ||
+      variant.status === "archived" ||
+      !variant.optionCoordinates
+    )
+      return [];
+    const price = prices.find(
+      (candidate) =>
+        candidate.catalogVariantId === variant.id &&
+        (candidate.paymentKind === "card" ||
+          candidate.paymentKind === "cash") &&
+        typeof candidate.amountMinor === "number",
+    );
+    return price && price.amountMinor !== basePriceMinor
+      ? [
+          {
+            optionCoordinates: variant.optionCoordinates,
+            priceMinor: price.amountMinor as number,
+          },
+        ]
+      : [];
+  });
+}
+
 export async function revertCatalogItemVersion(input: {
   readonly actor: ApiActor;
   readonly catalogItemId: string;
@@ -4716,8 +4809,11 @@ export async function revertCatalogItemVersion(input: {
   const media = Array.isArray(snapshot.media)
     ? snapshot.media.map((entry) => entry as Record<string, unknown>)
     : [];
+  // Versions saved from the details editor also hold replaced prices.
   const prices = Array.isArray(snapshot.prices)
-    ? snapshot.prices.map((entry) => entry as Record<string, unknown>)
+    ? snapshot.prices
+        .map((entry) => entry as Record<string, unknown>)
+        .filter((price) => price.active !== false)
     : [];
   if (
     !item ||
@@ -4730,6 +4826,10 @@ export async function revertCatalogItemVersion(input: {
     (price) => price.paymentKind === "card" || price.paymentKind === "cash",
   );
   const creditPrice = prices.find((price) => price.paymentKind === "credit");
+  const basePriceMinor =
+    typeof cardPrice?.amountMinor === "number"
+      ? cardPrice.amountMinor
+      : undefined;
   return replaceCatalogItem({
     asDraft: true,
     actor: input.actor,
@@ -4752,10 +4852,8 @@ export async function revertCatalogItemVersion(input: {
     allowCash: item.allowCash === true,
     allowCredits: item.allowCredits === true,
     membershipRequired: item.membershipRequired === true,
-    priceMinor:
-      typeof cardPrice?.amountMinor === "number"
-        ? cardPrice.amountMinor
-        : undefined,
+    priceMinor: basePriceMinor,
+    variantPrices: snapshotVariantPrices(snapshot, prices, basePriceMinor),
     creditCost:
       typeof creditPrice?.creditAmount === "number"
         ? creditPrice.creditAmount
@@ -4806,6 +4904,18 @@ export async function revertCatalogItemVersion(input: {
     ipAddress: input.ipAddress,
     now: input.now,
   });
+}
+
+/** Whether a save changes which sessions a service has, or their places. */
+function sessionsMoved(
+  item: Pick<typeof catalogItems.$inferSelect, "type" | "configuration">,
+  configuration: Readonly<Record<string, unknown>>,
+): boolean {
+  return (
+    item.type === "service" &&
+    (sessionInputsOf(configuration) !== sessionInputsOf(item.configuration) ||
+      sessionSeatsOf(configuration) !== sessionSeatsOf(item.configuration))
+  );
 }
 
 export async function updateCatalogItem(input: {
@@ -4961,6 +5071,37 @@ export async function updateCatalogItem(input: {
     });
   }
 
+  // A schedule, coach or places change moves the offering's sessions. A live
+  // offering keeps a session its coaches can run: a change that leaves none is
+  // refused with the reason. A draft saves freely.
+  const moveSessions = sessionsMoved(item, normalizedConfiguration);
+  const sessionOrganization = moveSessions
+    ? await database.query.organizations.findFirst({
+        where: eq(organizations.id, organizationId),
+        columns: { timezone: true },
+      })
+    : undefined;
+  if (moveSessions && !sessionOrganization) {
+    throw new Error("Organization was not found.");
+  }
+  if (
+    sessionOrganization &&
+    item.status === "active" &&
+    sessionInputsOf(normalizedConfiguration) !==
+      sessionInputsOf(item.configuration)
+  ) {
+    await assertSessionsFitCoaches({
+      organizationId,
+      timezone: sessionOrganization.timezone,
+      configuration: normalizedConfiguration,
+      now: input.now,
+    }).catch((error: unknown) => {
+      throw error instanceof CatalogSessionFitError
+        ? liveChangeRefused(error)
+        : error;
+    });
+  }
+
   const changes = {
     title: input.title.trim(),
     shortSummary: input.shortSummary?.trim() || undefined,
@@ -5037,6 +5178,14 @@ export async function updateCatalogItem(input: {
       createdAt: input.now,
     }),
   ]);
+  if (sessionOrganization) {
+    await syncSessionsToSchedule({
+      organizationId,
+      timezone: sessionOrganization.timezone,
+      catalogItemId: item.id,
+      now: input.now,
+    });
+  }
   return { id: item.id, entity: "catalog-item", status: item.status };
 }
 
@@ -5367,6 +5516,57 @@ async function ensureCatalogStripeResources(input: {
   }
 }
 
+/**
+ * Makes a hidden offer (a league season's, a tryout's) payable by card: its
+ * product and price at the payment processor, as publishing a product does.
+ * Repeating it does nothing; a demo club's payments are simulated.
+ */
+export async function provisionHiddenOffer(input: {
+  readonly organizationId: string;
+  readonly catalogItemId: string;
+  readonly now: Date;
+}): Promise<boolean> {
+  const database = getDatabase();
+  const [[item], variants, prices] = await Promise.all([
+    database
+      .select()
+      .from(catalogItems)
+      .where(
+        and(
+          eq(catalogItems.id, input.catalogItemId),
+          eq(catalogItems.organizationId, input.organizationId),
+        ),
+      ),
+    database
+      .select()
+      .from(catalogVariants)
+      .where(eq(catalogVariants.catalogItemId, input.catalogItemId)),
+    database
+      .select()
+      .from(catalogPrices)
+      .where(eq(catalogPrices.catalogItemId, input.catalogItemId)),
+  ]);
+  if (!item) throw new Error("The offer for this registration is missing.");
+  const organization = await database.query.organizations.findFirst({
+    where: eq(organizations.id, input.organizationId),
+  });
+  if (
+    !organization ||
+    !clubTakesCards(organization) ||
+    (!organization.demoKind && !isStripeConfigured())
+  ) {
+    return false;
+  }
+  await ensureCatalogStripeResources({
+    organizationId: input.organizationId,
+    item,
+    variants,
+    prices,
+    now: input.now,
+  });
+  return true;
+}
+
 /** Card payments can be taken (a demo club's card checkouts are simulated). */
 function clubTakesCards(organization: typeof organizations.$inferSelect) {
   return Boolean(
@@ -5562,6 +5762,20 @@ export async function setCatalogItemStatus(input: {
       prices,
       cardSetupRequired: !item.publishedAt,
     });
+    if (item.type === "service" && item.status !== "active") {
+      await assertSessionsFitCoaches({
+        organizationId,
+        timezone: organization.timezone,
+        configuration: item.configuration,
+        now: input.now,
+      });
+      await syncSessionsToSchedule({
+        organizationId,
+        timezone: organization.timezone,
+        catalogItemId: item.id,
+        now: input.now,
+      });
+    }
     if (item.allowCard && clubTakesCards(organization)) {
       await ensureCatalogStripeResources({
         organizationId,

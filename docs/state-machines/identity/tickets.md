@@ -4,21 +4,22 @@
 
 ## Where it lives
 
-| Thing                | Where                                                                                                                                                                     |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status               | `tickets.status`, enum `ticket_status`: `held`, `issued`, `transferred`, `scanned`, `void`, `refunded`. `packages/db/src/schema.ts`                                       |
-| Scan facts           | `tickets.scanned_at`, `scanned_by_person_id`, `scanned_device_id`; `ticket_scan_events` (unique `ticket_scan_event_device_dedupe`)                                        |
-| Scan decision (pure) | `packages/core/src/ticketing.ts` `scanTicket`                                                                                                                             |
-| Scan (connected)     | `packages/api/src/commerce.ts` `scanTicketConnected` → SQL function `duna_scan_ticket` (`packages/db/drizzle/0007_chubby_stick.sql`; `SELECT … FOR UPDATE`)               |
-| Hold                 | `packages/api/src/commerce.ts` (ticket hold, `status: "held"`), `money-service.ts`                                                                                        |
-| Issue                | `packages/api/src/checkout.ts` (paid order → `issued`; approval-required types stay `held` until approved)                                                                |
-| Void                 | `packages/api/src/checkout.ts` (failed finalisation), `packages/api/src/workflows.ts` (unpaid order ended), `services/live/prizes.ts`                                     |
-| Refund               | `packages/api/src/catalog-service.ts`, `event-operations-service.ts`                                                                                                      |
-| Credential           | `packages/core/src/admission.ts` `encodeAdmissionCredential` / `parseAdmissionCredential` (`duna:admission:v1:<kind>:<token>`; kinds `player-registration`, `fan-ticket`) |
-| Passes shown         | `packages/api/src/admission-service.ts` `loadPlayerAdmissionPasses`, `loadTournamentAdmissionPassById`, `verifyWalletPassDownloadToken`                                   |
-| Registration scan    | `packages/api/src/people-service.ts` `scanPlayerRegistration` (a registration, not a ticket)                                                                              |
-| Scanner input        | `packages/core/src/scan-capture.ts` `createScanCapture` (keyboard-wedge capture, 50 ms between characters)                                                                |
-| Wallet file          | `packages/core/src/wallet-pass.ts` `buildTournamentWalletPassDefinition`, `buildMemberWalletPassDefinition`                                                               |
+| Thing                | Where                                                                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Status               | `tickets.status`, enum `ticket_status`: `held`, `issued`, `transferred`, `scanned`, `void`, `refunded`. `packages/db/src/schema.ts`                                                                    |
+| Holder's name        | `tickets.holder_name`, `holder_person_id`: who the buyer said each ticket is for (`ticket_types.attendee_names`; `docs/product/attendees.md`). A label: the owner, and every transition, are unchanged |
+| Scan facts           | `tickets.scanned_at`, `scanned_by_person_id`, `scanned_device_id`; `ticket_scan_events` (unique `ticket_scan_event_device_dedupe`)                                                                     |
+| Scan decision (pure) | `packages/core/src/ticketing.ts` `scanTicket`                                                                                                                                                          |
+| Scan (connected)     | `packages/api/src/commerce.ts` `scanTicketConnected` → SQL function `duna_scan_ticket` (`packages/db/drizzle/0007_chubby_stick.sql`; `SELECT … FOR UPDATE`)                                            |
+| Hold                 | `packages/api/src/commerce.ts` (ticket hold, `status: "held"`), `money-service.ts`                                                                                                                     |
+| Issue                | `packages/api/src/checkout.ts` (paid order → `issued`; approval-required types stay `held` until approved)                                                                                             |
+| Void                 | `packages/api/src/checkout.ts` (failed finalisation), `packages/api/src/workflows.ts` (unpaid order ended), `services/live/prizes.ts`                                                                  |
+| Refund               | `packages/api/src/catalog-service.ts`, `event-operations-service.ts`                                                                                                                                   |
+| Credential           | `packages/core/src/admission.ts` `encodeAdmissionCredential` / `parseAdmissionCredential` (`duna:admission:v1:<kind>:<token>`; kinds `player-registration`, `fan-ticket`)                              |
+| Passes shown         | `packages/api/src/admission-service.ts` `loadPlayerAdmissionPasses`, `loadTournamentAdmissionPassById`, `verifyWalletPassDownloadToken`                                                                |
+| Registration scan    | `packages/api/src/people-service.ts` `scanPlayerRegistration` (a registration, not a ticket)                                                                                                           |
+| Scanner input        | `packages/core/src/scan-capture.ts` `createScanCapture` (keyboard-wedge capture, 50 ms between characters)                                                                                             |
+| Wallet file          | `packages/core/src/wallet-pass.ts` `buildTournamentWalletPassDefinition`, `buildMemberWalletPassDefinition`                                                                                            |
 
 ## States
 

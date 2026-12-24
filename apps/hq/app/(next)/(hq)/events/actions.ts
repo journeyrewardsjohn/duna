@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import {
   DEMO_EVENTS_COOKIE,
+  demoTeamListPreview,
   isDemoEventId,
   isDemoPickupId,
   parseDemoEvents,
   serializeDemoEvents,
+  swapDemoPlayers,
   type DemoEventsStore,
 } from "@/components/events/events-demo";
 import { previewWords } from "@/components/events/desk-model";
@@ -16,11 +18,17 @@ import {
   DRAW_FORMATS,
   type DrawFormat,
 } from "@/components/events/division-model";
+import type {
+  TeamListImportInput,
+  TeamListImportResult,
+  TeamListPreview,
+} from "@duna/api";
 import type { StudioPayload } from "@/components/events/studio-model";
 import {
   eventKey,
   isDemoClub,
   NotAvailableYet,
+  plainError,
   runEventAction,
   type EventActionResult,
 } from "@/components/events/events-action-run";
@@ -1168,6 +1176,147 @@ export async function addTeamAction(input: {
       idempotencyKey: key(input.idempotencyKey),
     });
     return { id: result.id };
+  });
+}
+
+/* ───────────────────────────── The team board ───────────────────────────── */
+
+/**
+ * Moves a player to another team of the division, or swaps two. Nobody is
+ * told and no money moves; an undo sends the captains as they were.
+ */
+export async function moveTeamPlayerAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly personId: string;
+  readonly fromTeamEntryId: string;
+  readonly toTeamEntryId: string;
+  readonly swapWithPersonId?: string;
+  readonly fromCaptainId?: string;
+  readonly toCaptainId?: string;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ id: string }>> {
+  return run("move_team_player", input.sessionId, async () => {
+    if (await isDemo()) {
+      if (!isDemoEventId(input.sessionId)) throw new NotAvailableYet(demoOnly);
+      const other = input.swapWithPersonId;
+      if (!other) {
+        throw plainError(
+          "PRECONDITION_FAILED",
+          "Doubles teams have two players: choose who changes places.",
+        );
+      }
+      await updateDemo((store) => {
+        const rosters = swapDemoPlayers(store, {
+          ...input,
+          swapWithPersonId: other,
+        });
+        if (!rosters) {
+          throw plainError(
+            "CONFLICT",
+            "These teams changed a moment ago. Check them and try again.",
+          );
+        }
+        return { ...store, rosters };
+      });
+      return { id: input.divisionId };
+    }
+    const caller = await getServerCaller();
+    const result = await caller.operator.teamBoard.move({
+      divisionId: input.divisionId,
+      personId: input.personId,
+      fromTeamEntryId: input.fromTeamEntryId,
+      toTeamEntryId: input.toTeamEntryId,
+      ...(input.swapWithPersonId
+        ? { swapWithPersonId: input.swapWithPersonId }
+        : {}),
+      ...(input.fromCaptainId ? { fromCaptainId: input.fromCaptainId } : {}),
+      ...(input.toCaptainId ? { toCaptainId: input.toCaptainId } : {}),
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { id: result.divisionId };
+  });
+}
+
+/** Names a team; `name: null` lets it go by its players again. */
+export async function renameTeamAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly teamEntryId: string;
+  readonly name: string | null;
+  readonly previousName: string | null;
+  readonly idempotencyKey: string;
+}): Promise<Result<{ id: string }>> {
+  return run("rename_team", input.sessionId, async () => {
+    if (await isDemo()) {
+      if (!isDemoEventId(input.sessionId)) throw new NotAvailableYet(demoOnly);
+      await updateDemo((store) => {
+        const teamNames = { ...store.teamNames };
+        if (input.name) teamNames[input.teamEntryId] = input.name.slice(0, 80);
+        else delete teamNames[input.teamEntryId];
+        return { ...store, teamNames };
+      });
+      return { id: input.teamEntryId };
+    }
+    const caller = await getServerCaller();
+    const result = await caller.operator.teamBoard.rename({
+      divisionId: input.divisionId,
+      teamEntryId: input.teamEntryId,
+      name: input.name,
+      previousName: input.previousName,
+      idempotencyKey: key(input.idempotencyKey),
+    });
+    return { id: result.teamEntryId };
+  });
+}
+
+/** Looks a pasted list's names up in the club and on Duna; writes nothing. */
+export async function previewTeamListAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly names: readonly string[];
+}): Promise<Result<TeamListPreview>> {
+  return run(
+    "preview_team_list",
+    input.sessionId,
+    async () => {
+      if (await isDemo()) {
+        const jar = await cookies();
+        const preview = demoTeamListPreview(
+          parseDemoEvents(jar.get(DEMO_EVENTS_COOKIE)?.value),
+          input,
+        );
+        if (!preview) throw new NotAvailableYet(demoOnly);
+        return preview;
+      }
+      const caller = await getServerCaller();
+      return caller.operator.teamBoard.listPreview({
+        divisionId: input.divisionId,
+        names: [...input.names],
+      });
+    },
+    { read: true },
+  );
+}
+
+/** Adds the list's teams with their players: all of them, or none. */
+export async function importTeamListAction(input: {
+  readonly sessionId: string;
+  readonly divisionId: string;
+  readonly teams: TeamListImportInput["teams"];
+  readonly payment: TeamListImportInput["payment"];
+  readonly idempotencyKey: string;
+}): Promise<Result<TeamListImportResult>> {
+  return run("import_team_list", input.sessionId, async () => {
+    if (await isDemo()) throw new NotAvailableYet(demoField);
+    const caller = await getServerCaller();
+    return caller.operator.teamBoard.listImport({
+      divisionId: input.divisionId,
+      teams: input.teams,
+      payment: input.payment,
+      confirmed: true,
+      idempotencyKey: key(input.idempotencyKey),
+    });
   });
 }
 

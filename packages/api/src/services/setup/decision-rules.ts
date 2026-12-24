@@ -5,16 +5,12 @@
  * hours, hex colours with a contrast check, prices in integer minor units.
  * Returns the value in the exact shape `apply` writes.
  */
+import { type PhoneCountry, toE164 } from "@duna/core/phone";
 import { foregroundFor, parseHexColor } from "@duna/tideline-core/club-mark";
 import { z } from "zod";
 import { setupPolicyKinds, setupSocialNetworks } from "./extraction-schema";
 import { normaliseSetupUrl } from "./url-safety";
-import {
-  emailPattern,
-  offeringCatalogKind,
-  timePattern,
-  toE164,
-} from "./validate";
+import { emailPattern, offeringCatalogKind, timePattern } from "./validate";
 
 const publicHttpsUrl = z
   .string()
@@ -64,7 +60,10 @@ const priceSchema = z.object({
 });
 
 const rules: Readonly<
-  Record<string, (callingCode: string) => z.ZodType<Record<string, unknown>>>
+  Record<
+    string,
+    (phoneCountry: PhoneCountry) => z.ZodType<Record<string, unknown>>
+  >
 > = {
   "identity.name": () => z.object({ value: z.string().trim().min(1).max(160) }),
   "identity.tagline": () =>
@@ -92,15 +91,15 @@ const rules: Readonly<
         },
       };
     }),
-  "contact.phone": (callingCode) =>
+  "contact.phone": (phoneCountry) =>
     z.object({
       value: z.string().transform((value, context) => {
-        const e164 = toE164(value, callingCode);
+        const e164 = toE164(value, phoneCountry);
         if (!e164) {
           context.addIssue({
             code: "custom",
             message:
-              "Write the full phone number, with the country code if outside North America.",
+              "Check the phone number. If it is from another country, choose that country.",
           });
           return z.NEVER;
         }
@@ -192,11 +191,11 @@ export class SetupDecisionError extends Error {
 export function validateDecisionPayload(
   fieldKey: string,
   payload: Readonly<Record<string, unknown>>,
-  callingCode: string,
+  phoneCountry: PhoneCountry,
 ): Record<string, unknown> {
   const rule = fieldKey.startsWith("policies.") ? policyRule : rules[fieldKey];
   if (!rule) throw new SetupDecisionError("This item cannot be applied.");
-  const parsed = rule(callingCode).safeParse(payload);
+  const parsed = rule(phoneCountry).safeParse(payload);
   if (!parsed.success) {
     throw new SetupDecisionError(
       parsed.error.issues[0]?.message ?? "Check this value and try again.",

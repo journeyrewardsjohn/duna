@@ -223,6 +223,14 @@ export const APP_ROUTES = {
     "Open your result when you're ready",
     { listed: false, rebuilt: true },
   ),
+  tryoutRegister: route(
+    "/app/teams/tryouts/[tryoutId]",
+    "play",
+    "Register for a tryout",
+    "schedule",
+    "Choose the player, sign the waiver and pay the fee",
+    { listed: false, rebuilt: true },
+  ),
   teamPage: route(
     "/app/teams/[teamId]",
     "play",
@@ -297,6 +305,14 @@ export const APP_ROUTES = {
     "player",
     "Your details, artwork and privacy",
     { rebuilt: true },
+  ),
+  clubProfile: route(
+    "/app/profile/clubs/[organizationId]",
+    "improve",
+    "Club profile",
+    "player",
+    "A club's own page about you, and what its website may show",
+    { listed: false, rebuilt: true },
   ),
 
   // Connect: messages, wallet and the account.

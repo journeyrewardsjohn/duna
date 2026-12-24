@@ -7,6 +7,7 @@
  * would do) with the players chosen from Duna (recent partners first, then a
  * search) or added by name. It saves one unverified result and opens it.
  */
+import { readContact } from "@duna/core/phone";
 import { report } from "@duna/observability";
 import { Icon } from "@duna/ui/icons";
 import {
@@ -14,15 +15,16 @@ import {
   Button,
   Card,
   Checkbox,
+  ContactInput,
   Field,
   Input,
   NetScore,
   Notice,
   NumberInput,
+  type PlayerSummary,
   Segmented,
   useConfirm,
   useOnline,
-  type PlayerSummary,
 } from "@duna/ui/tideline";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -75,10 +77,10 @@ function contactOf(value: string | undefined): {
   email?: string;
   phoneE164?: string;
 } {
-  const text = value?.trim();
-  if (!text) return {};
-  if (text.includes("@")) return { email: text };
-  return { phoneE164: text.replace(/[\s()-]/g, "") };
+  const contact = readContact(value ?? "");
+  if (contact.kind === "email") return { email: contact.email };
+  if (contact.kind === "phone") return { phoneE164: contact.phoneE164 };
+  return {};
 }
 
 function omit(
@@ -549,12 +551,11 @@ export function ScoreFlow({
                     label="Phone or email"
                     optional
                   >
-                    <Input
-                      autoComplete="off"
+                    <ContactInput
                       onValueChange={(value) =>
                         setNewPerson((person) => ({
                           ...person,
-                          contact: String(value ?? ""),
+                          contact: value,
                         }))
                       }
                       value={newPerson.contact}

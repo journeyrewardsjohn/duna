@@ -154,12 +154,6 @@
       gap: var(--td-space-1);
     }
 
-    .team-filters__count {
-      margin-inline-start: var(--td-space-1);
-      color: var(--td-text-3);
-      font-variant-numeric: tabular-nums;
-    }
-
     .team-list,
     .team-cover-list,
     .team-lines,
@@ -291,6 +285,22 @@
     }
 
     /* Forms */
+    .team-guests {
+      display: grid;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      list-style: none;
+    }
+
+    .team-guests li {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-1);
+    }
+
     .team-form,
     .team-details,
     .team-away-form {

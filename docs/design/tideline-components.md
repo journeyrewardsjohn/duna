@@ -11,7 +11,10 @@ library is built and extended. Where the two differ, the contract wins.
 
 **Tideline 5** (the site and live visual language: the four feature
 surfaces, glass, the floating layer and the live parts, families `site` and
-`event-day`) is described in [`tideline-5.md`](tideline-5.md).
+`event-day`) is described in [`tideline-5.md`](tideline-5.md). The SaaS
+layer for HQ (rows, stat tiles, meters, task rows, the data table and the
+day by court, family `data`) is described in
+[`tideline-data.md`](tideline-data.md).
 
 This first version is additive. No existing screen, export or global stylesheet
 uses it yet; later refactors adopt it screen by screen.
@@ -168,6 +171,8 @@ is vendored at `.agents/skills/ui-sdk`.
 | `Dialog*`, `Sheet*`                                                                                                                                  | `dialog/dialog.tsx`                                    | Dialog (`presentation="auto"`: a sheet on small touch screens), Drawer                    |
 | `Popover*`, `Tooltip`, `Menu*`                                                                                                                       | `popover/popover.tsx`                                  | Popover, Tooltip, Menu                                                                    |
 | `Toaster`, `toast`                                                                                                                                   | `toast/toast.tsx`                                      | Toast                                                                                     |
+| `DateTimePicker`                                                                                                                                     | `calendar/date-time-picker.tsx`                        | Date Picker, Time Input, Radio                                                            |
+| `FilterBar`                                                                                                                                          | `filters/filter-bar.tsx`                               | Select, Segmented Control, Toggle, Input                                                  |
 | `Calendar`, `DatePicker`, `DateRangePicker`, `TimePicker`                                                                                            | `calendar/calendar.tsx`                                | Calendar, Date Picker (single and range), Time Input                                      |
 | `DayStrip`, `TimeSlotGrid`                                                                                                                           | `time/day-strip.tsx`                                   | Radio (single selection, arrow keys). UI SDK has no day-strip or slot-grid primitive      |
 | `Avatar`, `AvatarStack`, `AvatarLevel`                                                                                                               | `avatar/avatar.tsx`                                    | Avatar (image with fallback). Stack and level are presentational                          |
@@ -349,6 +354,86 @@ scale. Without the option each component uses the scale it was designed for:
 the booking components are comfortable, the table toolbar and `TimeSlotGrid`
 are dense. Both scales read tokens; `dense` shrinks the booking components.
 
+## Fields, chips and filters
+
+The look is the HQ prototype's (decisions.md, 24 December):
+
+- **Fields** (`Input`, `Select`, `Combobox`, `NumberInput`, `PhoneInput`, date
+  pickers, search) are a soft fill with no drawn box. They turn white with the
+  soft focus halo while in use. Red still outlines an error, and people who ask
+  for more contrast get an outline. On a sunken card the fill turns white.
+- **Chips** are pills. A `FilterChip` is a soft fill that turns Night Court
+  when it is on.
+- **Initials** in an `Avatar` sit on one of the feature gradients, picked from
+  the name, so a person has the same colour on every screen. A photo covers it.
+- **HQ greys are cool.** `data-zone="hq"` repaints the sunken fill, lines and
+  quiet text, so no sand tone reaches HQ.
+
+`FilterBar` is the one way to narrow a list. It holds no state:
+
+```tsx
+<FilterBar
+  label="Filter players"
+  views={{
+    label: "Lists",
+    value,
+    onValueChange,
+    options: [{ value: "all", label: "All players", count: 128 }],
+  }}
+  search={{
+    label: "Search players",
+    value: query,
+    onValueChange: setQuery,
+    status,
+  }}
+  filters={[
+    {
+      kind: "select",
+      id: "position",
+      label: "Position",
+      options,
+      value,
+      onValueChange,
+    },
+    {
+      kind: "multi",
+      id: "class",
+      label: "Class",
+      options,
+      value: [],
+      onValueChange,
+    },
+    {
+      kind: "toggle",
+      id: "film",
+      label: "Has film",
+      value: false,
+      onValueChange,
+    },
+    {
+      kind: "select",
+      id: "sort",
+      label: "Sort",
+      options,
+      value,
+      onValueChange,
+      always: true,
+    },
+  ]}
+  onClear={resetFilters}
+  result="24 players"
+/>
+```
+
+What is on now shows as chips that each come off, with "Clear all". `always`
+marks a sort order: it is never counted or cleared. A list of nine or more
+options gets a search box. Pass `onClear` when the filters live in the address,
+so they change together.
+
+`DateTimePicker` takes and returns `YYYY-MM-DDTHH:MM` on the place's own clock.
+A date without a time returns `null`: it never makes up a time. Say whose clock
+it is with `timeZoneLabel` when that may differ from the reader's.
+
 ## Booking
 
 | Component                            | Built on                         | Notes                                                                                                   |
@@ -402,10 +487,19 @@ sitemap or route list. With the flag, it follows the normal HQ sign-in rules
 ```bash
 TIDELINE_GALLERY=1 pnpm dev:hq
 # http://localhost:3001/tideline            light
+# http://localhost:3001/tideline?theme=hq    HQ's white, cool ground
 # http://localhost:3001/tideline?theme=dark
 # http://localhost:3001/tideline?theme=live
 # http://localhost:3001/tideline/book-lesson   the booking flow
 ```
+
+### Storybook
+
+`apps/storybook` shows the same examples as stories, with a Surface menu (HQ,
+Player, Live, light and dark), props to turn for the common parts and an
+accessibility check. Its stories are generated from the gallery's sections, so
+a component added to the gallery is in both. See
+[`apps/storybook/README.md`](../../apps/storybook/README.md).
 
 ## Tests
 

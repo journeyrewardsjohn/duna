@@ -395,7 +395,8 @@ describe("adding a result", () => {
       }),
     ).toMatchObject({
       ok: false,
-      problem: "Use an international mobile number beginning with +.",
+      problem:
+        "Check the mobile number. One from another country needs its code, like +44.",
     });
     expect(
       checkAddedPerson({

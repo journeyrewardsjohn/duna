@@ -1,101 +1,32 @@
 "use server";
 
-import { notSetUpMessage } from "@/lib/setup-message";
-import { hasDunaAiGatewayCredential } from "@duna/api";
 import {
   cancelWebsiteSubscription,
   openWebsiteBillingPortal,
   startWebsiteCheckout,
 } from "@duna/api/website-billing";
-import { validateWebsiteDocument } from "@duna/api/website-document";
 import {
-  connectWebsiteDomain,
-  publishWebsiteRevision,
-  websiteHostingReadiness,
-} from "@duna/api/website-provisioning";
-import {
-  createClubWebsite,
-  discardWebsiteChanges,
-  getClubWebsite,
-  processWebsiteRevision,
-  requestWebsiteRevision,
-  saveWebsiteEdit,
-  updateWebsiteBrief,
-  websitePublishPages,
-} from "@duna/api/website-service";
+  runWebsiteWork,
+  websiteWorkspaceSetup,
+} from "@duna/api/website-workspace";
+import { websiteWorkspaceDemoIds } from "@duna/core/demo/website-workspace";
 import { hqHref } from "@duna/core/hq-routes";
 import { log, report } from "@duna/observability";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { getServerContext } from "@/lib/api";
-import type { WebsiteCapability } from "@/components/website/website-capabilities";
 import { websiteContext } from "@/components/website/website-data";
-import {
-  DEMO_WEBSITE_SITE_ID,
-  demoBaseDocument,
-  demoEditsBetween,
-  demoProposal,
-  demoVersions,
-  readDemoWebsite,
-  writeDemoWebsite,
-} from "@/components/website/website-demo";
-import {
-  applyEdit,
-  checkFields,
-  editSummary,
-  sectionRefFrom,
-  starterDocument,
-  type SectionFields,
-  type TopFields,
-  type WebsiteDocument,
-} from "@/components/website/website-model";
 import type { WebsiteActionResult } from "@/components/website/website-result";
+import { getServerCaller, getServerContext } from "@/lib/api";
+import { notSetUpMessage } from "@/lib/setup-message";
 
 /**
- * Website's writes (H-WEBSITE). Every one checks, on the server, that the
- * person may do it (the role table via `websitePermissions`; the service
- * asserts it again) and that its procedure is served. Edits and Duna's
- * proposals are saved unpublished; only `publishAction`, with the person's
- * confirmation, publishes. Logs carry the action and an outcome code, never
- * the site's words, a domain or a person.
+ * Website's writes, through `operator.websiteWorkspace`, which holds the
+ * rules. Asking, replying and sending files only ever make a preview; going
+ * live and going back need an owner and `confirmed`, set by the dialog that
+ * said what changes. Work starts right after the answer and the minute cron
+ * carries it on. Logs carry the action and an outcome, never a site's words.
  */
-
 type Fail = Extract<WebsiteActionResult<never>, { ok: false }>;
-
-/** Service messages written for people; anything else becomes a generic line. */
-const PUBLIC_MESSAGES = new Set([
-  "Website hosting connection could not be verified. Contact Duna before starting your subscription.",
-  "Website publishing could not finish. Check publishing status to resume safely.",
-  "Website hosting is not connected yet. Contact Duna to finish hosting setup.",
-  "Activate your website subscription before publishing.",
-  "Activate your website subscription before connecting a domain.",
-  "Website publishing is already in progress. Check its status shortly.",
-  "Publish your website before connecting its domain.",
-  "The website is built but its live health check has not passed yet. Check again shortly.",
-  "Use a public HTTPS website address.",
-  "Enter a domain you own, such as club.example.com, without a URL or path.",
-  "Website not found in this club.",
-  "Website was not found in this club.",
-  "This club already has three websites. Open an existing site to continue editing.",
-  "Wait for the current edit to finish before changing website references.",
-  "Website generation is temporarily unavailable. Your saved site is unchanged.",
-  "Please wait before starting another website edit.",
-  "An edit is already in progress. Review it before starting another.",
-  "Free preview attempts refresh after 24 hours. Your saved website is unchanged.",
-  "Website import is unavailable. Remove reference URLs or try again later.",
-  "Choose a completed preview to publish.",
-  "This website already has a subscription. Open billing management.",
-  "Website billing is not active yet.",
-  "An active website subscription is required for AI edits.",
-  "Not enough website AI credits. Your published website stays online.",
-  "Duna is still making a change. Wait for it to finish before editing.",
-  "Duna is still making a change. Wait for it to finish before discarding.",
-  "That change is no longer waiting to be published.",
-]);
-
-async function reference(): Promise<string | undefined> {
-  return (await getServerContext()).requestId;
-}
 
 async function refuse(
   action: string,
@@ -103,421 +34,265 @@ async function refuse(
   message: string,
 ): Promise<Fail> {
   log.info("hq.website.action_refused", { action, code });
-  return { ok: false, code, message, reference: await reference() };
-}
-
-function failed(action: string, error: unknown): Fail {
-  const message = error instanceof Error ? error.message : "";
-  if (/authorized club owner/i.test(message))
-    return {
-      ok: false,
-      code: "denied",
-      message:
-        "Your role can't do this on the club's website. Nothing changed.",
-    };
-  if (PUBLIC_MESSAGES.has(message))
-    return { ok: false, code: "conflict", message };
-  if (error && typeof error === "object" && "issues" in error)
-    return {
-      ok: false,
-      code: "invalid",
-      message: "Check the details and try again. Nothing changed.",
-    };
-  const logged = report(error, { event: `hq.website.${action}_failed` });
   return {
     ok: false,
-    code: "failed",
-    message: "Duna couldn't finish that. Nothing was published. Try again.",
-    reference: logged,
+    code,
+    message,
+    reference: (await getServerContext()).requestId,
   };
 }
 
-/** The role and switch every write checks first. */
-async function gate(
-  action: string,
-  capability: WebsiteCapability,
-  role: "edit" | "publish",
-): Promise<Fail | undefined> {
-  const context = await websiteContext();
-  if (!context.permissions[role])
-    return refuse(
-      action,
-      "denied",
-      role === "publish"
-        ? "Only a club owner can do this. Your changes are saved for them to review."
-        : "You need access to the club's website to do this. Nothing changed.",
-    );
-  if (!context.capabilities[capability]) {
-    log.info("hq.website.action_needs_api", { action });
-    return refuse(
-      action,
-      "not-configured",
-      "This part of Website isn't switched on yet. Nothing changed.",
-    );
-  }
-  return undefined;
-}
+const CODES: Readonly<Record<string, Fail["code"]>> = {
+  UNAUTHORIZED: "denied",
+  FORBIDDEN: "denied",
+  BAD_REQUEST: "invalid",
+  NOT_FOUND: "invalid",
+  CONFLICT: "conflict",
+  PRECONDITION_FAILED: "not-configured",
+  TOO_MANY_REQUESTS: "conflict",
+};
+/** Billing's messages for people; it throws plain errors. */
+const BILLING_MESSAGES = new Set([
+  "Changing this website isn't set up yet. Contact Duna before starting the plan.",
+  "This website already has a subscription. Open billing management.",
+  "Website billing is not active yet.",
+]);
 
-async function actor() {
-  const { actor } = await getServerContext();
-  if (!actor) throw new Error("An authorized club owner is required.");
-  return actor;
-}
-
-const done = () => revalidatePath(hqHref("website"));
-
-/** The newest built version: what an edit builds on and what Publish publishes. */
-async function currentVersion(
-  siteId: string,
-): Promise<{ id: string; document: WebsiteDocument } | undefined> {
-  const context = await websiteContext();
-  if (context.demo) {
-    const state = await readDemoWebsite();
-    const versions = demoVersions(
-      state,
-      demoBaseDocument(context.organization),
-    );
-    const id = [...versions.keys()].at(-1)!;
-    return { id, document: versions.get(id)! };
-  }
-  const { revisions } = await getClubWebsite(await actor(), siteId);
-  for (const revision of revisions) {
-    if (!["draft", "published", "deploying"].includes(revision.status))
-      continue;
+function failed(action: string, error: unknown): Fail {
+  const { code, message, cause } = (error ?? {}) as {
+    code?: string;
+    message?: string;
+    cause?: { issues?: unknown };
+  };
+  const known = CODES[code ?? ""];
+  if (known)
     return {
-      id: revision.id,
-      document: validateWebsiteDocument(revision.document),
+      ok: false,
+      code: known,
+      message:
+        cause?.issues || !message || message === code
+          ? "Check the details and try again. Nothing changed."
+          : message,
     };
-  }
-  return undefined;
+  if (message && BILLING_MESSAGES.has(message))
+    return { ok: false, code: "conflict", message };
+  return {
+    ok: false,
+    code: "failed",
+    message:
+      "Duna couldn't finish that. The live site is unchanged. Try again.",
+    reference: report(error, { event: `hq.website.${action}_failed` }),
+  };
 }
 
-/** Saves a person's edit to one section as an unpublished version. */
-export async function saveSectionAction(
+type WorkspaceApi = Awaited<
+  ReturnType<typeof getServerCaller>
+>["operator"]["websiteWorkspace"];
+
+/** Runs one workspace call and answers in the screen's terms. */
+async function perform<T>(
+  action: string,
+  call: (api: WorkspaceApi) => Promise<T>,
+  options: { readonly startsWork?: boolean } = {},
+): Promise<WebsiteActionResult<T>> {
+  try {
+    const data = await call(
+      (await getServerCaller()).operator.websiteWorkspace,
+    );
+    if (options.startsWork && !(await websiteContext()).demo)
+      after(async () => {
+        await runWebsiteWork();
+      });
+    log.info(`hq.website.${action}`, {});
+    revalidatePath(hqHref("website"));
+    return { ok: true, data };
+  } catch (error) {
+    return failed(action, error);
+  }
+}
+
+const unconfirmed = (action: string) =>
+  refuse(
+    action,
+    "unconfirmed",
+    "This needs you to confirm what changes. Nothing changed.",
+  );
+
+interface Prompt {
+  readonly text: string;
+  readonly attachmentIds: string[];
+}
+
+/** Asks Duna for a change. The key names it, so asking twice makes one. */
+export async function askAction(
+  input: Prompt & { readonly siteId: string },
+  idempotencyKey: string,
+): Promise<WebsiteActionResult<{ readonly changeId: string }>> {
+  const { demo } = await websiteContext();
+  return perform(
+    "asked",
+    async (api) => {
+      const { changeId } = await api.createChange({
+        siteId: input.siteId,
+        requestText: input.text,
+        attachmentIds: input.attachmentIds,
+        changeId: idempotencyKey,
+      });
+      // The demo club keeps nothing, so it shows its own change at work.
+      return {
+        changeId: demo ? websiteWorkspaceDemoIds.inProgressChange : changeId,
+      };
+    },
+    { startsWork: true },
+  );
+}
+
+/** Asks for more on a change, or answers Duna's question. */
+export async function replyAction(
+  input: Prompt & { readonly changeId: string },
+): Promise<WebsiteActionResult<{ readonly changeId: string }>> {
+  return perform(
+    "replied",
+    async (api) => {
+      const { changeId } = await api.sendMessage({
+        changeId: input.changeId,
+        body: input.text,
+        attachmentIds: input.attachmentIds,
+      });
+      return { changeId };
+    },
+    { startsWork: true },
+  );
+}
+
+/** Registers a file the browser has uploaded, to send with a request. */
+export async function attachAction(input: {
+  readonly siteId: string;
+  readonly url: string;
+  readonly fileName: string;
+  readonly contentType: string;
+  readonly bytes: number;
+}): Promise<WebsiteActionResult<{ readonly attachmentId: string }>> {
+  return perform("attached", async (api) => {
+    const { attachmentId } = await api.attach(input);
+    return { attachmentId };
+  });
+}
+
+/** Moves a change onto the site as it is live now. */
+export async function refreshAction(input: {
+  readonly changeId: string;
+}): Promise<WebsiteActionResult<{ readonly changeId: string }>> {
+  return perform(
+    "refreshed",
+    async (api) => {
+      const { changeId } = await api.refresh(input);
+      return { changeId };
+    },
+    { startsWork: true },
+  );
+}
+
+export async function discardAction(input: {
+  readonly changeId: string;
+  readonly confirmed: boolean;
+}): Promise<WebsiteActionResult<{ readonly changeId: string }>> {
+  if (input.confirmed !== true) return unconfirmed("discard");
+  return perform("discarded", async (api) => {
+    const { changeId } = await api.discard({ changeId: input.changeId });
+    return { changeId };
+  });
+}
+
+/** An owner puts a reviewed change live. */
+export async function publishAction(
+  input: { readonly changeId: string; readonly confirmed: boolean },
+  idempotencyKey: string,
+): Promise<WebsiteActionResult<{ readonly jobId: string }>> {
+  if (input.confirmed !== true) return unconfirmed("publish");
+  return perform(
+    "publish_started",
+    async (api) => {
+      const { jobId } = await api.publish({
+        changeId: input.changeId,
+        idempotencyKey,
+      });
+      return { jobId };
+    },
+    { startsWork: true },
+  );
+}
+
+/** An owner undoes the latest version, or goes back to an earlier one. */
+export async function goBackAction(
   input: {
     readonly siteId: string;
-    readonly section: string;
-    readonly baseVersionId: string;
-    readonly fields: Partial<TopFields & SectionFields>;
+    readonly undoEventId?: string;
+    readonly restoreVersion?: number;
+    readonly confirmed: boolean;
   },
   idempotencyKey: string,
-): Promise<WebsiteActionResult<{ readonly versionId: string }>> {
-  const blocked = await gate("edit", "edit", "edit");
-  if (blocked) return blocked;
-  const ref = sectionRefFrom(input.section);
-  const problems = checkFields(input.fields);
-  if (!ref || Object.keys(problems).length)
-    return refuse(
-      "edit",
-      "invalid",
-      Object.values(problems)[0] ??
-        "That section doesn't exist. Nothing changed.",
-    );
-  try {
-    const current = await currentVersion(input.siteId);
-    if (!current)
-      return refuse("edit", "invalid", "There's no page to edit yet.");
-    if (current.id !== input.baseVersionId)
-      return refuse(
-        "edit",
-        "conflict",
-        "The site changed since you opened this section. Reload to see the newest version; nothing was saved.",
-      );
-    const next = applyEdit(current.document, ref, input.fields);
-    const summary = editSummary(current.document, next);
-    if (summary === "No change")
-      return refuse("edit", "invalid", "Nothing changed in this section.");
-    const context = await websiteContext();
-    if (context.demo) {
-      const state = await readDemoWebsite();
-      const id = crypto.randomUUID();
-      const saved = await writeDemoWebsite({
-        ...state,
-        changes: [
-          ...state.changes,
-          {
-            id,
-            origin: "hand",
-            request: summary,
-            summary,
-            at: Date.now(),
-            edits: demoEditsBetween(current.document, next),
-          },
-        ],
-      });
-      if (!saved)
-        return refuse(
-          "edit",
-          "invalid",
-          "The demo club keeps only short edits. Shorten the text and save again.",
-        );
-      log.info("hq.website.edited", { demo: true });
-      done();
-      return { ok: true, data: { versionId: id } };
-    }
-    const revision = await saveWebsiteEdit(await actor(), {
-      siteId: input.siteId,
-      document: next,
-      summary,
-      operationId: idempotencyKey,
-    });
-    log.info("hq.website.edited", { demo: false });
-    done();
-    return { ok: true, data: { versionId: revision.id } };
-  } catch (error) {
-    return failed("edit", error);
-  }
+): Promise<WebsiteActionResult<{ readonly jobId: string }>> {
+  if (input.confirmed !== true) return unconfirmed("go_back");
+  const { siteId, undoEventId, restoreVersion } = input;
+  return perform(
+    "go_back_started",
+    async (api) => {
+      const { jobId } = undoEventId
+        ? await api.undo({ siteId, eventId: undoEventId, idempotencyKey })
+        : await api.restore({
+            siteId,
+            version: restoreVersion ?? 0,
+            idempotencyKey,
+          });
+      return { jobId };
+    },
+    { startsWork: true },
+  );
 }
 
-/** Asks Duna for a change in words. It proposes an unpublished version; it never publishes. */
-export async function askAction(
-  input: { readonly siteId: string; readonly request: string },
-  idempotencyKey: string,
-): Promise<
-  WebsiteActionResult<
-    | { readonly state: "proposed"; readonly summary: string }
-    | { readonly state: "working" }
-  >
-> {
-  const blocked = await gate("ask", "ask", "edit");
-  if (blocked) return blocked;
-  const request = input.request.trim();
-  if (request.length < 5 || request.length > 6000)
-    return refuse(
-      "ask",
-      "invalid",
-      "Say what to change in a sentence, like “Change the headline to: Winter leagues start 6 January”.",
-    );
-  try {
-    const context = await websiteContext();
-    if (context.demo) {
-      const current = await currentVersion(input.siteId);
-      const proposal = current && demoProposal(request, current.document);
-      if (!proposal)
-        return refuse(
-          "ask",
-          "invalid",
-          "The demo club understands requests like “Change the headline to: …”, “Change the introduction to: …” or “Change the button to: …”. On your club, Duna reads any request.",
-        );
-      const state = await readDemoWebsite();
-      const saved = await writeDemoWebsite({
-        ...state,
-        changes: [
-          ...state.changes,
-          {
-            id: crypto.randomUUID(),
-            origin: "duna",
-            request,
-            summary: proposal.summary,
-            at: Date.now(),
-            edits: proposal.edits,
-          },
-        ],
-      });
-      if (!saved)
-        return refuse(
-          "ask",
-          "invalid",
-          "The demo club keeps only short requests.",
-        );
-      log.info("hq.website.proposed", { demo: true });
-      done();
-      return {
-        ok: true,
-        data: { state: "proposed", summary: proposal.summary },
-      };
-    }
-    if (!hasDunaAiGatewayCredential())
-      return refuse(
-        "ask",
-        "not-configured",
-        await notSetUpMessage({
-          feature: "Asking Duna for changes",
-          needs: "Duna's AI service",
-          nothing: "You can still edit each section yourself.",
-        }),
-      );
-    const revision = await requestWebsiteRevision(await actor(), {
-      siteId: input.siteId,
-      prompt: request,
-      operationId: idempotencyKey,
-    });
-    after(() => processWebsiteRevision(revision.id));
-    log.info("hq.website.proposed", { demo: false });
-    done();
-    return { ok: true, data: { state: "working" } };
-  } catch (error) {
-    return failed("ask", error);
-  }
-}
-
-/** Throws unpublished changes away: all of them, or one and everything after it. */
-export async function discardAction(input: {
+/** Lets Duna read a website, or stops it. */
+export async function approveDomainAction(input: {
   readonly siteId: string;
-  readonly fromVersionId?: string;
-}): Promise<WebsiteActionResult<{ readonly discarded: number }>> {
-  const blocked = await gate("discard", "discard", "edit");
-  if (blocked) return blocked;
-  try {
-    const context = await websiteContext();
-    if (context.demo) {
-      const state = await readDemoWebsite();
-      const kept = state.changes.filter((change) => !change.discarded);
-      const liveIndex = kept.findIndex((change) => change.id === state.liveId);
-      const unpublished = kept.slice(liveIndex + 1);
-      const fromIndex = input.fromVersionId
-        ? unpublished.findIndex((change) => change.id === input.fromVersionId)
-        : 0;
-      if (fromIndex < 0)
-        return refuse(
-          "discard",
-          "conflict",
-          "That change is no longer waiting to be published.",
-        );
-      const gone = new Set(
-        unpublished.slice(fromIndex).map((change) => change.id),
-      );
-      await writeDemoWebsite({
-        ...state,
-        changes: state.changes.map((change) =>
-          gone.has(change.id)
-            ? { ...change, discarded: true as const }
-            : change,
-        ),
-      });
-      log.info("hq.website.discarded", { count: gone.size });
-      done();
-      return { ok: true, data: { discarded: gone.size } };
-    }
-    const result = await discardWebsiteChanges(await actor(), input);
-    log.info("hq.website.discarded", { count: result.discarded });
-    done();
-    return { ok: true, data: result };
-  } catch (error) {
-    return failed("discard", error);
-  }
+  readonly domain: string;
+}) {
+  return perform("domain_approved", (api) => api.approveDomain(input));
 }
-
-/**
- * Publishes a version (the newest, or an earlier one made live again).
- * Refused unless the person confirmed in the dialog that restated what
- * changes, and only for an owner.
- */
-export async function publishAction(input: {
+export async function removeDomainAction(input: {
   readonly siteId: string;
-  readonly versionId: string;
-  readonly confirmed: boolean;
-}): Promise<WebsiteActionResult<{ readonly published: string }>> {
-  const blocked = await gate("publish", "publish", "publish");
-  if (blocked) return blocked;
-  if (input.confirmed !== true)
-    return refuse(
-      "publish",
-      "unconfirmed",
-      "Publishing needs you to confirm what changes. Nothing was published.",
-    );
-  try {
-    const context = await websiteContext();
-    if (context.demo) {
-      const state = await readDemoWebsite();
-      const versions = demoVersions(
-        state,
-        demoBaseDocument(context.organization),
-      );
-      if (!versions.has(input.versionId))
-        return refuse(
-          "publish",
-          "conflict",
-          "That version no longer exists. Nothing was published.",
-        );
-      await writeDemoWebsite({
-        ...state,
-        liveId: input.versionId,
-        publishedAt: Date.now(),
-      });
-      log.info("hq.website.published", { demo: true });
-      done();
-      return { ok: true, data: { published: input.versionId } };
-    }
-    if (!websiteHostingReadiness().configured)
-      return refuse(
-        "publish",
-        "not-configured",
-        await notSetUpMessage({
-          feature: "Publishing",
-          needs: "Duna Hosting",
-          nothing: "Your changes stay saved.",
-        }),
-      );
-    const who = await actor();
-    await publishWebsiteRevision(
-      who,
-      input.siteId,
-      input.versionId,
-      await websitePublishPages(who, input.siteId, input.versionId),
-    );
-    log.info("hq.website.published", { demo: false });
-    done();
-    return { ok: true, data: { published: input.versionId } };
-  } catch (error) {
-    return failed("publish", error);
-  }
+  readonly domain: string;
+}) {
+  return perform("domain_removed", (api) => api.removeDomain(input));
 }
 
 export interface DomainResult {
   readonly domain: string;
   readonly ready: boolean;
-  readonly verified: boolean;
-  readonly instructions: string;
   readonly records: readonly {
     readonly type: string;
     readonly name: string;
     readonly value: string;
   }[];
 }
-
-/** Connects a domain the club owns (an owner, a published site, an active plan). */
+/** Connects a domain the club owns, or checks whether it works yet. */
 export async function domainAction(input: {
   readonly siteId: string;
   readonly domain: string;
 }): Promise<WebsiteActionResult<DomainResult>> {
-  const blocked = await gate("domain", "domain", "publish");
-  if (blocked) return blocked;
+  return perform("domain_checked", (api) => api.connectDomain(input));
+}
+
+async function actor() {
+  const { actor } = await getServerContext();
+  if (!actor) throw new Error("Sign in again to continue.");
+  return actor;
+}
+/** Billing is the owner's, and checked again by the billing service. */
+async function gate(action: string, role: "publish") {
   const context = await websiteContext();
-  if (context.demo)
-    return refuse(
-      "domain",
-      "not-configured",
-      "The demo club can't connect a domain: it needs a site published on Duna Hosting and an active website plan.",
-    );
-  try {
-    const result = await connectWebsiteDomain(
-      await actor(),
-      input.siteId,
-      input.domain,
-    );
-    log.info("hq.website.domain_checked", { ready: result.ready });
-    done();
-    return {
-      ok: true,
-      data: {
-        domain: result.domain,
-        ready: result.ready,
-        verified: result.verified,
-        instructions: result.instructions,
-        records: [
-          ...result.dnsRecords,
-          ...result.verification.map((record) => ({
-            type: record.type,
-            name: record.domain,
-            value: record.value,
-          })),
-        ],
-      },
-    };
-  } catch (error) {
-    return failed("domain", error);
-  }
+  return context.permissions[role]
+    ? undefined
+    : refuse(action, "denied", "Only an owner of the club can do this.");
 }
 
 const returnUrl = (siteId: string, outcome?: string) => {
@@ -535,10 +310,10 @@ export async function checkoutAction(
   input: { readonly siteId: string },
   idempotencyKey: string,
 ): Promise<WebsiteActionResult<{ readonly url: string }>> {
-  const blocked = await gate("checkout", "plan", "publish");
+  const blocked = await gate("checkout", "publish");
   if (blocked) return blocked;
   const context = await websiteContext();
-  if (context.demo || !websiteHostingReadiness().configured)
+  if (context.demo || !websiteWorkspaceSetup().hosting)
     return refuse(
       "checkout",
       "not-configured",
@@ -570,7 +345,7 @@ export async function checkoutAction(
 export async function billingAction(input: {
   readonly siteId: string;
 }): Promise<WebsiteActionResult<{ readonly url: string }>> {
-  const blocked = await gate("billing", "plan", "publish");
+  const blocked = await gate("billing", "publish");
   if (blocked) return blocked;
   if ((await websiteContext()).demo)
     return refuse(
@@ -595,7 +370,7 @@ export async function cancelPlanAction(input: {
   readonly siteId: string;
   readonly confirmed: boolean;
 }): Promise<WebsiteActionResult<{ readonly ending: true }>> {
-  const blocked = await gate("cancel_plan", "plan", "publish");
+  const blocked = await gate("cancel_plan", "publish");
   if (blocked) return blocked;
   if (input.confirmed !== true)
     return refuse(
@@ -615,101 +390,9 @@ export async function cancelPlanAction(input: {
       siteId: input.siteId,
     });
     log.info("hq.website.plan_ending", {});
-    done();
+    revalidatePath(hqHref("website"));
     return { ok: true, data: { ending: true } };
   } catch (error) {
     return failed("cancel_plan", error);
-  }
-}
-
-/**
- * Starts the club's website. With Duna's AI, Duna builds the first version
- * from the brief (unpublished); without it, the club starts from a page of
- * placeholders it edits by hand.
- */
-export async function createSiteAction(
-  input: { readonly name: string; readonly brief: string },
-  idempotencyKey: string,
-): Promise<
-  WebsiteActionResult<{ readonly siteId: string; readonly building: boolean }>
-> {
-  const blocked = await gate("create", "create", "edit");
-  if (blocked) return blocked;
-  const context = await websiteContext();
-  if (context.demo)
-    return {
-      ok: true,
-      data: { siteId: DEMO_WEBSITE_SITE_ID, building: false },
-    };
-  const name = input.name.trim();
-  const brief = input.brief.trim();
-  if (name.length < 2 || name.length > 100)
-    return refuse(
-      "create",
-      "invalid",
-      "Give the site a name of 2 to 100 characters.",
-    );
-  if (brief.length < 10 || brief.length > 6000)
-    return refuse(
-      "create",
-      "invalid",
-      "Say in a sentence or two what the site should lead with (10 characters or more).",
-    );
-  try {
-    const who = await actor();
-    const site = await createClubWebsite(who, { name, brief });
-    const building = hasDunaAiGatewayCredential();
-    if (building) {
-      const revision = await requestWebsiteRevision(who, {
-        siteId: site.id,
-        prompt: brief,
-        operationId: idempotencyKey,
-      });
-      after(() => processWebsiteRevision(revision.id));
-    } else {
-      await saveWebsiteEdit(who, {
-        siteId: site.id,
-        document: starterDocument(name),
-        summary: "First page, ready to edit",
-        operationId: idempotencyKey,
-      });
-    }
-    log.info("hq.website.created", { building });
-    done();
-    return { ok: true, data: { siteId: site.id, building } };
-  } catch (error) {
-    return failed("create", error);
-  }
-}
-
-/** The direction Duna follows for every change, and reference websites. */
-export async function referencesAction(input: {
-  readonly siteId: string;
-  readonly brief: string;
-  readonly sourceUrl: string;
-  readonly inspirationUrls: readonly string[];
-}): Promise<WebsiteActionResult<{ readonly saved: true }>> {
-  const blocked = await gate("references", "references", "edit");
-  if (blocked) return blocked;
-  if ((await websiteContext()).demo)
-    return refuse(
-      "references",
-      "not-configured",
-      "The demo club keeps its direction. On your club, Duna follows it for every change.",
-    );
-  try {
-    await updateWebsiteBrief(await actor(), {
-      siteId: input.siteId,
-      brief: input.brief,
-      sourceUrl: input.sourceUrl.trim() || undefined,
-      inspirationUrls: input.inspirationUrls
-        .map((url) => url.trim())
-        .filter(Boolean),
-    });
-    log.info("hq.website.references_saved", {});
-    done();
-    return { ok: true, data: { saved: true } };
-  } catch (error) {
-    return failed("references", error);
   }
 }

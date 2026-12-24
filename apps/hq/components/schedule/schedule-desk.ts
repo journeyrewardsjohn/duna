@@ -6,6 +6,7 @@
  * only when the API returned it (callers without a money permission get the
  * same answer without amounts), and nothing here invents a price.
  */
+import { toE164 } from "@duna/core/phone";
 import type {
   ScheduleCancelLine,
   ScheduleConflict,
@@ -250,18 +251,14 @@ export function recipientsWords(draft: ScheduleMessageDraft): string {
   return namesWords(draftRecipients(draft));
 }
 
-/** A mobile number in the international format the API takes, or an error. */
+/** What is wrong with a mobile number, or nothing when it is whole or empty. */
 export function mobileProblem(value: string): string | undefined {
-  const trimmed = value.replace(/[\s().-]/g, "");
-  if (trimmed === "") return undefined;
-  return /^\+[1-9]\d{6,14}$/.test(trimmed)
-    ? undefined
-    : "Use the international format, for example +13105550100.";
+  if (value.trim() === "" || toE164(value)) return undefined;
+  return "Check the mobile number and its country.";
 }
 
 export function normalisedMobile(value: string): string | undefined {
-  const trimmed = value.replace(/[\s().-]/g, "");
-  return trimmed === "" ? undefined : trimmed;
+  return toE164(value);
 }
 
 /** One court booking's money, as `operator.schedule.bookingPayments` answers. */

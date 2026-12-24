@@ -96,12 +96,53 @@
 
     .tt-form__when {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--td-space-3);
+
+      /* The date takes its own row, so the two times never run out of room. */
+      & > :first-child:nth-last-child(3) {
+        grid-column: 1 / -1;
+      }
     }
 
     .tt-publish .tt-form__when {
       grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .tt-form__pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--td-space-3);
+    }
+
+    .tt-terms {
+      display: grid;
+      gap: var(--td-space-3);
+      min-width: 0;
+      margin: 0;
+      padding: var(--td-space-4) 0 0;
+      border: 0;
+      border-block-start: 1px solid var(--td-line);
+    }
+
+    .tt-terms__title {
+      float: inline-start;
+      inline-size: 100%;
+      padding: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-weight: 600;
+    }
+
+    .tt-interests {
+      display: grid;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .tt-interests__title {
+      color: var(--td-text);
+      font: var(--td-type-label);
     }
 
     .tt-problem {
@@ -214,6 +255,54 @@
       content: counter(tt-how) ". ";
       font-family: var(--td-font-numeric);
       font-variant-numeric: tabular-nums;
+    }
+
+    .tt-invite {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-3);
+      padding: var(--td-space-3) var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+      background: var(--td-surface);
+    }
+
+    .tt-invite__words {
+      display: grid;
+      flex: 1;
+      gap: 2px;
+      min-width: min(100%, 16rem);
+    }
+
+    .tt-invite__title {
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-weight: 600;
+    }
+
+    .tt-step-down {
+      margin: 0;
+      font: var(--td-type-meta);
+    }
+
+    .tt-answer {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--td-space-1);
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+    }
+
+    .tt-answer[data-answer="accepted"] {
+      color: var(--td-positive);
+    }
+
+    .tt-answer svg {
+      flex: none;
+      inline-size: 12px;
+      block-size: 12px;
     }
 
     .tt-board {
@@ -570,6 +659,12 @@
     .tt-problems li > span {
       flex: 1;
       min-width: 12rem;
+    }
+
+    @media (max-width: 560px) {
+      .tt-form__pair {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
 
     @container hqs-main (max-width: 720px) {

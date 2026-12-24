@@ -468,7 +468,6 @@ export function editFields(fieldKey: string): readonly EditField[] {
           key: "value",
           label: "Phone",
           kind: "tel",
-          hint: "With the country code outside North America.",
         },
       ];
     case "contact.email":

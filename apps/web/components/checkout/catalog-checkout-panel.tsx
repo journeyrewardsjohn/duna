@@ -11,7 +11,10 @@
 import { DemoPaymentNote } from "./demo-payment-note";
 import type { PublicCatalogItem, WaiverRequirement } from "@duna/api";
 import {
+  bookingParticipant,
+  catalogAttendeeNamePolicy,
   DUNA_SERVICE_FEE_BPS,
+  firstVariant,
   membershipSubscriptionDisclosure,
   membershipSubscriptionPolicy,
 } from "@duna/core";
@@ -21,11 +24,11 @@ import {
   Checkbox,
   Chip,
   Field,
-  IconButton,
   Input,
   Notice,
   NotConfigured,
   Progress,
+  Select,
 } from "@duna/ui/tideline";
 import {
   payButton,
@@ -45,6 +48,16 @@ import {
 } from "@/app/(next)/(site)/clubs/[slug]/products/[productSlug]/checkout/actions";
 import { catalogAuthenticationHref } from "@/lib/catalog-auth";
 import {
+  emptyPlace,
+  placePeople,
+  placesComplete,
+  placesToAttendees,
+  SELF_KEY,
+  setPlaceCount,
+  type CheckoutPlace,
+  type PlacePerson,
+} from "@/lib/checkout-places";
+import {
   catalogCheckoutResumeReturnPath,
   consumeCatalogCheckoutResumeIntent,
   saveCatalogCheckoutResumeIntent,
@@ -57,10 +70,12 @@ import {
   directionsHref,
   nextStepHref,
 } from "./confirmation-links";
+import { PlaceNames, PlacesStepper } from "./places-picker";
 import {
   PurchaseConfirmation,
   type ConfirmationCredits,
 } from "./purchase-confirmation";
+import { VariantPicker } from "./variant-picker";
 
 /** The balance before a purchase, kept across the trip to the payment page. */
 const creditsBeforeKey = (organizationId: string) =>
@@ -164,9 +179,10 @@ export function CatalogCheckoutPanel({
   organization,
   isMember,
   walletCredits,
-  membershipIncluded,
-  membershipRemainingBookings,
+  membershipIncluded: buyerIncluded = false,
+  membershipRemainingBookings: buyerRemainingBookings,
   dunaServiceFeeWaived,
+  people = placePeople({}),
   initialCheckoutSessionId,
   initialMembershipCheckoutSessionId,
   initialNotice,
@@ -202,6 +218,8 @@ export function CatalogCheckoutPanel({
   readonly membershipIncluded?: boolean;
   readonly membershipRemainingBookings?: number;
   readonly dunaServiceFeeWaived: boolean;
+  /** The buyer, then the children they may book for. */
+  readonly people?: readonly PlacePerson[];
   readonly initialCheckoutSessionId?: string;
   readonly initialMembershipCheckoutSessionId?: string;
   readonly initialNotice?: string;
@@ -210,7 +228,9 @@ export function CatalogCheckoutPanel({
   readonly itemWaiverRequirements: readonly WaiverRequirement[];
   readonly membershipWaiverRequirements?: readonly WaiverRequirement[];
 }) {
-  const [variantId, setVariantId] = useState(item.variants[0]?.id ?? "");
+  const [variantId, setVariantId] = useState(
+    firstVariant(item.variants)?.id ?? "",
+  );
   const [paymentMethod, setPaymentMethod] = useState<
     "card" | "cash" | "credit"
   >(item.allowCard ? "card" : item.allowCredits ? "credit" : "cash");
@@ -219,14 +239,25 @@ export function CatalogCheckoutPanel({
   >("upfront");
   const [selectedPriceId, setSelectedPriceId] = useState("");
   const [promoCode, setPromoCode] = useState("");
-  const [quantity, setQuantity] = useState(1);
+  const namePolicy = catalogAttendeeNamePolicy(item);
+  // One row per place. A session starts with the buyer as its player.
+  const [places, setPlaces] = useState<readonly CheckoutPlace[]>([
+    item.type === "service" ? { key: SELF_KEY, name: "" } : emptyPlace,
+  ]);
+  const quantity = places.length;
   const [occurrenceId, setOccurrenceId] = useState(
     item.upcomingOccurrences[0]?.key ?? "",
   );
   const [recordingConsentAccepted, setRecordingConsentAccepted] =
     useState(false);
   const [notice, setNotice] = useState(initialNotice);
-  const [memberActive, setMemberActive] = useState(isMember);
+  const [buyerIsMember, setMemberActive] = useState(isMember);
+  const [childOffer, setChildOffer] = useState<{
+    readonly personId: string;
+    readonly isMember: boolean;
+    readonly included: boolean;
+    readonly remainingBookings?: number;
+  }>();
   const [addMembership, setAddMembership] = useState(true);
   const [membershipPolicyAccepted, setMembershipPolicyAccepted] =
     useState(false);
@@ -256,12 +287,39 @@ export function CatalogCheckoutPanel({
   }>();
   const [credits, setCredits] = useState<ConfirmationCredits>();
   const [isPending, startTransition] = useTransition();
-  const variantSelectId = useId();
   const sessionSelectId = useId();
   const idempotencyKey = useRef(crypto.randomUUID());
   const membershipIdempotencyKey = useRef(crypto.randomUUID());
   const resumeInitialized = useRef(false);
   const resumeAttempted = useRef(false);
+  const attendees =
+    namePolicy === "off" ? undefined : placesToAttendees(places, people);
+  // Membership access and prices follow the player the booking is filed
+  // under: the buyer when they play, otherwise the first of their children.
+  const buyerPersonId = people[0]?.personId;
+  const filedPersonId =
+    buyerPersonId && item.type === "service"
+      ? bookingParticipant({ buyerPersonId, attendees })
+      : buyerPersonId;
+  const childPersonId =
+    filedPersonId === buyerPersonId ? undefined : filedPersonId;
+  const childName = people.find(
+    (person) => person.personId === childPersonId,
+  )?.name;
+  const checkingChild =
+    childPersonId !== undefined && childOffer?.personId !== childPersonId;
+  const memberActive = childPersonId
+    ? !checkingChild && childOffer?.isMember === true
+    : buyerIsMember;
+  // An included booking is one player's place.
+  const membershipIncluded =
+    quantity === 1 &&
+    (childPersonId
+      ? !checkingChild && childOffer?.included === true
+      : buyerIncluded);
+  const membershipRemainingBookings = childPersonId
+    ? childOffer?.remainingBookings
+    : buyerRemainingBookings;
   const membershipOffer = membershipOffers[0];
   const membershipVariant = membershipOffer?.variants[0];
   const membershipPrice =
@@ -361,7 +419,13 @@ export function CatalogCheckoutPanel({
       : upfrontUnitMinor;
   const requiresMembership =
     item.membershipRequired || item.visibility === "members";
-  const membershipStep = requiresMembership && !memberActive;
+  const membershipStep =
+    requiresMembership && !memberActive && childPersonId === undefined;
+  const childNeedsMembership =
+    requiresMembership &&
+    childPersonId !== undefined &&
+    !checkingChild &&
+    !memberActive;
   const membershipPurchaseItem = directMembershipPurchase
     ? item
     : membershipStep
@@ -401,8 +465,6 @@ export function CatalogCheckoutPanel({
     : (price?.creditAmount ?? 0) * quantity;
   const tracksInventory =
     item.type === "good" && item.configuration.inventoryTracked !== false;
-  const available =
-    !tracksInventory || (variant?.availableQuantity ?? 0) >= quantity;
   const schedule =
     item.configuration.sessionSchedule &&
     typeof item.configuration.sessionSchedule === "object" &&
@@ -414,6 +476,24 @@ export function CatalogCheckoutPanel({
   const fixedSession =
     item.type === "service" &&
     (schedule?.mode === "recurring" || schedule?.mode === "one-off");
+  const occurrence = item.upcomingOccurrences.find(
+    (candidate) => candidate.key === occurrenceId,
+  );
+  const placesLeft = tracksInventory
+    ? (variant?.availableQuantity ?? 0)
+    : fixedSession
+      ? (occurrence?.spotsRemaining ?? occurrence?.capacity ?? 1)
+      : item.type === "good"
+        ? 50
+        : 1;
+  const maximumPlaces = Math.max(1, Math.min(50, placesLeft));
+  const available = tracksInventory
+    ? placesLeft >= quantity
+    : quantity <= maximumPlaces;
+  const choosesPlaces =
+    item.type === "good" ||
+    (fixedSession && (maximumPlaces > 1 || quantity > 1));
+  const namesComplete = placesComplete(places, namePolicy);
   const virtualDelivery =
     item.configuration.virtualDelivery &&
     typeof item.configuration.virtualDelivery === "object" &&
@@ -429,6 +509,8 @@ export function CatalogCheckoutPanel({
   const canPurchase =
     Boolean(variant && price) &&
     available &&
+    !checkingChild &&
+    namesComplete &&
     (!requiresMembership || memberActive) &&
     (paymentMethod !== "card" || organization.paymentsReady) &&
     (paymentMethod !== "credit" || walletCredits >= creditTotal) &&
@@ -493,6 +575,32 @@ export function CatalogCheckoutPanel({
   useEffect(() => setMemberActive(isMember), [isMember]);
 
   useEffect(() => {
+    if (!childPersonId) return;
+    let cancelled = false;
+    void catalogOfferEligibilityAction(item.id, childPersonId).then(
+      (response) => {
+        if (cancelled) return;
+        setChildOffer({
+          personId: childPersonId,
+          ...(response.ok
+            ? response.eligibility
+            : { isMember: false, included: false }),
+        });
+        if (!response.ok) setNotice(response.error);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [childPersonId, item.id]);
+
+  const changePlaces = (next: readonly CheckoutPlace[]) => {
+    setPlaces(next);
+    // Different people are a different purchase, never a replay of the last.
+    idempotencyKey.current = crypto.randomUUID();
+  };
+
+  useEffect(() => {
     setMembershipPolicyAccepted(false);
   }, [membershipDisclosure]);
 
@@ -523,7 +631,9 @@ export function CatalogCheckoutPanel({
     setSelectedPriceId(intent.selectedPriceId);
     setPaymentMethod(intent.paymentMethod);
     setPaymentOption(intent.paymentOption);
-    setQuantity(intent.quantity);
+    setPlaces(
+      intent.places ?? ((current) => setPlaceCount(current, intent.quantity)),
+    );
     setOccurrenceId(intent.occurrenceId);
     setRecordingConsentAccepted(intent.recordingConsentAccepted);
     setMembershipPolicyAccepted(intent.membershipPolicyAccepted);
@@ -583,6 +693,7 @@ export function CatalogCheckoutPanel({
       paymentMethod,
       paymentOption,
       quantity,
+      places,
       occurrenceId,
       recordingConsentAccepted,
       membershipPolicyAccepted,
@@ -686,6 +797,7 @@ export function CatalogCheckoutPanel({
         paymentMethod,
         paymentOption,
         quantity,
+        attendees,
         catalogSessionOccurrenceId: occurrenceId || undefined,
         recordingConsentAccepted,
         idempotencyKey: idempotencyKey.current,
@@ -743,7 +855,9 @@ export function CatalogCheckoutPanel({
   };
 
   useEffect(() => {
-    if (!pendingResumeIntent || resumeAttempted.current) return;
+    if (!pendingResumeIntent || resumeAttempted.current || checkingChild) {
+      return;
+    }
 
     if (membershipDisclosure && !membershipPolicyAccepted) {
       setPendingResumeIntent(undefined);
@@ -777,6 +891,7 @@ export function CatalogCheckoutPanel({
   }, [
     canPurchase,
     canStartMembership,
+    checkingChild,
     membershipDisclosure,
     membershipPolicyAccepted,
     membershipStep,
@@ -823,6 +938,20 @@ export function CatalogCheckoutPanel({
               },
             ]
           : []),
+        ...(namePolicy === "required"
+          ? [
+              {
+                id: "names",
+                name: "the names",
+                kind: "choice" as const,
+                prompt:
+                  item.type === "service"
+                    ? "Name each player to continue"
+                    : "Add each name to continue",
+                satisfied: namesComplete,
+              },
+            ]
+          : []),
         ...(requiresRecordingConsent
           ? [
               {
@@ -857,6 +986,7 @@ export function CatalogCheckoutPanel({
         variant &&
         price &&
         available &&
+        !checkingChild &&
         (!requiresMembership || memberActive) &&
         (paymentMethod !== "card" || organization.paymentsReady) &&
         (paymentMethod !== "credit" || walletCredits >= creditTotal) &&
@@ -1051,68 +1181,85 @@ export function CatalogCheckoutPanel({
               }
             />
           )}
-        {item.variants.length > 1 && (
-          <div className="td-field">
-            <label className="td-field__label" htmlFor={variantSelectId}>
-              Choose an option
-            </label>
-            <select
-              className="ck-select"
-              id={variantSelectId}
-              onChange={(event) => {
-                setVariantId(event.target.value);
-                setSelectedPriceId("");
-              }}
-              value={variant?.id}
-            >
-              {item.variants.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.title}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <VariantPicker
+          item={item}
+          onSelect={(next) => {
+            setVariantId(next.id);
+            setSelectedPriceId("");
+          }}
+          selectedId={variant?.id}
+        />
         {fixedSession && (
           <div className="td-field ck-required" {...required("session")}>
             <label className="td-field__label" htmlFor={sessionSelectId}>
               Choose your session
             </label>
-            <select
-              aria-describedby={`${sessionSelectId}-hint`}
-              className="ck-select"
-              disabled={item.upcomingOccurrences.length === 0}
-              id={sessionSelectId}
-              onChange={(event) => setOccurrenceId(event.target.value)}
-              value={occurrenceId}
-            >
-              {item.upcomingOccurrences.length === 0 ? (
-                <option value="">No coach-supported times available</option>
-              ) : (
-                item.upcomingOccurrences.map((occurrence) => (
-                  <option key={occurrence.key} value={occurrence.key}>
-                    {new Intl.DateTimeFormat("en-US", {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                      timeZone: occurrence.timezone,
-                      timeZoneName: "short",
-                    }).format(new Date(occurrence.startsAt))}
-                    {occurrence.availableCoaches.length === 1
+            {item.upcomingOccurrences.length === 0 ? (
+              <p className="ck-fact">No coach-supported times available</p>
+            ) : (
+              <Select
+                id={sessionSelectId}
+                onValueChange={(next) => setOccurrenceId(next ?? "")}
+                options={item.upcomingOccurrences.map((occurrence) => ({
+                  value: occurrence.key,
+                  label: `${new Intl.DateTimeFormat("en-US", {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                    timeZone: occurrence.timezone,
+                    timeZoneName: "short",
+                  }).format(new Date(occurrence.startsAt))}${
+                    occurrence.availableCoaches.length === 1
                       ? ` · ${occurrence.availableCoaches[0]?.displayName}`
-                      : ""}
-                  </option>
-                ))
-              )}
-            </select>
+                      : ""
+                  }`,
+                }))}
+                value={occurrenceId}
+              />
+            )}
             <p className="td-field__hint" id={`${sessionSelectId}-hint`}>
               Times only appear when the required coaching team is available.
             </p>
             {needed("session")}
           </div>
         )}
+        {choosesPlaces ? (
+          <PlacesStepper
+            detail={
+              fixedSession || tracksInventory
+                ? `${placesLeft} available`
+                : "Prepared after purchase"
+            }
+            maximum={maximumPlaces}
+            noun={fixedSession ? "player" : "item"}
+            onChange={changePlaces}
+            places={places}
+            title={fixedSession ? "Players" : "Quantity"}
+          />
+        ) : null}
+        {namePolicy !== "off" ? (
+          <div className="ck-required" {...required("names")}>
+            <PlaceNames
+              hint={
+                item.type === "service"
+                  ? "Choose yourself, your children, or add a name."
+                  : "One name for each. Choose from your account or type it."
+              }
+              label={
+                item.type === "service" ? "Who's playing?" : "Who is it for?"
+              }
+              maximum={choosesPlaces ? maximumPlaces : 1}
+              onChange={changePlaces}
+              people={people}
+              places={places}
+              policy={namePolicy}
+              rowLabel={item.type === "service" ? "Player" : "Name"}
+            />
+            {needed("names")}
+          </div>
+        ) : null}
         {requiresRecordingConsent && (
           <div className="ck-doc ck-required" {...required("recording")}>
             <Checkbox
@@ -1333,46 +1480,6 @@ export function CatalogCheckoutPanel({
             {needed("add-membership")}
           </div>
         )}
-        {item.type === "good" && (
-          <div className="ck-between">
-            <span className="ck-option__text">
-              <strong>Quantity</strong>
-              <small>
-                {tracksInventory
-                  ? `${variant?.availableQuantity ?? 0} available`
-                  : "Prepared after purchase"}
-              </small>
-            </span>
-            <div className="ck-stepper">
-              <IconButton
-                disabled={quantity <= 1}
-                label="Decrease quantity"
-                onClick={() =>
-                  setQuantity((current) => Math.max(1, current - 1))
-                }
-                variant="outline"
-              >
-                <Icon name="minus" />
-              </IconButton>
-              <output aria-label="Quantity" aria-live="polite">
-                {quantity}
-              </output>
-              <IconButton
-                disabled={
-                  quantity >=
-                  (tracksInventory
-                    ? Math.min(50, variant?.availableQuantity ?? 0)
-                    : 50)
-                }
-                label="Increase quantity"
-                onClick={() => setQuantity((current) => current + 1)}
-                variant="outline"
-              >
-                <Icon name="plus" />
-              </IconButton>
-            </div>
-          </div>
-        )}
         {!membershipIncluded && paymentMethod === "card" ? (
           <Field
             hint="Eligibility and limits are checked before payment."
@@ -1500,10 +1607,21 @@ export function CatalogCheckoutPanel({
             product can be purchased.
           </p>
         )}
-        {tracksInventory && !available ? (
+        {!available ? (
           <p className="ck-copy" role="status">
-            Only {variant?.availableQuantity ?? 0} left. Lower the quantity to
-            continue.
+            Only {placesLeft} left. Lower the number to continue.
+          </p>
+        ) : null}
+        {childNeedsMembership ? (
+          <p className="ck-copy" role="status">
+            Only {organization.name} members can book this, and {childName}{" "}
+            isn&apos;t a member yet.
+          </p>
+        ) : null}
+        {buyerIncluded && quantity > 1 ? (
+          <p className="ck-copy" role="status">
+            Your membership includes one place at a time. To use it, book
+            yourself first, then book the others.
           </p>
         ) : null}
         <p className="ck-trust">

@@ -52,12 +52,13 @@ export default async function NewOfferingPage({
         "What should a ten-credit pack cost?",
       ]}
       context={context}
-      description="Pick what it is and where to start. Everything else has a sensible default you can change."
+      description="Say what it is, what players choose and what it costs. Everything else has a default you can change."
       tab="offerings"
       title="New offering"
     >
       {context.access.write ? (
         <NewOffering
+          clubName={context.organization}
           currency={context.currency}
           initialKind={kind?.id}
           initialTemplate={template?.id}

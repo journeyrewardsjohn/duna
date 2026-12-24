@@ -213,23 +213,31 @@ export function rgbToHsl({ r, g, b }: Rgb): Hsl {
 const hex = (hue: number, saturation: number, lightness: number) =>
   toHexColor(hslToRgb(hue, saturation, lightness));
 
+/** Orange to yellow: hues that read as green once turned past gold. */
+const WARM_HUES = { from: 15, to: 70 } as const;
+
 /**
  * Four tones from a club colour: deep shadow (10 % lightness), body (30 %),
  * a lit tone 18° round the wheel (42 %), a highlight 29° round (70 %), as in
  * the approved prototype (the spec's "5° / 8°" was a typo for 0.05 / 0.08 of
  * a turn). The field reads
  * as painted light in that colour, never a flat tint. Grey colours get a
- * minimum saturation so the field still glows.
+ * minimum saturation so the field still glows. Warm colours stop at gold:
+ * turned the full way, a honey or orange club's card came out lime.
  */
 export function derivedArtPalette(color: string): CardPalette {
   const rgb = parseHexColor(color) ?? (parseHexColor(NIGHT_COURT) as Rgb);
   const { h, s, l } = rgbToHsl(rgb);
   const sat = Math.max(0.35, s);
+  const turned = (by: number, gold: number) =>
+    h >= WARM_HUES.from && h <= WARM_HUES.to
+      ? Math.min(h + by, Math.max(h, gold))
+      : h + by;
   return [
     hex(h, sat, Math.min(l, 0.1)),
     hex(h, sat, 0.3),
-    hex(h + 18, Math.min(1, sat + 0.1), 0.42),
-    hex(h + 29, 0.7, 0.7),
+    hex(turned(18, 44), Math.min(1, sat + 0.1), 0.42),
+    hex(turned(29, 46), 0.7, 0.7),
   ];
 }
 

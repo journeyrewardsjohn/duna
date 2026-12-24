@@ -36,7 +36,7 @@ log.warn("concierge.channel.skipped", {
   channel: "email",
   reason: "provider-not-configured",
 });
-log.error("website.revision.failed", { revisionId, error });
+log.error("website.change.failed", { changeId, error });
 ```
 
 - Never call `console.*` in `packages/api`, `apps/web` or `apps/hq` source
@@ -115,8 +115,8 @@ replace it, and log lines never copy personal data out of it.
 import { report } from "@duna/observability";
 
 const reference = report(error, {
-  event: "website.revision.failed",
-  fields: { revisionId },
+  event: "website.change.failed",
+  fields: { changeId },
   tags: { provider: "siteReader" },
 });
 ```
@@ -151,11 +151,11 @@ Records `provider.call.succeeded` with the duration; a provider refusal (HTTP
 `provider.call.failed`, reported once with provider and operation. The
 payload never enters the helper. Adopted so far: Stripe Checkout for Premium
 and events, the event PaymentIntent, the billing portal (`payments.ts`), and
-the site reader (`website-service.ts`). Still to convert, one per owning work
+the site reader (`website-workspace/domains.ts`). Still to convert, one per owning work
 package: the rest of `payments.ts` (subscriptions, connected accounts,
 payouts, refunds, meters, tax), `stripe-connect.ts`, `operator-payments.ts`,
-`organization-billing.ts`, `website-billing.ts`, `website-provisioning.ts`
-(Vercel and Neon APIs), `training-service.ts` and `player-research.ts`
+`organization-billing.ts`, `website-billing.ts`,
+`training-service.ts` and `player-research.ts`
 (site reader), `weather.ts`, `resend.ts`, `sent.ts`, `sendblue-outbox.ts`,
 `messaging-delivery.ts` (Expo push), `live-activities.ts` (APNs),
 `video-providers.ts`, `video-youtube-*.ts`, `video-service.ts`

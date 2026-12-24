@@ -7,6 +7,7 @@
  * the first report. Prices and policies are written as drafts, never
  * published; people named on a site become draft staff, never invited.
  */
+import { type PhoneCountry, phoneCountryFor } from "@duna/core/phone";
 import { createHash, randomBytes } from "node:crypto";
 import {
   auditLog,
@@ -42,15 +43,13 @@ import {
 } from "./records";
 import { normaliseKey, type SetupCategory } from "./validate";
 
-const nanpCountries = new Set(["US", "CA", "PR", "GU", "VI", "AS", "MP"]);
-
-async function callingCodeFor(organizationId: string): Promise<string> {
+async function phoneCountryOf(organizationId: string): Promise<PhoneCountry> {
   const [organization] = await setupDatabase()
     .select({ countryCode: organizations.countryCode })
     .from(organizations)
     .where(eq(organizations.id, organizationId))
     .limit(1);
-  return nanpCountries.has(organization?.countryCode ?? "US") ? "1" : "";
+  return phoneCountryFor(organization?.countryCode);
 }
 
 async function runFor(organizationId: string, runId: string) {
@@ -146,17 +145,17 @@ export async function decideSetupProposal(input: {
           : "A newer read replaced this item.",
     });
   }
-  const callingCode = await callingCodeFor(input.organizationId);
+  const phoneCountry = await phoneCountryOf(input.organizationId);
   let editedPayload: Record<string, unknown> | null = null;
   try {
     if (input.decision.decision === "edited") {
       editedPayload = validateDecisionPayload(
         row.fieldKey,
         input.decision.editedPayload,
-        callingCode,
+        phoneCountry,
       );
     } else if (input.decision.decision === "kept") {
-      validateDecisionPayload(row.fieldKey, row.payload, callingCode);
+      validateDecisionPayload(row.fieldKey, row.payload, phoneCountry);
     }
   } catch (error) {
     decisionError(error);
@@ -626,14 +625,14 @@ async function applyPolicy(
 async function applyOne(
   context: ApplyContext,
   row: SetupProposalRow,
-  callingCode: string,
+  phoneCountry: PhoneCountry,
 ): Promise<AppliedEntity> {
   const value = validateDecisionPayload(
     row.fieldKey,
     row.decision === "edited" && row.editedPayload
       ? row.editedPayload
       : row.payload,
-    callingCode,
+    phoneCountry,
   );
   switch (row.fieldKey) {
     case "identity.name":
@@ -749,7 +748,7 @@ async function applyRun(input: {
       message: "There is nothing to apply until Duna has finished reading.",
     });
   }
-  const callingCode = await callingCodeFor(input.organizationId);
+  const phoneCountry = await phoneCountryOf(input.organizationId);
   let applied = 0;
   for (const category of groupOrder) {
     // One transaction per group: a failing group leaves the others applied.
@@ -777,7 +776,7 @@ async function applyRun(input: {
       for (const row of rows) {
         let entity: AppliedEntity;
         try {
-          entity = await applyOne(context, row, callingCode);
+          entity = await applyOne(context, row, phoneCountry);
         } catch (error) {
           if (error instanceof SetupDecisionError) {
             throw new TRPCError({

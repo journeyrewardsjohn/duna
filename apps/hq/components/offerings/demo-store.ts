@@ -1,4 +1,10 @@
 import { demoId } from "@duna/core/demo/ids";
+import {
+  catalogVariantMatrix,
+  normalizeCatalogOptions,
+  resolveVariantPrices,
+  type VariantPriceInput,
+} from "@duna/core";
 import { cookies } from "next/headers";
 import {
   templateConfiguration,
@@ -16,6 +22,14 @@ import {
 export const DEMO_OFFERINGS_COOKIE = "duna-demo-offerings";
 const LIMIT = 3_800;
 
+export interface DemoOptions {
+  readonly options: readonly {
+    readonly name: string;
+    readonly values: readonly string[];
+  }[];
+  readonly variantPrices: readonly VariantPriceInput[];
+}
+
 export interface DemoPatch {
   readonly title?: string;
   readonly shortSummary?: string;
@@ -29,6 +43,8 @@ export interface DemoPatch {
   readonly membershipRequired?: boolean;
   readonly priceMinor?: number | null;
   readonly creditCost?: number | null;
+  readonly options?: DemoOptions["options"];
+  readonly variantPrices?: DemoOptions["variantPrices"];
   readonly configuration?: Record<string, unknown>;
   readonly media?: readonly {
     readonly kind: "image" | "video";
@@ -44,6 +60,9 @@ export interface DemoCreated {
   readonly copyOf?: string;
   readonly title: string;
   readonly priceMinor?: number;
+  readonly shortSummary?: string;
+  readonly options?: DemoOptions["options"];
+  readonly variantPrices?: DemoOptions["variantPrices"];
 }
 
 export interface DemoSessionChange {
@@ -179,6 +198,40 @@ function priced(
   });
 }
 
+/** The item with these options, as the catalog would build its variants. */
+function withOptions(
+  item: OfferingItem,
+  { options, variantPrices }: DemoOptions,
+): OfferingItem {
+  const matrix = catalogVariantMatrix(options);
+  const template = item.variants[0];
+  const money = template?.prices.find(
+    (price) => price.paymentKind !== "credit",
+  )?.amountMinor;
+  const amounts = resolveVariantPrices(matrix, money, variantPrices);
+  return {
+    ...item,
+    options: normalizeCatalogOptions(options).map(({ code, name, values }) => ({
+      code,
+      name,
+      values: [...values],
+    })),
+    variants: matrix.map((optionCoordinates, index) => ({
+      id: demoId("participation", 7_000 + index),
+      title: Object.values(optionCoordinates).join(" / ") || item.title,
+      optionCoordinates: { ...optionCoordinates },
+      status: "active" as const,
+      prices: (template?.prices ?? []).map((price, at) => ({
+        ...price,
+        id: demoId("participation", 8_000 + index * 4 + at),
+        ...(price.paymentKind === "credit"
+          ? {}
+          : { amountMinor: amounts[index] }),
+      })),
+    })),
+  };
+}
+
 function patched(
   item: OfferingItem,
   patch: DemoPatch | undefined,
@@ -189,15 +242,19 @@ function patched(
     priceMinor: _p,
     creditCost: _c,
     media,
+    options,
+    variantPrices,
     ...fields
   } = patch;
   void _p;
   void _c;
+  const base = { ...item, variants: priced(item, patch, "USD") };
   return {
-    ...item,
+    ...(options
+      ? withOptions(base, { options, variantPrices: variantPrices ?? [] })
+      : base),
     ...fields,
     configuration: { ...item.configuration, ...(configuration ?? {}) },
-    variants: priced(item, patch, "USD"),
     ...(media
       ? {
           media: media.map((entry, index) => ({
@@ -241,6 +298,7 @@ function created(entry: DemoCreated, now: Date): OfferingItem | undefined {
     subtype: template.subtype,
     slug: entry.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
     title: entry.title,
+    ...(entry.shortSummary ? { shortSummary: entry.shortSummary } : {}),
     status: "draft",
     visibility: "public",
     taxable: template.type === "good",
@@ -299,7 +357,13 @@ export function applyDemoStore(
             }
           : undefined;
       }
-      return created(entry, now);
+      const made = created(entry, now);
+      return made && entry.options
+        ? withOptions(made, {
+            options: entry.options,
+            variantPrices: entry.variantPrices ?? [],
+          })
+        : made;
     })
     .filter((item): item is OfferingItem => Boolean(item));
   return [...made, ...base].map((item) =>

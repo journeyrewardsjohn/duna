@@ -23,7 +23,7 @@ import {
   trainingTryoutAttendees,
   trainingTryouts,
 } from "@duna/db";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import type { ApiActor } from "../../context";
 import {
   type Transaction,
@@ -134,7 +134,8 @@ export async function tryoutForManager(
 
 /**
  * "Any person in the club": an active participant or member of this
- * organisation, or someone already on one of this program's tryout lists.
+ * organisation, someone already on one of this program's tryout lists, or
+ * someone who tried out elsewhere in the club hoping for this program.
  */
 export async function assertClubPeople(
   organizationId: string,
@@ -174,7 +175,10 @@ export async function assertClubPeople(
       )
       .where(
         and(
-          eq(trainingTryouts.programId, programId),
+          or(
+            eq(trainingTryouts.programId, programId),
+            eq(trainingTryoutAttendees.interestProgramId, programId),
+          ),
           inArray(trainingTryoutAttendees.personId, unique),
         ),
       ),
@@ -205,6 +209,8 @@ export async function assertClubStaff(
         and(
           eq(organizationStaffProfiles.organizationId, organizationId),
           eq(organizationStaffProfiles.active, true),
+          // A guest coach runs offerings on set dates only.
+          eq(organizationStaffProfiles.guest, false),
           inArray(organizationStaffProfiles.personId, unique),
         ),
       ),
@@ -331,7 +337,7 @@ export async function loadPersonFacts(
   return new Map(rows.map((row) => [row.personId, row]));
 }
 
-function safeUrl(value: string | null): string | undefined {
+export function safeUrl(value: string | null): string | undefined {
   if (!value) return undefined;
   try {
     const url = new URL(value);

@@ -1175,6 +1175,11 @@ export const organizations = pgTable(
     legalName: text("legal_name"),
     plan: varchar("plan", { length: 24 }).notNull().default("coach"),
     adminPlanOverride: varchar("admin_plan_override", { length: 24 }),
+    /** Since when Duna gives this club the website plan without charge. */
+    websiteCompedAt: timestamp("website_comped_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     volleyballTypes: text("volleyball_types")
       .array()
       .notNull()
@@ -1739,6 +1744,9 @@ export const organizationStaffProfiles = pgTable(
     incomeGoalPeriod: varchar("income_goal_period", { length: 16 }),
     startedAt: date("started_at", { mode: "string" }),
     active: boolean("active").notNull().default(true),
+    // A guest coach: a name the club can put on its set-date sessions, with
+    // no account, contact, hours, access or pay (docs/product/team.md).
+    guest: boolean("guest").notNull().default(false),
     createdAt,
     updatedAt,
   },
@@ -1754,6 +1762,10 @@ export const organizationStaffProfiles = pgTable(
     check(
       "organization_staff_role_valid",
       sql`${table.staffRole} IN ('coach', 'director', 'manager', 'front-desk', 'accountant')`,
+    ),
+    check(
+      "organization_staff_guest_is_coach",
+      sql`NOT ${table.guest} OR ${table.staffRole} = 'coach'`,
     ),
     check(
       "organization_staff_classification_valid",
@@ -9931,6 +9943,11 @@ export const ticketTypes = pgTable(
     availableOnline: boolean("available_online").notNull().default(true),
     availableInPerson: boolean("available_in_person").notNull().default(false),
     waitlistEnabled: boolean("waitlist_enabled").notNull().default(false),
+    /** Whether checkout asks who each ticket is for: off, optional, required. */
+    attendeeNames: varchar("attendee_names", { length: 12 })
+      .$type<"off" | "optional" | "required">()
+      .notNull()
+      .default("off"),
     passwordHash: text("password_hash"),
     approvalRequired: boolean("approval_required").notNull().default(false),
     transferability: varchar("transferability", { length: 24 })
@@ -9941,6 +9958,10 @@ export const ticketTypes = pgTable(
     updatedAt,
   },
   (table) => [
+    check(
+      "ticket_attendee_names_valid",
+      sql`${table.attendeeNames} IN ('off', 'optional', 'required')`,
+    ),
     check(
       "ticket_hidden_password_exclusion",
       sql`NOT (${table.hidden} AND ${table.passwordHash} IS NOT NULL)`,
@@ -10190,6 +10211,12 @@ export const tickets = pgTable(
     ownerPersonId: uuid("owner_person_id")
       .notNull()
       .references(() => people.id),
+    /** Who the ticket is for, when it is not simply the owner. */
+    holderName: varchar("holder_name", { length: 120 }),
+    /** The holder's profile: the buyer, or a child they are guardian of. */
+    holderPersonId: uuid("holder_person_id").references(() => people.id, {
+      onDelete: "set null",
+    }),
     token: varchar("token", { length: 128 }).notNull().unique(),
     status: ticketStatusEnum("status").notNull(),
     scannedAt: timestamp("scanned_at", { withTimezone: true, mode: "date" }),
@@ -10309,6 +10336,13 @@ export const teamEntries = pgTable(
         }[]
       >()
       .default([]),
+    /** The organizer's name for the team. Null: named after its players. */
+    teamName: varchar("team_name", { length: 80 }),
+    /** What each player plays, by person id: { "<uuid>": "Setter" }. */
+    positions: jsonb("positions")
+      .notNull()
+      .$type<Readonly<Record<string, string>>>()
+      .default({}),
     status: varchar("status", { length: 24 }).notNull().default("assembling"),
     claimToken: varchar("claim_token", { length: 128 }).notNull().unique(),
     claimExpiresAt: timestamp("claim_expires_at", {
@@ -13593,6 +13627,7 @@ export * from "./schema/training-drills";
 export * from "./schema/training-scene-ai";
 export * from "./schema/concierge";
 export * from "./schema/website-workspace";
+export * from "./schema/website-sources";
 export * from "./schema/website-templates";
 export * from "./schema/facility";
 export * from "./schema/search";
@@ -13636,3 +13671,7 @@ export * from "./schema/partner-board";
 export * from "./schema/moments";
 // League seasons (docs/product/leagues.md).
 export * from "./schema/leagues";
+// Club player profiles: a club's own page about its player, and its fields.
+export * from "./schema/club-profiles";
+// Who each place on a booking is for (docs/product/attendees.md).
+export * from "./schema/attendees";

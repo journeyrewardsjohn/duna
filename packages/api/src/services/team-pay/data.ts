@@ -66,6 +66,8 @@ export async function loadPayStaff(
     .where(
       and(
         eq(organizationStaffProfiles.organizationId, organizationId),
+        // Duna never pays a guest coach.
+        eq(organizationStaffProfiles.guest, false),
         ids && ids.length > 0
           ? inArray(organizationStaffProfiles.id, [...ids])
           : undefined,

@@ -12,13 +12,8 @@ import {
   getDatabase,
   leagueSeasons,
 } from "@duna/db";
-import { eq, sql, type SQL } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { SeasonRow } from "./store";
-
-/** `catalog_items` rows that are not a league season's hidden offer. */
-export function notLeagueOffer(): SQL {
-  return sql`NOT (${catalogItems.configuration} ? 'leagueSeasonId')`;
-}
 
 export async function ensureSeasonOffer(
   season: SeasonRow,

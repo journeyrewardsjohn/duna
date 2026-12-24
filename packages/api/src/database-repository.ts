@@ -130,6 +130,7 @@ import {
   resolveOrganizationPlanPolicy,
 } from "./organization-billing";
 import { loadOrganizationVideoAllowance } from "./video-service";
+import { loadClubWebsitePlan } from "./website-billing";
 
 const publicSessionStatuses = [
   "published",
@@ -137,6 +138,22 @@ const publicSessionStatuses = [
   "live",
   "weather-hold",
 ] as const;
+
+/**
+ * How many entries a division takes. A team division stores its capacity in
+ * players but registers one entry per team, so its places are its teams.
+ */
+export function divisionEntryPlaces(division: {
+  readonly capacity: number;
+  readonly teamSize: number;
+  readonly maximumTeams: number | null;
+}): number {
+  if (division.teamSize <= 1) return division.capacity;
+  return (
+    division.maximumTeams ??
+    Math.max(1, Math.floor(division.capacity / division.teamSize))
+  );
+}
 
 function initials(displayName: string): string {
   return displayName
@@ -952,6 +969,7 @@ interface ScopedEvent {
 }
 
 interface StoredDivisionSettings {
+  readonly complimentaryEntry?: boolean;
   readonly teamFormat?: EventTeamFormat;
   readonly surface?: EventSurface;
   readonly gender?: EventGender;
@@ -1216,6 +1234,7 @@ async function loadEvents(input?: {
         approvalRequired: ticketTypes.approvalRequired,
         availableOnline: ticketTypes.availableOnline,
         availableInPerson: ticketTypes.availableInPerson,
+        attendeeNames: ticketTypes.attendeeNames,
         salesStartsAt: ticketTypes.salesStartsAt,
         salesEndsAt: ticketTypes.salesEndsAt,
       })
@@ -1431,9 +1450,15 @@ async function loadEvents(input?: {
             amountMinor: playerEntryFeeMinor,
             currency: currency(division.currency),
           },
+          ...(division.entryFeeMinor === 0 &&
+          settings.complimentaryEntry === true
+            ? { complimentaryEntry: true }
+            : {}),
+          // A team division holds one registration per team, while its
+          // capacity counts players: places left are counted in teams.
           spotsRemaining: Math.max(
             0,
-            division.capacity -
+            divisionEntryPlaces(division) -
               (divisionRegistrationCount.get(division.id) ?? 0),
           ),
           capacity: division.capacity,
@@ -1477,6 +1502,7 @@ async function loadEvents(input?: {
         approvalRequired: ticket.approvalRequired,
         availableOnline: ticket.availableOnline,
         availableInPerson: ticket.availableInPerson,
+        attendeeNames: ticket.attendeeNames,
         ...(ticket.salesStartsAt
           ? { salesStartsAt: ticket.salesStartsAt.toISOString() }
           : {}),
@@ -1874,6 +1900,7 @@ async function loadOrganizations(
       venueCount: venueRows.filter((venue) => venue.organizationId === row.id)
         .length,
       timezone: row.timezone,
+      countryCode: row.countryCode,
       stripeStatus: row.stripeChargesEnabled
         ? "connected"
         : row.stripeAccountId
@@ -2458,6 +2485,7 @@ async function loadAdminOrganization(
     orderRows,
     audit,
     videoAllowance,
+    website,
   ] = await Promise.all([
     database
       .select({ personId: organizationMemberships.personId })
@@ -2484,6 +2512,7 @@ async function loadAdminOrganization(
       .where(eq(orders.organizationId, organizationId)),
     loadAudit(organizationId),
     loadOrganizationVideoAllowance(organizationId),
+    loadClubWebsitePlan(organizationId),
   ]);
 
   const peopleForOrganization = await loadPeople([
@@ -2539,6 +2568,7 @@ async function loadAdminOrganization(
     audit,
     billing: {
       planPolicy,
+      website,
       configuredPlan: commission.configuredPlan,
       effectivePlan: commission.effectivePlan,
       subscriptionStatus: commission.subscriptionStatus,

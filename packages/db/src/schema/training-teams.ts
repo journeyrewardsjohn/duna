@@ -12,8 +12,10 @@
  */
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -25,13 +27,24 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { organizations, people, trainingPrograms, venues } from "../schema";
+import {
+  catalogItems,
+  catalogVariants,
+  orders,
+  organizations,
+  people,
+  trainingPrograms,
+  venues,
+  waiverDocuments,
+} from "../schema";
 import {
   at,
   createdAtColumn,
+  currencyColumn,
   nullOrOneOf,
   oneOf,
   updatedAtColumn,
+  upperCurrency,
 } from "./_columns";
 
 export const trainingTryoutStatuses = ["scheduled", "cancelled"] as const;
@@ -45,6 +58,12 @@ export const trainingTryoutAttendanceStates = [
   "unmarked",
   "attended",
   "absent",
+] as const;
+/** `pending-payment` holds a place until `held_until`. */
+export const trainingTryoutRegistrationStatuses = [
+  "pending-payment",
+  "confirmed",
+  "cancelled",
 ] as const;
 export const trainingTeamSetStatuses = [
   "draft",
@@ -67,6 +86,17 @@ export const trainingTeamColourKeys = [
 export const trainingTeamStatuses = ["draft", "active"] as const;
 export const trainingTeamCoachRoles = ["head", "assistant"] as const;
 export const trainingTeamResultOutcomes = ["made", "not-placed"] as const;
+/** A family's answer to a team that asks for one; null when it does not ask. */
+export const trainingTeamAnswers = ["pending", "accepted", "declined"] as const;
+export const trainingTeamDeclineReasons = [
+  "cost",
+  "travel",
+  "schedule",
+  "other-team",
+  "other",
+] as const;
+/** Reasons that lead to the offer of a place on the lower team. */
+export const trainingTeamStepDownReasons = ["cost", "travel"] as const;
 export const trainingTeamChangeKinds = [
   "added",
   "moved",
@@ -75,6 +105,8 @@ export const trainingTeamChangeKinds = [
   "coach-removed",
   "renamed",
   "recoloured",
+  "accepted",
+  "declined",
 ] as const;
 export const trainingTeamNoticeKinds = [
   "results",
@@ -112,6 +144,27 @@ export const trainingTryouts = pgTable(
     placeNote: text("place_note"),
     note: text("note"),
     signupOpen: boolean("signup_open").notNull().default(true),
+    /** The fee to register, tax and checkout fees aside. 0 is free. */
+    feeMinor: integer("fee_minor").notNull().default(0),
+    currency: currencyColumn(),
+    /** Places on this date; null is no limit. */
+    capacity: integer("capacity"),
+    /** Birth dates this date is for, both ends included; null is open. */
+    bornFrom: date("born_from", { mode: "string" }),
+    bornTo: date("born_to", { mode: "string" }),
+    /** Accepted by the player, or a junior's guardian, before registering. */
+    waiverDocumentId: uuid("waiver_document_id").references(
+      () => waiverDocuments.id,
+      { onDelete: "set null" },
+    ),
+    /** The hidden offer the fee is paid through; made by the first payment. */
+    catalogItemId: uuid("catalog_item_id").references(() => catalogItems.id, {
+      onDelete: "set null",
+    }),
+    catalogVariantId: uuid("catalog_variant_id").references(
+      () => catalogVariants.id,
+      { onDelete: "set null" },
+    ),
     status: varchar("status", { length: 12 }).notNull().default("scheduled"),
     cancelledAt: at("cancelled_at"),
     cancellationReason: text("cancellation_reason"),
@@ -137,6 +190,112 @@ export const trainingTryouts = pgTable(
       "training_tryout_cancelled_shape",
       sql`(${table.status} = 'cancelled') = (${table.cancelledAt} IS NOT NULL)`,
     ),
+    check("training_tryout_fee_valid", sql`${table.feeMinor} >= 0`),
+    check("training_tryout_currency_valid", upperCurrency(table.currency)),
+    check(
+      "training_tryout_capacity_valid",
+      sql`${table.capacity} IS NULL OR ${table.capacity} BETWEEN 1 AND 2000`,
+    ),
+    check(
+      "training_tryout_born_valid",
+      sql`${table.bornFrom} IS NULL OR ${table.bornTo} IS NULL OR ${table.bornFrom} <= ${table.bornTo}`,
+    ),
+  ],
+);
+
+/**
+ * The programs a family may choose as their interest when they register,
+ * besides the tryout's own program. Coaches of each see its interested
+ * players in their own team builder.
+ */
+export const trainingTryoutPrograms = pgTable(
+  "training_tryout_programs",
+  {
+    tryoutId: uuid("tryout_id")
+      .notNull()
+      .references(() => trainingTryouts.id, { onDelete: "cascade" }),
+    programId: uuid("program_id")
+      .notNull()
+      .references(() => trainingPrograms.id, { onDelete: "cascade" }),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAtColumn(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.tryoutId, table.programId] }),
+    index("training_tryout_program_link_idx").on(table.programId),
+  ],
+);
+
+/**
+ * A family's registration: the place it holds, what it costs and the order
+ * that pays for it. Confirming it puts the player on the attendee list; a
+ * registration waiting for payment is never on that list.
+ */
+export const trainingTryoutRegistrations = pgTable(
+  "training_tryout_registrations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tryoutId: uuid("tryout_id")
+      .notNull()
+      .references(() => trainingTryouts.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    /** The player, or the guardian who registered them. */
+    registeredByPersonId: uuid("registered_by_person_id").references(
+      () => people.id,
+      { onDelete: "set null" },
+    ),
+    interestProgramId: uuid("interest_program_id").references(
+      () => trainingPrograms.id,
+      { onDelete: "set null" },
+    ),
+    status: varchar("status", { length: 16 }).notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: currencyColumn(),
+    /** A place waiting for payment counts until this time. */
+    heldUntil: at("held_until"),
+    orderId: uuid("order_id").references(() => orders.id, {
+      onDelete: "set null",
+    }),
+    confirmedAt: at("confirmed_at"),
+    cancelledAt: at("cancelled_at"),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [
+    uniqueIndex("training_tryout_registration_one_open")
+      .on(table.tryoutId, table.personId)
+      .where(sql`${table.status} <> 'cancelled'`),
+    index("training_tryout_registration_person_idx").on(table.personId),
+    index("training_tryout_registration_order_idx").on(table.orderId),
+    check(
+      "training_tryout_registration_status_valid",
+      oneOf(table.status, trainingTryoutRegistrationStatuses),
+    ),
+    check(
+      "training_tryout_registration_amount_valid",
+      sql`${table.amountMinor} >= 0`,
+    ),
+    check(
+      "training_tryout_registration_currency_valid",
+      upperCurrency(table.currency),
+    ),
+    check(
+      "training_tryout_registration_hold_shape",
+      sql`${table.status} <> 'pending-payment' OR ${table.heldUntil} IS NOT NULL`,
+    ),
+    check(
+      "training_tryout_registration_confirmed_shape",
+      sql`${table.status} <> 'confirmed' OR ${table.confirmedAt} IS NOT NULL`,
+    ),
+    check(
+      "training_tryout_registration_cancelled_shape",
+      sql`(${table.status} = 'cancelled') = (${table.cancelledAt} IS NOT NULL)`,
+    ),
   ],
 );
 
@@ -157,6 +316,11 @@ export const trainingTryoutAttendees = pgTable(
     addedByPersonId: uuid("added_by_person_id").references(() => people.id, {
       onDelete: "set null",
     }),
+    /** The program the family said they hope for. */
+    interestProgramId: uuid("interest_program_id").references(
+      () => trainingPrograms.id,
+      { onDelete: "set null" },
+    ),
     attendance: varchar("attendance", { length: 12 })
       .notNull()
       .default("unmarked"),
@@ -218,6 +382,10 @@ export const trainingTeamSets = pgTable(
       () => trainingPrograms.id,
       { onDelete: "set null" },
     ),
+    /** Families accept or decline their place instead of being placed. */
+    asksToAccept: boolean("asks_to_accept").notNull().default(false),
+    /** After this only staff change a place; null is no deadline. */
+    answerBy: at("answer_by"),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
   },
@@ -263,6 +431,14 @@ export const trainingTeams = pgTable(
     name: varchar("name", { length: 60 }).notNull(),
     colourKey: varchar("colour_key", { length: 12 }).notNull(),
     playerLimit: integer("player_limit"),
+    /**
+     * The lower-level team offered to a family that declines over cost or
+     * travel, in this set or another program's.
+     */
+    stepDownTeamId: uuid("step_down_team_id").references(
+      (): AnyPgColumn => trainingTeams.id,
+      { onDelete: "set null" },
+    ),
     sortOrder: integer("sort_order").notNull().default(0),
     status: varchar("status", { length: 8 }).notNull().default("draft"),
     createdAt: createdAtColumn(),
@@ -286,6 +462,10 @@ export const trainingTeams = pgTable(
     check(
       "training_team_limit_valid",
       sql`${table.playerLimit} IS NULL OR ${table.playerLimit} BETWEEN 1 AND 60`,
+    ),
+    check(
+      "training_team_step_down_not_itself",
+      sql`${table.stepDownTeamId} IS DISTINCT FROM ${table.id}`,
     ),
   ],
 );
@@ -375,6 +555,21 @@ export const trainingTeamResults = pgTable(
     openedAt: at("opened_at"),
     /** Removed from the team after publishing; the result is no longer shown. */
     withdrawnAt: at("withdrawn_at"),
+    /** Null when the team list did not ask for an answer. */
+    answer: varchar("answer", { length: 12 }),
+    answeredAt: at("answered_at"),
+    answeredByPersonId: uuid("answered_by_person_id").references(
+      () => people.id,
+      { onDelete: "set null" },
+    ),
+    declineReason: varchar("decline_reason", { length: 16 }),
+    /** The family's own words to the club; staff see it. */
+    declineNote: text("decline_note"),
+    /** The lower team they took instead. */
+    steppedToTeamId: uuid("stepped_to_team_id").references(
+      () => trainingTeams.id,
+      { onDelete: "set null" },
+    ),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
   },
@@ -391,6 +586,26 @@ export const trainingTeamResults = pgTable(
     check(
       "training_team_result_team_shape",
       sql`(${table.outcome} = 'made') = (${table.teamId} IS NOT NULL)`,
+    ),
+    check(
+      "training_team_result_answer_valid",
+      nullOrOneOf(table.answer, trainingTeamAnswers),
+    ),
+    check(
+      "training_team_result_answer_made_only",
+      sql`${table.answer} IS NULL OR ${table.outcome} = 'made'`,
+    ),
+    check(
+      "training_team_result_answered_shape",
+      sql`(coalesce(${table.answer}, 'pending') <> 'pending') = (${table.answeredAt} IS NOT NULL)`,
+    ),
+    check(
+      "training_team_result_decline_reason_valid",
+      nullOrOneOf(table.declineReason, trainingTeamDeclineReasons),
+    ),
+    check(
+      "training_team_result_decline_shape",
+      sql`(coalesce(${table.answer}, '') = 'declined') = (${table.declineReason} IS NOT NULL)`,
     ),
   ],
 );

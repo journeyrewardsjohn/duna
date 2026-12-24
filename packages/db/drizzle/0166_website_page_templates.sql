@@ -1,0 +1,2 @@
+ALTER TABLE "website_pages" DROP CONSTRAINT "website_page_path_valid";--> statement-breakpoint
+ALTER TABLE "website_pages" ADD CONSTRAINT "website_page_path_valid" CHECK ("website_pages"."path" ~ '^/[]A-Za-z0-9/_.[-]*$');

@@ -1,4 +1,4 @@
-import { Button } from "@duna/ui/tideline";
+import { Button, PhoneCountryProvider } from "@duna/ui/tideline";
 import { AccessDeniedState } from "@/lib/access-state";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
@@ -127,7 +127,10 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
       ) : session.access === "operator" ? (
         <>
           {demoClub ? <DemoBanner /> : null}
-          {children}
+          {/* Every phone field starts at the club's own country code. */}
+          <PhoneCountryProvider country={session.organization?.countryCode}>
+            {children}
+          </PhoneCountryProvider>
         </>
       ) : (
         <NoHqAccess session={session} />

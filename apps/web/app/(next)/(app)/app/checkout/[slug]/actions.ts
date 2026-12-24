@@ -1,5 +1,6 @@
 "use server";
 
+import type { AttendeeInput } from "@duna/core";
 import { headers } from "next/headers";
 import { getServerCaller } from "@/lib/api";
 
@@ -18,6 +19,7 @@ export async function startEventCheckoutAction(input: {
   readonly divisionId?: string;
   readonly ticketTypeId?: string;
   readonly ticketQuantity?: number;
+  readonly ticketHolders?: readonly AttendeeInput[];
   readonly teamPaymentMode?: "self" | "team";
   readonly teamClaimToken?: string;
   readonly teamRoster?: readonly {
@@ -53,6 +55,7 @@ export async function startEventCheckoutAction(input: {
       divisionId: input.divisionId,
       ticketTypeId: input.ticketTypeId,
       ticketQuantity: input.ticketQuantity,
+      ticketHolders: input.ticketHolders ? [...input.ticketHolders] : undefined,
       teamPaymentMode: input.teamPaymentMode,
       teamClaimToken: input.teamClaimToken,
       teamRoster: input.teamRoster ? [...input.teamRoster] : undefined,

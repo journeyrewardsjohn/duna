@@ -413,6 +413,18 @@ Service functions with no procedure yet: `processPendingSetupRuns` (advance
 waiting or stalled reads, for a cron) and `purgeExpiredSetupRunData` (the
 proposed 180-day retention), both in `packages/api/src/services/setup`.
 
+## Guest coaches (`operator.guestCoaches`)
+
+A coach who has only a name: `add({ displayName })`,
+`rename({ personId, displayName })` and `remove({ personId, confirmed: true })`, each with an
+`idempotencyKey`, needing `members:write`. A guest is a staff profile marked
+`guest` (always the coach role) on a private person record, with no
+membership. They run offerings on set dates only; their hours are never
+checked, and they are left out of availability, coverage, pay, training and
+messages. Removing one is refused (`PRECONDITION_FAILED`, with the reason)
+while an offering names them or a booked session ahead is theirs. Rules:
+[`docs/product/team.md`](product/team.md#guest-coaches).
+
 ## Team pay (`operator.teamPay`, owner B3b)
 
 Shapes are frozen in `packages/api/src/contracts/team-pay.ts`; the product
@@ -507,6 +519,21 @@ notes 60 (30 a minute). Nothing here sends a message.
 `operator.memberProfile.sessions[].groupState` carries the shared
 `participationDisplay` words (additive).
 
+## Club player profiles (`operator.clubProfiles`, `player.clubProfiles`, `public.clubProfiles`)
+
+A club's own page about its player, under the Duna profile. Rules:
+[`docs/product/club-profiles.md`](product/club-profiles.md).
+
+| Procedure                                                                 | Who                                              | Notes                                                                                                         |
+| ------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `operator.clubProfiles.fields`, `saveField`, `retireField`, `orderFields` | owners and managers                              | The club's fields; a kind never changes, and a staff-only field with answers can't be widened                 |
+| `operator.clubProfiles.person`, `save`                                    | owners, managers, coaches of that player         | One page: number, position, introduction, photo, film and the staff's fields                                  |
+| `operator.clubProfiles.askToShare`, `setLeft`                             | owners and managers                              | `confirmed: true`; asking stores the copy the family sees and notifies nobody; leaving clears the public copy |
+| `player.clubProfiles.mine`, `get`, `fill`                                 | the player, or a junior's verified guardian      | Past clubs are read only                                                                                      |
+| `player.clubProfiles.answerSharing`                                       | an adult player, or a junior's verified guardian | Names the ask on screen (`askedAt`); an older one is `CONFLICT`                                               |
+| `player.clubProfiles.stopSharing`                                         | anyone the page is about                         | Takes it off the website now                                                                                  |
+| `public.clubProfiles.list`                                                | anyone                                           | Only what a family said yes to, and their team while they are on it; juniors as first name and last initial   |
+
 ## Training programs and practice plans (`operator.trainingPrograms`, `player.trainingPrograms`, owner B4)
 
 Shapes are frozen in `packages/api/src/contracts/training-programs.ts`; the
@@ -527,10 +554,12 @@ mode. Schedule maths is pure (`services/training-programs/schedule.ts`,
 | `addSession`, `cancelSession`, `assignSessionCoaches`, `setSessionPlan` | `training:write` + a manager or the program's coach     | Add is idempotent (`source: manual`); ready = plan or focus + a coach                                                                                                                                                                      |
 | `conflicts`, `resolveConflict`                                          | read `training:read`; resolve as above                  | Computed on read; resolutions `drop-practice`, `keep-both`, `ask-cover` (coverage request, substitute asked), `move-practice` (day after the blocking period)                                                                              |
 | `sessionOutcome`, `recordSessionOutcome`                                | `training:write` (+ program coach or manager to record) | Attendance from athlete responses, proposed until a coach records; block outcomes only for the session plan's blocks; completes the session                                                                                                |
+| `sessionAnswers`                                                        | `training:read`                                         | Who is coming: counts and each athlete's answer; reasons and notes only with `training:write`                                                                                                                                              |
 | `practicePlans`, `practicePlan`                                         | `training:write`                                        | ≤ 200 plans; totals computed; where the plan is used (program, phase, session)                                                                                                                                                             |
 | `savePracticePlan`                                                      | `training:write`; edit: the author or a manager         | Idempotent; each save a new version; blocks pin drill versions (a drill id alone pins its current version); duplicate lane positions are `BAD_REQUEST`; overlaps and length are warnings only; an archived plan comes back only as a draft |
 | `proposePracticePlan`                                                   | `training:write`                                        | Warm-up, the club's and Duna's drills that match the focus, games, cool-down; saves nothing                                                                                                                                                |
 | `player.myPrograms`, `player.mySchedule`                                | signed in                                               | The person's and their verified juniors' programs (never drafts), across clubs                                                                                                                                                             |
+| `player.coming`, `player.answerSession`                                 | signed in                                               | Coming sessions with the caller's and their verified juniors' answers; `answerSession` takes the start they were shown and is `CONFLICT` once it moved, was cancelled or started; "out" needs a reason                                     |
 
 Errors: `FORBIDDEN` (role), `NOT_FOUND` (another club's ids), `CONFLICT`
 (state machine), `BAD_REQUEST` (dates, time zone, coaches, timeline).
@@ -582,7 +611,8 @@ no-store`, no CORS): `authorization_code` (60 s, single use, hashed) and
   `player.startCatalogCheckout`, `player.catalogCheckoutStatus`,
   `player.bookCatalogSessions`, `player.catalogSessionBookings` (rows keep
   their `soloPrivateOffer`), `player.cancelCatalogSessionBooking`,
-  `player.answerSoloPrivateOffer` and `player.transferFamilyCredits`. A
+  `player.answerSoloPrivateOffer`, `player.clubProfiles.mine` and
+  `player.transferFamilyCredits`. A
   booking, offering, session, order or wallet at another club answers
   `NOT_FOUND`.
 - `operator.connect.origins` / `addOrigin` / `removeOrigin`
