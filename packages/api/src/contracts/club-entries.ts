@@ -242,6 +242,8 @@ export const clubEntryLookSchema = z.object({
   ]),
   message: z.string().optional(),
   logoUrl: z.string().optional(),
+  /** For the top of the club's page, and the mood of its card video. */
+  photoUrl: z.string().optional(),
   primaryColor: z.string().optional(),
   accentColor: z.string().optional(),
 });
@@ -254,6 +256,7 @@ export const clubEntryFindLookInputSchema = z.object({
 export const clubEntryKeepLookInputSchema = z.object({
   entryId: w3IdSchema,
   logo: z.boolean(),
+  photo: z.boolean(),
   colors: z.boolean(),
   idempotencyKey,
 });

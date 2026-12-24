@@ -698,13 +698,21 @@ export function brandingFacts(
   if (logo) {
     const checked = normaliseSetupUrl(logo);
     const icon = logo !== branding.logo;
+    // The icon rides along: a wordmark has no square mark of its own.
+    const mark =
+      !icon && branding.icon ? normaliseSetupUrl(branding.icon) : undefined;
     if (checked.ok) {
       facts.push({
         category: "identity",
         fieldKey: "identity.logo",
         mergeKey: "identity.logo",
         label: "Logo",
-        value: { url: checked.url },
+        value: {
+          url: checked.url,
+          ...(mark?.ok && mark.url.startsWith("https://")
+            ? { icon: mark.url }
+            : {}),
+        },
         quote: {
           page,
           text: icon ? "Your website's icon" : "Logo on your home page",
@@ -715,6 +723,23 @@ export function brandingFacts(
           : [],
       });
     }
+  }
+  const photo = branding.photo ? normaliseSetupUrl(branding.photo) : undefined;
+  if (
+    photo?.ok &&
+    photo.url.startsWith("https://") &&
+    photo.url !== facts[0]?.value.url
+  ) {
+    facts.push({
+      category: "identity",
+      fieldKey: "identity.photo",
+      mergeKey: "identity.photo",
+      label: "Club photo",
+      value: { url: photo.url },
+      quote: { page, text: "The picture your website shares with its links" },
+      confidence: "inferred",
+      checks: ["Keep it only if your club may use this photo"],
+    });
   }
   const hex = (value: string | undefined) => {
     const rgb = value ? parseHexColor(value) : null;

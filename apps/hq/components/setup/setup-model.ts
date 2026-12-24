@@ -332,6 +332,7 @@ export function valueText(
       return values.map((v) => sportWords[v] ?? v).join(" and ");
     }
     case "identity.logo":
+    case "identity.photo":
       return str("url") ?? "";
     case "identity.colors":
       return [str("primary"), str("accent")].filter(Boolean).join(" and ");
@@ -452,6 +453,8 @@ export function editFields(fieldKey: string): readonly EditField[] {
       return [{ key: "values", label: "Sports", kind: "sports" }];
     case "identity.logo":
       return [{ key: "url", label: "Logo address", kind: "url" }];
+    case "identity.photo":
+      return [{ key: "url", label: "Photo address", kind: "url" }];
     case "identity.colors":
       return [
         { key: "primary", label: "Club colour", kind: "color" },
@@ -899,7 +902,9 @@ export function applyLine(proposal: SetupProposal): string {
     case "identity.sports":
       return `Adds ${text.toLowerCase()} to your club's sports`;
     case "identity.logo":
-      return "Sets your logo (your club page is not republished)";
+      return "Sets your logos everywhere, and starts a card background video for you to approve";
+    case "identity.photo":
+      return "Puts this photo at the top of your club page (not republished yet)";
     case "identity.colors":
       return `Sets your club colour to ${String(value.primary ?? "")}`;
     case "contact.phone":
@@ -992,6 +997,8 @@ export function appliedEntityLink(
     case "organization_profile":
     case "organization":
     case "organization_theme":
+    case "organization_logo_version":
+    case "organization_brand_asset":
       return { href: hqHref("setupIdentity"), label: "Open identity" };
     default:
       return undefined;

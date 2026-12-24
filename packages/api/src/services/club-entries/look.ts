@@ -81,6 +81,7 @@ async function proposed(context: ClubContext, runId: string) {
   });
   return {
     logo: proposals.find((row) => row.fieldKey === "identity.logo"),
+    photo: proposals.find((row) => row.fieldKey === "identity.photo"),
     colors: proposals.find((row) => row.fieldKey === "identity.colors"),
   };
 }
@@ -113,8 +114,8 @@ export async function readClubLook(
         "Your website could not be read. Try again.",
     };
   }
-  const { logo, colors } = await proposed(context, run.id);
-  if (!logo && !colors) {
+  const { logo, photo, colors } = await proposed(context, run.id);
+  if (!logo && !photo && !colors) {
     return own?.logoUrl
       ? { status: "saved", ...own }
       : {
@@ -125,12 +126,13 @@ export async function readClubLook(
   }
   const found = {
     logoUrl: logo ? String(logo.payload.url) : undefined,
+    photoUrl: photo ? String(photo.payload.url) : undefined,
     primaryColor: colors ? String(colors.payload.primary) : undefined,
     accentColor: colors?.payload.accent
       ? String(colors.payload.accent)
       : undefined,
   };
-  const settled = [logo, colors].every(
+  const settled = [logo, photo, colors].every(
     (row) => !row || row.decision === "applied" || row.decision === "skipped",
   );
   return settled
@@ -179,6 +181,7 @@ export async function keepClubLook(
   context: ClubContext,
   input: {
     readonly logo: boolean;
+    readonly photo: boolean;
     readonly colors: boolean;
     readonly idempotencyKey: string;
   },
@@ -193,6 +196,7 @@ export async function keepClubLook(
   const found = await proposed(context, run.id);
   for (const [row, keep] of [
     [found.logo, input.logo],
+    [found.photo, input.photo],
     [found.colors, input.colors],
   ] as const) {
     if (!row || row.decision === "applied") continue;

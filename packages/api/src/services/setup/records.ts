@@ -19,7 +19,7 @@ import {
   setupRuns,
   venues,
 } from "@duna/db";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { SetupProposal, SetupRun } from "../../contracts/setup";
 import type { SetupCurrentRecords } from "./merge";
 import { normaliseKey } from "./validate";
@@ -146,6 +146,7 @@ export async function loadCurrentRecords(
     offeringRows,
     refundRows,
     noteRows,
+    importedRows,
   ] = await Promise.all([
     executor
       .select({
@@ -163,6 +164,7 @@ export async function loadCurrentRecords(
     executor
       .select({
         logoUrl: organizationThemes.logoUrl,
+        photoUrl: organizationThemes.heroMediaUrl,
         palette: organizationThemes.palette,
       })
       .from(organizationThemes)
@@ -221,6 +223,19 @@ export async function loadCurrentRecords(
           ne(organizationBrandKnowledgeSources.status, "archived"),
         ),
       ),
+    executor
+      .select({
+        payload: setupProposals.payload,
+        edited: setupProposals.editedPayload,
+      })
+      .from(setupProposals)
+      .where(
+        and(
+          eq(setupProposals.organizationId, organizationId),
+          eq(setupProposals.decision, "applied"),
+          inArray(setupProposals.fieldKey, ["identity.logo", "identity.photo"]),
+        ),
+      ),
   ]);
 
   const policies = new Map<
@@ -257,6 +272,10 @@ export async function loadCurrentRecords(
     socials: profile?.socials ?? {},
     hours: [...(profile?.hours.weekly ?? [])],
     logoUrl: theme?.logoUrl ?? undefined,
+    photoUrl: theme?.photoUrl ?? undefined,
+    importedImages: new Set(
+      importedRows.map((row) => String((row.edited ?? row.payload).url ?? "")),
+    ),
     palette: theme?.palette
       ? { primary: theme.palette.primary, accent: theme.palette.accent }
       : undefined,

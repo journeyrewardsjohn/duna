@@ -14,6 +14,8 @@ export interface SetupReaderBranding {
   readonly logo?: string | null;
   /** The site's icon, for a site whose logo could not be found. */
   readonly icon?: string | null;
+  /** The picture the site gives link previews, usually its best photo. */
+  readonly photo?: string | null;
   readonly colors?: Readonly<Record<string, string | undefined>>;
 }
 
@@ -132,6 +134,7 @@ export function createFirecrawlSetupReader(): SetupSiteReader {
             ? {
                 logo: document.branding.logo ?? document.branding.images?.logo,
                 icon: document.branding.images?.favicon,
+                photo: document.branding.images?.ogImage,
                 colors: document.branding.colors,
               }
             : undefined,

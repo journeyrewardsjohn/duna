@@ -672,6 +672,19 @@ async function applyOne(
         .where(eq(organizationThemes.organizationId, context.organizationId));
       return { type: "organization_theme", id: context.organizationId };
     }
+    case "identity.photo": {
+      await ensureTheme(context);
+      await context.tx
+        .update(organizationThemes)
+        .set({
+          heroMediaType: "image",
+          heroMediaUrl: String(value.url),
+          heroPosterUrl: null,
+          updatedAt: context.now,
+        })
+        .where(eq(organizationThemes.organizationId, context.organizationId));
+      return { type: "organization_theme", id: context.organizationId };
+    }
     case "identity.colors": {
       const theme = await ensureTheme(context);
       await context.tx
