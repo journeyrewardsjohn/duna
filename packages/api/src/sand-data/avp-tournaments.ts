@@ -371,6 +371,10 @@ export function parseAvpTournamentSnapshot(input: {
 
 export async function importAvpTournaments(
   requestedSeason = new Date().getUTCFullYear(),
+  options: {
+    /** Upstream EventIds; when given, only these events are fetched. */
+    readonly eventIds?: readonly number[];
+  } = {},
 ): Promise<SourceImportResult> {
   const events = await scrapeJson<unknown>(
     "avp-tournaments",
@@ -379,7 +383,12 @@ export async function importAvpTournaments(
   const selected = z
     .array(eventSchema)
     .parse(events)
-    .filter((event) => event.Year === requestedSeason && !isLeagueEvent(event));
+    .filter(
+      (event) =>
+        event.Year === requestedSeason &&
+        !isLeagueEvent(event) &&
+        (!options.eventIds || options.eventIds.includes(event.EventId)),
+    );
   const detailByEventId = new Map<
     number,
     {
