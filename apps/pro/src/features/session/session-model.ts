@@ -12,6 +12,7 @@
  * (`participationDisplay` → tokens → `renderParticipationCopy`), so Pro says
  * what HQ and the Player say. Pure and unit-tested (`session-model.test.ts`).
  */
+import { bookingRosterName } from "@duna/core";
 import {
   participationDisplay,
   renderParticipationCopy,
@@ -299,10 +300,7 @@ export function sessionFromOccurrence(
       key: booking.fulfillmentId,
       bookingId: booking.fulfillmentId,
       personId: booking.personId,
-      displayName:
-        booking.quantity > 1
-          ? `${booking.displayName} + ${booking.quantity - 1}`
-          : booking.displayName,
+      displayName: bookingRosterName(booking),
       // Needs API: occurrence bookings do not say whether the player is a junior.
       junior: false,
       guardianNote: null,

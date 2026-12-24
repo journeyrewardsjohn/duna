@@ -127,3 +127,9 @@ ClubProfileConsent	clubprofile-control-keep-field	violates:FieldOnlyWhenAgreed	-
 ClubProfileConsent	clubprofile-control-left-stays	violates:OnlyWhatTheyRead	-	Control: a player who left stays on the club's website
 ClubProfileConsent	clubprofile-control-junior-yes	violates:GuardianDecides	-	Control: a junior puts themself on the website
 ClubProfileConsent	clubprofile-witness-old-stays	violates:WitnessOldStaysUp	-	Witness: the approved copy stays up while a newer version waits
+ClinicPlayersMC	clinicplayers-required	pass	-	Families on a clinic, names required: two parents who share a child and another buyer race for 4 places
+ClinicPlayersMC	clinicplayers-optional	pass	-	The same with names optional and 3 places, so some places have no name
+ClinicPlayersMC	clinicplayers-control-no-lock-check	violates:NobodyTwice	-	Control: without the check under the lock, both parents book the same child
+ClinicPlayersMC	clinicplayers-control-no-guardian	violates:OnlyOwnFamily	-	Control: without the guardian check, a buyer registers someone else's child
+ClinicPlayersMC	clinicplayers-witness-family	violates:WitnessFamily	-	Witness: a parent and a child play on one paid booking
+ClinicPlayersMC	clinicplayers-witness-other-parent	violates:WitnessOtherParentAfterCancel	-	Witness: after one parent cancels, the other can book the child

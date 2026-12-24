@@ -190,6 +190,32 @@ test.describe("Club, offering, event and coach pages", () => {
     expect(checkoutTypes).not.toContain("SportsClub");
   });
 
+  test("a clinic's checkout names every player before it pays", async ({
+    page,
+  }) => {
+    await page.goto(`${CLUB}/products/serve-receive-clinic/checkout`);
+    const names = page.getByRole("group", { name: "Who's playing?" });
+    await expect(names.getByRole("button", { name: "You" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const more = page.getByRole("button", { name: "One player more" });
+    await more.click();
+    await expect(names.getByLabel("Player 2")).toBeVisible();
+    // The button says what is missing, and a tap leads to it.
+    await page
+      .getByRole("button", { name: "Name each player to continue" })
+      .click();
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Name each player" }),
+    ).toBeVisible();
+    await names.getByLabel("Player 2").fill("Kai Alder");
+    await expect(
+      page.getByRole("button", { name: "Continue to payment" }),
+    ).toBeEnabled();
+    await expect(page.getByText("$70.00")).toBeVisible();
+  });
+
   test("membership shown as the club's card → join entry", async ({ page }) => {
     await page.goto(`${CLUB}#join`);
     const join = page.locator("#join");

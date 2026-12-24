@@ -1,3 +1,4 @@
+import { catalogAttendeeNamePolicy, isScheduledSessionOffer } from "@duna/core";
 import { hqHref } from "@duna/core/hq-routes";
 import type { Metadata } from "next";
 import {
@@ -6,6 +7,7 @@ import {
   StockSettingsForm,
   StockReceiver,
   VersionList,
+  AttendeeNamesForm,
   VisibilityForm,
 } from "@/components/offerings/settings-forms";
 import {
@@ -82,6 +84,25 @@ export default async function OfferingSettingsPage({
           visibility={item.visibility}
         />
       </PageSection>
+      {item.type !== "plan" ? (
+        <PageSection
+          id="names"
+          title={
+            isScheduledSessionOffer(item)
+              ? "Player names at checkout"
+              : "Names at checkout"
+          }
+        >
+          <AttendeeNamesForm
+            canWrite={context.access.write}
+            itemId={item.id}
+            live={live}
+            players={item.type === "service"}
+            policy={catalogAttendeeNamePolicy(item)}
+            title={item.title}
+          />
+        </PageSection>
+      ) : null}
       {isMembership ? (
         <PageSection id="terms" title="Membership terms">
           <MembershipForm

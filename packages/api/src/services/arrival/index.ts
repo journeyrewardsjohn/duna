@@ -76,6 +76,11 @@ import type {
 import type { ApiActor } from "../../context";
 import { publishLiveActivity } from "../../live-activities";
 import {
+  attendeesByBooking,
+  bookingIncludesPerson,
+  bookingPlayerIds,
+} from "../attendees";
+import {
   checkInStaffAccess,
   loadArrivalPlaces,
   loadSelfMatches,
@@ -349,7 +354,7 @@ async function clubsOf(personId: string, at: Date): Promise<string[]> {
       )
       .where(
         and(
-          eq(catalogFulfillments.personId, personId),
+          bookingIncludesPerson([personId]),
           gt(catalogSessionOccurrences.endsAt, from),
           lt(catalogSessionOccurrences.startsAt, until),
         ),
@@ -717,7 +722,9 @@ async function loadRoster(
     if (!occurrence) return undefined;
     const rows = await database
       .select({
+        bookingId: catalogFulfillments.id,
         personId: catalogFulfillments.personId,
+        details: catalogFulfillments.details,
         attendance: participationAttendance.status,
       })
       .from(catalogFulfillments)
@@ -737,20 +744,21 @@ async function loadRoster(
           ]),
         ),
       );
+    const named = await attendeesByBooking(rows.map((row) => row.bookingId));
     return {
       title: occurrence.title,
       startsAt: occurrence.startsAt,
       endsAt: occurrence.endsAt,
       coachPersonIds: occurrence.coachPersonIds ?? [],
       members: rows.flatMap((row) =>
-        row.personId
-          ? [
-              {
-                personId: row.personId,
-                checkedIn: row.attendance === "attended",
-              },
-            ]
-          : [],
+        bookingPlayerIds({
+          personId: row.personId,
+          quantity: Number(row.details.quantity ?? 1) || 1,
+          attendees: named.get(row.bookingId) ?? [],
+        }).map((personId) => ({
+          personId,
+          checkedIn: row.attendance === "attended",
+        })),
       ),
     };
   }

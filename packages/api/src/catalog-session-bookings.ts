@@ -24,7 +24,12 @@ import {
   positiveInteger,
   type OccurrenceParticipationState,
 } from "./catalog-participation-rules";
-import { lateCancellationCharge } from "@duna/core";
+import {
+  bookingParticipant,
+  filledAttendees,
+  lateCancellationCharge,
+  type AttendeeInput,
+} from "@duna/core";
 import { evaluateCatalogSessionParticipation } from "./catalog-participation";
 import {
   catalogSessionPicture,
@@ -34,6 +39,11 @@ import {
 } from "./services/participation/catalog";
 import { participationAdjustments } from "@duna/db";
 import { log } from "@duna/observability";
+import {
+  attendeesByBooking,
+  bookingIncludesPerson,
+  type Attendee,
+} from "./services/attendees";
 import { offerOpenPlaces } from "./services/participation/waitlist";
 import {
   bookingSoloPrivateOffer,
@@ -129,6 +139,8 @@ export interface CatalogSessionBookingRequest {
   /** Defaults to the caller. A dependent requires a verified guardian. */
   readonly participantPersonId?: string;
   readonly quantity?: number;
+  /** Who each place is for (see `startCatalogCheckout`). */
+  readonly attendees?: readonly AttendeeInput[];
 }
 
 export interface CatalogSessionBookingItemResult {
@@ -223,8 +235,11 @@ export async function bookCatalogSessions(input: {
 
   // Validate everything before the first write.
   for (const [index, request] of input.bookings.entries()) {
-    const participantPersonId =
-      request.participantPersonId ?? input.actor.personId;
+    const participantPersonId = bookingParticipant({
+      buyerPersonId: input.actor.personId,
+      participantPersonId: request.participantPersonId,
+      attendees: filledAttendees(request.attendees),
+    });
     const quantity = request.quantity ?? 1;
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 50) {
       throw new CatalogSessionBookingError(
@@ -412,6 +427,7 @@ export async function bookCatalogSessions(input: {
         catalogVariantId: booking.request.catalogVariantId,
         paymentMethod: "credit",
         quantity: booking.quantity,
+        attendees: booking.request.attendees,
         catalogSessionOccurrenceId: booking.request.catalogSessionOccurrenceId,
         participantPersonId:
           booking.participantPersonId === input.actor.personId
@@ -614,6 +630,12 @@ export interface PlayerCatalogSessionBooking {
   };
   readonly paidByPersonId: string;
   readonly quantity: number;
+  /** Who each place is for, as far as the buyer said. */
+  readonly attendees: readonly {
+    readonly name: string;
+    readonly personId?: string;
+    readonly isSelf: boolean;
+  }[];
   readonly paymentMethod?: "card" | "credit" | "cash";
   readonly creditsReserved: number;
   readonly creditsSettled?: number;
@@ -637,14 +659,21 @@ function mayManageBooking(input: {
   readonly participantPersonId: string;
   readonly payerPersonId: string;
   readonly bookedByPersonId?: string;
+  readonly attendees: readonly Attendee[];
   readonly spendingDependentIds: ReadonlySet<string>;
 }): boolean {
   // The person who paid or booked manages the booking. A dependent whose
-  // guardian paid cannot cancel it on their own.
+  // guardian paid cannot cancel it on their own. A child's other guardian
+  // may, unless the booking also holds places for anyone else.
   return (
     input.payerPersonId === input.actorPersonId ||
     input.bookedByPersonId === input.actorPersonId ||
-    input.spendingDependentIds.has(input.participantPersonId)
+    (input.spendingDependentIds.has(input.participantPersonId) &&
+      input.attendees.every(
+        (attendee) =>
+          attendee.personId !== undefined &&
+          input.spendingDependentIds.has(attendee.personId),
+      ))
   );
 }
 
@@ -715,7 +744,7 @@ export async function loadPlayerCatalogSessionBookings(input: {
     .where(
       and(
         or(
-          inArray(catalogFulfillments.personId, visiblePersonIds),
+          bookingIncludesPerson(visiblePersonIds),
           eq(orders.buyerPersonId, input.actor.personId),
           sql`${catalogFulfillments.details} ->> 'bookedByPersonId' = ${input.actor.personId}`,
         ),
@@ -753,7 +782,7 @@ export async function loadPlayerCatalogSessionBookings(input: {
       venueIds.add(row.item.configuration.venueId);
     }
   }
-  const [personRows, venueRows, headcountRows] = await Promise.all([
+  const [personRows, venueRows, headcountRows, attendees] = await Promise.all([
     database
       .select({ id: people.id, displayName: people.displayName })
       .from(people)
@@ -779,6 +808,7 @@ export async function loadPlayerCatalogSessionBookings(input: {
           inArray(catalogFulfillments.status, activeStatuses),
         ),
       ),
+    attendeesByBooking(rows.map((row) => row.fulfillment.id)),
   ]);
   const nameById = new Map(personRows.map((row) => [row.id, row.displayName]));
   const venueById = new Map(venueRows.map((row) => [row.id, row]));
@@ -822,6 +852,12 @@ export async function loadPlayerCatalogSessionBookings(input: {
       typeof details.bookedByPersonId === "string"
         ? details.bookedByPersonId
         : order.buyerPersonId;
+    const named = attendees.get(fulfillment.id) ?? [];
+    // The buyer sees every name they gave. A child's other guardian sees
+    // their own family on it, not who else the buyer brought.
+    const boughtIt =
+      order.buyerPersonId === input.actor.personId ||
+      bookedByPersonId === input.actor.personId;
     const paid =
       order.status === "paid" || order.status === "partially-refunded";
     const window = windows.get(organization.id)!;
@@ -846,6 +882,7 @@ export async function loadPlayerCatalogSessionBookings(input: {
           typeof details.bookedByPersonId === "string"
             ? details.bookedByPersonId
             : undefined,
+        attendees: named,
         spendingDependentIds: spending,
       });
     const venue =
@@ -948,6 +985,17 @@ export async function loadPlayerCatalogSessionBookings(input: {
       },
       paidByPersonId: order.buyerPersonId,
       quantity: positiveInteger(details.quantity, 1),
+      attendees: named
+        .filter(
+          (attendee) =>
+            boughtIt ||
+            (attendee.personId && visiblePersonIds.includes(attendee.personId)),
+        )
+        .map((attendee) => ({
+          name: attendee.name,
+          ...(attendee.personId ? { personId: attendee.personId } : {}),
+          isSelf: attendee.personId === input.actor.personId,
+        })),
       paymentMethod:
         details.paymentMethod === "card" ||
         details.paymentMethod === "credit" ||
@@ -1056,6 +1104,10 @@ export async function cancelCatalogSessionBooking(input: {
       participantPersonId: row.fulfillment.personId,
       payerPersonId: row.order.buyerPersonId,
       bookedByPersonId,
+      attendees:
+        (await attendeesByBooking([row.fulfillment.id])).get(
+          row.fulfillment.id,
+        ) ?? [],
       spendingDependentIds: await spendingDependentIds(input.actor),
     })
   ) {

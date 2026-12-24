@@ -1,3 +1,4 @@
+import { bookingRosterName } from "@duna/core";
 import { appRouter, type OperatorWorkspace } from "@duna/api";
 import {
   participationDisplay,
@@ -416,7 +417,7 @@ export function occurrenceItem(
       .map((booking) => ({
         id: booking.fulfillmentId,
         personId: booking.personId,
-        name: booking.displayName,
+        name: bookingRosterName(booking),
         checkedIn: booking.attendance === "attended",
         ...(booking.attendance === "no-show" ? { noShow: true } : {}),
       })),

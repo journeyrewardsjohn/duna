@@ -86,7 +86,7 @@ export function AttendanceList({ session }: { readonly session: SessionView }) {
                   ) : null}
                 </span>
                 <span className="pt-attendance__name">
-                  {booking.name}
+                  {booking.players}
                   {booking.quantity > 1 ? (
                     <span className="pt-quiet">{` · ${booking.quantity} places`}</span>
                   ) : null}

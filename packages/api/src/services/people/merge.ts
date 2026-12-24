@@ -16,6 +16,7 @@
  * - One transaction; a preview that changed since is refused.
  */
 import {
+  catalogBookingAttendees,
   catalogFulfillments,
   eventTypes,
   getDatabase,
@@ -36,6 +37,7 @@ import {
   registrations,
   sessionAttendance,
   sessions,
+  tickets,
   venues,
   waiverExecutions,
 } from "@duna/db";
@@ -128,6 +130,10 @@ async function otherClubCount(
       select 1 from ${catalogFulfillments}
         where ${catalogFulfillments.personId} = ${personId}
           and ${catalogFulfillments.organizationId} <> ${organizationId}
+      union all
+      select 1 from ${catalogBookingAttendees}
+        where ${catalogBookingAttendees.personId} = ${personId}
+          and ${catalogBookingAttendees.organizationId} <> ${organizationId}
     ) as other_club
   `);
   return Number(rowsOf<{ count: number }>(result)[0]?.count ?? 0);
@@ -206,6 +212,7 @@ async function planMerge(
     mergeRegs,
     attendanceRows,
     fulfillmentRows,
+    placeRows,
     membershipRows,
     walletRows,
     orderRows,
@@ -251,6 +258,30 @@ async function planMerge(
         and(
           eq(catalogFulfillments.organizationId, context.organizationId),
           inArray(catalogFulfillments.personId, [keepId, mergeId]),
+        ),
+      ),
+    // Places they are named on, whoever the booking is filed under.
+    database
+      .select({
+        id: catalogBookingAttendees.id,
+        bookingId: catalogBookingAttendees.catalogFulfillmentId,
+        personId: catalogBookingAttendees.personId,
+        filedUnder: catalogFulfillments.personId,
+        occurrenceId: catalogFulfillments.catalogSessionOccurrenceId,
+        status: catalogFulfillments.status,
+      })
+      .from(catalogBookingAttendees)
+      .innerJoin(
+        catalogFulfillments,
+        eq(
+          catalogFulfillments.id,
+          catalogBookingAttendees.catalogFulfillmentId,
+        ),
+      )
+      .where(
+        and(
+          eq(catalogBookingAttendees.organizationId, context.organizationId),
+          inArray(catalogBookingAttendees.personId, [keepId, mergeId]),
         ),
       ),
     database
@@ -347,8 +378,9 @@ async function planMerge(
     });
   }
   const keepSessions = new Set(keepRegs.map((row) => row.sessionId));
+  const sessionPlaces = [...fulfillmentRows, ...placeRows];
   const keepOccurrences = new Set(
-    fulfillmentRows
+    sessionPlaces
       .filter(
         (row) =>
           row.personId === keepId &&
@@ -359,12 +391,20 @@ async function planMerge(
   );
   if (
     mergeRegs.some((row) => keepSessions.has(row.sessionId)) ||
-    fulfillmentRows.some(
+    sessionPlaces.some(
       (row) =>
         row.personId === mergeId &&
         row.occurrenceId &&
         ["held", "pending", "ready", "fulfilled"].includes(row.status) &&
         keepOccurrences.has(row.occurrenceId),
+    ) ||
+    placeRows.some(
+      (row) =>
+        row.personId === mergeId &&
+        placeRows.some(
+          (other) =>
+            other.personId === keepId && other.bookingId === row.bookingId,
+        ),
     )
   ) {
     blockers.push({
@@ -452,6 +492,10 @@ async function planMerge(
     ...mergeRegs.map((row) => row.id),
     ...fulfillmentRows
       .filter((row) => row.personId === mergeId)
+      .map((row) => row.id),
+    // Places on a booking someone else made (the rest are counted above).
+    ...placeRows
+      .filter((row) => row.personId === mergeId && row.filedUnder !== mergeId)
       .map((row) => row.id),
   ];
   moves.attendance = attendanceRows
@@ -611,6 +655,20 @@ export async function runPeopleMerge(
           ),
         );
     }
+    // The name on a place stays as it was given; only the profile moves.
+    await transaction
+      .update(catalogBookingAttendees)
+      .set({ personId: keepId, updatedAt: context.now })
+      .where(
+        and(
+          eq(catalogBookingAttendees.organizationId, context.organizationId),
+          eq(catalogBookingAttendees.personId, mergeId),
+        ),
+      );
+    await transaction
+      .update(tickets)
+      .set({ holderPersonId: keepId })
+      .where(eq(tickets.holderPersonId, mergeId));
     if (moves.attendance.length) {
       await transaction
         .update(sessionAttendance)

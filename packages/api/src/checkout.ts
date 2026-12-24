@@ -7,6 +7,7 @@ import {
   eventTypes,
   follows,
   getDatabase,
+  getTransactionalDatabase,
   messages,
   orderItems,
   orderTaxContexts,
@@ -24,7 +25,12 @@ import {
   ticketTypes,
   venues,
 } from "@duna/db";
-import type { PaymentCharge, PersonSummary } from "@duna/core";
+import type {
+  AttendeeInput,
+  AttendeeNamePolicy,
+  PaymentCharge,
+  PersonSummary,
+} from "@duna/core";
 import {
   calculateOrganizationCommissionFee,
   calculateOperatorProcessingFee,
@@ -46,7 +52,13 @@ import {
   joinPickupGroup,
   registerForSession,
 } from "./commerce";
+import { assertGuardianCanBookFor } from "./catalog-checkout";
 import type { ApiActor } from "./context";
+import {
+  AttendeeError,
+  resolveAttendees,
+  type Attendee,
+} from "./services/attendees";
 import { evaluateDivisionCriteria } from "./division-eligibility";
 import {
   eventCaptainPaymentComplete,
@@ -517,6 +529,8 @@ interface CheckoutEvent {
   readonly itemReferenceId?: string;
   readonly quantity?: number;
   readonly ticketTypeId?: string;
+  /** Whether checkout asks who each ticket is for. */
+  readonly attendeeNames?: AttendeeNamePolicy;
   readonly approvalRequired?: boolean;
   readonly teamSize?: number;
   readonly priceBasis?: "per-person" | "per-team";
@@ -743,6 +757,7 @@ async function loadCheckoutEvent(
           availableOnline: ticketTypes.availableOnline,
           manualSoldOut: ticketTypes.manualSoldOut,
           approvalRequired: ticketTypes.approvalRequired,
+          attendeeNames: ticketTypes.attendeeNames,
           organizationFromProgram: programs.organizationId,
           organizationFromEventType: eventTypes.organizationId,
           organizationFromVenue: venues.organizationId,
@@ -827,6 +842,7 @@ async function loadCheckoutEvent(
       itemReferenceId: ticket.ticketTypeId,
       quantity: ticketQuantity,
       ticketTypeId: ticket.ticketTypeId,
+      attendeeNames: ticket.attendeeNames,
       approvalRequired: ticket.approvalRequired,
       organization,
       taxLocation: ticket.venueId
@@ -1378,12 +1394,92 @@ async function deliverTeamInvitations(input: {
     .where(eq(teamEntries.id, input.teamEntryId));
 }
 
+async function resolveTicketHolders(input: {
+  readonly actor: ApiActor;
+  readonly event: CheckoutEvent;
+  readonly ticketHolders?: readonly AttendeeInput[];
+}): Promise<readonly Attendee[]> {
+  try {
+    return await resolveAttendees({
+      actor: input.actor,
+      policy: input.event.attendeeNames ?? "off",
+      quantity: input.event.quantity ?? 1,
+      attendees: input.ticketHolders,
+      solePersonId: input.actor.personId,
+      registersPlayers: false,
+      noun: "ticket holder",
+      assertMayBookFor: (personId) =>
+        assertGuardianCanBookFor({
+          actor: input.actor,
+          participantPersonId: personId,
+        }),
+    });
+  } catch (error) {
+    if (error instanceof AttendeeError) {
+      throw new CheckoutError("EVENT_NOT_CHECKOUT_ELIGIBLE", error.message);
+    }
+    throw error;
+  }
+}
+
+/** Holds the tickets and writes who each is for, in one transaction. */
+async function holdEventTickets(input: {
+  readonly ticketTypeId: string;
+  readonly orderId: string;
+  readonly ownerPersonId: string;
+  readonly quantity: number;
+  readonly holders: readonly Attendee[];
+  readonly now: Date;
+}): Promise<void> {
+  const hold = sql`
+    SELECT *
+    FROM duna_hold_event_tickets(
+      ${input.ticketTypeId}::uuid,
+      ${input.orderId}::uuid,
+      ${input.ownerPersonId}::uuid,
+      ${input.quantity}::integer
+    )
+  `;
+  if (input.holders.length === 0) {
+    await getDatabase().execute(hold);
+    return;
+  }
+  await getTransactionalDatabase().transaction(async (transaction) => {
+    await transaction.execute(hold);
+    const held = await transaction
+      .select({ id: tickets.id })
+      .from(tickets)
+      .where(
+        and(
+          eq(tickets.orderId, input.orderId),
+          eq(tickets.ticketTypeId, input.ticketTypeId),
+          eq(tickets.status, "held"),
+        ),
+      )
+      .orderBy(tickets.id);
+    for (const [index, holder] of input.holders.entries()) {
+      const ticket = held[index];
+      if (!ticket) break;
+      await transaction
+        .update(tickets)
+        .set({
+          holderName: holder.name,
+          holderPersonId: holder.personId ?? null,
+          updatedAt: input.now,
+        })
+        .where(eq(tickets.id, ticket.id));
+    }
+  });
+}
+
 export async function startEventCheckout(input: {
   readonly actor: ApiActor;
   readonly sessionId: string;
   readonly divisionId?: string;
   readonly ticketTypeId?: string;
   readonly ticketQuantity?: number;
+  /** Who each ticket is for: see `resolveAttendees`. */
+  readonly ticketHolders?: readonly AttendeeInput[];
   readonly teamPaymentMode?: "self" | "team";
   readonly teamRoster?: readonly CheckoutTeamMember[];
   readonly teamClaimToken?: string;
@@ -1422,6 +1518,13 @@ export async function startEventCheckout(input: {
     input.ticketTypeId,
     input.ticketQuantity,
   );
+  const ticketHolders = event.ticketTypeId
+    ? await resolveTicketHolders({
+        actor: input.actor,
+        event,
+        ticketHolders: input.ticketHolders,
+      })
+    : [];
   const joiningTeam = input.teamClaimToken
     ? await loadTeamClaimRecord(input.teamClaimToken)
     : undefined;
@@ -1704,15 +1807,14 @@ export async function startEventCheckout(input: {
         }),
       ]);
       try {
-        await database.execute(sql`
-          SELECT *
-          FROM duna_hold_event_tickets(
-            ${event.ticketTypeId}::uuid,
-            ${orderId}::uuid,
-            ${input.actor.personId}::uuid,
-            ${itemQuantity}::integer
-          )
-        `);
+        await holdEventTickets({
+          ticketTypeId: event.ticketTypeId,
+          orderId,
+          ownerPersonId: input.actor.personId,
+          quantity: itemQuantity,
+          holders: ticketHolders,
+          now: input.now,
+        });
         await database.batch([
           database
             .update(orders)
@@ -2068,15 +2170,14 @@ export async function startEventCheckout(input: {
     | undefined;
   try {
     if (event.ticketTypeId) {
-      await database.execute(sql`
-        SELECT *
-        FROM duna_hold_event_tickets(
-          ${event.ticketTypeId}::uuid,
-          ${orderId}::uuid,
-          ${input.actor.personId}::uuid,
-          ${itemQuantity}::integer
-        )
-      `);
+      await holdEventTickets({
+        ticketTypeId: event.ticketTypeId,
+        orderId,
+        ownerPersonId: input.actor.personId,
+        quantity: itemQuantity,
+        holders: ticketHolders,
+        now: input.now,
+      });
     } else if (event.source === "pickup") {
       const participations = await joinPickupGroup({
         actor: input.actor,

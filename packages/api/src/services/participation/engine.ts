@@ -7,6 +7,7 @@
  */
 import {
   auditLog,
+  catalogBookingAttendees,
   catalogFulfillments,
   catalogSessionOccurrences,
   getDatabase,
@@ -31,6 +32,11 @@ import {
   offerOpenPlaces,
 } from "./waitlist";
 import type { ApiActor } from "../../context";
+import {
+  attendeesByBooking,
+  bookingIncludesPerson,
+  bookingPlayerIds,
+} from "../attendees";
 import { processDueSubjectParticipation } from "./subjects";
 import { lapseSoloPrivateAnswers } from "./solo-private";
 import {
@@ -43,9 +49,17 @@ import {
   queueParticipationNotices,
 } from "./catalog";
 
+function placesOf(row: {
+  readonly details: Readonly<Record<string, unknown>>;
+}): number {
+  const quantity = Number(row.details.quantity ?? 1);
+  return Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1;
+}
+
 /** Thrown before checkout writes anything when the person already holds a place. */
 export class AlreadyBookedError extends Error {
-  constructor() {
+  /** `personId`: who holds the place, when it is known. */
+  constructor(readonly personId?: string) {
     super("You're already booked for this session. Add a player instead.");
     this.name = "AlreadyBookedError";
   }
@@ -54,11 +68,14 @@ export class AlreadyBookedError extends Error {
 /**
  * Decision 5: one active booking per participant per session. An abandoned
  * checkout whose hold has expired is released instead of blocking a retry.
- * The partial unique index in 0118 enforces the same rule under a race.
+ * Under a race, the partial unique index in 0118 enforces the rule for the
+ * person a booking is filed under, and `claimOccurrencePlace` for everyone
+ * else it names.
  */
 export async function assertNotAlreadyBooked(input: {
   readonly occurrenceId: string;
-  readonly participantPersonId: string;
+  /** Everyone with a Duna profile this booking would register. */
+  readonly personIds: readonly string[];
   readonly organizationId: string;
   readonly surface: string;
   readonly now: Date;
@@ -72,7 +89,7 @@ export async function assertNotAlreadyBooked(input: {
     .where(
       and(
         eq(catalogFulfillments.catalogSessionOccurrenceId, input.occurrenceId),
-        eq(catalogFulfillments.personId, input.participantPersonId),
+        bookingIncludesPerson(input.personIds),
         inArray(catalogFulfillments.status, [...ACTIVE_BOOKING_STATUSES]),
       ),
     );
@@ -99,7 +116,15 @@ export async function assertNotAlreadyBooked(input: {
       subjectId: input.occurrenceId,
       surface: input.surface,
     });
-    throw new AlreadyBookedError();
+    const named = (await attendeesByBooking([fulfillment.id])).get(
+      fulfillment.id,
+    );
+    throw new AlreadyBookedError(
+      input.personIds.find((personId) => personId === fulfillment.personId) ??
+        input.personIds.find((personId) =>
+          named?.some((attendee) => attendee.personId === personId),
+        ),
+    );
   }
 }
 
@@ -114,17 +139,24 @@ export function isDuplicateBookingViolation(error: unknown): boolean {
   return text.includes("catalog_fulfillment_occurrence_person_active_unique");
 }
 
+export type PlaceClaim =
+  | { readonly status: "claimed" }
+  | { readonly status: "full" }
+  | { readonly status: "already-booked"; readonly personId: string };
+
 /**
  * The last place, race-safe. A new booking is written with
  * `details.placeClaimPending`; this claims it under a row lock on the
  * session, counting every other booking that already holds a place. Two
- * people paying for the last place at once: exactly one keeps it.
+ * people paying for the last place at once: exactly one keeps it. The same
+ * lock settles two parents booking the same child at once
+ * (docs/state-machines/tla/ClinicPlayers.tla).
  */
 export async function claimOccurrencePlace(input: {
   readonly occurrenceId: string;
   readonly fulfillmentId: string;
   readonly now: Date;
-}): Promise<boolean> {
+}): Promise<PlaceClaim> {
   return getTransactionalDatabase().transaction(async (transaction) => {
     const locked = await transaction.execute(sql`
       SELECT capacity FROM catalog_session_occurrences
@@ -138,11 +170,12 @@ export async function claimOccurrencePlace(input: {
     const mine = await transaction.query.catalogFulfillments.findFirst({
       where: eq(catalogFulfillments.id, input.fulfillmentId),
     });
-    if (!mine) return false;
+    if (!mine) return { status: "full" };
     const others = await transaction
       .select({
         details: catalogFulfillments.details,
         id: catalogFulfillments.id,
+        personId: catalogFulfillments.personId,
       })
       .from(catalogFulfillments)
       .where(
@@ -154,17 +187,33 @@ export async function claimOccurrencePlace(input: {
           inArray(catalogFulfillments.status, [...ACTIVE_BOOKING_STATUSES]),
         ),
       );
-    const taken = others
-      .filter(
-        (row) => row.id !== mine.id && row.details.placeClaimPending !== true,
-      )
-      .reduce((total, row) => {
-        const quantity = Number(row.details.quantity ?? 1);
-        return (
-          total +
-          (Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1)
-        );
-      }, 0);
+    const placed = others.filter(
+      (row) => row.id !== mine.id && row.details.placeClaimPending !== true,
+    );
+    const taken = placed.reduce((total, row) => total + placesOf(row), 0);
+    // Nobody plays twice: compare the players of this booking with those of
+    // every booking that already holds its places.
+    const named = await transaction
+      .select({
+        fulfillmentId: catalogBookingAttendees.catalogFulfillmentId,
+        personId: catalogBookingAttendees.personId,
+      })
+      .from(catalogBookingAttendees)
+      .where(
+        inArray(catalogBookingAttendees.catalogFulfillmentId, [
+          mine.id,
+          ...placed.map((row) => row.id),
+        ]),
+      );
+    const playersOf = (row: Pick<typeof mine, "id" | "personId" | "details">) =>
+      bookingPlayerIds({
+        personId: row.personId,
+        quantity: placesOf(row),
+        attendees: named.filter((entry) => entry.fulfillmentId === row.id),
+      });
+    const playing = new Set(placed.flatMap(playersOf));
+    const twice = playersOf(mine).find((personId) => playing.has(personId));
+    if (twice) return { status: "already-booked", personId: twice };
     // Places held for someone else's waitlist offer are taken too.
     const offers = await transaction
       .select({ quantity: participationWaitlistEntries.quantity })
@@ -180,7 +229,7 @@ export async function claimOccurrencePlace(input: {
       );
     const held = offers.reduce((total, row) => total + row.quantity, 0);
     const quantity = Number(mine.details.quantity ?? 1);
-    if (taken + held + quantity > capacity) return false;
+    if (taken + held + quantity > capacity) return { status: "full" };
     const { placeClaimPending: _pending, ...details } = mine.details;
     void _pending;
     await transaction
@@ -190,7 +239,7 @@ export async function claimOccurrencePlace(input: {
         updatedAt: input.now,
       })
       .where(eq(catalogFulfillments.id, mine.id));
-    return true;
+    return { status: "claimed" };
   });
 }
 

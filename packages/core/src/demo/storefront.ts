@@ -224,6 +224,9 @@ function southBayCatalog(now: Date) {
       configuration: {
         bestFor: "Players who can keep a rally going and want cleaner passing",
         service: { durationMinutes: 90, capacity: 12 },
+        // On set dates, and every player is named (docs/product/attendees.md).
+        sessionSchedule: { mode: "recurring" },
+        attendeeNames: "required",
       },
       media: [],
       variants: [

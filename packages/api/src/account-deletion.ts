@@ -6,6 +6,8 @@ import {
   auditLog,
   calendarChangeProposals,
   calendarConnections,
+  catalogBookingAttendees,
+  catalogFulfillments,
   communityComments,
   consents,
   dunaPlusGrants,
@@ -27,6 +29,7 @@ import {
   liveActivitySubscriptions,
   memberships,
   messages,
+  orders,
   organizationMemberships,
   organizationParticipants,
   organizationStaffProfiles,
@@ -47,6 +50,7 @@ import {
   ratingEvents,
   ratings,
   reports,
+  tickets,
   videoShareLinks,
   videos,
   videoViews,
@@ -580,6 +584,37 @@ export async function permanentlyDeleteAccount(input: {
           WHERE kind LIKE 'privacy.account-%'
             AND payload ->> 'personId' = ${input.personId}::text`,
     ),
+    // Their name on bookings and tickets, and the names they typed for
+    // other people on bookings they paid for.
+    database
+      .update(catalogBookingAttendees)
+      .set({ name: "Deleted Duna Player", updatedAt: input.now })
+      .where(eq(catalogBookingAttendees.personId, input.personId)),
+    database
+      .update(catalogBookingAttendees)
+      .set({ name: "Guest", updatedAt: input.now })
+      .where(
+        and(
+          isNull(catalogBookingAttendees.personId),
+          inArray(
+            catalogBookingAttendees.catalogFulfillmentId,
+            database
+              .select({ id: catalogFulfillments.id })
+              .from(catalogFulfillments)
+              .innerJoin(orders, eq(orders.id, catalogFulfillments.orderId))
+              .where(eq(orders.buyerPersonId, input.personId)),
+          ),
+        ),
+      ),
+    database
+      .update(tickets)
+      .set({ holderName: null, updatedAt: input.now })
+      .where(
+        or(
+          eq(tickets.ownerPersonId, input.personId),
+          eq(tickets.holderPersonId, input.personId),
+        ),
+      ),
     database
       .update(people)
       .set({

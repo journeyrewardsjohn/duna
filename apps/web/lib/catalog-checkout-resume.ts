@@ -1,3 +1,5 @@
+import type { CheckoutPlace } from "./checkout-places";
+
 const CATALOG_CHECKOUT_RESUME_KEY = "duna.catalog-checkout-resume.v1";
 const CATALOG_CHECKOUT_RESUME_TTL_MS = 15 * 60 * 1_000;
 
@@ -12,6 +14,8 @@ export type CatalogCheckoutResumeIntent = {
   readonly paymentMethod: "card" | "cash" | "credit";
   readonly paymentOption: "upfront" | "installments";
   readonly quantity: number;
+  /** Who each place is for, as filled in before signing in. */
+  readonly places?: readonly CheckoutPlace[];
   readonly occurrenceId: string;
   readonly recordingConsentAccepted: boolean;
   readonly membershipPolicyAccepted: boolean;
@@ -45,6 +49,19 @@ function isShortString(
   );
 }
 
+function isPlaces(value: unknown, quantity: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length === quantity &&
+    value.every(
+      (place) =>
+        isRecord(place) &&
+        isShortString(place.name, { allowEmpty: true }) &&
+        (place.key === undefined || isShortString(place.key)),
+    )
+  );
+}
+
 function isCatalogCheckoutResumeIntent(
   value: unknown,
   now: number,
@@ -69,6 +86,7 @@ function isCatalogCheckoutResumeIntent(
     Number.isInteger(value.quantity) &&
     value.quantity >= 1 &&
     value.quantity <= 50 &&
+    (value.places === undefined || isPlaces(value.places, value.quantity)) &&
     isShortString(value.occurrenceId, { allowEmpty: true }) &&
     typeof value.recordingConsentAccepted === "boolean" &&
     typeof value.membershipPolicyAccepted === "boolean" &&

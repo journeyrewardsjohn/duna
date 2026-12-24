@@ -1,3 +1,4 @@
+import type { AttendeeNamePolicy } from "./attendee-names";
 export type Currency = "USD" | "CAD" | "AUD" | "BRL" | "EUR";
 
 export interface Money {
@@ -282,6 +283,8 @@ export interface EventTicketSummary {
   readonly approvalRequired: boolean;
   readonly availableOnline: boolean;
   readonly availableInPerson: boolean;
+  /** Whether checkout asks who each ticket is for. Absent: it does not. */
+  readonly attendeeNames?: AttendeeNamePolicy;
   /**
    * The ticket's sales window, when the club set one (ISO instants).
    * Checkout refuses before `salesStartsAt` and from `salesEndsAt` on;

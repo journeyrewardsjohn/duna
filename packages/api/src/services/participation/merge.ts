@@ -22,12 +22,14 @@ import {
 } from "@duna/core";
 import { log } from "@duna/observability";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { attendeesByBooking } from "../attendees";
 import {
   ParticipationError,
   catalogSessionPicture,
   ensureCatalogDecision,
   queueParticipationNotices,
   requireParticipationDatabase,
+  type OccurrencePlaceBooking,
 } from "./catalog";
 import { cancelParticipationSession } from "./operator";
 import { confirmedUnits, loadSubjectFacts, subjectRule } from "./subjects";
@@ -118,13 +120,22 @@ export async function mergeParticipationSessions(input: {
       "Moving these people would raise their price. Choose another session.",
     );
   }
-  const intoPeople = new Set(
-    (intoPicture?.bookings ?? []).map(
-      (booking) => booking.fulfillment.personId,
+  // Everyone a booking registers, so nobody ends up in the group twice.
+  const named = await attendeesByBooking(
+    [...(intoPicture?.bookings ?? []), ...(fromPicture?.bookings ?? [])].map(
+      (booking) => booking.fulfillment.id,
     ),
   );
+  const playersOf = (booking: OccurrencePlaceBooking) => [
+    booking.fulfillment.personId,
+    ...(named.get(booking.fulfillment.id) ?? []).flatMap((attendee) =>
+      attendee.personId ? [attendee.personId] : [],
+    ),
+  ];
+  const intoPeople = new Set((intoPicture?.bookings ?? []).flatMap(playersOf));
   const movable = (fromPicture?.bookings ?? []).filter(
-    (booking) => !intoPeople.has(booking.fulfillment.personId),
+    (booking) =>
+      !playersOf(booking).some((personId) => intoPeople.has(personId)),
   );
   const places = movable.reduce(
     (total, booking) => total + booking.quantity,
