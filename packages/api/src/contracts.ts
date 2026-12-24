@@ -1865,8 +1865,9 @@ export const volleyballContactOutcomeSchema = z.enum([
   "negative",
 ]);
 const videoAnalysisPlanarCourtPointSchema = z.object({
-  xMeters: z.number().finite().min(0).max(30),
-  yMeters: z.number().finite().min(0).max(40),
+  // A little below zero, so a ball that lands wide or long can be recorded.
+  xMeters: z.number().finite().min(-10).max(30),
+  yMeters: z.number().finite().min(-10).max(40),
   observed: z.enum(["visible", "edge", "out-of-frame"]),
 });
 export const videoAnalysisContactQualitySchema = z.object({
@@ -2111,6 +2112,28 @@ export const videoAnalysisReportSchema = z.object({
       )
       .readonly(),
   }),
+  /** One point per ball, for the shot placement map. */
+  landings: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        sessionTimeUs: z.number().int().min(0).max(43_200_000_000),
+        xMeters: z.number().finite(),
+        yMeters: z.number().finite(),
+        shot: z.enum([
+          "attack",
+          "serve",
+          "block",
+          "free-ball",
+          "other",
+          "unlabelled",
+        ]),
+        call: z.enum(["in", "out"]),
+        confidence: videoAnalysisConfidenceSchema,
+      }),
+    )
+    .readonly()
+    .optional(),
   score: z.object({
     scoredRallies: z.number().int().nonnegative(),
     favoriteMoments: z.number().int().nonnegative(),
