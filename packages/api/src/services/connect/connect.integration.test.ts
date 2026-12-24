@@ -525,6 +525,7 @@ describe("site tokens in the API", () => {
       "player.catalogCheckoutStatus",
       "player.catalogOfferEligibility",
       "player.catalogSessionBookings",
+      "player.clubProfiles.mine",
       "player.familyWallets",
       "player.organizationWallets",
       "player.siteProfile",
@@ -543,6 +544,8 @@ describe("site tokens in the API", () => {
       "player.settings",
       "player.dashboard",
       "player.paymentOutcome",
+      "player.clubProfiles.get",
+      "player.clubProfiles.answerSharing",
     ]) {
       expect(paths.includes(path) ? true : path).toBe(true);
       expect(SITE_PROCEDURE_POLICIES[path]).toBeUndefined();
@@ -691,7 +694,11 @@ describe("site tokens in the API", () => {
       { organizationId: clubA, credits: 1 },
       { organizationId: clubB, credits: 2 },
     ];
-    for (const path of ["player.organizationWallets", "player.familyWallets"]) {
+    for (const path of [
+      "player.organizationWallets",
+      "player.familyWallets",
+      "player.clubProfiles.mine",
+    ]) {
       expect(SITE_PROCEDURE_POLICIES[path]!.after!(wallets, sessionB)).toEqual([
         wallets[1],
       ]);

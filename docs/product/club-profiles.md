@@ -45,7 +45,17 @@ later edits wait for a new ask. An answer names the ask that was on the
 screen, so a yes to an older one is refused. A junior is shown as a first name
 and a last initial. Leaving the club clears the public copy.
 
-`public.clubProfiles.list({ organizationSlug })` returns only shared copies.
+The ask also names the player's team, when the club has published it. The
+website names a team only while both hold: the family said yes to it, and the
+player is still on it (place accepted, not taken off, season not over). A
+player who changes teams stays on the website without a team until the family
+says yes to the new one.
+
+`public.clubProfiles.list({ organizationSlug })` returns only shared copies,
+each with its `teams` by name. A club site matches those names to its team
+pages. A signed-in family's club site may also read
+`player.clubProfiles.mine`, narrowed to that club; reading a page in full and
+saying yes or no stay on Duna.
 
 Duna does not notify the family when the club asks. The club's screen says so.
 
