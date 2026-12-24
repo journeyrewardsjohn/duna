@@ -308,7 +308,7 @@ describe("inviting a player", () => {
     expect(result.status).toBe("sent");
     expect(sent()).toHaveLength(1);
     expect(sent()[0]!.to).toEqual(["pat@example.com"]);
-    expect(sent()[0]!.text).toContain("Hi Pat,");
+    expect(sent()[0]!.text).toContain("Hi Pat.");
   });
 
   it("gives the link to share when nothing could be sent", async () => {
