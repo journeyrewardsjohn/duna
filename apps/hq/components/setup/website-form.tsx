@@ -61,7 +61,7 @@ export function WebsiteForm({
     >
       <Field
         error={problem}
-        hint="Duna reads your home page and up to seven more. Nothing is added until you keep it."
+        hint="Duna reads your home page and the pages that say most about your club. Nothing is added until you keep it."
         label="Your club's website"
       >
         <Input

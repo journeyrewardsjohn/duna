@@ -333,6 +333,7 @@ export function valueText(
     }
     case "identity.logo":
     case "identity.photo":
+    case "identity.video":
       return str("url") ?? "";
     case "identity.colors":
       return [str("primary"), str("accent")].filter(Boolean).join(" and ");
@@ -373,6 +374,18 @@ export function valueText(
         priceText(value.price) ?? "No price yet",
       ];
       return parts.filter(Boolean).join(" · ");
+    }
+    case "team.squad": {
+      const age = value.ageLimit;
+      return [
+        str("name") ?? label,
+        typeof age === "number" ? `${age}U` : undefined,
+        str("gender"),
+        str("level"),
+        value.coach ? `coach ${String(value.coach)}` : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ");
     }
     case "team.member":
     case "team.invite": {
@@ -455,6 +468,8 @@ export function editFields(fieldKey: string): readonly EditField[] {
       return [{ key: "url", label: "Logo address", kind: "url" }];
     case "identity.photo":
       return [{ key: "url", label: "Photo address", kind: "url" }];
+    case "identity.video":
+      return [{ key: "url", label: "Video address (MP4)", kind: "url" }];
     case "identity.colors":
       return [
         { key: "primary", label: "Club colour", kind: "color" },
@@ -568,6 +583,12 @@ export function editFields(fieldKey: string): readonly EditField[] {
           kind: "textarea",
           optional: true,
         },
+      ];
+    case "team.squad":
+      return [
+        { key: "name", label: "Team name", kind: "text" },
+        { key: "level", label: "Level", kind: "text", optional: true },
+        { key: "coach", label: "Head coach", kind: "text", optional: true },
       ];
     case "team.member":
     case "team.invite":
@@ -758,7 +779,7 @@ export function runCopy(
     case "queued":
       return {
         title: `Getting ready to read ${source}`,
-        body: "Duna starts with your home page, then reads up to seven more pages one topic at a time.",
+        body: "Duna starts with your home page, then reads the pages that say most about your club: teams, coaches, places, prices.",
         tone: "info",
         next: ["cancel"],
       };
@@ -905,6 +926,8 @@ export function applyLine(proposal: SetupProposal): string {
       return "Sets your logos everywhere, your club page included, and asks for a card background video you approve later";
     case "identity.photo":
       return "Puts this photo at the top of your club page";
+    case "identity.video":
+      return "Plays this video at the top of your club page, with your photo in front of it";
     case "identity.colors":
       return `Sets your club colour to ${String(value.primary ?? "")}, your club page included`;
     case "contact.phone":
@@ -923,6 +946,8 @@ export function applyLine(proposal: SetupProposal): string {
       return changes
         ? `Saves the website's price on ${String(value.title ?? proposal.label)} as a suggestion; its live price is not changed`
         : `Creates a private draft offering, ${text} (not on sale)`;
+    case "team.squad":
+      return `Creates the team ${String(value.name ?? proposal.label)}, without players`;
     case "team.member":
     case "team.invite":
       return `Adds ${String(value.displayName ?? proposal.label)} as a draft team profile (nobody is invited)`;
@@ -981,6 +1006,11 @@ export function appliedEntityLink(
       return {
         href: hqHref("offering", { itemId: entity.id }),
         label: "Open the draft offering",
+      };
+    case "club-team":
+      return {
+        href: `/training/teams/${entity.id}`,
+        label: "Open the team",
       };
     case "organization_staff_profile":
       return { href: "/team", label: "Open Team" };

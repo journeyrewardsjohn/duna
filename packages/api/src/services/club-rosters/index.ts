@@ -67,11 +67,7 @@ import {
 import { lockTeam, onTeamOn } from "../club-teams/teams";
 import { submitRosterIn } from "../club-entries/roster";
 import { isSetupModelConfigured } from "../setup/extractor";
-import {
-  createFirecrawlSetupReader,
-  isSetupReaderConfigured,
-  type SetupSiteReader,
-} from "../setup/reader";
+import { createSetupSiteReader, type SetupSiteReader } from "../setup/reader";
 import { type HostResolver, systemHostResolver } from "../setup/url-safety";
 import { openRosterFile } from "./files";
 import {
@@ -125,9 +121,7 @@ async function describe(
         .map((person) => person.id),
     ),
     readsDocuments: Boolean(deps.reader) || isSetupModelConfigured(),
-    readsWebsites:
-      (Boolean(deps.siteReader) || isSetupReaderConfigured()) &&
-      (Boolean(deps.reader) || isSetupModelConfigured()),
+    readsWebsites: Boolean(deps.reader) || isSetupModelConfigured(),
   };
 }
 
@@ -437,10 +431,8 @@ async function readSource(
     );
   }
 
-  const siteReader =
-    deps.siteReader ??
-    (isSetupReaderConfigured() ? createFirecrawlSetupReader() : undefined);
-  if (!reader || !siteReader) {
+  const siteReader = deps.siteReader ?? createSetupSiteReader();
+  if (!reader) {
     return refused(
       input.url,
       "Reading websites isn't set up here yet. Send a file, or paste the names.",

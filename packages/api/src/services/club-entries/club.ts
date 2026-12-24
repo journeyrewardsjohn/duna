@@ -3,6 +3,7 @@
  * A director may pay first; the club is set up right after, on the free plan,
  * with the terms accepted by the person who will own it.
  */
+import { legalDocument } from "@duna/core/legal-documents";
 import {
   clubEntries,
   getDatabase,
@@ -67,7 +68,7 @@ export async function linkEntryToClub(
 }
 
 export async function createClubForEntry(
-  context: PersonContext & { readonly userAgent?: string },
+  context: PersonContext,
   input: z.output<typeof clubEntryCreateClubInputSchema>,
 ): Promise<{ readonly organizationId: string }> {
   await entryWithoutClub(context, input.entryId);
@@ -112,8 +113,8 @@ export async function createClubForEntry(
       plan: "coach",
       volleyballTypes: input.volleyballTypes,
       termsAccepted: input.acceptTerms,
-      termsUrl: canonicalPublicWebUrl("/legal/hq-terms"),
-      privacyUrl: canonicalPublicWebUrl("/legal/privacy"),
+      termsUrl: canonicalPublicWebUrl(legalDocument("hq-terms").path),
+      privacyUrl: canonicalPublicWebUrl(legalDocument("privacy").path),
       ipAddress: context.ipAddress,
       userAgent: context.userAgent,
       now: context.now,

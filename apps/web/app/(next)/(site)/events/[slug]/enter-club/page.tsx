@@ -7,8 +7,9 @@ import { notFound } from "next/navigation";
 import { load, value } from "@/components/club/load";
 import { pageViewer } from "@/components/club/viewer";
 import { EnterClub } from "@/components/club-entry/enter-club";
+import { EntryHero } from "@/components/club-entry/entry-hero";
 import { isEntered, teamCount } from "@/components/club-entry/entry-model";
-import { eventLine } from "@/components/club-entry/event-words";
+import { closesWords } from "@/components/club-entry/event-words";
 import { getServerCaller } from "@/lib/api";
 
 export const metadata: Metadata = {
@@ -64,14 +65,17 @@ export default async function EnterClubPage({
   const closed = options.closed ? closedWords[options.closed] : undefined;
 
   return (
-    <main className="ck-page" id="main" tabIndex={-1}>
-      <header className="ce-head">
-        <h1 className="td-display">Enter your teams</h1>
-        <p className="ce-head__event">
-          <a href={`/events/${slug}`}>{options.event.title}</a>
-          <span>{eventLine(options.event)}</span>
-        </p>
-      </header>
+    <main className="ck-page ce-page" id="main" tabIndex={-1}>
+      <EntryHero
+        event={options.event}
+        facts={
+          options.event.registrationClosesAt && !closed
+            ? [{ name: "Enter by", value: closesWords(options.event) }]
+            : []
+        }
+        lead={`Hosted by ${options.event.hostName}`}
+        title="Enter your teams"
+      />
       {entered.map((entry) => (
         <Notice
           key={entry.id}

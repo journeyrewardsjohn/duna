@@ -1,11 +1,15 @@
 /**
- * The club's logo and colours, found on its own website while the director
- * enters teams. It is the club setup run (../setup), started for them; they
+ * The club's look, coaches and teams, found on its own website while the
+ * director enters teams. It is the club setup run (../setup), started for them; they
  * look at what was found and keep it, and the rest of the run waits in HQ.
  */
 import { clubEntries, clubEntryTeams, getDatabase } from "@duna/db";
 import { and, eq } from "drizzle-orm";
-import type { ClubEntryLook } from "../../contracts/club-entries";
+import type { SetupProposal } from "../../contracts/setup";
+import type {
+  ClubEntryLook,
+  ClubEntryLookItem,
+} from "../../contracts/club-entries";
 import {
   assertRunsClub,
   type ClubContext,
@@ -22,7 +26,6 @@ import {
   decideSetupProposal,
   listSetupProposals,
 } from "../setup/proposals";
-import { isSetupReaderConfigured } from "../setup/reader";
 import {
   getLatestSetupRun,
   type SetupRunDependencies,
@@ -71,18 +74,52 @@ export async function clubOfPlace(
 }
 
 const ready = (deps?: SetupRunDependencies) =>
-  (Boolean(deps?.reader) || isSetupReaderConfigured()) &&
-  (Boolean(deps?.extractor) || isSetupModelConfigured());
+  Boolean(deps?.extractor) || isSetupModelConfigured();
 
 async function proposed(context: ClubContext, runId: string) {
   const { proposals } = await listSetupProposals({
     organizationId: context.organizationId,
     runId,
   });
+  const one = (key: string) => proposals.find((row) => row.fieldKey === key);
+  const all = (key: string) => proposals.filter((row) => row.fieldKey === key);
   return {
-    logo: proposals.find((row) => row.fieldKey === "identity.logo"),
-    photo: proposals.find((row) => row.fieldKey === "identity.photo"),
-    colors: proposals.find((row) => row.fieldKey === "identity.colors"),
+    logo: one("identity.logo"),
+    photo: one("identity.photo"),
+    video: one("identity.video"),
+    colors: one("identity.colors"),
+    coaches: all("team.member"),
+    teams: all("team.squad"),
+  };
+}
+
+const outsideNote = (row: SetupProposal) =>
+  row.checkNote?.split(". ").find((note) => note.startsWith("Found on "));
+
+function coachItem(row: SetupProposal): ClubEntryLookItem {
+  const { title, role } = row.payload;
+  const said = title ? String(title) : String(role).replace("-", " ");
+  return {
+    id: row.id,
+    name: String(row.payload.displayName),
+    detail: said[0]!.toUpperCase() + said.slice(1),
+    note: outsideNote(row),
+  };
+}
+
+function teamItem(row: SetupProposal): ClubEntryLookItem {
+  const { ageLimit, gender, level, coach } = row.payload;
+  const facts = [
+    ageLimit ? `${String(ageLimit)}U` : undefined,
+    gender ? String(gender) : undefined,
+    level ? String(level) : undefined,
+    coach ? `Coach ${String(coach)}` : undefined,
+  ].filter(Boolean);
+  return {
+    id: row.id,
+    name: String(row.payload.name),
+    detail: facts.length ? facts.join(" · ") : undefined,
+    note: outsideNote(row),
   };
 }
 
@@ -103,7 +140,10 @@ export async function readClubLook(
     return { status: ready(deps) ? "none" : "not-configured" };
   }
   if (run.status === "queued" || run.status === "reading") {
-    return { status: "reading" };
+    return {
+      status: "reading",
+      progress: { read: run.pagesRead, total: run.pagesTotal },
+    };
   }
   if (run.status === "failed") {
     const reason = run.failureReason as SetupFailureReason | undefined;
@@ -114,30 +154,41 @@ export async function readClubLook(
         "Your website could not be read. Try again.",
     };
   }
-  const { logo, photo, colors } = await proposed(context, run.id);
-  if (!logo && !photo && !colors) {
+  const { logo, photo, video, colors, coaches, teams } = await proposed(
+    context,
+    run.id,
+  );
+  const rows = [logo, photo, video, colors, ...coaches, ...teams].filter(
+    (row) => row !== undefined,
+  );
+  if (rows.length === 0) {
     return own?.logoUrl
       ? { status: "saved", ...own }
       : {
           status: "nothing-found",
           message:
-            "Duna found no logo or colors on your website. You can add them in Duna HQ.",
+            "Duna found no logo, colors, coaches or teams on your website. You can add them in Duna HQ.",
         };
   }
   const found = {
     logoUrl: logo ? String(logo.payload.url) : undefined,
     photoUrl: photo ? String(photo.payload.url) : undefined,
+    videoUrl: video ? String(video.payload.url) : undefined,
     primaryColor: colors ? String(colors.payload.primary) : undefined,
     accentColor: colors?.payload.accent
       ? String(colors.payload.accent)
       : undefined,
   };
-  const settled = [logo, photo, colors].every(
-    (row) => !row || row.decision === "applied" || row.decision === "skipped",
-  );
-  return settled
-    ? { status: "saved", ...found, ...own }
-    : { status: "found", ...found };
+  if (rows.every((row) => ["applied", "skipped"].includes(row.decision)))
+    return { status: "saved", ...found, ...own };
+  const open = (row: SetupProposal) =>
+    row.decision !== "applied" && row.decision !== "skipped";
+  return {
+    status: "found",
+    ...found,
+    coaches: coaches.filter(open).map(coachItem),
+    teams: teams.filter(open).map(teamItem),
+  };
 }
 
 export async function findClubLook(
@@ -182,7 +233,10 @@ export async function keepClubLook(
   input: {
     readonly logo: boolean;
     readonly photo: boolean;
+    readonly video: boolean;
     readonly colors: boolean;
+    readonly coachIds: readonly string[];
+    readonly teamIds: readonly string[];
     readonly idempotencyKey: string;
   },
 ): Promise<ClubEntryLook> {
@@ -194,11 +248,17 @@ export async function keepClubLook(
     throw new ClubError("CONFLICT", "There is nothing to keep yet.");
   }
   const found = await proposed(context, run.id);
-  for (const [row, keep] of [
+  const choices: readonly (readonly [SetupProposal | undefined, boolean])[] = [
     [found.logo, input.logo],
     [found.photo, input.photo],
+    [found.video, input.video],
     [found.colors, input.colors],
-  ] as const) {
+    ...found.coaches.map(
+      (row) => [row, input.coachIds.includes(row.id)] as const,
+    ),
+    ...found.teams.map((row) => [row, input.teamIds.includes(row.id)] as const),
+  ];
+  for (const [row, keep] of choices) {
     if (!row || row.decision === "applied") continue;
     await decideSetupProposal({
       organizationId: context.organizationId,
@@ -207,7 +267,7 @@ export async function keepClubLook(
       now: context.now,
     });
   }
-  if (input.logo || input.colors) {
+  if (choices.some(([row, keep]) => row && keep)) {
     await applySetupProposals({
       organizationId: context.organizationId,
       personId: context.actor.personId,

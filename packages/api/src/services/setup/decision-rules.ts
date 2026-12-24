@@ -7,6 +7,11 @@
  */
 import { type PhoneCountry, toE164 } from "@duna/core/phone";
 import { foregroundFor, parseHexColor } from "@duna/tideline-core/club-mark";
+import {
+  clubTeamDisciplines,
+  clubTeamGenders,
+  clubTeamKinds,
+} from "@duna/db/schema";
 import { z } from "zod";
 import { setupPolicyKinds, setupSocialNetworks } from "./extraction-schema";
 import { normaliseSetupUrl } from "./url-safety";
@@ -80,6 +85,7 @@ const rules: Readonly<
   "identity.logo": () =>
     z.object({ url: publicHttpsUrl, icon: publicHttpsUrl.optional() }),
   "identity.photo": () => z.object({ url: publicHttpsUrl }),
+  "identity.video": () => z.object({ url: publicHttpsUrl }),
   "identity.colors": () =>
     z.object({ primary: hex, accent: hex.optional() }).transform((value) => {
       const contrast = foregroundFor(value.primary);
@@ -157,6 +163,16 @@ const rules: Readonly<
       displayName: z.string().trim().min(1).max(120),
       role: z.enum(["coach", "director", "manager", "front-desk"]),
       title: z.string().trim().max(120).optional(),
+    }),
+  "team.squad": () =>
+    z.object({
+      name: z.string().trim().min(1).max(80),
+      kind: z.enum(clubTeamKinds).default("junior"),
+      discipline: z.enum(clubTeamDisciplines).optional(),
+      gender: z.enum(clubTeamGenders).optional(),
+      ageLimit: z.number().int().min(6).max(23).optional(),
+      level: z.string().trim().max(40).optional(),
+      coach: z.string().trim().max(120).optional(),
     }),
   "offerings.item": () =>
     z.object({

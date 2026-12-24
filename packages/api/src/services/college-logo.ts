@@ -5,10 +5,10 @@
  * beyond the response cache, and a school without a usable icon keeps its
  * monogram.
  */
-import { fetchPublicFile } from "./brand/public-file";
 import { sniffMedia } from "./brand/sniff";
 import { universityDomain } from "./rating-onboarding/universities";
 import { collegeDomains } from "./recruiting/colleges";
+import { fetchPublic } from "./setup/public-fetch";
 
 const PAGE_BYTES = 3_000_000;
 const ICON_BYTES = 1_000_000;
@@ -21,7 +21,19 @@ export type CollegeLogo = {
   readonly bytes: Uint8Array;
   readonly contentType: string;
 };
-export type FetchFile = typeof fetchPublicFile;
+export type FetchFile = (
+  url: string,
+  maxBytes: number,
+  options: { readonly accept: string; readonly timeoutMs: number },
+) => Promise<
+  | { readonly ok: true; readonly bytes: Uint8Array; readonly url: string }
+  | { readonly ok: false }
+>;
+
+const fetchFound: FetchFile = async (url, maxBytes, options) => {
+  const answer = await fetchPublic(url, { ...options, maxBytes });
+  return answer.ok && answer.status === 200 ? answer : { ok: false };
+};
 
 const attribute = (tag: string, name: string) => {
   const found = new RegExp(
@@ -93,7 +105,7 @@ function websitesOf(id: string): string[] {
 
 export async function findCollegeLogo(
   id: string,
-  fetchFile: FetchFile = fetchPublicFile,
+  fetchFile: FetchFile = fetchFound,
 ): Promise<CollegeLogo | undefined> {
   const deadline = Date.now() + TOTAL_MS;
   const read = (url: string, maxBytes: number, accept: string) => {

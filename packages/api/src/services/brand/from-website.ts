@@ -1,11 +1,12 @@
 /**
  * Finishes a club's identity after somebody kept what Duna found on its
  * website (docs/product/club-brand.md, "From the club's website"). Keeping a
- * logo or a photo only notes its address; this job then
+ * logo, photo or video only notes its address; this job then
  *
  *   1. copies the logo into Duna's storage and draws the club's logo slots,
- *   2. copies the photo, puts it on the club page and among the club's own
- *      card inspiration,
+ *   2. copies the photo and the video and puts them on the club page (the
+ *      photo is the still in front of the video), the photo also among the
+ *      club's own card inspiration,
  *   3. asks for the club's first membership card background from both.
  *
  * What a person changed since is never touched, and the finished background
@@ -25,7 +26,7 @@ import {
 import { log } from "@duna/observability";
 import type { ClubLogoSlot } from "@duna/tideline-core";
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { report } from "@duna/observability";
 import { registerInspiration, requestCardBackground } from "./card-backgrounds";
 import type { CardMotionStyle } from "./direction";
@@ -33,6 +34,7 @@ import { brandLimits } from "./limits";
 import { type LogoSlotInput, saveLogoOriginal, saveLogoSet } from "./logo";
 import type { BrandWriter } from "./shared";
 import { brandPath, type BrandStorage } from "./storage";
+import { sniffMedia } from "./sniff";
 import {
   drawWebsiteLogo,
   type FetchImage,
@@ -109,7 +111,8 @@ async function finishLogo(work: Work): Promise<Outcome> {
 
 async function finishPhoto(work: Work): Promise<Outcome> {
   const { writer, storage, url } = work;
-  if ((await themeOf(writer.organizationId))?.heroMediaUrl !== url)
+  const theme = await themeOf(writer.organizationId);
+  if (theme?.heroMediaUrl !== url && theme?.heroPosterUrl !== url)
     return "unusable";
   const found = await work.fetchImage(
     url,
@@ -128,21 +131,75 @@ async function finishPhoto(work: Work): Promise<Outcome> {
     photo.bytes,
     photo.contentType,
   );
-  await getDatabase()
-    .update(organizationThemes)
-    .set({ heroMediaUrl: stored.url, updatedAt: writer.now })
-    .where(
-      and(
-        eq(organizationThemes.organizationId, writer.organizationId),
-        eq(organizationThemes.heroMediaUrl, url),
-      ),
-    );
+  await replaceAddress(work, "heroMediaUrl", stored.url);
+  await replaceAddress(work, "heroPosterUrl", stored.url);
   const asset = await registerInspiration({ writer, storage, url: stored.url });
   return { type: "organization_brand_asset", id: asset.id };
 }
 
+/** Only where the address still stands: a person may have changed it. */
+async function replaceAddress(
+  { writer, url }: Work,
+  field: "heroMediaUrl" | "heroPosterUrl",
+  stored: string,
+): Promise<void> {
+  await getDatabase()
+    .update(organizationThemes)
+    .set({ [field]: stored, updatedAt: writer.now })
+    .where(
+      and(
+        eq(organizationThemes.organizationId, writer.organizationId),
+        eq(organizationThemes[field], url),
+      ),
+    );
+}
+
+async function finishVideo(work: Work): Promise<Outcome> {
+  const { writer, storage, url } = work;
+  if ((await themeOf(writer.organizationId))?.heroMediaUrl !== url)
+    return "unusable";
+  const found = await work.fetchImage(
+    url,
+    brandLimits.inspirationVideoMaxBytes,
+  );
+  if (!found.ok) return found.reason === "gone" ? "unusable" : "later";
+  if (sniffMedia(found.bytes)?.kind !== "video") return "unusable";
+  const stored = await storage.put(
+    brandPath(
+      writer.organizationId,
+      "website",
+      work.proposal.id,
+      "club-page.mp4",
+    ),
+    found.bytes,
+    "video/mp4",
+  );
+  await replaceAddress(work, "heroMediaUrl", stored.url);
+  return { type: "organization_theme_video", id: writer.organizationId };
+}
+
 /** An address Duna could not use must not stay as a broken picture. */
 async function dropAddress({ proposal, writer, url }: Work): Promise<void> {
+  const own = eq(organizationThemes.organizationId, writer.organizationId);
+  if (proposal.fieldKey === "identity.video") {
+    // The still in front of the video takes its place.
+    await getDatabase()
+      .update(organizationThemes)
+      .set({
+        heroMediaType: sql`CASE WHEN ${organizationThemes.heroPosterUrl} IS NULL THEN NULL ELSE 'image' END`,
+        heroMediaUrl: sql`${organizationThemes.heroPosterUrl}`,
+        heroPosterUrl: null,
+        updatedAt: writer.now,
+      })
+      .where(and(own, eq(organizationThemes.heroMediaUrl, url)));
+    return;
+  }
+  if (proposal.fieldKey === "identity.photo") {
+    await getDatabase()
+      .update(organizationThemes)
+      .set({ heroPosterUrl: null, updatedAt: writer.now })
+      .where(and(own, eq(organizationThemes.heroPosterUrl, url)));
+  }
   const logo = proposal.fieldKey === "identity.logo";
   const column = logo
     ? organizationThemes.logoUrl
@@ -155,12 +212,7 @@ async function dropAddress({ proposal, writer, url }: Work): Promise<void> {
         : { heroMediaType: null, heroMediaUrl: null }),
       updatedAt: writer.now,
     })
-    .where(
-      and(
-        eq(organizationThemes.organizationId, writer.organizationId),
-        eq(column, url),
-      ),
-    );
+    .where(and(own, eq(column, url)));
 }
 
 async function askForCard(
@@ -211,6 +263,12 @@ async function askForCard(
   }
 }
 
+const FINISH: Readonly<Record<string, (work: Work) => Promise<Outcome>>> = {
+  "identity.logo": finishLogo,
+  "identity.photo": finishPhoto,
+  "identity.video": finishVideo,
+};
+
 /** One run of the job, for every club with something waiting. */
 export async function finishWebsiteIdentities(input: {
   readonly storage: BrandStorage;
@@ -229,7 +287,7 @@ export async function finishWebsiteIdentities(input: {
     .where(
       and(
         eq(setupProposals.decision, "applied"),
-        inArray(setupProposals.fieldKey, ["identity.logo", "identity.photo"]),
+        inArray(setupProposals.fieldKey, Object.keys(FINISH)),
         eq(setupProposals.appliedEntityType, WAITING),
         isNotNull(setupProposals.decidedByPersonId),
       ),
@@ -263,9 +321,7 @@ export async function finishWebsiteIdentities(input: {
     };
     let outcome: Outcome;
     try {
-      outcome = await (proposal.fieldKey === "identity.logo"
-        ? finishLogo(work)
-        : finishPhoto(work));
+      outcome = await FINISH[proposal.fieldKey]!(work);
     } catch (error) {
       if (error instanceof TRPCError) {
         outcome = "unusable";

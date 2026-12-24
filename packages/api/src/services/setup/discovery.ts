@@ -1,11 +1,13 @@
 /**
  * Which pages to read after the home page, and robots.txt. Pure functions.
  *
- * Duna reads a bounded set of pages a club site usually has: about,
+ * Duna reads a bounded set of pages a club site usually has: teams, about,
  * contact, locations, programs / lessons, pricing, staff, policies. Links
- * come from the home page; anything off-site, a file, or disallowed by
- * robots.txt is never read.
+ * come from the home page and the sitemap; anything off-site, a file, or
+ * disallowed by robots.txt is never offered. A model picks from what is left
+ * (./assistants.ts); without its answer one page per topic is read.
  */
+import type { SiteLink } from "./html";
 import { setupLimits } from "./limits";
 import { isSameSite, normaliseSetupUrl } from "./url-safety";
 
@@ -13,6 +15,7 @@ export const setupPageTopics = [
   "contact",
   "about",
   "locations",
+  "teams",
   "programs",
   "pricing",
   "staff",
@@ -27,6 +30,8 @@ const topicPatterns: Readonly<Record<SetupPageTopic, RegExp>> = {
     /(?:^|[/_-])(?:about|about-us|our-club|our-story|who-we-are|club)(?:$|[/_.-])/,
   locations:
     /(?:^|[/_-])(?:locations?|venues?|facilit(?:y|ies)|courts?|directions|where)(?:$|[/_.-])/,
+  teams:
+    /(?:^|[/_-])(?:teams|rosters?|our-teams|(?:girls|boys|national|regional|travel)-teams?)(?:$|[/_.-])/,
   programs:
     /(?:^|[/_-])(?:programs?|programmes?|lessons?|coaching|clinics?|camps?|juniors?|youth|adults?|leagues?|classes|training|academy)(?:$|[/_.-])/,
   pricing:
@@ -45,18 +50,21 @@ export interface PlannedPage {
   readonly topic: SetupPageTopic;
 }
 
-/**
- * Picks at most one page per topic, in topic order, up to the page cap
- * (minus the home page). Only same-site, safe, non-file links qualify.
- */
-export function planPages(
+export interface ReadablePage {
+  readonly url: string;
+  /** The words on the link; empty for one only the sitemap names. */
+  readonly label: string;
+}
+
+/** Same-site, safe, non-file links a run may read, in the site's order. */
+export function readablePages(
   homeUrl: string,
-  links: readonly string[],
+  links: readonly SiteLink[],
   robots?: RobotsRules,
-): PlannedPage[] {
-  const seen = new Set<string>([stripTrailingSlash(homeUrl)]);
-  const byTopic = new Map<SetupPageTopic, string>();
-  for (const raw of links) {
+): ReadablePage[] {
+  const found = new Map<string, string>();
+  const home = stripTrailingSlash(homeUrl);
+  for (const { url: raw, label } of links) {
     let absolute: string;
     try {
       absolute = new URL(raw, homeUrl).toString();
@@ -68,16 +76,34 @@ export function planPages(
     const url = new URL(checked.url);
     url.search = "";
     const candidate = stripTrailingSlash(url.toString());
-    if (seen.has(candidate)) continue;
+    if (candidate === home || found.get(candidate)) continue;
     if (!isSameSite(candidate, homeUrl)) continue;
     if (fileExtension.test(url.pathname)) continue;
     if (robots && !isAllowedByRobots(robots, url.pathname)) continue;
-    seen.add(candidate);
-    const path = url.pathname.toLowerCase();
-    if (path === "/" || path.split("/").length > 4) continue;
+    if (url.pathname === "/" || url.pathname.split("/").length > 5) continue;
+    found.set(candidate, label);
+  }
+  return [...found].map(([url, label]) => ({ url, label }));
+}
+
+/** At most one page per topic, in topic order, up to the page cap. */
+export function planPages(
+  homeUrl: string,
+  links: readonly string[],
+  robots?: RobotsRules,
+): PlannedPage[] {
+  const byTopic = new Map<SetupPageTopic, string>();
+  const pages = readablePages(
+    homeUrl,
+    links.map((url) => ({ url, label: "" })),
+    robots,
+  );
+  for (const { url } of pages) {
+    const path = new URL(url).pathname.toLowerCase();
+    if (path.split("/").length > 4) continue;
     for (const topic of setupPageTopics) {
       if (!byTopic.has(topic) && topicPatterns[topic].test(path)) {
-        byTopic.set(topic, candidate);
+        byTopic.set(topic, url);
         break;
       }
     }

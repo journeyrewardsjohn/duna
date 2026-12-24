@@ -111,6 +111,19 @@ export const setupRawExtractionSchema = z.object({
       }),
     )
     .max(20),
+  teams: z
+    .array(
+      z.object({
+        name: text(80),
+        gender: z.enum(["girls", "boys", "women", "men", "coed", "unknown"]),
+        ageLimit: z.number().int().min(6).max(23).nullable(),
+        level: text(40).nullable(),
+        discipline: z.enum(["indoor", "beach", "grass", "unknown"]),
+        coach: text(120).nullable(),
+        quote,
+      }),
+    )
+    .max(40),
   offerings: z
     .array(
       z.object({
@@ -164,6 +177,7 @@ export const emptySetupExtraction: SetupRawExtraction = {
   locations: [],
   hours: [],
   staff: [],
+  teams: [],
   offerings: [],
   policies: [],
 };

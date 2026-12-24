@@ -159,6 +159,10 @@ export function FactCard({
               {valueText(proposal.fieldKey, value, proposal.label) || "—"}
             </p>
           )}
+          <FactMedia
+            fieldKey={proposal.fieldKey}
+            url={typeof value.url === "string" ? value.url : undefined}
+          />
           {brand &&
           (proposal.fieldKey === "identity.colors" ||
             proposal.fieldKey === "identity.logo") ? (
@@ -297,4 +301,38 @@ export function FactCard({
       ) : null}
     </article>
   );
+}
+
+/** The photo or the video itself: an address alone can't be judged. */
+function FactMedia({
+  fieldKey,
+  url,
+}: {
+  readonly fieldKey: string;
+  readonly url?: string;
+}) {
+  if (!url?.startsWith("https://")) return null;
+  if (fieldKey === "identity.photo")
+    return (
+      <img
+        alt="The photo found on your website"
+        className="setup-fact__media"
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        src={url}
+      />
+    );
+  if (fieldKey === "identity.video")
+    return (
+      <video
+        aria-label="The video found on your website"
+        className="setup-fact__media"
+        controls
+        muted
+        playsInline
+        preload="metadata"
+        src={url}
+      />
+    );
+  return null;
 }

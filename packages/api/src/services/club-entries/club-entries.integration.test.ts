@@ -37,6 +37,7 @@ vi.mock("../../catalog-service", async (original) => ({
   refundOrganizationOrder: refundCall,
 }));
 
+const { legalDocument } = await import("@duna/core/legal-documents");
 const { cancelClubEntry, quoteClubEntry, startClubEntry } =
   await import("./checkout");
 const { linkEntryToClub } = await import("./club");
@@ -81,6 +82,8 @@ const start = (
     teams,
     acceptedPolicyIds: [],
     readPolicyIds: [],
+    acceptedTermsVersion: legalDocument("terms").version,
+    marketingEmail: false,
     expectedTotalMinor: 0,
     origin: "https://duna.test",
     idempotencyKey: `key-${(key += 1)}-00000`,
@@ -224,6 +227,47 @@ describe("paying once for several teams", () => {
       { name: "Bay Volleyball 15 Gold", members: 0 },
       { name: "Bay Volleyball 16 Black", members: 0 },
       { name: "Bay Volleyball 16 Gold", members: 0 },
+    ]);
+  });
+
+  it("keeps the terms agreed to, and optional email only on its own yes", async () => {
+    const expectedTotalMinor = await total(three);
+    await expect(
+      start(three, { expectedTotalMinor, acceptedTermsVersion: "2020-01-01" }),
+    ).rejects.toThrow("terms changed");
+    expect(stripe.create).not.toHaveBeenCalled();
+    await start(three.slice(0, 1), {
+      expectedTotalMinor: await total(three.slice(0, 1)),
+    });
+    const consents = () =>
+      pg.query(
+        `SELECT person_id, scope, granted, disclosure_text FROM consents`,
+      );
+    expect((await consents()).rows).toEqual([]);
+    const { rows } = await pg.query(
+      `SELECT person_id, document_key, document_version, surface, evidence->>'termsUrl' AS url FROM legal_acceptances`,
+    );
+    const terms = legalDocument("terms");
+    expect(rows).toEqual([
+      {
+        person_id: director,
+        document_key: "consumer-terms",
+        document_version: terms.version,
+        surface: "web-checkout",
+        url: expect.stringMatching(/\/terms$/),
+      },
+    ]);
+    await start(three.slice(2), {
+      expectedTotalMinor: await total(three.slice(2)),
+      marketingEmail: true,
+    });
+    expect((await consents()).rows).toEqual([
+      {
+        person_id: director,
+        scope: "marketing-email",
+        granted: true,
+        disclosure_text: expect.stringContaining("optional email updates"),
+      },
     ]);
   });
 

@@ -14,18 +14,25 @@ import type {
   ClubEntryQuote,
 } from "@duna/api";
 import { formatMoney } from "@duna/core";
+import { legalDocument } from "@duna/core/legal-documents";
+import { MARKETING_SENTENCES } from "@duna/core/marketing-consent";
 import { report } from "@duna/observability";
 import { Icon } from "@duna/ui/icons";
 import {
   AnimatedList,
   Button,
+  Card,
   Checkbox,
   ClubMark,
   Field,
+  FloatingBar,
+  Glass,
+  GlassCard,
   IconButton,
   Input,
   Notice,
   Select,
+  Surface,
   useAction,
   useDebouncedValue,
   useLatest,
@@ -48,9 +55,12 @@ import {
   readDraft,
   type TeamPick,
 } from "./enter-model";
+import { legalLink } from "./legal-link";
 import { take, wordsOf } from "./take";
 
 const blankTeam = (): TeamPick => ({ key: crypto.randomUUID(), name: "" });
+
+const TERMS = legalDocument("terms");
 
 export function EnterClub({
   options,
@@ -76,6 +86,8 @@ export function EnterClub({
   const [restored, setRestored] = useState(false);
   const [tried, setTried] = useState(false);
   const [agreed, setAgreed] = useState<readonly string[]>([]);
+  const [terms, setTerms] = useState(false);
+  const [email, setEmail] = useState(false);
   const [read, setRead] = useState<readonly string[]>([]);
   const [leaving, setLeaving] = useState(false);
   const attempt = useRef<string | undefined>(undefined);
@@ -184,6 +196,8 @@ export function EnterClub({
             : {}),
           acceptedPolicyIds: [...agreed],
           readPolicyIds: [...read],
+          acceptedTermsVersion: TERMS.version,
+          marketingEmail: email,
           expectedTotalMinor: total,
           idempotencyKey: attempt.current,
         }),
@@ -231,6 +245,10 @@ export function EnterClub({
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
+    if (!terms) {
+      document.getElementById("ce-terms")?.focus();
+      return;
+    }
     void start.run();
   };
   const said = tried
@@ -239,8 +257,15 @@ export function EnterClub({
         ? "Check the highlighted fields."
         : signedIn && unagreed.length
           ? `Agree to ${unagreed[0]!.title} to continue.`
-          : undefined))
+          : signedIn && !terms
+            ? "Agree to Duna’s terms to continue."
+            : undefined))
     : undefined;
+
+  const confirmWords =
+    total > 0
+      ? `Continues to payment of ${formatMoney(total, currency)} for ${teamsWords} at ${event.title}`
+      : `Enters ${teamsWords} at ${event.title}`;
 
   let step = 0;
   const number = () => (step += 1);
@@ -248,7 +273,7 @@ export function EnterClub({
   return (
     <div className="ck-layout ce-enter">
       <div className="ck-main">
-        <section aria-labelledby="ce-club" className="ck-step">
+        <section aria-labelledby="ce-club" className="ce-part">
           <div className="ck-step__head">
             <span aria-hidden="true" className="ck-step__n">
               {number()}
@@ -344,7 +369,7 @@ export function EnterClub({
           ) : null}
         </section>
 
-        <section aria-labelledby="ce-teams" className="ck-step">
+        <section aria-labelledby="ce-teams" className="ce-part">
           <div className="ck-step__head">
             <span aria-hidden="true" className="ck-step__n">
               {number()}
@@ -379,7 +404,7 @@ export function EnterClub({
               getKey={(team) => team.key}
               items={draft.teams}
               renderItem={(team) => (
-                <div className="ce-team" data-team={team.key}>
+                <Card className="ce-team" data-team={team.key}>
                   <Field
                     confirm={false}
                     error={shown(team.key, "name")}
@@ -441,7 +466,7 @@ export function EnterClub({
                   >
                     <Icon name="close" />
                   </IconButton>
-                </div>
+                </Card>
               )}
             />
           </div>
@@ -461,7 +486,7 @@ export function EnterClub({
         </section>
 
         {signedIn && policies.length ? (
-          <section aria-labelledby="ce-agree" className="ck-step">
+          <section aria-labelledby="ce-agree" className="ce-part">
             <div className="ck-step__head">
               <span aria-hidden="true" className="ck-step__n">
                 {number()}
@@ -531,95 +556,154 @@ export function EnterClub({
         ) : null}
       </div>
 
-      <aside aria-label="Your entry" className="ck-summary">
-        <h2 className="ck-h2">Your entry</h2>
-        <dl className="ck-lines">
-          {divisions
-            .map((division) => ({
-              division,
-              teams: draft.teams.filter(
-                (team) => team.divisionId === division.id,
-              ).length,
-            }))
-            .filter((line) => line.teams > 0)
-            .map(({ division, teams }) => (
-              <div key={division.id}>
-                <dt>
-                  {division.name}
-                  {teams > 1 ? ` × ${teams}` : ""}
-                </dt>
-                <dd>{money(division.teamPriceMinor * teams)}</dd>
+      <Surface
+        aria-label="Your entry"
+        as="aside"
+        className="ce-total"
+        variant="night-court"
+      >
+        <h2>Your entry</h2>
+        <Glass variant="frame">
+          <GlassCard className="ck-stack">
+            {placed ? (
+              <dl className="ck-lines">
+                {divisions
+                  .map((division) => ({
+                    division,
+                    teams: draft.teams.filter(
+                      (team) => team.divisionId === division.id,
+                    ).length,
+                  }))
+                  .filter((line) => line.teams > 0)
+                  .map(({ division, teams }) => (
+                    <div key={division.id}>
+                      <dt>
+                        {division.name}
+                        {teams > 1 ? ` × ${teams}` : ""}
+                      </dt>
+                      <dd>{money(division.teamPriceMinor * teams)}</dd>
+                    </div>
+                  ))}
+                {quote.value?.feeMinor ? (
+                  <div>
+                    <dt>Fees</dt>
+                    <dd>{money(quote.value.feeMinor)}</dd>
+                  </div>
+                ) : null}
+                <div className="ck-lines__total">
+                  <dt>Total</dt>
+                  <dd aria-live="polite">{money(total)}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="ck-copy">
+                Choose a team and its division to see the total.
+              </p>
+            )}
+            {quote.value?.taxAtPayment ? (
+              <p className="ck-copy">Tax is added on the payment page.</p>
+            ) : null}
+            {quote.problem ? (
+              <Notice role="alert" tone="warning">
+                {quote.problem}
+              </Notice>
+            ) : null}
+            {start.status === "error" ? (
+              <Notice
+                role="alert"
+                title="Your teams aren’t entered"
+                tone="danger"
+              >
+                {wordsOf(start.error, "Something didn’t work on our side.")}{" "}
+                Nothing was charged.
+              </Notice>
+            ) : null}
+            {signedIn ? (
+              <div className="ce-agree">
+                <Checkbox
+                  checked={terms}
+                  id="ce-terms"
+                  label={
+                    <>
+                      I’m 18 or older, I enter these teams for my club, and I
+                      agree to the {legalLink("terms")}. I have read the{" "}
+                      {legalLink("privacy")}.
+                    </>
+                  }
+                  onCheckedChange={(checked) => setTerms(checked === true)}
+                />
+                <Checkbox
+                  checked={email}
+                  label={
+                    <>
+                      <strong>Optional:</strong>{" "}
+                      {MARKETING_SENTENCES["marketing-email"]}
+                    </>
+                  }
+                  onCheckedChange={(checked) => setEmail(checked === true)}
+                />
               </div>
-            ))}
-          {quote.value?.feeMinor ? (
-            <div>
-              <dt>Fees</dt>
-              <dd>{money(quote.value.feeMinor)}</dd>
-            </div>
-          ) : null}
-          {placed ? (
-            <div className="ck-lines__total">
-              <dt>Total</dt>
-              <dd aria-live="polite">{money(total)}</dd>
-            </div>
-          ) : null}
-        </dl>
-        {quote.value?.taxAtPayment ? (
-          <p className="ck-copy">Tax is added on the payment page.</p>
-        ) : null}
-        {quote.problem ? (
-          <Notice role="alert" tone="warning">
-            {quote.problem}
-          </Notice>
-        ) : null}
-        {start.status === "error" ? (
-          <Notice role="alert" title="Your teams aren’t entered" tone="danger">
-            {wordsOf(start.error, "Something didn’t work on our side.")} Nothing
-            was charged.
-          </Notice>
-        ) : null}
-        <Button
-          block
-          data-agent-confirm={
-            total > 0
-              ? `Continues to payment of ${formatMoney(total, currency)} for ${teamsWords} at ${event.title}`
-              : `Enters ${teamsWords} at ${event.title}`
-          }
-          disabled={!online}
-          loading={start.pending || leaving}
-          onClick={next}
-          size="lg"
-          variant="primary"
-        >
-          {!signedIn
-            ? "Continue"
-            : total > 0
-              ? `Pay ${formatMoney(total, currency)}`
-              : placed
-                ? `Enter ${teamsWords}`
-                : "Enter your teams"}
-        </Button>
-        {said ? (
-          <p className="ce-said" role="alert">
-            {said}
-          </p>
-        ) : null}
-        {signedIn ? (
-          <p className="ck-copy">
-            One payment for every team. Places are held while you pay.
-          </p>
-        ) : (
-          <p className="ck-copy">
-            Next, a free Duna account so you can manage your teams.{" "}
-            <a
-              href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`}
-              onClick={() => keepDraft(event.slug, draft)}
+            ) : null}
+            <Button
+              block
+              className="ce-total__go"
+              data-agent-confirm={confirmWords}
+              disabled={!online}
+              loading={start.pending || leaving}
+              onClick={next}
+              size="lg"
+              variant="primary"
             >
-              I already have one
-            </a>
-          </p>
-        )}
-      </aside>
+              {!signedIn
+                ? "Continue"
+                : total > 0
+                  ? `Pay ${formatMoney(total, currency)}`
+                  : placed
+                    ? `Enter ${teamsWords}`
+                    : "Enter your teams"}
+            </Button>
+            {said ? (
+              <p className="ce-said" role="alert">
+                {said}
+              </p>
+            ) : null}
+            {signedIn ? (
+              <p className="ck-copy">
+                One payment for every team. Places are held while you pay.
+              </p>
+            ) : (
+              <p className="ck-copy">
+                Next, a free Duna account so you can manage your teams.{" "}
+                <a
+                  href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`}
+                  onClick={() => keepDraft(event.slug, draft)}
+                >
+                  I already have one
+                </a>
+              </p>
+            )}
+          </GlassCard>
+        </Glass>
+      </Surface>
+      {/* On a phone the total and its one button stay in reach. */}
+      <FloatingBar
+        action={
+          <Button
+            data-agent-confirm={confirmWords}
+            disabled={!online}
+            loading={start.pending || leaving}
+            onClick={next}
+            variant="primary"
+          >
+            {signedIn && total > 0 ? "Pay" : "Continue"}
+          </Button>
+        }
+        className="ce-bar"
+        detail={teamsWords}
+        label="Your entry"
+        open={placed > 0}
+        title={total > 0 ? formatMoney(total, currency) : "Free"}
+      />
     </div>
   );
 }

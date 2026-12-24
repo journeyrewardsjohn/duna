@@ -6,6 +6,8 @@
  * silently accepted; what is not on the page is dropped, never invented.
  */
 import { type PhoneCountry, toE164 } from "@duna/core/phone";
+import { teamFacts } from "@duna/core/club-roster";
+import { isAdultTeam } from "@duna/core/club-roster-draft";
 import { foregroundFor, parseHexColor } from "@duna/tideline-core/club-mark";
 import type { setupProposalCategories } from "@duna/db/schema";
 import type {
@@ -586,6 +588,48 @@ export function validatePageExtraction(
     );
   }
 
+  const disciplines = { beach: "beach-2s", grass: "grass", indoor: "indoor" };
+  for (const team of raw.teams) {
+    const name = team.name.replace(/\s+/g, " ").trim();
+    if (!name || !inQuote(team.quote, name)) {
+      reject();
+      continue;
+    }
+    const said = teamFacts(name);
+    const ageLimit =
+      said.ageLimit ??
+      (team.ageLimit !== null && quoteStatesNumber(team.quote, team.ageLimit)
+        ? team.ageLimit
+        : undefined);
+    const gender =
+      said.gender ?? (team.gender === "unknown" ? undefined : team.gender);
+    const level = team.level?.trim();
+    const coach = team.coach?.trim();
+    add(
+      {
+        category: "team",
+        fieldKey: "team.squad",
+        mergeKey: `team.squad:${normaliseKey(name)}`,
+        label: name,
+        value: {
+          name,
+          kind: isAdultTeam({ ageLimit, gender }) ? "adult" : "junior",
+          ...(team.discipline === "unknown"
+            ? {}
+            : { discipline: disciplines[team.discipline] }),
+          ...(gender ? { gender } : {}),
+          ...(ageLimit ? { ageLimit } : {}),
+          ...(level && inQuote(team.quote, level) ? { level } : {}),
+          ...(coach && pageText.includes(normaliseForMatch(coach))
+            ? { coach }
+            : {}),
+        },
+        quote: team.quote,
+      },
+      [name, level, coach],
+    );
+  }
+
   for (const offering of raw.offerings) {
     const title = offering.title.trim();
     if (!title || !inQuote(offering.quote, title)) {
@@ -736,9 +780,27 @@ export function brandingFacts(
       mergeKey: "identity.photo",
       label: "Club photo",
       value: { url: photo.url },
-      quote: { page, text: "The picture your website shares with its links" },
+      quote: {
+        page,
+        text: branding.lookedAt
+          ? "A photo on your home page"
+          : "The picture your website shares with its links",
+      },
       confidence: "inferred",
       checks: ["Keep it only if your club may use this photo"],
+    });
+  }
+  const video = branding.video ? normaliseSetupUrl(branding.video) : undefined;
+  if (video?.ok && video.url.startsWith("https://")) {
+    facts.push({
+      category: "identity",
+      fieldKey: "identity.video",
+      mergeKey: "identity.video",
+      label: "Club video",
+      value: { url: video.url },
+      quote: { page, text: "The video on your home page" },
+      confidence: "inferred",
+      checks: ["Keep it only if your club may use this video"],
     });
   }
   const hex = (value: string | undefined) => {

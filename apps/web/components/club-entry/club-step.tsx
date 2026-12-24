@@ -15,6 +15,7 @@ import {
 } from "@duna/ui/tideline";
 import { type FormEvent, useState } from "react";
 import { createClubAction, linkClubAction } from "./actions";
+import { legalLink } from "./legal-link";
 import { take, wordsOf } from "./take";
 
 /**
@@ -140,14 +141,8 @@ export function ClubStep({
             checked={agreed}
             label={
               <>
-                I run this club and agree to the{" "}
-                <a href="/legal/hq-terms" rel="noreferrer" target="_blank">
-                  Duna HQ Terms
-                </a>{" "}
-                and{" "}
-                <a href="/legal/privacy" rel="noreferrer" target="_blank">
-                  Privacy Policy
-                </a>
+                I run this club and can agree for it to the{" "}
+                {legalLink("hq-terms")}. I have read the {legalLink("privacy")}.
               </>
             }
             onCheckedChange={(checked) => setAgreed(checked === true)}

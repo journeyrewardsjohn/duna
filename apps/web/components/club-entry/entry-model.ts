@@ -83,7 +83,11 @@ export function stepLine(
     case "look":
       return lookDone(entry, look)
         ? "Your logo and colors are set"
-        : "Logo, colors and a photo from your website";
+        : look?.status === "reading"
+          ? "Duna is reading your website"
+          : look?.status === "found"
+            ? "See what your website says about you"
+            : "Logo, colors, coaches and teams from your website";
     case "rosters": {
       const active = activeTeams(entry);
       const waiting = teamsWithoutRoster(entry).length;
@@ -118,3 +122,30 @@ export const teamCount = (entry: ClubEntry): string => {
   const count = activeTeams(entry).length;
   return `${count} ${count === 1 ? "team" : "teams"}`;
 };
+
+/** What the read is doing; pages turn up as it goes. */
+export function readingWords(progress: ClubEntryLook["progress"]): string {
+  if (!progress || progress.read === 0) return "Opening your home page…";
+  return progress.total > progress.read
+    ? `Read ${progress.read} of ${progress.total} pages. Looking for your logo, colors, coaches and teams…`
+    : "Putting your club together…";
+}
+
+/** "this look, 4 teams and 3 coaches"; nothing when nothing is chosen. */
+export function keptWords(kept: {
+  readonly look: boolean;
+  readonly teams: number;
+  readonly coaches: number;
+}): string | undefined {
+  const words = [
+    kept.look ? "this look" : undefined,
+    kept.teams
+      ? `${kept.teams} ${kept.teams === 1 ? "team" : "teams"}`
+      : undefined,
+    kept.coaches
+      ? `${kept.coaches} ${kept.coaches === 1 ? "coach" : "coaches"}`
+      : undefined,
+  ].filter((word) => word !== undefined);
+  if (words.length < 2) return words[0];
+  return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}

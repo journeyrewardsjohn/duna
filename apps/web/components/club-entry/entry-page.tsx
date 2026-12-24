@@ -12,7 +12,9 @@ import { report } from "@duna/observability";
 import { Icon } from "@duna/ui/icons";
 import {
   Button,
+  Card,
   Chip,
+  ClubMark,
   Notice,
   OutcomeMoment,
   Rise,
@@ -28,7 +30,12 @@ import {
   useState,
 } from "react";
 import { DUNA_HQ_URL } from "@/lib/site-urls";
-import { cancelAction, getEntryAction, payAction } from "./actions";
+import {
+  cancelAction,
+  getEntryAction,
+  payAction,
+  readLookAction,
+} from "./actions";
 import { ClubStep } from "./club-step";
 import {
   activeTeams,
@@ -38,7 +45,7 @@ import {
   type StepId,
   stepLine,
 } from "./entry-model";
-import { eventLine } from "./event-words";
+import { EntryHero } from "./entry-hero";
 import { InviteStep } from "./invite-step";
 import { LookStep } from "./look-step";
 import { RostersStep } from "./rosters-step";
@@ -46,6 +53,8 @@ import { take, wordsOf } from "./take";
 
 /** Looks for the payment again while the bank's answer is on its way. */
 const PAYMENT_CHECKS_MS = [2_000, 4_000, 8_000, 15_000];
+/** The server reads the website on its own; this asks how far it is. */
+const LOOK_CHECK_MS = 2_500;
 
 const titles: Record<StepId, string> = {
   club: "Set up your club",
@@ -91,6 +100,8 @@ export function EntryPage({
   }, []);
 
   usePaymentChecks(justPaid && entry.payment === "waiting", entry.id, setEntry);
+  // The director can add players meanwhile.
+  useLookChecks(look?.status === "reading", entry.id, setLook);
 
   if (!entered) {
     return (
@@ -137,121 +148,138 @@ export function EntryPage({
 
   return (
     <>
-      {justPaid ? (
-        <section className="ce-moment">
-          <OutcomeMoment kind="rally" powder size="md" />
-          <h1 className="td-display">
-            {count === 1 ? "Your team is in" : `Your ${count} teams are in`}
-          </h1>
-          <p className="td-lead">
-            {entry.event.title}, {eventLine(entry.event)}.
-            {next ? " A few short steps and your players see it too." : ""}
-          </p>
-        </section>
-      ) : (
-        <header className="ce-head">
-          <h1 className="td-display">{entry.clubName}</h1>
-          <p className="ce-head__event">
-            <a href={`/events/${entry.event.slug}`}>{entry.event.title}</a>
-            <span>{eventLine(entry.event)}</span>
-          </p>
-        </header>
-      )}
+      <div className="ce-top">
+        <EntryHero
+          event={entry.event}
+          facts={[
+            {
+              name: entry.payment === "paid" ? "Paid" : "Total",
+              value: entry.totalMinor
+                ? formatMoney(entry.totalMinor, entry.currency)
+                : "Free",
+            },
+          ]}
+          lead={
+            justPaid && next
+              ? "A few short steps and your players see it too."
+              : undefined
+          }
+          mark={
+            entry.club ? (
+              <ClubMark
+                color={entry.club.primaryColor}
+                decorative
+                logo={entry.club.logoUrl}
+                name={entry.club.name}
+                size="lg"
+              />
+            ) : undefined
+          }
+          title={
+            justPaid
+              ? count === 1
+                ? "Your team is in"
+                : "Your teams are in"
+              : entry.clubName
+          }
+        />
+        {justPaid ? (
+          <OutcomeMoment
+            className="ce-top__moment"
+            kind="rally"
+            powder
+            size="md"
+          />
+        ) : null}
+      </div>
+      <Teams entry={entry} />
       {finished ? (
         <Notice role="status" title="Everything is in" tone="positive">
           {entry.event.hostName} has your rosters, and your players see the
           tournament on Duna.
         </Notice>
       ) : null}
-      <div className="ck-layout">
-        <div className="ce-steps">
-          {ORDER.map((step, index) => {
-            const state = steps[step];
-            const isOpen = open === step && state !== "later";
-            return (
-              <section
-                aria-labelledby={`ce-step-${step}`}
-                className="ce-step"
-                data-state={state}
-                key={step}
-              >
-                <div className="ce-step__head">
-                  <span aria-hidden="true" className="ce-step__n">
-                    {state === "done" ? <Icon name="check" /> : index + 1}
-                  </span>
-                  <div>
-                    <h2 id={`ce-step-${step}`}>
-                      {titles[step]}
-                      {state === "done" ? (
-                        <span className="td-sr">, done</span>
-                      ) : null}
-                    </h2>
-                    <p>{stepLine(step, entry, look)}</p>
-                  </div>
-                  {state === "later" || (state === "next" && isOpen) ? null : (
-                    <Button
-                      aria-expanded={isOpen}
-                      aria-label={`${isOpen ? "Close" : "Open"} ${titles[step]}`}
-                      onClick={() => setChosen(isOpen ? null : step)}
-                      size="sm"
-                      variant="ghost"
-                    >
-                      {isOpen ? "Close" : "Open"}
-                    </Button>
-                  )}
+      <div className="ce-steps">
+        {ORDER.map((step, index) => {
+          const state = steps[step];
+          const isOpen = open === step && state !== "later";
+          return (
+            <section
+              aria-labelledby={`ce-step-${step}`}
+              className="ce-step"
+              data-open={isOpen ? "" : undefined}
+              data-state={state}
+              key={step}
+            >
+              <div className="ce-step__head">
+                <span aria-hidden="true" className="ce-step__n">
+                  {state === "done" ? <Icon name="check" /> : index + 1}
+                </span>
+                <div>
+                  <h2 id={`ce-step-${step}`}>
+                    {titles[step]}
+                    {state === "done" ? (
+                      <span className="td-sr">, done</span>
+                    ) : null}
+                  </h2>
+                  <p>{stepLine(step, entry, look)}</p>
                 </div>
-                {isOpen ? (
-                  <Rise className="ce-step__body">{body[step]}</Rise>
-                ) : null}
-              </section>
-            );
-          })}
-        </div>
-        <Teams entry={entry} />
+                {state === "later" || (state === "next" && isOpen) ? null : (
+                  <Button
+                    aria-expanded={isOpen}
+                    aria-label={`${isOpen ? "Close" : "Open"} ${titles[step]}`}
+                    onClick={() => setChosen(isOpen ? null : step)}
+                    size="sm"
+                    variant="ghost"
+                  >
+                    {isOpen ? "Close" : "Open"}
+                  </Button>
+                )}
+              </div>
+              {isOpen ? (
+                <Rise className="ce-step__body">{body[step]}</Rise>
+              ) : null}
+            </section>
+          );
+        })}
       </div>
+      <p className="ck-copy">
+        To change or withdraw a team, ask {entry.event.hostName}.
+      </p>
     </>
   );
 }
 
+/** The club's places, side by side, each with where it stands. */
 function Teams({ entry }: { readonly entry: ClubEntry }) {
   return (
-    <aside aria-label="Your teams" className="ck-summary">
-      <h2 className="ck-h2">Your teams</h2>
-      <ul className="ck-rows">
-        {entry.teams.map((team) => {
-          const status = teamStatus[team.status];
-          return (
-            <li className="ck-between ce-teamline" key={team.id}>
-              <span className="ck-option__text">
+    <ul aria-label="Your teams" className="ce-places">
+      {entry.teams.map((team) => {
+        const status = teamStatus[team.status];
+        return (
+          <li key={team.id}>
+            <Card className="ce-place">
+              <span className="ck-between">
                 <strong>{team.name}</strong>
-                <small>
-                  {team.divisionName}
-                  {team.players.length
-                    ? ` · ${team.players.length} players`
-                    : ""}
-                </small>
+                <Chip kind="status" tone={status.tone}>
+                  {status.words}
+                </Chip>
               </span>
-              <Chip kind="status" tone={status.tone}>
-                {status.words}
-              </Chip>
-            </li>
-          );
-        })}
-      </ul>
-      <dl className="ck-lines">
-        <div className="ck-lines__total">
-          <dt>{entry.payment === "paid" ? "Paid" : "Total"}</dt>
-          <dd>
-            {entry.totalMinor
-              ? formatMoney(entry.totalMinor, entry.currency)
-              : "Free"}
-          </dd>
-        </div>
-      </dl>
-      <p className="ck-copy">
-        To change or withdraw a team, ask {entry.event.hostName}.
-      </p>
-    </aside>
+              <span className="ck-copy">{team.divisionName}</span>
+              <span className="ce-place__players">
+                <Icon
+                  name={team.players.length ? "users" : "plus"}
+                  size="inline"
+                />
+                {team.players.length
+                  ? `${team.players.length} players`
+                  : "No players yet"}
+              </span>
+            </Card>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -303,73 +331,78 @@ function Unpaid({
 
   return (
     <>
-      <header className="ce-head">
-        <h1 className="td-display">
-          {waiting
+      <EntryHero
+        event={entry.event}
+        facts={
+          entry.totalMinor
+            ? [
+                {
+                  name: "Total",
+                  value: formatMoney(entry.totalMinor, entry.currency),
+                },
+              ]
+            : []
+        }
+        title={
+          waiting
             ? justPaid
               ? "Confirming your payment"
               : "Finish your entry"
             : entry.payment === "refunded"
               ? "This entry was refunded"
-              : "These places were released"}
-        </h1>
-        <p className="ce-head__event">
-          <a href={`/events/${entry.event.slug}`}>{entry.event.title}</a>
-          <span>{eventLine(entry.event)}</span>
-        </p>
-      </header>
-      <div className="ck-layout">
-        <section className="ck-step">
-          {waiting && justPaid ? (
+              : "These places were released"
+        }
+      />
+      <Card className="ce-unpaid">
+        {waiting && justPaid ? (
+          <p className="ck-copy" role="status">
+            This takes a few seconds. You can leave this page: your teams are
+            entered as soon as the payment arrives.
+          </p>
+        ) : waiting ? (
+          <>
             <p className="ck-copy" role="status">
-              This takes a few seconds. You can leave this page: your teams are
-              entered as soon as the payment arrives.
+              {entry.holdExpiresAt
+                ? heldWords(entry.holdExpiresAt, now)
+                : "Your places are held for a short while."}{" "}
+              Nothing was charged yet.
             </p>
-          ) : waiting ? (
-            <>
-              <p className="ck-copy" role="status">
-                {entry.holdExpiresAt
-                  ? heldWords(entry.holdExpiresAt, now)
-                  : "Your places are held for a short while."}{" "}
-                Nothing was charged yet.
-              </p>
-              {pay.status === "error" ? (
-                <Notice role="alert" tone="danger">
-                  {wordsOf(pay.error, "The payment page didn't open.")}
-                </Notice>
-              ) : null}
-              <div className="ce-actions">
-                <Button
-                  data-agent-confirm={`Continues to payment of ${formatMoney(entry.totalMinor, entry.currency)}`}
-                  loading={pay.pending || leaving}
-                  onClick={() => void pay.run()}
-                  size="lg"
-                  variant="primary"
-                >
-                  Pay {formatMoney(entry.totalMinor, entry.currency)}
-                </Button>
-                <Button onClick={() => void cancel()} variant="ghost">
-                  Give up these places
-                </Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="ck-copy">
-                {entry.payment === "refunded"
-                  ? "Your money is on its way back to the card you used."
-                  : "The time to pay ran out, so nothing was charged."}
-              </p>
-              <div className="ce-actions">
-                <Button href={again} variant="primary">
-                  Enter your teams again
-                </Button>
-              </div>
-            </>
-          )}
-        </section>
-        <Teams entry={entry} />
-      </div>
+            {pay.status === "error" ? (
+              <Notice role="alert" tone="danger">
+                {wordsOf(pay.error, "The payment page didn't open.")}
+              </Notice>
+            ) : null}
+            <div className="ce-actions">
+              <Button
+                data-agent-confirm={`Continues to payment of ${formatMoney(entry.totalMinor, entry.currency)}`}
+                loading={pay.pending || leaving}
+                onClick={() => void pay.run()}
+                size="lg"
+                variant="primary"
+              >
+                Pay {formatMoney(entry.totalMinor, entry.currency)}
+              </Button>
+              <Button onClick={() => void cancel()} variant="ghost">
+                Give up these places
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="ck-copy">
+              {entry.payment === "refunded"
+                ? "Your money is on its way back to the card you used."
+                : "The time to pay ran out, so nothing was charged."}
+            </p>
+            <div className="ce-actions">
+              <Button href={again} variant="primary">
+                Enter your teams again
+              </Button>
+            </div>
+          </>
+        )}
+      </Card>
+      <Teams entry={entry} />
       {confirm.dialog}
     </>
   );
@@ -403,4 +436,30 @@ function usePaymentChecks(
       clearTimeout(timer);
     };
   }, [active, entryId, onEntry]);
+}
+
+function useLookChecks(
+  active: boolean,
+  entryId: string,
+  onLook: (look: ClubEntryLook) => void,
+) {
+  useEffect(() => {
+    if (!active) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const check = () => {
+      timer = setTimeout(async () => {
+        // Offline for a moment, or a slow answer: ask again.
+        const answer = await readLookAction({ entryId }).catch(() => undefined);
+        if (stopped) return;
+        if (answer?.ok) onLook(answer.value);
+        check();
+      }, LOOK_CHECK_MS);
+    };
+    check();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [active, entryId, onLook]);
 }

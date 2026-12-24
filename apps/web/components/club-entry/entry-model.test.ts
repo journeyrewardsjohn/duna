@@ -1,7 +1,14 @@
 import type { ClubEntry } from "@duna/api";
 import { clubEntriesDemoEntry } from "@duna/core/demo/club-entries";
 import { describe, expect, it } from "vitest";
-import { entrySteps, heldWords, isEntered, stepLine } from "./entry-model";
+import {
+  entrySteps,
+  heldWords,
+  isEntered,
+  keptWords,
+  readingWords,
+  stepLine,
+} from "./entry-model";
 
 const now = new Date("2026-12-24T12:00:00Z");
 const entry = clubEntriesDemoEntry(now) as ClubEntry;
@@ -59,6 +66,17 @@ describe("a club's entry", () => {
     };
     expect(entrySteps(left, undefined, true).rosters).toBe("done");
     expect(isEntered({ ...left, payment: "waiting" })).toBe(false);
+  });
+
+  it("says how far the website is read, and what is kept", () => {
+    expect(readingWords(undefined)).toContain("home page");
+    expect(readingWords({ read: 3, total: 9 })).toContain("3 of 9 pages");
+    expect(readingWords({ read: 9, total: 9 })).toContain("together");
+    expect(keptWords({ look: false, teams: 0, coaches: 0 })).toBeUndefined();
+    expect(keptWords({ look: true, teams: 0, coaches: 0 })).toBe("this look");
+    expect(keptWords({ look: true, teams: 4, coaches: 1 })).toBe(
+      "this look, 4 teams and 1 coach",
+    );
   });
 
   it("says how long places are held", () => {
