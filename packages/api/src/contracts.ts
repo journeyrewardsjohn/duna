@@ -310,6 +310,8 @@ export const eventDivisionSummarySchema = z.object({
   price: moneySchema,
   teamPrice: moneySchema,
   playerPrice: moneySchema,
+  /** The club gives entry free: shown as complimentary, not "Free". */
+  complimentaryEntry: z.boolean().optional(),
   spotsRemaining: z.number().int().nonnegative(),
   capacity: z.number().int().positive(),
   minimumTeams: z.number().int().positive().optional(),
@@ -492,6 +494,7 @@ export const eventDraftEditorSchema = z.object({
           "duna-rating-ttm",
           "manual",
         ]),
+        complimentaryEntry: z.boolean().optional(),
         activeRegistrationCount: z.number().int().nonnegative(),
         paidRegistrationCount: z.number().int().nonnegative(),
         removalLocked: z.boolean(),
@@ -5363,6 +5366,8 @@ export const operatorSessionDetailSchema = z.object({
         teamSize: expectedTeamSizeSchema,
         entryFeeMinor: z.number().int().nonnegative(),
         currency: currencySchema,
+        /** Entry given free by the club: shown as complimentary, never "Free". */
+        complimentaryEntry: z.boolean().optional(),
       }),
     )
     .readonly(),
@@ -5414,6 +5419,8 @@ export const operatorSessionDetailSchema = z.object({
         divisionName: z.string(),
         teamId: z.string().uuid().optional(),
         name: z.string(),
+        /** The name the organizer gave it, if any. */
+        ownName: z.string().optional(),
         captainName: z.string(),
         registrationStatus: z.enum([
           "pending",
@@ -5435,6 +5442,8 @@ export const operatorSessionDetailSchema = z.object({
         registeredAt: z.iso.datetime(),
         fullyPaidAt: z.iso.datetime().optional(),
         fullyPaid: z.boolean().optional(),
+        /** Let in without a Duna payment: no charge, or paid to the club. */
+        entryPayment: z.enum(["complimentary", "paid-outside"]).optional(),
         averageRating: z.number().min(1).max(8).optional(),
         qualificationScore: z.number().optional(),
         expectedTeamSize: expectedTeamSizeSchema,
@@ -5578,6 +5587,7 @@ export const operatorDivisionDetailSchema = z.object({
     capacity: z.number().int().positive(),
     maximumTeams: z.number().int().positive().optional(),
     entryFeeMinor: z.number().int().nonnegative(),
+    complimentaryEntry: z.boolean().optional(),
     seeding: z.string(),
     tournamentFormat: z.string(),
     kobConfig: kobCompetitionConfigSchema.optional(),

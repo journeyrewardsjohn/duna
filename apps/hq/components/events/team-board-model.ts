@@ -5,6 +5,7 @@
  * while it answers.
  */
 import type { OperatorDivisionDetail } from "@duna/api";
+import { comparableName } from "@duna/core/team-list";
 
 export interface BoardPlayer {
   /** Absent for a place still held by an unanswered invitation. */
@@ -21,6 +22,8 @@ export interface BoardPlayer {
 export interface BoardTeam {
   readonly id: string;
   readonly name: string;
+  /** The name an organizer gave it; without one it goes by its players. */
+  readonly ownName?: string | undefined;
   readonly seed?: number;
   readonly waitlisted: boolean;
   readonly expected: number;
@@ -52,6 +55,7 @@ export function boardTeams(
     .map((team) => ({
       id: team.id,
       name: team.name,
+      ...(team.ownName ? { ownName: team.ownName } : {}),
       ...(team.seed && team.selectionStatus === "confirmed"
         ? { seed: team.seed }
         : {}),
@@ -190,6 +194,39 @@ export function applyMove(
     }
     return team;
   });
+}
+
+/** What a team without its own name goes by: its first two players. */
+export const playersName = (team: BoardTeam) =>
+  team.players
+    .slice(0, 2)
+    .map((player) => player.name)
+    .join(" / ");
+
+/** The teams with one of them named, or unnamed when `ownName` is left out. */
+export const applyName = (
+  teams: readonly BoardTeam[],
+  id: string,
+  ownName?: string,
+): BoardTeam[] =>
+  teams.map((team) =>
+    team.id === id
+      ? { ...team, ownName, name: ownName ?? playersName(team) }
+      : team,
+  );
+
+/** Why a name can't be used, in words. The API checks again. */
+export function nameProblem(
+  teams: readonly BoardTeam[],
+  id: string,
+  name: string,
+): string | undefined {
+  if (name.length === 1) return "Use at least 2 characters.";
+  const wanted = comparableName(name);
+  return name &&
+    teams.some((team) => team.id !== id && comparableName(team.name) === wanted)
+    ? `There is already a team called ${name} here.`
+    : undefined;
 }
 
 export const captainOf = (team: BoardTeam | undefined) =>

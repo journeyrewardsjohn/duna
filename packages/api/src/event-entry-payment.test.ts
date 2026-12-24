@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   eventCaptainPaymentComplete,
+  eventEntryPaymentNote,
   operatorEventPaymentTreatment,
 } from "./event-entry-payment";
 
@@ -37,5 +38,43 @@ describe("operator event entry payment truth", () => {
     expect(operatorEventPaymentTreatment({ paymentTreatment: "cash" })).toBe(
       undefined,
     );
+  });
+});
+
+describe("eventEntryPaymentNote", () => {
+  it("names a complimentary entry, and one paid to the club", () => {
+    expect(
+      eventEntryPaymentNote({
+        eligibilityDecision: {
+          paymentTreatment: "complimentary",
+          payment: "free",
+        },
+      }),
+    ).toBe("complimentary");
+    expect(
+      eventEntryPaymentNote({
+        eligibilityDecision: {
+          paymentTreatment: "complimentary",
+          payment: "paid-outside",
+        },
+      }),
+    ).toBe("paid-outside");
+  });
+
+  it("says nothing when Duna took the payment or one is due", () => {
+    expect(
+      eventEntryPaymentNote({
+        eligibilityDecision: { paymentTreatment: "complimentary" },
+        orderStatus: "paid",
+      }),
+    ).toBeUndefined();
+    expect(
+      eventEntryPaymentNote({
+        eligibilityDecision: { paymentTreatment: "to-be-paid" },
+      }),
+    ).toBeUndefined();
+    expect(
+      eventEntryPaymentNote({ eligibilityDecision: null }),
+    ).toBeUndefined();
   });
 });

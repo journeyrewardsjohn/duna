@@ -21,10 +21,11 @@ export function generateMetadata(): Metadata {
   };
 }
 
-const themes = ["light", "dark", "live"] as const;
+const themes = ["light", "hq", "dark", "live"] as const;
 type GalleryTheme = (typeof themes)[number];
 const themeNames: Record<GalleryTheme, string> = {
   light: "Light",
+  hq: "HQ",
   dark: "Dark",
   live: "Live zone",
 };
@@ -101,7 +102,7 @@ export default async function TidelineGalleryPage({
       className={styles.page}
       ground
       theme={theme === "dark" ? "dark" : undefined}
-      zone={theme === "live" ? "live" : undefined}
+      zone={theme === "live" || theme === "hq" ? theme : undefined}
     >
       <header className={styles.top}>
         <div className={styles.brand}>

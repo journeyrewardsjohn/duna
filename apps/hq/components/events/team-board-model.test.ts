@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMove,
+  applyName,
   boardTeams,
   captainOf,
   checkMove,
   countWords,
+  nameProblem,
   playerWords,
   type BoardTeam,
 } from "./team-board-model";
@@ -144,5 +146,31 @@ describe("team board", () => {
       false,
       true,
     ]);
+  });
+});
+
+describe("a team's own name", () => {
+  const teams = [team("1", ["a", "b", "c"]), team("2", ["d", "e"])];
+  const [first, second] = teams.map((entry) => entry.players);
+
+  it("shows the name, and the first two players without one", () => {
+    const named = applyName(teams, "1", "Twin Palms");
+    expect(named[0]).toMatchObject({
+      name: "Twin Palms",
+      ownName: "Twin Palms",
+    });
+    expect(named[1]).toBe(teams[1]);
+    const cleared = applyName(named, "1")[0]!;
+    expect(cleared.name).toBe(`${first![0]!.name} / ${first![1]!.name}`);
+    expect(cleared.ownName).toBeUndefined();
+    expect(second).toHaveLength(2);
+  });
+
+  it("refuses another team's name however it is spelled, never its own", () => {
+    const named = applyName(teams, "1", "Twin Palms");
+    expect(nameProblem(named, "2", "twin  PALMS")).toMatch(/already a team/);
+    expect(nameProblem(named, "1", "Twin palms")).toBeUndefined();
+    expect(nameProblem(named, "2", "")).toBeUndefined();
+    expect(nameProblem(named, "2", "X")).toMatch(/2 characters/);
   });
 });

@@ -171,6 +171,10 @@ export const hqRoutes = {
 
   // Grow.
   website: "/website",
+  /** Sign-in for the on-site editor: checks the role, then returns to the club's site. */
+  websiteOnSite: "/website/on-site",
+  /** What a club's own site frames for `?preview=<code>`: that version, with Ask Duna. */
+  siteEditor: "/site-editor/[code]",
   /** Marketing (H-MARKETING): campaigns; audiences and promo codes are its tabs. */
   marketing: "/marketing",
   /** Write, review and confirm a campaign (`?audience=`, `?from=` a draft). */

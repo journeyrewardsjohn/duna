@@ -246,6 +246,14 @@ Found while guest coaches (a name, no account and no hours) became able to run a
 | F41 | Sessions were made once, when an offering was created. Changing its dates, coaches or places afterwards left the old sessions on the calendar and made no new ones, so an offering could go on sale with nothing to book | `catalog-service.ts` `updateCatalogItem`, `replaceCatalogItem`, `setCatalogItemStatus` | wrong result / stuck user | plan the sessions again after such a save and on publish; apply the plan only to the offering it was made from; booked sessions keep their time and coaches (`syncSessionsToSchedule`) | `offeringsessions-asbuilt-calendar`, `offeringsessions-asbuilt-nothing-to-book` |
 | F42 | A club with no coach who has hours could not save a clinic at all, not even as a draft                                                                                                                                   | `catalog-service.ts` `createCatalogItem` threw when no session fitted a coach          | stuck user                | a draft saves with no sessions; the rule applies when it goes on sale (`assertSessionsFitCoaches`)                                                                                     | no                                                                              |
 
+### Editing on the club's own site (24 December 2026, fixed in the same change)
+
+Found by the `OnSiteEditor` model before the editor was written; publishing from HQ had it too.
+
+| Id  | Finding                                                                                                                                                       | Code                                             | Severity     | Fix                                                                                                        | TLC             |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------- | --------------- |
+| F43 | An owner could publish a version they had not seen: another request finished between their look and their press, and publish took the change's newest version | `website-workspace/workspace.ts` `publishChange` | wrong result | the press says which version is on the screen, and a newer one is refused with a plain message (`version`) | `onsite-unseen` |
+
 ## Part 2. Possible, not confirmed
 
 The missing guard is confirmed in code. The trigger needs timing, or an outside system delivering late or out of order, that was not demonstrated.

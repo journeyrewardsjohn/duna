@@ -331,6 +331,20 @@ everyday UI. Celebrations are the exception the owner asked for:
   and the number, and forms that "always work seamlessly with auto-complete /
   auto-fill best practices" (23 December).
 
+## Club websites (24 December)
+
+- **Edit on the site itself.** Open any page with `?preview=` and a code, as
+  hosting previews do, and an "Ask Duna" editor shows "IF you are logged in and
+  have access". People type what they want, Duna uses the page they are on, and
+  changes show there; everything is saved as a version and "stays in 'preview'
+  of sorts until published". The page keeps the room, Ask Duna sits beside it,
+  and under it on a phone.
+- **Default (unconfirmed).** The link only opens the preview; editing needs an
+  HQ sign-in as owner or manager, and only an owner publishes. People without
+  that see one small line saying it's a preview, with "Sign in to edit".
+- **Default (unconfirmed).** When a version can go live, Publish is the one
+  dark button and Send steps back.
+
 ## HQ
 
 - HQ stays on white. Setup must be "much simpler" and agent-ready: every setup
@@ -360,6 +374,13 @@ everyday UI. Celebrations are the exception the owner asked for:
   **Default (unconfirmed):** they coach offerings on set dates only, players
   see their name, and they have no hours, pay or access. Rules:
   [`team.md`](../product/team.md#guest-coaches).
+- 24 December: the elevated HQ prototype is the look of the design system
+  itself, not of one screen ("fully updating our Tideline design system with
+  our updated Duna HQ design components"; "move everything on to the newer,
+  more rich design system"). Tideline's own fields, chips, dropdowns, tabs,
+  segmented control, cards and avatars take it, so every screen that uses them
+  changes together; there is no second, opt-in look. Details:
+  [`tideline-components.md`](tideline-components.md#fields-chips-and-filters).
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 

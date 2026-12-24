@@ -226,6 +226,9 @@ export function EventPage({
     action = snapshot
       ? { label: "See results", href: `/events/${event.slug}/schedule` }
       : undefined;
+  } else if (phase === "full") {
+    // Every place is taken and the club gave entry: nothing to join.
+    action = undefined;
   } else if (divisions.length === 1) {
     action = {
       label: phase === "waitlist" ? "Join the waitlist" : "Register",

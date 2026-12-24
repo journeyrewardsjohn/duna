@@ -139,6 +139,22 @@ const publicSessionStatuses = [
   "weather-hold",
 ] as const;
 
+/**
+ * How many entries a division takes. A team division stores its capacity in
+ * players but registers one entry per team, so its places are its teams.
+ */
+export function divisionEntryPlaces(division: {
+  readonly capacity: number;
+  readonly teamSize: number;
+  readonly maximumTeams: number | null;
+}): number {
+  if (division.teamSize <= 1) return division.capacity;
+  return (
+    division.maximumTeams ??
+    Math.max(1, Math.floor(division.capacity / division.teamSize))
+  );
+}
+
 function initials(displayName: string): string {
   return displayName
     .split(/\s+/)
@@ -953,6 +969,7 @@ interface ScopedEvent {
 }
 
 interface StoredDivisionSettings {
+  readonly complimentaryEntry?: boolean;
   readonly teamFormat?: EventTeamFormat;
   readonly surface?: EventSurface;
   readonly gender?: EventGender;
@@ -1433,9 +1450,15 @@ async function loadEvents(input?: {
             amountMinor: playerEntryFeeMinor,
             currency: currency(division.currency),
           },
+          ...(division.entryFeeMinor === 0 &&
+          settings.complimentaryEntry === true
+            ? { complimentaryEntry: true }
+            : {}),
+          // A team division holds one registration per team, while its
+          // capacity counts players: places left are counted in teams.
           spotsRemaining: Math.max(
             0,
-            division.capacity -
+            divisionEntryPlaces(division) -
               (divisionRegistrationCount.get(division.id) ?? 0),
           ),
           capacity: division.capacity,

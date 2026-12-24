@@ -55,7 +55,10 @@ import {
 } from "./catalog-service";
 import type { OperatorMutationResult } from "./contracts";
 import type { ApiActor } from "./context";
-import { eventCaptainPaymentComplete } from "./event-entry-payment";
+import {
+  eventCaptainPaymentComplete,
+  eventEntryPaymentNote,
+} from "./event-entry-payment";
 import { canonicalPublicWebUrl } from "./public-web-url";
 import { sendTransactionalEmail } from "./resend";
 import { sendTemplateSms } from "./sent";
@@ -71,6 +74,7 @@ interface MutationContext {
 }
 
 interface DivisionSettings {
+  readonly complimentaryEntry?: boolean;
   readonly tournamentFormat?:
     | "kob-qob"
     | "single-elimination"
@@ -913,6 +917,8 @@ interface TeamOperationalSummary {
   readonly divisionId: string;
   readonly divisionName: string;
   readonly name: string;
+  /** The name the organizer gave it; without one, `name` is its players. */
+  readonly ownName?: string;
   readonly captainName: string;
   readonly registrationStatus:
     | "pending"
@@ -931,6 +937,7 @@ interface TeamOperationalSummary {
   readonly paidPlayers: number;
   readonly fullyPaid: boolean;
   readonly fullyPaidAt?: string;
+  readonly entryPayment?: "complimentary" | "paid-outside";
   readonly registeredAt: string;
   readonly averageRating?: number;
   readonly qualificationScore?: number;
@@ -1225,6 +1232,7 @@ async function loadDivisionRecord(
           .slice(0, 2)
           .map((member) => member.displayName)
           .join(" / "),
+      ownName: row.teamName ?? undefined,
       captainName: row.captainName,
       registrationStatus:
         row.registrationStatus === "invited"
@@ -1241,6 +1249,10 @@ async function loadDivisionRecord(
       paidPlayers,
       fullyPaid,
       fullyPaidAt: fullyPaidAt?.toISOString(),
+      entryPayment: eventEntryPaymentNote({
+        eligibilityDecision: row.eligibilityDecision,
+        orderStatus: row.orderStatus,
+      }),
       registeredAt: row.registeredAt.toISOString(),
       averageRating:
         numericRatings.length > 0
@@ -1293,6 +1305,7 @@ interface DivisionOperationsDetail {
     readonly capacity: number;
     readonly maximumTeams?: number;
     readonly entryFeeMinor: number;
+    readonly complimentaryEntry?: boolean;
     readonly seeding: string;
     readonly tournamentFormat: string;
     readonly poolPlay?: DivisionSettings["poolPlay"];
@@ -1452,6 +1465,10 @@ export async function loadOperatorDivisionDetail(input: {
       capacity: record.division.capacity,
       maximumTeams: record.division.maximumTeams ?? undefined,
       entryFeeMinor: record.division.entryFeeMinor,
+      ...(record.division.entryFeeMinor === 0 &&
+      settings.complimentaryEntry === true
+        ? { complimentaryEntry: true }
+        : {}),
       seeding: settings.seeding ?? "first-come",
       tournamentFormat: settings.tournamentFormat ?? "single-elimination",
       poolPlay: settings.poolPlay,
@@ -2448,6 +2465,7 @@ async function reconcileDivisionSelectionOnce(
           registrationId: teamEntries.registrationId,
           payingPersonId: teamEntries.payingPersonId,
           roster: teamEntries.roster,
+          teamName: teamEntries.teamName,
         })
         .from(teamEntries)
         .where(
@@ -2461,12 +2479,18 @@ async function reconcileDivisionSelectionOnce(
       const readPlayers = new Map(
         record.teams.map((team) => [team.id, teamPlayersKey(team)]),
       );
+      const readNames = new Map(
+        record.teams.map((team) => [team.id, team.ownName]),
+      );
       for (const entry of current) {
         const now = teamPlayersKey({
           registrationId: entry.registrationId,
           roster: [{ personId: entry.payingPersonId }, ...entry.roster],
         });
-        if (now !== readPlayers.get(entry.id))
+        if (
+          now !== readPlayers.get(entry.id) ||
+          (entry.teamName ?? undefined) !== readNames.get(entry.id)
+        )
           throw new TeamsChangedMeanwhile();
       }
     }

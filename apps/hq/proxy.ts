@@ -1,3 +1,7 @@
+import {
+  previewAddress,
+  previewCodeOf,
+} from "@duna/api/website-preview-address";
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import {
   applyResponseHeaders,
@@ -9,9 +13,40 @@ import { REQUEST_ID_HEADER, resolveEdgeRequestId } from "@duna/observability";
 import { NextRequest, NextResponse } from "next/server";
 import { isHiddenTidelineGalleryRoute } from "./app/(next)/tideline/gallery-guard";
 import { isPublicHqRoute, routeMatches } from "./lib/public-routes";
+import { SITE_PREVIEW_PATH_HEADER } from "./lib/site-preview";
+
+const siteEditorAddress = async (code: string) =>
+  process.env.DATABASE_URL ? previewAddress(code) : undefined;
 
 async function routeProxy(request: NextRequest): Promise<NextResponse> {
   const pathname = request.nextUrl.pathname;
+  // `code.preview.duna.page` is a club site's unpublished version, and only
+  // ever that: no HQ page answers there, and no preview answers on HQ.
+  if (previewCodeOf(request.headers.get("host"))) {
+    const headers = new Headers(request.headers);
+    headers.set(
+      SITE_PREVIEW_PATH_HEADER,
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    );
+    return NextResponse.rewrite(new URL("/api/site-preview", request.url), {
+      request: { headers },
+    });
+  }
+  // Only the club's own site may show its editor in a frame. A code that
+  // opens nothing shows a plain "ended" page, which any site may.
+  if (routeMatches(pathname, "/site-editor")) {
+    const address = await siteEditorAddress(pathname.split("/")[2] ?? "");
+    const response = NextResponse.next({
+      request: { headers: request.headers },
+    });
+    response.headers.set(
+      "content-security-policy",
+      `frame-ancestors 'self' ${address ? `https://${address}` : "https:"}`,
+    );
+    response.headers.set("referrer-policy", "no-referrer");
+    response.headers.set("x-robots-tag", "noindex");
+    return response;
+  }
   // The Tideline gallery is development-only: a true 404 without its flag.
   if (isHiddenTidelineGalleryRoute(pathname)) {
     return new NextResponse("Not Found", {
@@ -23,7 +58,8 @@ async function routeProxy(request: NextRequest): Promise<NextResponse> {
   // Eve also serves same-origin cookie clients through its signed session token.
   if (
     routeMatches(pathname, "/eve/v1") ||
-    (routeMatches(pathname, "/api/ask-duna") &&
+    ((routeMatches(pathname, "/api/ask-duna") ||
+      pathname === "/api/website/upload") &&
       request.headers.get("authorization")?.startsWith("Bearer "))
   ) {
     return NextResponse.next({ request: { headers: request.headers } });
@@ -92,5 +128,10 @@ export const config = {
   matcher: [
     "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/(api|trpc)(.*)",
+    // Everything on a preview's address, files included.
+    {
+      source: "/:path*",
+      has: [{ type: "host", value: "[a-z0-9]{20}\\.preview\\..+" }],
+    },
   ],
 };

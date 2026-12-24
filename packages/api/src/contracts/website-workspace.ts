@@ -94,10 +94,14 @@ export const websiteWorkspaceSitesSchema = z.object({
   sites: z.array(websiteWorkspaceSiteSchema),
 });
 
+/** A page's address; `[slug]` stands for a page made for each name. */
+export const websitePagePathSchema = z
+  .string()
+  .regex(/^\/[A-Za-z0-9/_.[\]-]*$/);
 export const websiteWorkspacePageSchema = z.object({
   pageId: w3IdSchema,
   parentPageId: w3IdSchema.optional(),
-  path: z.string().regex(/^\/[a-z0-9/_-]*$/),
+  path: websitePagePathSchema,
   title: z.string().min(1),
   position: z.number().int().nonnegative(),
   managedBy: websiteWorkspacePageManagerSchema,
@@ -117,6 +121,14 @@ export const websiteWorkspaceJobSchema = z.object({
   title: z.string().min(1),
   status: websiteWorkspaceJobStatusSchema,
   question: z.string().optional(),
+  /** What Duna is doing now, and words of the site where it is doing it. */
+  doing: z
+    .object({
+      say: z.string(),
+      was: z.array(z.string()),
+      now: z.array(z.string()),
+    })
+    .optional(),
   errorCode: z.string().max(64).optional(),
   startedAt: w3DateTimeSchema.optional(),
   finishedAt: w3DateTimeSchema.optional(),
@@ -191,6 +203,8 @@ export const websiteWorkspaceChangeSchema =
   websiteWorkspaceChangeSummarySchema.extend({
     requestText: z.string().min(1),
     previewUrl: z.url().optional(),
+    /** Names the version on the preview; publishing it says which was seen. */
+    version: z.string().optional(),
     /** True when the live site moved on after this change was built ("Out of date"). */
     behindLive: z.boolean(),
     pages: z.array(
@@ -234,6 +248,11 @@ export const websiteWorkspaceAnswerJobInputSchema = z.object({
 });
 export const websiteWorkspacePublishInputSchema = z.object({
   changeId: w3IdSchema,
+  /** The version on the owner's screen; refused when a newer one is there. */
+  version: z
+    .string()
+    .regex(/^[0-9a-f]{40}$/)
+    .optional(),
   idempotencyKey: w3IdempotencyKeySchema,
 });
 
