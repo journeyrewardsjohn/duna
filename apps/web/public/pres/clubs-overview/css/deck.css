@@ -4384,7 +4384,7 @@ body.awake #chrome,
   color: var(--night);
   font-style: normal;
   font-size: 20px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   font-weight: 600;
   display: grid;
   place-items: center;
