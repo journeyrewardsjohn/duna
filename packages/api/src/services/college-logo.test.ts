@@ -67,16 +67,20 @@ describe("a school's mark", () => {
 
   it("asks only schools in the catalog, at their own address", async () => {
     const { asked, fetchFile } = web({});
-    for (const id of ["us-not-a-school", "../../etc", "evil.example"]) {
+    for (const [id, status] of [
+      ["us-not-a-school", 204],
+      ["../../etc", 404],
+      ["evil.example", 404],
+    ] as const) {
       const answer = await collegeLogoResponse(request(), id, fetchFile);
-      expect(answer.status).toBe(404);
+      expect(answer.status).toBe(status);
     }
     expect(
       (await collegeLogoResponse(request("?x=1"), STANFORD, fetchFile)).status,
     ).toBe(400);
     expect(asked).toEqual([]);
     const none = await collegeLogoResponse(request(), STANFORD, fetchFile);
-    expect(none.status).toBe(404);
+    expect(none.status).toBe(204);
     expect(none.headers.get("cache-control")).toContain("max-age=86400");
     expect(asked).toEqual([
       "https://www.stanford.edu/",

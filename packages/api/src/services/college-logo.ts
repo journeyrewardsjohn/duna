@@ -146,10 +146,10 @@ export async function collegeLogoResponse(
     });
   // A query string would only be a way around the cache.
   if (new URL(request.url).search) return nothing(400, DAY);
-  if (!/^[a-z]{2}-[a-z0-9-]{1,120}$/.test(id) || !websitesOf(id).length)
-    return nothing(404, DAY);
+  if (!/^[a-z]{2}-[a-z0-9-]{1,120}$/.test(id)) return nothing(404, DAY);
+  // No mark is an answer, not a failure: the page keeps its monogram.
   const logo = await findCollegeLogo(id, fetchFile);
-  if (!logo) return nothing(404, DAY);
+  if (!logo) return nothing(204, DAY);
   return new Response(Buffer.from(logo.bytes), {
     headers: {
       "content-type": logo.contentType,
