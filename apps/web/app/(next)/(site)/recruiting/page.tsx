@@ -139,7 +139,7 @@ const SIDES = [
     variant: "night-court",
     name: "College coaches",
     points: [
-      "Search by class, position, height, state and film",
+      "Search by class, position, height, home and film",
       "Favorites and lists that your whole staff shares",
       "Upcoming tournaments, ranked by how many of your players are there",
     ],

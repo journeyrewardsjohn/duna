@@ -239,9 +239,9 @@ export const staticPublicPages = [
     title: recruitingTitle,
     description: recruitingDescription,
     sections: [
-      "Players and families: one page with class, positions, height, film and grades; a list of colleges, best first; and how many colleges are interested. A college's name shows once its rules let it write to that class.",
+      "Players and families: one page with class, positions, height, home country, film and grades; a list of colleges, best first; and how many colleges are interested. A college's name shows once its rules let it write to that class.",
       "Clubs: every player by class with their top colleges, how strong college interest is, and one recruiting contact that college coaches reach first.",
-      "College coaches: search by class, position, height, state and film, keep favorites and lists with the whole staff, and see upcoming tournaments ranked by how many of their players are there.",
+      "College coaches: search by class, position, height, home country and state, and film, keep favorites and lists with the whole staff, and see upcoming tournaments ranked by how many of their players are there.",
       "Contact dates: for NCAA Division I, II and III and NAIA programs, women's, men's and beach, what is open today for a class and what opens when, with the source of each answer. The page has the live answer; the college's compliance office decides.",
       ...recruitingFaqs.map((item) => `${item.question} ${item.answer}`),
     ],
@@ -250,7 +250,7 @@ export const staticPublicPages = [
     path: "/recruiting/players",
     title: "Volleyball players open to colleges",
     description:
-      "Players whose family chose an open listing: class, position, height and state only. Juniors show as a first name and last initial.",
+      "Players whose family chose an open listing: class, position, height and home only. Juniors show as a first name and last initial.",
     sections: [
       "The list itself is live on the page and is not repeated here. College coaches see the full page once a person at Duna has confirmed their college.",
     ],

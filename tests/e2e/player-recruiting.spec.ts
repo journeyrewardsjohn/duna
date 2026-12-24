@@ -42,8 +42,9 @@ test("a player adds a college, orders the list and sees who may be named", async
     .click();
   await expect(page.getByText("Pepperdine University added")).toBeAttached();
   await page
-    .getByRole("button", { name: "Move Pepperdine University up" })
+    .getByRole("button", { name: "Move or remove Pepperdine University" })
     .click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
   await expect(
     page.getByText("Pepperdine University is number 4"),
   ).toBeAttached();
@@ -67,4 +68,25 @@ test("a player pauses the page after confirming", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Show it to colleges" }),
   ).toBeVisible();
+});
+
+test("a player shares a parent's contact and picks film from Duna Film", async ({
+  page,
+}) => {
+  await page
+    .context()
+    .addCookies([
+      { name: "duna-demo-persona", value: "player", url: webBaseUrl },
+    ]);
+  await page.goto("/app/recruiting");
+  await page.getByRole("radio", { name: /Through my parent/ }).click();
+  await page.getByRole("button", { name: "Save who sees what" }).click();
+  await expect(page.getByText("Sharing saved").first()).toBeAttached();
+
+  await page.getByRole("button", { name: "Choose from Duna Film" }).click();
+  const film = page.getByRole("dialog", { name: "Duna Film" });
+  await film.getByRole("checkbox", { name: /Red Rock 17 National/ }).click();
+  await expect(film.getByText("2 chosen")).toBeVisible();
+  await film.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByLabel("Name coaches see")).toHaveCount(2);
 });

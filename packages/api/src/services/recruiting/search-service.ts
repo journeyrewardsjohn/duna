@@ -60,7 +60,6 @@ import { filmsOf, playableFilm } from "./films";
 import { loadCollege, programLabel } from "./colleges";
 import { loadRulebooks, type Rulebooks, rulebookFor } from "./rulebooks";
 import {
-  type CollegeRow,
   loadAthletics,
   playerCards,
   type RecruitingContext,
