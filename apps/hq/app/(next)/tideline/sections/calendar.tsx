@@ -4,6 +4,7 @@ import {
   DatePickerExample,
   TimeExample,
 } from "../examples";
+import { DateTimePickerExample } from "../filter-examples";
 import { type GalleryExample, galleryGroups } from "../gallery";
 
 const examples: GalleryExample[] = [
@@ -30,6 +31,12 @@ const examples: GalleryExample[] = [
     order: 40,
     title: "TimePicker and TimeSlotGrid",
     content: <TimeExample />,
+  },
+  {
+    group: galleryGroups.dates,
+    order: 35,
+    title: "DateTimePicker",
+    content: <DateTimePickerExample />,
   },
 ];
 

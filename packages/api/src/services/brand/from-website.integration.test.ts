@@ -75,6 +75,7 @@ const fetchImage = vi.fn(
 const ok = (bytes: Buffer): FetchedImage => ({
   ok: true,
   bytes: new Uint8Array(bytes),
+  url: "https://club.example.test/logo.png",
 });
 let storage = createMemoryBrandStorage();
 const finish = (at = now) =>

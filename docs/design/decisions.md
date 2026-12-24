@@ -367,6 +367,14 @@ everyday UI. Celebrations are the exception the owner asked for:
   are interested, and a name only once that college's rules let it write to the
   class; the open listing on duna.coach is off until the family turns it on.
   Rules: [`recruiting.md`](../product/recruiting.md).
+
+- 24 December: the elevated HQ prototype is the look of the design system
+  itself, not of one screen ("fully updating our Tideline design system with
+  our updated Duna HQ design components"; "move everything on to the newer,
+  more rich design system"). Tideline's own fields, chips, dropdowns, tabs,
+  segmented control, cards and avatars take it, so every screen that uses them
+  changes together; there is no second, opt-in look. Details:
+  [`tideline-components.md`](tideline-components.md#fields-chips-and-filters).
 - In anything a club operator sees, infrastructure vendors are not named: say
   "Duna Hosting" and "Duna Database", and show no `vercel.app` addresses.
 

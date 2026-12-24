@@ -261,9 +261,9 @@
     .td-card {
       position: relative;
       display: block;
-      border-radius: var(--td-radius-lg);
+      border-radius: var(--td-radius-card);
       background: var(--td-surface);
-      box-shadow: var(--td-shadow-surface);
+      box-shadow: inset 0 0 0 1px var(--td-line);
       text-decoration: none;
       transition: box-shadow var(--td-duration-quick) var(--td-ease-ui);
       padding: var(--td-space-5);
@@ -278,6 +278,7 @@
     }
 
     .td-card--sunken {
+      --td-field-fill: var(--td-surface);
       background: var(--td-surface-sunken);
       box-shadow: none;
     }
@@ -304,10 +305,11 @@
       border: 0;
       font-weight: var(--td-type-label-weight);
       white-space: nowrap;
-      min-height: 22px;
-      padding: 0 var(--td-space-2);
-      border-radius: var(--td-radius-sm);
+      min-height: 26px;
+      padding: 0 10px;
+      border-radius: var(--td-radius-pill);
       font: var(--td-type-micro);
+      font-variant-numeric: tabular-nums;
     }
 
     .td-chip--status {
@@ -361,8 +363,8 @@
 
     .td-chip--taxonomy {
       color: var(--td-ink-2);
-      background: var(--td-surface);
-      box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      background: transparent;
+      box-shadow: inset 0 0 0 1px var(--td-line);
     }
 
     .td-chip--filter {
@@ -372,7 +374,11 @@
         background-color var(--td-duration-quick) var(--td-ease-ui),
         color var(--td-duration-quick) var(--td-ease-ui);
       min-height: var(--td-control-sm);
-      padding-inline: var(--td-space-3);
+      padding-inline: 14px;
+      background: var(--td-surface-sunken);
+      box-shadow: none;
+      outline: 1px solid transparent;
+      color: var(--td-text);
       font: var(--td-type-label);
 
       /* A 36px chip with a 48px target. */
@@ -387,14 +393,18 @@
         background: none;
       }
 
-      &:hover:not([data-pressed]) {
-        background: var(--td-surface-subtle);
+      &:hover:not([data-pressed], [data-active]) {
+        background: var(--td-action-soft);
+      }
+
+      &:is(:focus-visible, [data-open]) {
+        outline: 2px solid transparent;
+        box-shadow: var(--td-focus-soft);
       }
 
       &[data-pressed] {
-        background: var(--td-selected);
-        box-shadow: inset 0 0 0 1px var(--td-on-selected);
-        color: var(--td-on-selected);
+        background: var(--td-action);
+        color: var(--td-on-action);
       }
 
       &:active {
@@ -403,10 +413,9 @@
     }
 
     .td-chip--identity {
-      background: var(--td-surface);
-      box-shadow: inset 0 0 0 1px var(--td-line-strong);
+      background: var(--td-surface-sunken);
       color: var(--td-text);
-      min-height: 26px;
+      min-height: 28px;
       padding-inline-start: 2px;
       border-radius: var(--td-radius-pill);
     }
@@ -415,7 +424,6 @@
       gap: 0;
       overflow: hidden;
       background: var(--td-surface-sunken);
-      box-shadow: inset 0 0 0 1px var(--td-line-strong);
       color: var(--td-text-2);
       padding: 0;
     }
@@ -429,8 +437,7 @@
       place-items: center;
       align-self: stretch;
       padding: 0 var(--td-space-3);
-      background: var(--td-surface);
-      box-shadow: inset 1px 0 0 var(--td-line-strong);
+      background: var(--td-action-soft);
       color: var(--td-text);
       font-variant-numeric: tabular-nums;
       font-weight: var(--td-type-label-weight);
