@@ -154,6 +154,7 @@ export function lessonStaff(workspace: OperatorWorkspace) {
       name: person.displayName,
       role: person.role,
       coaches: person.coaches ?? person.role === "coach",
+      guest: person.guest ?? false,
     }));
 }
 

@@ -2299,7 +2299,9 @@ export async function loadOperatorWorkspace(
         coaches: isClubCoach(
           row.profile.staffRole,
           coachMemberPersonIds.has(row.profile.personId),
+          row.profile.guest,
         ),
+        ...(row.profile.guest ? { guest: true } : {}),
         workerClassification: staffPayView.get(row.profile.id)!
           .workerClassification,
         compensationModel: staffPayView.get(row.profile.id)!.compensationModel,
@@ -3693,6 +3695,13 @@ export async function updateStaffProfile(input: {
     throw new OperatorServiceError(
       "RESOURCE_NOT_FOUND",
       "This team member is not connected to the organization.",
+    );
+  }
+  if (current.guest) {
+    // Saving a profile gives its person access to HQ; a guest never has any.
+    throw new OperatorServiceError(
+      "INVALID_CONFIGURATION",
+      "A guest coach has only a name. To give them hours, pay or access, invite them to the team.",
     );
   }
   const currentOwnerMembership =

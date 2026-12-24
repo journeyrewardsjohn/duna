@@ -164,10 +164,13 @@ export async function GET(request: Request) {
     }
 
     for (const teammate of workspace.staff) {
+      if (teammate.guest && !teammate.active) continue;
       results.push({
         id: `staff-${teammate.personId}`,
         title: teammate.displayName,
-        subtitle: `${teammate.role.replace("-", " ")} · ${teammate.upcomingSessions} upcoming sessions${teammate.homeMarket ? ` · ${teammate.homeMarket}` : ""}`,
+        subtitle: teammate.guest
+          ? "Guest coach"
+          : `${teammate.role.replace("-", " ")} · ${teammate.upcomingSessions} upcoming sessions${teammate.homeMarket ? ` · ${teammate.homeMarket}` : ""}`,
         href: `/team/${teammate.personId}`,
         category: teammate.role === "coach" ? "Coaches" : "Team",
         kind: teammate.role === "coach" ? "coach" : "person",

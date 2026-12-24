@@ -2,6 +2,7 @@ import { hqHref } from "@duna/core/hq-routes";
 import { Button } from "@duna/ui/tideline";
 import type { Metadata } from "next";
 import { PageSection } from "@/components/shell/page-header";
+import { AddGuestCoach } from "@/components/team/guest-coach";
 import { Roster, type RosterRow } from "@/components/team/roster";
 import {
   loadRosterAvailability,
@@ -28,7 +29,10 @@ export default async function TeamPage() {
   const staff = workspace.state === "ok" ? workspace.data.staff : [];
   const glances =
     context.canSeeTeam && staff.length > 0
-      ? await loadRosterAvailability(staff, context)
+      ? await loadRosterAvailability(
+          staff.filter((member) => !member.guest),
+          context,
+        )
       : {};
   const rows: RosterRow[] = staff.map((member) => {
     const glance = glances[member.id];
@@ -47,10 +51,14 @@ export default async function TeamPage() {
       ...(glance?.summary ? { availability: glance.summary } : {}),
       needsCover: glance?.needsCover ?? 0,
       timeOffAsked: glance?.timeOffAsked ?? 0,
-      missing: missingForMember(
-        member,
-        glance?.loaded ? { hasSchedule: glance.hasSchedule } : undefined,
-      ),
+      guest: member.guest ?? false,
+      // A guest coach is only a name, so nothing is missing.
+      missing: member.guest
+        ? []
+        : missingForMember(
+            member,
+            glance?.loaded ? { hasSchedule: glance.hasSchedule } : undefined,
+          ),
       ...(member.email || member.phoneE164
         ? { contact: member.email ?? member.phoneE164 }
         : {}),
@@ -62,9 +70,12 @@ export default async function TeamPage() {
     <TeamScreen
       actions={
         context.canManage ? (
-          <Button href={hqHref("teamInvite")} variant="primary">
-            Invite someone
-          </Button>
+          <>
+            <AddGuestCoach />
+            <Button href={hqHref("teamInvite")} variant="primary">
+              Invite someone
+            </Button>
+          </>
         ) : undefined
       }
       askLabel="Team"

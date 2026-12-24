@@ -627,6 +627,7 @@ export const loadSchedule = cache(
       .filter(
         (member) =>
           member.active &&
+          !member.guest &&
           ["coach", "director", "manager"].includes(member.role),
       )
       .map((member) => ({
