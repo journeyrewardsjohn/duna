@@ -331,11 +331,7 @@ export const publicWeb: SurfaceContract = {
       // Prices on the site come from the plan tables, never typed in.
       kind: "includes",
       file: "apps/web/components/site/pricing/pricing-data.ts",
-      values: [
-        "ORGANIZATION_PLANS",
-        "MEMBERSHIP_PLANS",
-        "quoteCheckoutFees",
-      ],
+      values: ["ORGANIZATION_PLANS", "MEMBERSHIP_PLANS", "quoteCheckoutFees"],
       message:
         "Pricing figures derive from @duna/core and @duna/pricing (docs/design/website.md §2.8)",
     },
