@@ -18,6 +18,7 @@
     "./messaging-delivery": "./src/messaging-delivery.ts",
     "./messaging-wakeups": "./src/messaging-wakeups.ts",
     "./organization-setup": "./src/organization-setup.ts",
+    "./staff-access": "./src/services/staff-access/index.ts",
     "./system-workspace-service": "./src/system-workspace-service.ts",
     "./training-contracts": "./src/training-contracts.ts",
     "./team-pay-compute": "./src/services/team-pay/compute.ts",

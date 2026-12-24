@@ -39,6 +39,43 @@
       }
     }
 
+    /* The club's film across the top on a phone, down one side when wide. */
+    .jn-hero--media {
+      align-content: start;
+      overflow: hidden;
+
+      /* The film leads; a long club name still leaves the action in view. */
+      & .td-section-headline {
+        font-size: clamp(36px, 4.6vw, 56px);
+        line-height: 1.06;
+      }
+
+      & > .jn-media {
+        aspect-ratio: 16 / 9;
+        margin: calc(-1 * var(--td-space-8)) calc(-1 * var(--td-space-6)) 0;
+        border-radius: 0;
+
+        @media (max-width: 767px) {
+          margin: calc(-1 * var(--td-space-6)) calc(-1 * var(--td-space-4)) 0;
+        }
+      }
+
+      @media (min-width: 1024px) {
+        min-height: 28rem;
+        align-content: center;
+        padding-inline-start: calc(46% + var(--td-space-8));
+
+        & > .jn-media {
+          position: absolute;
+          inset-block: 0;
+          inset-inline-start: 0;
+          width: 46%;
+          aspect-ratio: auto;
+          margin: 0;
+        }
+      }
+    }
+
     .jn-from {
       margin: 0;
       color: var(--td-on-sf-muted);
@@ -131,6 +168,11 @@
       display: inline-flex;
       align-items: center;
       gap: var(--td-space-3);
+    }
+
+    .jn-club__name {
+      color: var(--td-on-sf);
+      font: var(--td-type-label);
     }
 
     .jn-pair {

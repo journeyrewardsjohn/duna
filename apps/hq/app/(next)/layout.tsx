@@ -3,6 +3,7 @@
 // scripts/design-contracts/hq.ts enforces it).
 import "@duna/ui/tideline/styles.css";
 import "./hq.css";
+import "@/components/tour/tour.css";
 
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";

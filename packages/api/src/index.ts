@@ -37,6 +37,7 @@ export * from "./contracts/live";
 export * from "./contracts/people";
 export * from "./contracts/team-board";
 export * from "./contracts/guest-coaches";
+export * from "./contracts/hq-tour";
 export * from "./contracts/reports";
 export * from "./contracts/marketing";
 export * from "./contracts/stream-hosts";

@@ -245,8 +245,7 @@ export function InviteForm({
           </h2>
           {contact.kind !== "none" && result?.status !== "sent" ? (
             <Notice role="status" tone="info">
-              Sending it from Duna isn&apos;t available yet. Share the link
-              below instead.
+              Duna couldn&apos;t send it. Share the link below instead.
             </Notice>
           ) : null}
           {result?.link ? (

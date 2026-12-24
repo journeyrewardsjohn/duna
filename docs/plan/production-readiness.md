@@ -211,7 +211,7 @@ been made by INVITE-SMS. What the owner must do, in the Prelude dashboard or wit
 
 ### 1.22 Resend (email)
 
-`RESEND_API_KEY`, `RESEND_FROM_EMAIL` (both required: `isResendConfigured` needs both). Plain-text transactional email with attachments; idempotency keys. No inbound email or delivery-webhook handler exists. Prod: `RESEND_API_KEY` is set; `RESEND_FROM_EMAIL` is NOT set in web Production, so email is reported unconfigured and not sent (finding). Domain verification (SPF/DKIM/DMARC) for the from-domain is needed.
+`RESEND_API_KEY`, `RESEND_FROM_EMAIL` (both required: `isResendConfigured` needs both). Plain-text transactional email with attachments; idempotency keys. No inbound email or delivery-webhook handler exists. Prod: `RESEND_API_KEY` is set; `RESEND_FROM_EMAIL` is NOT set in web or HQ Production (checked 24 December 2026) and the domain has no sending records, so email is reported unconfigured and not sent (finding). Domain verification (SPF/DKIM/DMARC) for the from-domain is needed.
 
 ### 1.23 Twilio, Knock (declared, effectively unused)
 
@@ -438,7 +438,7 @@ Command: `vercel env ls production --scope suttonx --cwd <linked duna-web dir>` 
 
 ### Messaging (email, SMS, iMessage, WhatsApp, push)
 
-47. [RBL] Resend: verify the sending domain (SPF/DKIM/DMARC), then set `RESEND_FROM_EMAIL` (missing today) and `RESEND_API_KEY` in both projects.
+47. [RBL] Resend: verify the sending domain (SPF/DKIM/DMARC), then set `RESEND_FROM_EMAIL` (missing today) and `RESEND_API_KEY` in both projects. Staff, player, waiver and receipt emails all wait on this; until then HQ gives the link to share.
 48. [RFF] Sent.dm: complete 10DLC registration, get the seven templates approved under the exact names in 1.21, set `SENT_DM_API`, set `SENT_DM_SANDBOX=false` (or leave unset).
 49. [RFF] Sendblue: create a separate Duna Sendblue account (per the docs), buy a line, set `SENDBLUE_PHONE_NUMBERS`, `SENDBLUE_API_KEY`, `SENDBLUE_API_SECRET`, `SENDBLUE_WEBHOOK_SECRET` (>= 32 chars) in both projects; register inbound webhook `https://duna.coach/api/sendblue/webhook` and the global signing secret for `https://duna.coach/api/sendblue/status`; run migrations through 0112 first.
 50. [RFF] WhatsApp: choose a provider (Meta Cloud API or aggregator), verify the Meta business, register a number, get templates approved; engineering must supply the webhook route and env names once the rebuild lands.

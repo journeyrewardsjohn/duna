@@ -21,6 +21,7 @@ export function JoinFrame({
   facts = [],
   children,
   wide = false,
+  media,
 }: {
   /** Who sent it: a club, "Duna family". Plain words above the title's lead. */
   readonly from?: ReactNode;
@@ -29,14 +30,21 @@ export function JoinFrame({
   readonly facts?: readonly JoinFact[];
   readonly children?: ReactNode;
   readonly wide?: boolean;
+  /** The club's own film or photograph, beside the words. */
+  readonly media?: ReactNode;
 }) {
   return (
     <main
-      className={wide ? "jn-page jn-page--wide" : "jn-page"}
+      className={wide || media ? "jn-page jn-page--wide" : "jn-page"}
       id="main"
       tabIndex={-1}
     >
-      <Surface as="section" className="jn-hero" variant="night-court">
+      <Surface
+        as="section"
+        className={media ? "jn-hero jn-hero--media" : "jn-hero"}
+        variant="night-court"
+      >
+        {media}
         <SectionHeadline level={1}>{title}</SectionHeadline>
         {from ? <p className="jn-from">{from}</p> : null}
         {lead ? <p className="jn-lead">{lead}</p> : null}

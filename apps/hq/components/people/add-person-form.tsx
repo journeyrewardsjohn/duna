@@ -58,7 +58,12 @@ export function AddPersonForm({
   const [guardianName, setGuardianName] = useState(guardian?.name ?? "");
   const [guardianEmail, setGuardianEmail] = useState(guardian?.email ?? "");
   const [guardianPhone, setGuardianPhone] = useState(guardian?.phone ?? "");
-  const [done, setDone] = useState<string>();
+  const [done, setDone] = useState<{
+    readonly name: string;
+    readonly sent: boolean;
+    readonly link?: string;
+  }>();
+  const [copied, setCopied] = useState(false);
   const [touched, setTouched] = useState(false);
   const junior = kind === "junior";
 
@@ -158,12 +163,13 @@ export function AddPersonForm({
             }),
           ),
         success: junior
-          ? `Invitation sent to ${guardianName.trim()}`
-          : `Invitation sent to ${name.trim()}`,
+          ? `${guardianName.trim()} is invited`
+          : `${name.trim()} is invited`,
         report: reportFailure("hq.people.add_failed"),
       })
       .then((outcome) => {
-        if (outcome.status === "done") setDone(name.trim());
+        if (outcome.status === "done")
+          setDone({ name: name.trim(), ...outcome.result });
       });
   };
 
@@ -175,6 +181,7 @@ export function AddPersonForm({
             <Button
               onClick={() => {
                 setDone(undefined);
+                setCopied(false);
                 setName("");
                 setEmail("");
                 setPhone("");
@@ -191,9 +198,33 @@ export function AddPersonForm({
           </span>
         }
         role="status"
-        title={`${done} is invited`}
-        tone="positive"
+        title={
+          done.sent
+            ? `${done.name} is invited`
+            : `Share the link to invite ${done.name}`
+        }
+        tone={done.sent ? "positive" : "info"}
       >
+        {!done.sent && done.link ? (
+          <>
+            Duna couldn&apos;t send it. Share this link instead.
+            <span className="people-actions">
+              <Input aria-label="Invitation link" readOnly value={done.link} />
+              <Button
+                onClick={() => {
+                  void navigator.clipboard
+                    ?.writeText(done.link ?? "")
+                    .then(() => setCopied(true))
+                    .catch(() => setCopied(false));
+                }}
+                size="sm"
+                variant="secondary"
+              >
+                {copied ? "Link copied" : "Copy link"}
+              </Button>
+            </span>{" "}
+          </>
+        ) : null}
         {junior
           ? "They appear in People once the guardian accepts."
           : "They appear in People as invited until they accept."}

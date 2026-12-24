@@ -188,6 +188,18 @@ owner or an admin (`seesSetupDetail`) reads what it needs. No screen says
 "ask the Duna team", names a key or a provider, or talks about an
 "environment" (`components/shell/setup-words.ts` and its test).
 
+## The first-visit tour
+
+`components/tour/`: `tour-model.ts` holds what each role sees and where the
+card sits (pure, tested); `hq-tour.tsx` draws it. A stop points at the shell
+item with `data-tour="<slug>"`; an item that isn't on screen (a phone's bar
+has four) points at More. A new area joins the tour by adding it to a role's
+stops, its scope and its words; keep a role to six. The club's pending terms
+come first; the tour waits for the next page.
+
+`/welcome/open?organization=<id>` opens HQ on a club the person works at.
+Link to it from outside HQ instead of to `/`.
+
 ## Test-only switches (demo mode)
 
 Honoured only with no sign-in, demo mode, `DUNA_DEMO_PERSONAS=enabled` and

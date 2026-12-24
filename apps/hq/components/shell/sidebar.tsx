@@ -69,6 +69,7 @@ export function Sidebar({
                   aria-current={current ? "page" : undefined}
                   className="hqs-nav__item"
                   data-nav-id={item.slug}
+                  data-tour={item.slug}
                   href={item.href}
                   key={item.slug}
                   onClick={onNavigate}

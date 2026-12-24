@@ -1,6 +1,6 @@
 # Organisation membership and staff invitations
 
-**Kind today:** mixed (invitation status is explicit but expiry is derived on read; a staff member's access is an `active` boolean per role row, mirrored to the identity provider). **Area:** identity. **Modelled in TLA+:** see README
+**Kind today:** mixed (invitation status is explicit but expiry is derived on read; a staff member's access is an `active` boolean per role row, mirrored to the identity provider). **Area:** identity. **Modelled in TLA+:** [`StaffInvitation.tla`](../tla/StaffInvitation.tla)
 
 `packages/db/src/schema/invites.ts` is the SMS invite log (`invite_sms_messages`, statuses `previewed`, `blocked`, `sending`, `sent`, `delivered`, `failed`, `not-configured`), not staff invitations. `packages/api/src/club-staff.ts` only reads (`activeClubStaff`, `isClubStaff`).
 
@@ -50,15 +50,16 @@ Staff access: no row → role row `active = true` → `active = false` (row kept
 
 ## Transitions
 
-| From        | Event             | Guard                                                            | To                                                                  | Side effects                                                                                                      |
-| ----------- | ----------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| (none)      | invite            | actor may manage the team                                        | `pending`                                                           | `expires_at = now + 7 days`; delivery attempted; `delivery_status` updated; the private link is returned          |
-| `pending`   | accept            | `status = 'pending'` and `expires_at > now` (conditional update) | `claimed`                                                           | one transaction: upsert `organization_memberships` (`active = true`), upsert `organization_staff_profiles`, audit |
-| `pending`   | accept            | expired, or already claimed                                      | unchanged                                                           | error "already accepted" / "no longer active"                                                                     |
-| `pending`   | 7 days pass       |                                                                  | expired (derived)                                                   | none                                                                                                              |
-| active role | change role       | only the owner deactivates a director                            | other role rows `active = false`, new role active                   | one transaction (`updateStaffProfile`)                                                                            |
-| owner       | transfer          | target eligible                                                  | new owner active; former owner becomes an active manager (director) | one transaction; the old owner row is deactivated first so the unique index holds                                 |
-| any         | super-admin grant | an active owner is replaced only as director                     | role active                                                         | `synchronizeWorkOSMembership` runs **before** the database transaction                                            |
+| From        | Event             | Guard                                                            | To                                                                  | Side effects                                                                                                                                                                                                                                 |
+| ----------- | ----------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (none)      | invite            | actor may manage the team                                        | `pending`                                                           | `expires_at = now + 7 days`; delivery attempted; `delivery_status` updated; the private link is returned                                                                                                                                     |
+| `pending`   | accept            | `status = 'pending'` and `expires_at > now` (conditional update) | `claimed`                                                           | one transaction: upsert `organization_memberships` (`active = true`), upsert `organization_staff_profiles`, audit; then the club is opened with the identity provider (`openStaffClubsForPerson`), whose failure never undoes the acceptance |
+| `claimed`   | accept again      | the same person                                                  | unchanged                                                           | nothing is written; the provider is tried again                                                                                                                                                                                              |
+| `pending`   | accept            | expired, or already claimed                                      | unchanged                                                           | error "already accepted" / "no longer active"                                                                                                                                                                                                |
+| `pending`   | 7 days pass       |                                                                  | expired (derived)                                                   | none                                                                                                                                                                                                                                         |
+| active role | change role       | only the owner deactivates a director                            | other role rows `active = false`, new role active                   | one transaction (`updateStaffProfile`)                                                                                                                                                                                                       |
+| owner       | transfer          | target eligible                                                  | new owner active; former owner becomes an active manager (director) | one transaction; the old owner row is deactivated first so the unique index holds                                                                                                                                                            |
+| any         | super-admin grant | an active owner is replaced only as director                     | role active                                                         | `synchronizeWorkOSMembership` runs **before** the database transaction                                                                                                                                                                       |
 
 ## Who may cause each transition
 
@@ -76,7 +77,7 @@ Staff access: no row → role row `active = true` → `active = false` (row kept
 2. An invitation is claimed at most once. Code: conditional update on `status = 'pending'` inside the transaction.
 3. An expired link grants nothing. Code: `expires_at > now` in the same update.
 4. Invitation token is unique. DB unique.
-5. The identity provider's membership matches Duna's. **Not enforced**: two systems, no reconciliation job found.
+5. Whoever is active staff can open the club in HQ. Two systems: Duna's roster decides; `services/staff-access` `openStaffClubs` adds what the provider lacks after an acceptance and again whenever HQ lists a person's clubs. The other way round (a provider membership without a Duna role) grants nothing to someone who had a role taken away (`context.ts` `resolveWorkOSActor`).
 
 ## Terminal states
 
@@ -91,12 +92,12 @@ Staff access: no row → role row `active = true` → `active = false` (row kept
 
 ## What the user sees
 
-| State    | Player web                                  | Player native | HQ                                                                               | Pro                  |
-| -------- | ------------------------------------------- | ------------- | -------------------------------------------------------------------------------- | -------------------- |
-| pending  | invite page with the role and club          | none          | Team list: invited, delivery `sent` / `failed` / `not-configured`, copyable link | none                 |
-| expired  | invite page says it is no longer active     | none          | Team list still reads the stored `pending` (list query returns the raw status)   | none                 |
-| claimed  | redirect into the club                      | none          | team member shown                                                                | staff tabs available |
-| inactive | loses the club in the switcher (not traced) | same          | shown as inactive                                                                | same                 |
+| State    | Player web                                                                     | Player native | HQ                                                                               | Pro                  |
+| -------- | ------------------------------------------------------------------------------ | ------------- | -------------------------------------------------------------------------------- | -------------------- |
+| pending  | invite page with the role and club                                             | none          | Team list: invited, delivery `sent` / `failed` / `not-configured`, copyable link | none                 |
+| expired  | invite page says it is no longer active                                        | none          | Team list still reads the stored `pending` (list query returns the raw status)   | none                 |
+| claimed  | on to Duna HQ, open on the club (`/welcome/open`); a short tour the first time | none          | team member shown                                                                | staff tabs available |
+| inactive | loses the club in the switcher (not traced)                                    | same          | shown as inactive                                                                | same                 |
 
 ## Interactions with other machines
 

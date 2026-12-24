@@ -202,7 +202,7 @@ export async function addPersonAction(input: AddPersonInput) {
     return invalid("Enter an email or a mobile number.");
   return run("addPerson", async () => {
     const caller = await getServerCaller();
-    await caller.operator.createPlayerInvitation({
+    const invitation = await caller.operator.createPlayerInvitation({
       invitedName: name,
       invitedEmail: junior ? undefined : email,
       invitedPhoneE164: junior ? undefined : phone,
@@ -214,7 +214,12 @@ export async function addPersonAction(input: AddPersonInput) {
       confirmed: true,
       idempotencyKey: uuid(input.idempotencyKey),
     });
-    return { invited: true } as const;
+    return {
+      sent: invitation.status === "sent",
+      ...(invitation.privateClaimLink
+        ? { link: invitation.privateClaimLink }
+        : {}),
+    };
   });
 }
 
