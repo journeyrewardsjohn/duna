@@ -493,6 +493,14 @@ TIDELINE_GALLERY=1 pnpm dev:hq
 # http://localhost:3001/tideline/book-lesson   the booking flow
 ```
 
+### Storybook
+
+`apps/storybook` shows the same examples as stories, with a Surface menu (HQ,
+Player, Live, light and dark), props to turn for the common parts and an
+accessibility check. Its stories are generated from the gallery's sections, so
+a component added to the gallery is in both. See
+[`apps/storybook/README.md`](../../apps/storybook/README.md).
+
 ## Tests
 
 - `pnpm --filter @duna/ui test` runs the Vitest suites in

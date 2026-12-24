@@ -334,20 +334,20 @@
       animation: td-window-drift 13s var(--td-ease-ui) both;
     }
 
-    @keyframes td-window-drift {
-      from {
-        transform: translate(calc(-3% * var(--td-motion)), 0);
-      }
-
-      to {
-        transform: translate(calc(3% * var(--td-motion)), 0);
-      }
-    }
-
     @media (prefers-reduced-motion: reduce) {
       .td-window--drift .td-window__photo {
         animation: none;
       }
+    }
+  }
+
+  @keyframes td-window-drift {
+    from {
+      transform: translate(calc(-3% * var(--td-motion)), 0);
+    }
+
+    to {
+      transform: translate(calc(3% * var(--td-motion)), 0);
     }
   }
 }
