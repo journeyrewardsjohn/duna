@@ -6914,6 +6914,7 @@ export async function addCalendarParticipant(input: {
     })
     .onConflictDoUpdate({
       target: [registrations.sessionId, registrations.personId],
+      targetWhere: sql`NOT ${registrations.enteredByClub}`,
       set: {
         status: "confirmed",
         eligibilityDecision,

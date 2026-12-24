@@ -1170,6 +1170,13 @@
       "when": 1798088469440,
       "tag": "0166_website_page_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798114836299,
+      "tag": "0167_club_teams_and_entries",
+      "breakpoints": true
     }
   ]
 }
