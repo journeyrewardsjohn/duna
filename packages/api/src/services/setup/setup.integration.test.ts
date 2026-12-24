@@ -750,7 +750,8 @@ describe("review and apply", () => {
       [org],
     );
     expect(counts.rows[0]).toEqual({
-      audits: report.applied,
+      // One per kept item, and one for the brand now on the club page.
+      audits: report.applied + 1,
       items: 4,
       venues: 1,
     });

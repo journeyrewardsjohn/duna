@@ -902,11 +902,11 @@ export function applyLine(proposal: SetupProposal): string {
     case "identity.sports":
       return `Adds ${text.toLowerCase()} to your club's sports`;
     case "identity.logo":
-      return "Sets your logos everywhere, and starts a card background video for you to approve";
+      return "Sets your logos everywhere, your club page included, and asks for a card background video you approve later";
     case "identity.photo":
-      return "Puts this photo at the top of your club page (not republished yet)";
+      return "Puts this photo at the top of your club page";
     case "identity.colors":
-      return `Sets your club colour to ${String(value.primary ?? "")}`;
+      return `Sets your club colour to ${String(value.primary ?? "")}, your club page included`;
     case "contact.phone":
       return `${changes ? "Changes" : "Sets"} your phone to ${text}`;
     case "contact.email":

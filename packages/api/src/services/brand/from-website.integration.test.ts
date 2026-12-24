@@ -195,6 +195,7 @@ describe("a club's identity from its website", () => {
         ?.entry.backing,
     ).toBe("light");
     expect(saved.palette.primary).toBe("#0B5D7A");
+    expect(saved.publishedAt).toEqual(now);
     expect(saved.heroMediaType).toBe("image");
     expect(saved.heroMediaUrl).toMatch(/^https:\/\/storage\.duna\.test\//);
     const [card] = await cards();

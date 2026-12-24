@@ -78,7 +78,10 @@ marked superseded.
   active). Nobody is invited, emailed or texted.
 - **Places** are created as draft venues; courts are only ever added, never
   removed or renamed. The club's own address is filled only when it has none.
-- Logos and colours update the club's theme; nothing is published.
+- The logo, colours and photo a person keeps go on the club's page; a club that
+  never published a brand publishes this one, and the confirmation says so.
+  Nothing else is published. The card background Duna then asks for waits for
+  a person ([club-brand.md](club-brand.md), "From the club's website").
 
 ## Where it writes
 
