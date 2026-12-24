@@ -393,9 +393,9 @@
     }
 
     .recruit-facts {
-      display: grid;
+      display: flex;
+      flex-wrap: wrap;
       gap: 1px;
-      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
       margin: 0;
       overflow: hidden;
       border-radius: var(--td-radius-card);
@@ -404,6 +404,7 @@
     }
 
     .recruit-facts > div {
+      flex: 1 1 120px;
       padding: var(--td-space-4);
       background: var(--td-surface);
     }

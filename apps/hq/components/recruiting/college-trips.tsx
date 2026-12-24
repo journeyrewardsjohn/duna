@@ -36,13 +36,12 @@ export function CollegeTrips({
   const [sort, setSort] = useState("best");
   const worth = trips.tournaments.filter((event) => event.marked.length);
   const rest = trips.tournaments.filter((event) => !event.marked.length);
+  // They arrive best first, with the ones a coach can't watch at the end.
   const order = (items: readonly RecruitingTournament[]) =>
-    [...items].sort((a, b) =>
-      sort === "best"
-        ? b.score - a.score || a.startsAt.localeCompare(b.startsAt)
-        : a.startsAt.localeCompare(b.startsAt),
-    );
-  const best = [...worth].sort((a, b) => b.score - a.score)[0];
+    sort === "best"
+      ? items
+      : [...items].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const best = worth[0];
   if (!trips.markedPlayers) {
     return (
       <EmptyState

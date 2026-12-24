@@ -75,10 +75,13 @@ const playerMatch = "7e000000-0000-4000-8000-000000000004";
 const offering = "d0130000-0000-4000-8000-000000000102";
 
 /** Concrete paths for every dynamic template (static ones walk as written). */
+const recruitPath = "/recruiting/players/d0280000-0000-4000-8000-000000000101";
 const dynamicPaths: Readonly<Record<string, readonly string[]>> = {
   [hqRoutes.ask]: ["/ask", "/ask/history"],
   // League seasons: the demo season (in memory, week 4 of 8).
   [hqRoutes.league]: ["/events/leagues/7f000000-0000-4000-8000-000000000001"],
+  // Recruiting: a player on the demo college's screens.
+  [hqRoutes.recruitingPlayer]: [recruitPath],
   // Marketing (H-MARKETING): a missing campaign, a campaign started from an
   // audience, the demo audiences (one on payment facts), a new promo code.
   [hqRoutes.marketingCampaign]: [`/marketing/campaigns/${missing}`],
@@ -363,4 +366,54 @@ test.describe("HQ route walk as Duna staff (demo mode)", () => {
       ).toBeVisible();
     });
   }
+});
+
+/** Recruiting as a college account sees it (the demo college). */
+test.describe("HQ route walk as a college (demo mode)", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "desktop",
+      "Route health does not depend on the viewport; one width is enough here.",
+    );
+  });
+
+  for (const path of [
+    "/recruiting",
+    recruitPath,
+    "/recruiting/trips",
+    "/recruiting/rules",
+    "/recruiting/account",
+  ]) {
+    test(`college route ${path}`, async ({ page }) => {
+      await page
+        .context()
+        .addCookies([
+          { name: "duna-demo-club", value: "college", url: hqBaseUrl },
+        ]);
+      await expectHealthyPage(page, path);
+      await expect(
+        page.getByRole("main").getByRole("link", {
+          name: path === recruitPath ? "Players" : "Trips",
+          exact: true,
+        }),
+      ).toBeVisible();
+    });
+  }
+
+  test("a trip the rules allow comes before one they don't", async ({
+    page,
+  }) => {
+    await page
+      .context()
+      .addCookies([
+        { name: "duna-demo-club", value: "college", url: hqBaseUrl },
+      ]);
+    await page.goto(new URL("/recruiting/trips", hqBaseUrl).toString());
+    const main = page.getByRole("main");
+    await expect(main.getByText("Worth the trip")).toBeVisible();
+    const words = (await main.innerText()).match(
+      /You may watch|No watching then/g,
+    );
+    expect(words).toEqual([...words!].sort().reverse());
+  });
 });
