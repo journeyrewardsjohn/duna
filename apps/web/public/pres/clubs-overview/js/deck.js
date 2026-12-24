@@ -219,8 +219,7 @@ const demos = {
   },
   arrival(sec) {
     const me = $("me"),
-      card = $("arrive"),
-      btn = $("ci"),
+      done = $("arrive"),
       there = () => {
         me.style.left = "50%";
         me.style.top = "52%";
@@ -232,17 +231,14 @@ const demos = {
       me.style.top = "88%";
       void me.offsetWidth;
       me.style.transition = "";
-      card.classList.add("wait");
-      btn.textContent = "Check in";
+      done.classList.add("wait");
       $("hn").textContent = 13;
       $("ls").textContent = "2 minutes away";
       $("ls").classList.remove("ok");
       await wait(900);
       there();
-      await wait(2200);
-      card.classList.remove("wait");
-      await wait(1700);
-      btn.textContent = "Checked in";
+      await wait(3400);
+      done.classList.remove("wait");
       await wait(350);
       bump($("hn"), 14);
       $("ls").textContent = "Here";
@@ -333,15 +329,23 @@ const demos = {
 };
 
 /* a parent's answer changes the coach's count */
-function answer(yes) {
-  $("yes").classList.toggle("yes", yes);
-  $("no").classList.toggle("yes", !yes);
+const ans = (at) => {
+  $("ans").dataset.at = at;
+};
+function count(yes) {
   bump($("cn"), yes ? 10 : 9);
   $("cm").textContent = yes ? "I’m in" : "Can’t make it";
   $("cm").classList.toggle("ok", yes);
 }
-$("yes").onclick = () => answer(true);
-$("no").onclick = () => answer(false);
+$("yes").onclick = () => {
+  ans("in");
+  count(true);
+};
+$("no").onclick = () => ans("why");
+$("tell").onclick = () => {
+  ans("ask");
+  count(false);
+};
 
 /* a clinic's price per player drops as the group grows */
 let group = 8,
@@ -411,7 +415,11 @@ explorer("club");
 function wake(sec) {
   const v = sec.querySelector("video");
   if (v && !still) {
-    if (!v.src) v.src = v.dataset.src;
+    if (!v.src) {
+      v.src = v.dataset.src;
+      v.onplaying = () => v.classList.add("on");
+    }
+    if (!v.matches(".bg")) v.currentTime = 0;
     v.play().catch(() => {});
   }
   demos[sec.dataset.id]?.(sec);

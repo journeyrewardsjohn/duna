@@ -87,7 +87,7 @@ export const staticPublicPages = [
       "Find a game: search by where, when and what at /discover (open games, clinics and training, leagues, tournaments, court time, coaches; beach or indoor).",
       "Coming up on Duna: the next public games, clinics and events listed, soonest first. Every public event is at /events.",
       "Book a court by the light: each court shows its free hours and when golden hour starts.",
-      "Three ways onto the sand: join a game, book a court, or train with a coach.",
+      "Three ways onto the court: join a game, book a court, or train with a coach.",
       "Follow events live: on event day a tournament page updates scores, courts and brackets as points are called.",
       "Played somewhere Duna doesn't know yet? Add the court and your score at /add-score, no account needed, and see where your Duna Rating starts (how it works: /duna-rating).",
       "For clubs and coaches: bookings, programs, memberships and payments in one place. See /run-your-club, Duna Pro for coaches at /coaches, and the plans at /pricing.",

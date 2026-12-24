@@ -450,25 +450,40 @@ Owned by the account holder under the provider's terms; generated people are fic
 non-identifiable; no logos or text. SITE-1 must add each row to
 `apps/web/public/media/brand/imagery-log.json`.
 
-| File (prototype `media/`) | Job id                               | Prompt intent (full prompts in the job records)                                                                  |
-| ------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `hero-portrait`           | 85f8a76a-5130-4269-9122-33d3b77035c1 | Female beach player resting between rallies, rim light, sand on shoulder, subject left, net blurred right; 85 mm |
-| `beach-attack`            | 6e7cac07-2409-4931-a465-da30ed5f5fca | Doubles attack over block at golden hour, regulation net, side-on; 35 mm                                         |
-| `partners-lowfive`        | 6ca68ae4-fca6-49e6-8d3c-df47f319f50a | Two partners low-five after a point, sand on knees; 50 mm                                                        |
-| `indoor-serve`            | 30012d6f-cce9-4f93-b344-1ac464d35950 | Jump serve in a community gym at night, hardwood glow                                                            |
-| `indoor-setter`           | f881c747-2f09-43ad-baea-55b93365cec5 | Setter's hands releasing the ball, finger tape; 85 mm                                                            |
-| `coach-morning`           | 7906d958-d80a-4d25-9246-72ecb22161d2 | Female coach demonstrating a platform to two adults, morning haze                                                |
-| `coach-portrait`          | 39a4a29e-b427-4dfa-b3bd-df9361648690 | Male coach by a net pole with ball bag (placeholder for owner photo)                                             |
-| `friends-walk`            | c621b5dd-6001-4c3e-a212-b7bfe6670c37 | Four friends walking to the nets at sunset                                                                       |
-| `courts-first-light`      | 4da0872a-8e17-427a-8bc5-e31d2c507b66 | Empty beach courts at first light, no people                                                                     |
-| `dig-spray`               | 98029778-9fca-4e38-8e85-bfceb273bfcc | Diving dig, sand arc frozen; 70 mm                                                                               |
-| `indoor-huddle`           | 64e5ce36-75de-43fe-b0ac-5fb54259cd1a | Adult rec team huddle between sets, coach with clipboard                                                         |
-| `watch-rest`              | 5d7283de-093c-4e50-b100-187c67448123 | Player on the sand checking a blank watch, face out of frame                                                     |
-| `hero-loop.mp4`           | e435f10c-4c44-4fe8-b194-98ff4c78bd86 | Near-still breathing loop from `hero-portrait`                                                                   |
-| `attack-loop.mp4`         | c39c9de5-386d-4e54-8943-9e5800a700d2 | Slow-motion attack from `beach-attack`                                                                           |
+| File (prototype `media/`) | Job id                               | Prompt intent (full prompts in the job records)                                                                              |
+| ------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `hero-portrait`           | 85f8a76a-5130-4269-9122-33d3b77035c1 | Female beach player resting between rallies, rim light, sand on shoulder, subject left, net blurred right; 85 mm             |
+| `beach-attack`            | 6e7cac07-2409-4931-a465-da30ed5f5fca | Doubles attack over block at golden hour, regulation net, side-on; 35 mm                                                     |
+| `partners-lowfive`        | 6ca68ae4-fca6-49e6-8d3c-df47f319f50a | Two partners low-five after a point, sand on knees; 50 mm                                                                    |
+| `indoor-serve`            | 30012d6f-cce9-4f93-b344-1ac464d35950 | Jump serve in a community gym at night, hardwood glow                                                                        |
+| `indoor-setter`           | f881c747-2f09-43ad-baea-55b93365cec5 | Setter's hands releasing the ball, finger tape; 85 mm                                                                        |
+| `coach-morning`           | 7906d958-d80a-4d25-9246-72ecb22161d2 | Female coach demonstrating a platform to two adults, morning haze                                                            |
+| `coach-portrait`          | 39a4a29e-b427-4dfa-b3bd-df9361648690 | Male coach by a net pole with ball bag (placeholder for owner photo)                                                         |
+| `friends-walk`            | c621b5dd-6001-4c3e-a212-b7bfe6670c37 | Four friends walking to the nets at sunset                                                                                   |
+| `courts-first-light`      | 4da0872a-8e17-427a-8bc5-e31d2c507b66 | Empty beach courts at first light, no people                                                                                 |
+| `dig-spray`               | 98029778-9fca-4e38-8e85-bfceb273bfcc | Diving dig, sand arc frozen; 70 mm                                                                                           |
+| `indoor-huddle`           | 64e5ce36-75de-43fe-b0ac-5fb54259cd1a | Adult rec team huddle between sets, coach with clipboard                                                                     |
+| `watch-rest`              | 5d7283de-093c-4e50-b100-187c67448123 | Player on the sand checking a blank watch, face out of frame                                                                 |
+| `hero-loop.mp4`           | e435f10c-4c44-4fe8-b194-98ff4c78bd86 | Near-still breathing loop from `hero-portrait`                                                                               |
+| `attack-loop.mp4`         | c39c9de5-386d-4e54-8943-9e5800a700d2 | Slow-motion attack from `beach-attack`                                                                                       |
+| `beach-to-indoor`         | f3e6e490-9427-4d0c-baf5-b0d32fde91a7 | One continuous net, beach at golden hour on the left, hardwood arena on the right, sand drifting onto the boards; wide 24 mm |
+| `indoor-block`            | 1f39afc5-701b-406f-a07a-70928064d7cc | Two blockers seen through the net in a dark arena, warm rim light; 85 mm                                                     |
+| `indoor-celebrate`        | 5a17aaec-7a80-4e0d-952f-5d906a68f5a7 | Six teammates in a tight circle on hardwood, group right, open court left; 50 mm                                             |
+| `indoor-dive`             | 5bb7fa97-a27e-4982-903d-ac63b8b97014 | Libero diving across polished hardwood, reflections in the wood; floor level                                                 |
+| `indoor-hall`             | bf526350-1aa0-4728-b751-6151f7ede77c | Row of empty hardwood courts, tall windows, bars of sun; 24 mm, no people                                                    |
+| `indoor-high-fives`       | d504f923-3127-4c41-98ef-20b30ae3739e | Friends slapping hands under the net after a game in a brick community gym                                                   |
+| `indoor-league-night`     | 6907c0a4-536f-442f-87c8-0d34dde2f021 | Adult co-ed league in a community gym, forearm pass in the foreground; retouched to remove shirt prints                      |
+| `indoor-lesson`           | af4b5ec1-2e32-4095-a42c-0cc536593701 | Coach tosses a ball to a player in a low ready stance, sunlit gym                                                            |
+| `indoor-portrait`         | 28453cfd-a0b8-45b2-8f8a-a6ba3807be6b | Indoor player courtside with a ball, window light from the left; 85 mm, 4:5                                                  |
+| `indoor-setter`           | 1afcd4b1-eecc-4000-b873-5044a708afe1 | Setter in a hardwood gym, taped fingers, net blurred behind; 85 mm                                                           |
+| `indoor-team-talk`        | 8f869b7d-6558-499d-bf08-f05dbeda7d2b | Coach kneeling with a blank whiteboard, adult team on the floor; retouched to remove a shirt mark                            |
 
 Common grade suffix used in every prompt: "warm sand highlights, deep blue-teal shadows, lifted blacks,
 muted, film grain. No text, no logos, no watermark."
+
+The indoor rows dated 2026-12-24 (`beach-to-indoor`, `indoor-block` to `indoor-team-talk`) use
+`seedream_5_5` or `nano_banana_3` at 4k. They bring the public site to about half indoor: the home hero shows
+both games, and beach stays where the words are about sand, light or wind.
 
 BeachElite assets (`/Users/journeysuttonm5max/Duna Project Worktrees/beachelite-org/public`): `coaches/*`
 (real coaches John, Ola, Violeta, Taylor, Spencer, Adriano: profile and action photos), `media/hero-john*.jpg`,
