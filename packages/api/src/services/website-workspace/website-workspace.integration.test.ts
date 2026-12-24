@@ -17,6 +17,10 @@ import {
   vi,
 } from "vitest";
 import type { ApiActor } from "../../context";
+import {
+  websiteWorkspacePagesSchema,
+  websiteWorkspaceSitesSchema,
+} from "../../contracts/website-workspace";
 import type { FileWrite, SiteRepository } from "./repository";
 import type { EditorOutcome, EditorRequest } from "./editor";
 
@@ -904,5 +908,11 @@ describe("attachments, approved websites and connecting", () => {
       "/coaches/[slug]",
       "Coaches, one page each",
     ]);
+    // What HQ's Website page reads. An answer that fails its contract is an
+    // error page for the whole club.
+    websiteWorkspacePagesSchema.parse(
+      await workspace.listPages(owner, connected.siteId),
+    );
+    websiteWorkspaceSitesSchema.parse(await workspace.listSites(owner));
   });
 });
