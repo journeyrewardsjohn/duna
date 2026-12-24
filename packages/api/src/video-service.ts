@@ -59,6 +59,12 @@ import {
 } from "drizzle-orm";
 import { report } from "@duna/observability";
 import type { ApiActor } from "./context";
+import {
+  filmTagsNamePlayers,
+  validateFilmTags,
+  writeFilmTags,
+  type FilmTagsInput,
+} from "./video-film-tags";
 import type {
   AdminVideoOverview,
   DunaPlusGrant,
@@ -1303,8 +1309,18 @@ async function validateAssociation(input: {
   readonly category: VideoCategory;
   readonly eventId?: string;
   readonly matchId?: string;
+  /** Film of a match that is not on Duna names its players instead. */
+  readonly tagsNamePlayers?: boolean;
 }): Promise<{ readonly eventId?: string; readonly matchId?: string }> {
   const database = getDatabase();
+  if (
+    input.category === "match" &&
+    !input.matchId &&
+    !input.eventId &&
+    input.tagsNamePlayers
+  ) {
+    return {};
+  }
   if (input.category === "event") {
     if (!input.eventId || input.matchId) {
       throw new VideoServiceError(
@@ -1328,7 +1344,7 @@ async function validateAssociation(input: {
     if (!input.matchId) {
       throw new VideoServiceError(
         "INVALID_ASSOCIATION",
-        "Choose a match for a match video.",
+        "Choose a match, or tag who is playing, for a match video.",
       );
     }
     // A match started from the phone or the Watch (quick match, self-report)
@@ -2569,6 +2585,8 @@ export async function beginVideoUpload(input: {
   readonly courtCalibration?: CourtCalibration;
   /** The video reserved when this phone joined the match as a camera. */
   readonly videoId?: string;
+  /** Who is in film of a match that is not on Duna. */
+  readonly tags?: FilmTagsInput;
   readonly requestId: string;
   readonly ipAddress?: string;
   readonly now: Date;
@@ -2595,9 +2613,17 @@ export async function beginVideoUpload(input: {
       "The video file size is invalid.",
     );
   }
+  const tags =
+    input.category === "match" && !input.matchId && !input.eventId
+      ? input.tags
+      : undefined;
   const [usage, association] = await Promise.all([
     loadVideoUsage(input.actor.personId, input.now, input.actor.organizationId),
-    validateAssociation(input),
+    validateAssociation({
+      ...input,
+      tagsNamePlayers: filmTagsNamePlayers(tags),
+    }),
+    tags ? validateFilmTags(tags) : Promise.resolve(),
   ]);
   if (
     usage.uploads.enforced &&
@@ -2627,7 +2653,10 @@ export async function beginVideoUpload(input: {
       "The video needs too many upload parts.",
     );
   }
+  // Tagged film starts private: whether it may be public is decided below,
+  // once the tags exist to decide it from.
   const mayPublish =
+    !tags &&
     input.category !== "practice" &&
     input.actor.ageBand === "adult" &&
     // Only asked when the person chose "public": the answer changes nothing
@@ -2680,6 +2709,7 @@ export async function beginVideoUpload(input: {
     r2PartSizeBytes: R2_VIDEO_PART_SIZE_BYTES,
     r2ObjectKey: objectKey,
     courtCalibration: input.courtCalibration,
+    taggedFilm: Boolean(tags),
     createdAt: reserved?.createdAt ?? input.now,
     updatedAt: input.now,
   } satisfies typeof videos.$inferInsert;
@@ -2695,6 +2725,35 @@ export async function beginVideoUpload(input: {
     });
   } else {
     await database.insert(videos).values(values);
+  }
+  if (tags) {
+    await writeFilmTags({
+      videoId,
+      ownerPersonId: input.actor.personId,
+      ownerDisplayName: input.actor.displayName,
+      title: input.title,
+      tags,
+      now: input.now,
+    });
+    if (
+      input.recordingVisibility === "public" &&
+      input.actor.ageBand === "adult" &&
+      (await uploaderMayPublishLinkedVideo({
+        personId: input.actor.personId,
+        isAdult: true,
+        videoId,
+        now: input.now,
+      }))
+    ) {
+      await database
+        .update(videos)
+        .set({
+          recordingVisibility: "public",
+          publishedToProfile: input.publishedToProfile,
+          updatedAt: input.now,
+        })
+        .where(eq(videos.id, videoId));
+    }
   }
   try {
     const upload = await createR2VideoUpload({

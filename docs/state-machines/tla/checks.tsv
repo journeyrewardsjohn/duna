@@ -92,6 +92,9 @@ VideoUploadQueue	upload-queue-asbuilt-honest	violates:HonestBanner	F33 (fixed)	A
 VideoUploadQueue	upload-queue-asbuilt-blocked	violates:AcceptedUploads	F33 (fixed)	As built: a refused video holds every saved video behind it
 VideoUploadQueue	upload-queue-server-only	violates:AcceptedUploads	F33 (fixed)	Server fix alone: a video for a deleted match still holds the queue
 VideoUploadQueue	upload-queue-fixed	pass	-	Fixed: all safety and liveness
+VideoFilmTags	film-tags-before-guests	violates:ShownOnlyWithStanding	F34 (fixed)	Before the fix on this branch: film naming only guests counted as an unlinked video, so anyone could make it public
+VideoFilmTags	film-tags-fixed	pass	-	Fixed: shown only with standing (tagged, guardian, Premium or an adult yes); juniors and the uploader never messaged; every other adult asked; a junior uploader stays private
+VideoFilmTags	film-tags-witness-consent	violates:NeverShownByScoutAfterYes	-	Witness: a scout without Premium can show film once an adult tagged player says yes (the consent path is not vacuous)
 WatchScorer	watch-scorer-asbuilt-older-draft	violates:PhoneCaughtUp	F35 (fixed)	As built: an older immediate message lands after the newer context and the phone keeps a stale score (a finished match is never offered)
 WatchScorer	watch-scorer-fixed	pass	-	Fixed: serve order alternates, undo restores the server, the phone always ends on the newest score
 RunDay	runday-fixed	pass	-	Run-day desk design: one match per court and per team, nobody plays in a hold or on a closed court, a withdrawn team never plays, and the day ends

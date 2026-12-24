@@ -285,6 +285,14 @@ The missing guard is confirmed in code. The trigger needs timing, or an outside 
 | 47  | G19 | A booking inserted but never claimed (crash before `claimOccurrencePlace`) on a credit order shows one place fewer for ever                                                     | `catalog-checkout.ts` `startCatalogCheckout` (`placeClaimPending`); no expiry on a credit order                                                         | a crash at that point                                                                                | stuck place                                         | sweep `placeClaimPending` rows older than a few minutes                                               | no                                                                |
 | 48  | F45 | A payment whose news arrives after its hold ran out still takes places, so another club that paid in time can end on the waitlist. Never over the limit, and the host sees both | `checkout.ts` holds outlive the payment page by 5 minutes; `reconcileDivisionSelection` ranks by when a place was taken                                 | the processor reporting a payment more than 5 minutes late                                           | wrong result                                        | the host makes the field bigger or refunds; a longer hold narrows it                                  | `clubentry-asbuilt-late-news`                                     |
 
+## Tagged match film (17 December 2026, `VideoFilmTags.tla`)
+
+A parent or scout may upload film of a match that is not on Duna by tagging Duna players and guests. The owner's rule: it may be public when the uploader is a tagged player, a verified guardian of one, has Premium, or once an adult tagged player says yes.
+
+- **F34 (fixed on this branch).** Film that named only guests had no tagged rows, so the gate treated it as an ordinary unlinked video and anyone could make it public, with nobody on Duna to say yes. `video-link-gate.ts` `tagRelations` now treats tagged film with no Duna players as unrelated (Premium only). TLC: `film-tags-before-guests` reproduces it; `film-tags-fixed` passes.
+- Checked and holding: a video is shown only while the uploader has standing (it is decided when read, so a later "hide" or a lapsed Premium takes it out of public view); juniors and the uploader are never messaged; every other adult tagged is asked; a junior's own yes is not consent; a junior uploader stays private. `film-tags-witness-consent` shows a scout without Premium can still reach "public" after an adult's yes.
+- Not modelled: editing tags after the upload (not built), and a guardian answering for a tagged junior (not built).
+
 ## Traces TLC reported that were modelling artefacts
 
 Recorded so the next reader does not rediscover them. Details are in `tla/README.md` under "Where a model was tightened".

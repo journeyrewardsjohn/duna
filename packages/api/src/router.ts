@@ -685,6 +685,7 @@ import {
   updateVideoQuotaPolicy,
   VideoServiceError,
 } from "./video-service";
+import { FilmTagError, filmTagsInputSchema } from "./video-film-tags";
 import { guardedLive } from "./services/live/types";
 import {
   beginYoutubeChannelConnection,
@@ -1703,6 +1704,13 @@ function throwDomainError(error: unknown): never {
             ? "FORBIDDEN"
             : "PRECONDITION_FAILED";
     throw new TRPCError({ code, message: error.message, cause: error });
+  }
+  if (error instanceof FilmTagError) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: error.message,
+      cause: error,
+    });
   }
   if (error instanceof VideoServiceError) {
     const code =
@@ -4690,6 +4698,8 @@ const playerRouter = router({
         courtCalibration: courtCalibrationSchema.optional(),
         /** From `joinMatchAsCamera`, when this phone filmed as a camera. */
         videoId: z.string().uuid().optional(),
+        /** Who is in film of a match that is not on Duna. */
+        tags: filmTagsInputSchema.optional(),
         idempotencyKey: z.string().uuid(),
       }),
     )

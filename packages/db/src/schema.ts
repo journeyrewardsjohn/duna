@@ -4481,6 +4481,9 @@ export const videos = pgTable(
     mimeType: varchar("mime_type", { length: 128 }),
     bytes: bigint("bytes", { mode: "number" }),
     durationSeconds: integer("duration_seconds"),
+    // Film of a match that is not on Duna: who is in it is in video_sides,
+    // video_guest_tags and video_participants rows with a side.
+    taggedFilm: boolean("tagged_film").notNull().default(false),
     courtCalibration: jsonb("court_calibration").$type<{
       readonly courtWidthMeters: number;
       readonly courtLengthMeters: number;
@@ -4600,7 +4603,7 @@ export const videos = pgTable(
     ),
     check(
       "video_category_association",
-      sql`(${table.category} <> 'event' OR ${table.eventId} IS NOT NULL) AND (${table.category} <> 'match' OR ${table.matchId} IS NOT NULL)`,
+      sql`(${table.category} <> 'event' OR ${table.eventId} IS NOT NULL) AND (${table.category} <> 'match' OR ${table.matchId} IS NOT NULL OR ${table.taggedFilm})`,
     ),
     check(
       "video_coordinates_pair",
@@ -4630,6 +4633,10 @@ export const videoParticipants = pgTable(
     profileStatus: varchar("profile_status", { length: 16 })
       .notNull()
       .default("pending"),
+    // Set when the uploader tagged this person on one side of film that is
+    // not linked to a Duna match (a parent's or a scout's recording). Null
+    // for players linked through the match itself.
+    side: varchar("side", { length: 1 }),
     notifiedAt: timestamp("notified_at", {
       withTimezone: true,
       mode: "date",
@@ -4656,9 +4663,53 @@ export const videoParticipants = pgTable(
       sql`${table.profileStatus} IN ('pending', 'included', 'hidden')`,
     ),
     check(
+      "video_participant_side_valid",
+      sql`${table.side} IS NULL OR ${table.side} IN ('A', 'B')`,
+    ),
+    check(
       "video_participant_decision_pair",
       sql`(${table.profileStatus} = 'pending' AND ${table.decidedAt} IS NULL) OR (${table.profileStatus} <> 'pending' AND ${table.decidedAt} IS NOT NULL)`,
     ),
+  ],
+);
+
+// Who is in film that is not linked to a Duna match: each side's name (a
+// pair, a team, a club, Duna or not) and the guests the uploader named.
+// Tagged Duna players are video_participants rows with a side.
+export const videoSides = pgTable(
+  "video_sides",
+  {
+    videoId: uuid("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    side: varchar("side", { length: 1 }).notNull(),
+    label: varchar("label", { length: 80 }),
+    organizationId: uuid("organization_id").references(() => organizations.id, {
+      onDelete: "set null",
+    }),
+    createdAt,
+    updatedAt,
+  },
+  (table) => [
+    primaryKey({ columns: [table.videoId, table.side] }),
+    check("video_side_valid", sql`${table.side} IN ('A', 'B')`),
+  ],
+);
+
+export const videoGuestTags = pgTable(
+  "video_guest_tags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    videoId: uuid("video_id")
+      .notNull()
+      .references(() => videos.id, { onDelete: "cascade" }),
+    side: varchar("side", { length: 1 }).notNull(),
+    displayName: varchar("display_name", { length: 120 }).notNull(),
+    createdAt,
+  },
+  (table) => [
+    index("video_guest_tag_video_idx").on(table.videoId),
+    check("video_guest_tag_side_valid", sql`${table.side} IN ('A', 'B')`),
   ],
 );
 
