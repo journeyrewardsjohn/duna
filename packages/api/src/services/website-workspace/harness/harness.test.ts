@@ -181,6 +181,20 @@ describe("what a change may do", () => {
     expect(review(change).problems.length).toBeGreaterThan(0);
   });
 
+  it("counts a kept link that carries a query, and not one that goes elsewhere", () => {
+    const link = (to: string) => home('href="/account"', `href=${to}`);
+    for (const to of ['"/account?tab=plan"', "{`/account?tab=${Register}`}"])
+      expect(review(link(to)).problems, to).toEqual([]);
+    for (const to of [
+      "{`/account/${Register}`}",
+      "{`/${Register}?a=/account`}",
+    ])
+      expect(
+        review(link(to)).problems.map((problem) => problem.rule),
+        to,
+      ).toContain("keeps-duna");
+  });
+
   it("allows video players and maps the club may embed", () => {
     expect(
       review(

@@ -480,7 +480,24 @@ interface CodeFacts {
   /** Names used beyond their import. */
   readonly uses: ReadonlySet<string>;
   readonly links: readonly string[];
+  /** Pages it links to, without any query, including links built from a template. */
+  readonly linkedPages: ReadonlySet<string>;
   readonly prices: readonly string[];
+}
+
+/** `/checkout?item=${slug}` leads to `/checkout`; `/coaches/${slug}` names no page. */
+function pageOfLink(value: unknown): string | undefined {
+  if (!isNode(value)) return undefined;
+  if (value.type === "JSXExpressionContainer")
+    return pageOfLink(value.expression);
+  if (value.type === "StringLiteral")
+    return String(value.value).split(/[?#]/)[0];
+  if (value.type !== "TemplateLiteral") return undefined;
+  const parts = value.quasis as { value: { cooked?: string } }[];
+  const start = parts[0]?.value.cooked ?? "";
+  return parts.length === 1 || /[?#]/.test(start)
+    ? start.split(/[?#]/)[0]
+    : undefined;
 }
 
 function factsOf(source: string): CodeFacts {
@@ -488,6 +505,7 @@ function factsOf(source: string): CodeFacts {
   const imported = new Set<string>();
   const uses = new Set<string>();
   const links: string[] = [];
+  const linkedPages = new Set<string>();
   const prices: string[] = [];
   walk(parseCode(source), (node, parent, key) => {
     if (
@@ -525,6 +543,8 @@ function factsOf(source: string): CodeFacts {
             : undefined
         : undefined;
       if (href) links.push(href);
+      const page = pageOfLink(node.value);
+      if (page) linkedPages.add(page);
     }
     const words =
       node.type === "JSXText" || node.type === "StringLiteral"
@@ -537,6 +557,7 @@ function factsOf(source: string): CodeFacts {
     imports,
     uses: new Set([...uses].filter((name) => imported.has(name))),
     links,
+    linkedPages,
     prices,
   };
 }
@@ -652,7 +673,7 @@ export function reviewSiteChange(input: {
     }
     const lost = [
       ...rule.uses.filter((name) => !file.uses.has(name)),
-      ...rule.links.filter((link) => !file.links.includes(link)),
+      ...rule.links.filter((link) => !file.linkedPages.has(link)),
     ];
     if (lost.length)
       problems.push({
