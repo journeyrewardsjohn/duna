@@ -282,9 +282,14 @@ export function eventRows(
         startsAt: session.startsAt,
         day: dayWords(session.startsAt, session.timezone, nowMs),
         when: whenWords(session.startsAt, session.endsAt, session.timezone),
-        tileLabel: formatVenueTime(session.startsAt, session.timezone, "en-US", {
-          month: "short",
-        }),
+        tileLabel: formatVenueTime(
+          session.startsAt,
+          session.timezone,
+          "en-US",
+          {
+            month: "short",
+          },
+        ),
         tileDay: formatVenueTime(session.startsAt, session.timezone, "en-US", {
           day: "numeric",
         }),

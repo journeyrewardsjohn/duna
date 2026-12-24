@@ -137,9 +137,7 @@ export function StatTile({
       <span className="td-stat__row">
         <span className="td-stat__value">
           <NumberChange
-            format={
-              format && numeric ? (v) => format(Number(v)) : undefined
-            }
+            format={format && numeric ? (v) => format(Number(v)) : undefined}
             value={value}
           />
         </span>
