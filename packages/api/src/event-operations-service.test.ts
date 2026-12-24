@@ -40,6 +40,34 @@ const paidAt = (hour: number) =>
   `2026-08-12T${String(hour).padStart(2, "0")}:00:00.000Z`;
 
 describe("planDivisionSelection", () => {
+  it("keeps a place given by hand while the team is a player short", () => {
+    const team = {
+      fullyPaid: false,
+      registeredAt: paidAt(8),
+      selectionStatus: "confirmed" as const,
+      seed: 3,
+    };
+    const plan = planDivisionSelection({
+      method: "manual",
+      maximumTeams: 4,
+      teams: [
+        { ...team, id: "by-hand", selectionLocked: true },
+        { ...team, id: "not-by-hand", selectionLocked: false, seed: 4 },
+      ],
+    });
+    expect(plan).toEqual([
+      expect.objectContaining({
+        id: "by-hand",
+        selectionStatus: "confirmed",
+        seed: 3,
+      }),
+      expect.objectContaining({
+        id: "not-by-hand",
+        selectionStatus: "pending",
+      }),
+    ]);
+  });
+
   it("uses full-payment confirmation time for first-come qualification", () => {
     const plan = planDivisionSelection({
       method: "first-come",

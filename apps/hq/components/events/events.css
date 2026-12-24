@@ -6,6 +6,12 @@
  * event in play, a match on court. Nothing here imports a legacy sheet.
  */
 @layer hq {
+  @keyframes ev-landed {
+    from {
+      background-color: var(--td-surface-sunken);
+    }
+  }
+
   .td {
     .ev {
       display: grid;
@@ -663,6 +669,223 @@
       border-color: var(--td-danger);
     }
 
+    /* ---------- the team board (players by team) ---------- */
+    .ev-board {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+      align-items: start;
+      gap: var(--td-space-3);
+      min-width: 0;
+      margin: 0;
+      padding: var(--td-space-3) 0 0;
+      list-style: none;
+    }
+
+    .ev-board[data-dragging] {
+      user-select: none;
+    }
+
+    .ev-team {
+      display: grid;
+      gap: var(--td-space-2);
+      min-width: 0;
+      padding: var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-xl);
+      background: var(--td-surface);
+    }
+
+    .ev-team[data-over] {
+      border-color: var(--td-line-strong);
+      background: var(--td-surface-subtle);
+    }
+
+    .ev-team__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-1) var(--td-space-2);
+      min-height: 28px;
+    }
+
+    .ev-team__name {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      min-width: 0;
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .ev-team__count {
+      color: var(--td-text-2);
+      font: var(--td-type-meta);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ev-team__count[data-short] {
+      color: var(--td-text);
+      font-weight: 600;
+    }
+
+    .ev-team__players {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-player {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      min-height: var(--td-size-target);
+      border-radius: var(--td-radius-md);
+    }
+
+    .ev-player[data-dragging] {
+      opacity: 0.4;
+    }
+
+    .ev-player[data-over] {
+      background: var(--td-surface-sunken);
+      box-shadow: inset 0 0 0 1px var(--td-line-strong);
+    }
+
+    .ev-player[data-landed] {
+      animation: ev-landed 1.2s ease-out 1;
+    }
+
+    .ev-player__grip {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      inline-size: 24px;
+      align-self: stretch;
+      color: var(--td-text-3);
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .ev-board[data-dragging] .ev-player__grip {
+      cursor: grabbing;
+    }
+
+    .ev-player__dots {
+      inline-size: 8px;
+      block-size: 14px;
+      background-image: radial-gradient(
+        circle,
+        currentcolor 1.25px,
+        transparent 1.5px
+      );
+      background-size: 4px 5px;
+    }
+
+    .ev-player__text {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ev-player__name {
+      color: var(--td-text);
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
+    .ev-ghost {
+      position: fixed;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+      max-inline-size: 280px;
+      padding: var(--td-space-2) var(--td-space-3);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-md);
+      background: var(--td-surface-raised);
+      box-shadow: var(--td-shadow-float-small);
+      color: var(--td-text);
+      font: var(--td-type-label);
+      pointer-events: none;
+    }
+
+    .ev-ask {
+      min-width: 0;
+      margin: 0;
+      padding: var(--td-space-3) var(--td-space-4) var(--td-space-4);
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-lg);
+    }
+
+    .ev-ask legend {
+      padding-inline: var(--td-space-1);
+      color: var(--td-text);
+      font: var(--td-type-label);
+      font-weight: 600;
+    }
+
+    .ev-lines {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font: var(--td-type-label);
+    }
+
+    .ev-lines li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--td-space-2);
+      min-height: 24px;
+      overflow-wrap: anywhere;
+    }
+
+    .ev-listed {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+      align-items: start;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .ev-listed > li {
+      display: grid;
+      align-content: start;
+      gap: var(--td-space-2);
+      min-width: 0;
+    }
+
+    .ev-listed .ev-team__name {
+      justify-content: space-between;
+    }
+
+    @media (pointer: coarse) {
+      .ev-player__grip {
+        inline-size: var(--td-size-target);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ev-player[data-landed] {
+        animation: none;
+      }
+    }
+
     /* ---------- crumbs (a division inside its event) ---------- */
     .ev-crumbs {
       margin: 0;
@@ -704,6 +927,7 @@
         grid-template-columns: minmax(0, 1fr);
       }
 
+      .ev-board,
       .ev-matches,
       .ev-pools {
         grid-template-columns: minmax(0, 1fr);

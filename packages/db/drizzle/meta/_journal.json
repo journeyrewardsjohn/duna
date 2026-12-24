@@ -1142,6 +1142,13 @@
       "when": 1798047217614,
       "tag": "0162_registration_attendees",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1798075366854,
+      "tag": "0163_team_names",
+      "breakpoints": true
     }
   ]
 }

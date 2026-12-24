@@ -130,6 +130,10 @@ ClubProfileConsent	clubprofile-witness-old-stays	violates:WitnessOldStaysUp	-	Wi
 ClubProfileConsent	clubprofile-control-old-team	violates:TeamAgreedAndCurrent	-	Control: the website keeps naming a team the player left
 ClubProfileConsent	clubprofile-control-team-unasked	violates:TeamAgreedAndCurrent	-	Control: the website names a new team before the family says yes
 ClubProfileConsent	clubprofile-witness-team	violates:WitnessTeamShown	-	Witness: a team the family said yes to is shown
+TeamMoves	teammoves-fixed	pass	-	Two teams, four players: moves and swaps while players pay and places are given out; everyone on one team, payments true, places kept
+TeamMoves	teammoves-asbuilt-lost-player	violates:OnOneTeam	F36	A payment written from an older read puts a moved player back, or drops one
+TeamMoves	teammoves-asbuilt-lost-place	violates:PlaceKept	F37	A team left short by a move loses its place when the field is worked out again
+TeamMoves	teammoves-witness	violates:WitnessCaptainMoves	-	Witness: a team of three after a move, everyone paid
 ClinicPlayersMC	clinicplayers-required	pass	-	Families on a clinic, names required: two parents who share a child and another buyer race for 4 places
 ClinicPlayersMC	clinicplayers-optional	pass	-	The same with names optional and 3 places, so some places have no name
 ClinicPlayersMC	clinicplayers-control-no-lock-check	violates:NobodyTwice	-	Control: without the check under the lock, both parents book the same child
