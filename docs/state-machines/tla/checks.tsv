@@ -143,3 +143,13 @@ ClinicPlayersMC	clinicplayers-control-no-lock-check	violates:NobodyTwice	-	Contr
 ClinicPlayersMC	clinicplayers-control-no-guardian	violates:OnlyOwnFamily	-	Control: without the guardian check, a buyer registers someone else's child
 ClinicPlayersMC	clinicplayers-witness-family	violates:WitnessFamily	-	Witness: a parent and a child play on one paid booking
 ClinicPlayersMC	clinicplayers-witness-other-parent	violates:WitnessOtherParentAfterCancel	-	Witness: after one parent cancels, the other can book the child
+WebsiteChange	website-safe	pass	-	Fixed (the code): only confirmed changes are live, a ready preview is exactly the next version, a discard is final, credits are charged only for a preview, branch, record and hosting agree once settled, statuses say what is live, staff work and history stay
+WebsiteChange	website-ends	pass	-	Work on a change and a publish always end, with crashes and staff pushes
+WebsiteChange	website-before-status	violates:StatusMatchesLive	F38 (fixed)	Before the fix: a change brought back by undoing its undo, or by a restore, still said Undone
+WebsiteChange	website-staff-dont-wait	violates:StaffWorkStays	F39	Operating rule, not code: staff push and deploy by hand only while nothing is publishing, or that publish replaces their work and a half-done undo rides along with it
+WebsiteChange	website-witness-restore	violates:NoRestoreBringsBack	-	Witness: a restore brings an undone change back
+WebsiteChange	website-witness-staff	violates:NoStaffUnderAPublish	-	Witness: a publish meets a staff push and gives way
+WebsiteComp	websitecomp-safe	pass	F40 (fixed)	As built: a comped club is never charged, a comped month gives its credits once, ending a comp stops it at once, and no change is made without a plan
+WebsiteComp	websitecomp-open-page	violates:NeverBoth	F40 (fixed)	Before the fix: a payment page opened before the comp could still be paid, so a comped club was charged
+WebsiteComp	websitecomp-control-no-card-check	violates:NeverBoth	-	Control: without the check, a club that pays by card is comped and still charged
+WebsiteComp	websitecomp-control-regrant	violates:OneMonthsCredits	-	Control: without a month in the source, ending and giving a comp again gives new credits

@@ -12,7 +12,6 @@ export * from "./contracts/training-drills";
 export * from "./contracts/training-scene-ai";
 export * from "./contracts/concierge";
 export * from "./contracts/website-workspace";
-export * from "./contracts/website-templates";
 export * from "./contracts/facility";
 export * from "./contracts/search";
 export * from "./contracts/conditions";

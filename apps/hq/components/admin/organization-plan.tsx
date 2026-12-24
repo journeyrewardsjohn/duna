@@ -72,34 +72,38 @@ export function OrganizationPlanControls({
           <span className="td-meta">Plan + subscription</span>
           <h2>Organization plan</h2>
           <p>
-            Assign Duna access immediately, then optionally synchronize the paid
-            plan and discount to its existing Stripe subscription.
+            Comp any plan, or let card billing decide. A card already on file
+            changes only when you also update billing.
           </p>
         </div>
         <Chip
-          tone={policy.source === "admin-assigned" ? "warning" : "positive"}
+          tone={
+            policy.source === "admin-assigned" && !policy.comped
+              ? "warning"
+              : "positive"
+          }
         >
           {planName(policy.effectivePlan)} ·{" "}
-          {policy.source.replaceAll("-", " ")}
+          {policy.comped ? "comped" : policy.source.replaceAll("-", " ")}
         </Chip>
       </header>
 
-      <div>
+      <dl>
         <div>
-          <small>Effective access</small>
-          <strong>{planName(policy.effectivePlan)}</strong>
+          <dt>Effective access</dt>
+          <dd>{planName(policy.effectivePlan)}</dd>
         </div>
         <div>
-          <small>Billing plan</small>
-          <strong>{planName(policy.configuredPlan)}</strong>
+          <dt>Billing plan</dt>
+          <dd>{planName(policy.configuredPlan)}</dd>
         </div>
         <div>
-          <small>Subscription</small>
-          <strong>{policy.subscriptionStatus.replaceAll("_", " ")}</strong>
+          <dt>Subscription</dt>
+          <dd>{policy.subscriptionStatus.replaceAll("_", " ")}</dd>
         </div>
         <div>
-          <small>Last Duna discount</small>
-          <strong>
+          <dt>Last Duna discount</dt>
+          <dd>
             {policy.discount
               ? `${policy.discount.percentBps / 100}% · ${
                   policy.discount.duration === "repeating"
@@ -107,9 +111,9 @@ export function OrganizationPlanControls({
                     : policy.discount.duration
                 }`
               : "No Duna discount recorded"}
-          </strong>
+          </dd>
         </div>
-      </div>
+      </dl>
 
       {!canManage ? (
         <p>
@@ -134,11 +138,11 @@ export function OrganizationPlanControls({
                 type="radio"
                 value="admin-assigned"
               />
-              <span>
-                <strong>Super Admin assignment</strong>
+              <span className="adm-choice">
+                <strong>Comped by Duna</strong>
                 <small>
-                  Keeps this plan active even if Stripe billing later becomes
-                  past due or inactive.
+                  The club gets the plan you pick and pays nothing for it, until
+                  you change this. Card billing can&apos;t turn it off.
                 </small>
               </span>
             </label>
@@ -150,11 +154,11 @@ export function OrganizationPlanControls({
                 type="radio"
                 value="billing-managed"
               />
-              <span>
+              <span className="adm-choice">
                 <strong>Follow card billing</strong>
                 <small>
-                  Clears the Super Admin override; paid access requires an
-                  active or trialing subscription.
+                  Ends the comp; paid access requires an active or trialing
+                  subscription.
                 </small>
               </span>
             </label>
@@ -180,24 +184,25 @@ export function OrganizationPlanControls({
                     type="radio"
                     value={plan.id}
                   />
-                  <span>{selected && null}</span>
-                  <small>{plan.name}</small>
-                  <strong>{plan.productName}</strong>
-                  <span>
-                    {money(plan.monthlyPriceMinor)}
-                    <small>/ month</small>
+                  <span className="adm-choice">
+                    <strong>{plan.productName}</strong>
+                    <span>
+                      <span className="adm-figure">
+                        {money(plan.monthlyPriceMinor)}
+                      </span>{" "}
+                      <small>a month</small>
+                    </span>
+                    <small>
+                      {plan.id === "coach"
+                        ? "No software subscription"
+                        : `${money(plan.annualPriceMinor)} with annual prepay`}
+                    </small>
+                    <small>
+                      {plan.defaultCommissionBps / 100}% organization fee,{" "}
+                      {plan.monthlyUploadSeconds / 3600} upload hours,{" "}
+                      {plan.monthlyLiveSeconds / 3600} live hours
+                    </small>
                   </span>
-                  <span>
-                    {plan.id === "coach"
-                      ? "No software subscription"
-                      : `${money(plan.annualPriceMinor)} with annual prepay`}
-                  </span>
-                  <p>{plan.tagline}</p>
-                  <ul>
-                    <li>{plan.defaultCommissionBps / 100}% organization fee</li>
-                    <li>{plan.monthlyUploadSeconds / 3600} upload hours</li>
-                    <li>{plan.monthlyLiveSeconds / 3600} live hours</li>
-                  </ul>
                 </label>
               );
             })}
@@ -206,7 +211,7 @@ export function OrganizationPlanControls({
           <section>
             <header>
               <div>
-                <span>
+                <span className="adm-choice">
                   <strong>Billing subscription</strong>
                   <small>
                     {policy.hasStripeSubscription
@@ -229,18 +234,17 @@ export function OrganizationPlanControls({
                 description="Plan change takes effect without a mid-cycle proration."
               />
             </header>
-            {selectedPlan === "coach" && (
-              <p>
-                Free is an access assignment, not a Stripe price. To fully comp
-                a paid subscription, select Club or Scale and apply 100% off.
+            {accessMode === "admin-assigned" &&
+            ["active", "trialing", "past_due"].includes(
+              policy.subscriptionStatus,
+            ) &&
+            policy.hasStripeSubscription &&
+            !(synchronizeStripe && discountMode === "apply") ? (
+              <p role="status">
+                This club&apos;s card is still charged. To stop that, tick
+                Update billing and apply 100% off, forever.
               </p>
-            )}
-            {!policy.hasStripeSubscription && (
-              <p>
-                Assign access now; the organization must complete checkout
-                before Stripe can be synchronized.
-              </p>
-            )}
+            ) : null}
             {synchronizeStripe && (
               <div>
                 <Field label="Discount action">
@@ -358,7 +362,7 @@ export function OrganizationPlanControls({
                 : synchronizeStripe
                   ? "Apply access + billing change"
                   : accessMode === "admin-assigned"
-                    ? "Assign plan access"
+                    ? `Comp ${planName(selectedPlan)}`
                     : "Follow card billing"}
             </Button>
           </footer>

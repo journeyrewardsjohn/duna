@@ -4,6 +4,8 @@ import {
   createCaller,
   type ApiContext,
 } from "@duna/api";
+import { websitePermissions } from "@duna/api/website-billing";
+import { hqHref } from "@duna/core/hq-routes";
 import { dunaRatingMethodology } from "@duna/core/volleyball/duna-rating";
 import {
   renderAgentsGuide,
@@ -430,7 +432,157 @@ const authenticatedTools: readonly ToolDefinition[] = [
   },
 ];
 
+const uuid = { type: "string", format: "uuid" };
+const readOnly = { readOnlyHint: true, destructiveHint: false };
+const proposes = { readOnlyHint: false, destructiveHint: false };
+/**
+ * A club's own assistant works on the club's website with these. They read
+ * and propose; none of them puts anything live. An owner does that in HQ.
+ */
+const websiteTools: readonly ToolDefinition[] = [
+  {
+    name: "list_websites",
+    title: "List your club's websites",
+    description:
+      "The websites of the signed-in person's club, with their address, live version and open changes. Start here for any website change.",
+    inputSchema: objectSchema({}),
+    annotations: readOnly,
+  },
+  {
+    name: "get_website",
+    title: "Get a club website",
+    description:
+      "One website's pages (and which Duna runs), its changes, its published versions and the other websites words and pictures may be read from.",
+    inputSchema: objectSchema({ siteId: uuid }, ["siteId"]),
+    annotations: readOnly,
+  },
+  {
+    name: "list_website_files",
+    title: "List a website's files and rules",
+    description:
+      "Every file of the live site, or of an open change, with whether it is editable, and the rules a change must follow. Read the rules and guides before writing.",
+    inputSchema: objectSchema({ siteId: uuid, changeId: uuid }, ["siteId"]),
+    annotations: readOnly,
+  },
+  {
+    name: "read_website_file",
+    title: "Read a website file",
+    description: "The full text of one file listed by list_website_files.",
+    inputSchema: objectSchema(
+      {
+        siteId: uuid,
+        changeId: uuid,
+        path: { type: "string", maxLength: 200 },
+      },
+      ["siteId", "path"],
+    ),
+    annotations: readOnly,
+  },
+  {
+    name: "propose_website_change",
+    title: "Send a website change",
+    description:
+      "Sends whole files as a change with its own private preview. Uses no credits and publishes nothing. Files that Duna runs, or that break the site's rules, are refused with what to fix. Pass changeId to add to an open change. A picture comes from an approved website (imageAddress) or from a file someone attached (attachmentId).",
+    inputSchema: objectSchema(
+      {
+        siteId: uuid,
+        changeId: uuid,
+        title: { type: "string", minLength: 3, maxLength: 80 },
+        summary: {
+          type: "string",
+          minLength: 3,
+          maxLength: 700,
+          description: "What changes on the site, for the person reviewing.",
+        },
+        files: {
+          type: "array",
+          minItems: 1,
+          maxItems: 40,
+          items: {
+            type: "object",
+            description:
+              "path, and exactly one of text, imageAddress, attachmentId or remove.",
+            properties: {
+              path: { type: "string", maxLength: 200 },
+              text: {
+                type: "string",
+                description: "The file's whole new text.",
+              },
+              imageAddress: { type: "string", format: "uri" },
+              attachmentId: uuid,
+              remove: { const: true },
+            },
+            required: ["path"],
+            additionalProperties: false,
+          },
+        },
+      },
+      ["siteId", "title", "summary", "files"],
+    ),
+    annotations: proposes,
+  },
+  {
+    name: "ask_duna_for_website_change",
+    title: "Ask Duna to change a website",
+    description:
+      "Duna's own editor makes the change from words and prepares a private preview. Uses the club's website credits, so ask the person first. Pass changeId to ask for more on an open change or to answer Duna's question; without it a new change starts. Reuse requestId when retrying.",
+    inputSchema: objectSchema(
+      {
+        siteId: uuid,
+        changeId: uuid,
+        requestId: uuid,
+        request: { type: "string", minLength: 3, maxLength: 4000 },
+      },
+      ["siteId", "request"],
+    ),
+    annotations: proposes,
+  },
+  {
+    name: "get_website_change",
+    title: "Get a website change",
+    description:
+      "A change's status, conversation, checks, pages and preview. After sending one, check again every 30 seconds until it is ready-for-review, asking or failed, then give the person the preview and the review link.",
+    inputSchema: objectSchema({ changeId: uuid }, ["changeId"]),
+    annotations: readOnly,
+  },
+  {
+    name: "update_website_change",
+    title: "Update an out-of-date website change",
+    description:
+      "Moves a change onto the site as it is live now, when its status is out-of-date.",
+    inputSchema: objectSchema({ changeId: uuid }, ["changeId"]),
+    annotations: proposes,
+  },
+];
+
 const adminTools: readonly ToolDefinition[] = [
+  {
+    name: "connect_website",
+    title: "Connect a club's website",
+    description:
+      "Points a club at its bespoke site: the repository folder with its duna.site.json, the live branch, its Duna Hosting project and address. Run it again after pushing to the live branch by hand, so open changes build on what is live.",
+    inputSchema: objectSchema(
+      {
+        organizationSlug: { type: "string", maxLength: 120 },
+        name: { type: "string", minLength: 2, maxLength: 100 },
+        repository: { type: "string", description: "owner/name" },
+        directory: { type: "string", description: "Like sites/my-club" },
+        branch: { type: "string" },
+        hostingProjectId: { type: "string" },
+        address: { type: "string", description: "Like my-club.duna.page" },
+      },
+      [
+        "organizationSlug",
+        "name",
+        "repository",
+        "directory",
+        "branch",
+        "hostingProjectId",
+        "address",
+      ],
+    ),
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  },
   {
     name: "list_data_issues",
     title: "List Duna data issues",
@@ -658,6 +810,10 @@ function toolsFor(context: ApiContext): readonly ToolDefinition[] {
   return [
     ...publicTools,
     ...(context.actor ? authenticatedTools : []),
+    ...(context.actor?.organizationId &&
+    websitePermissions(context.actor.roles).edit
+      ? websiteTools
+      : []),
     ...(context.actor?.roles.includes("super-admin") ? adminTools : []),
   ];
 }
@@ -731,6 +887,77 @@ function toolResult(data: unknown, isError = false) {
   };
 }
 
+/** A change as an assistant needs it, with where a person reviews it. */
+function websiteChangeAnswer<T extends { readonly changeId: string }>(
+  change: T,
+) {
+  const review = new URL(
+    hqHref("website"),
+    process.env.NEXT_PUBLIC_HQ_URL || "https://hq.duna.coach",
+  );
+  review.searchParams.set("change", change.changeId);
+  return {
+    ...change,
+    reviewUrl: review.toString(),
+    publishing: "Only an owner of the club can put this live, at reviewUrl.",
+  };
+}
+
+/** The website tools; `undefined` when the name is another tool's. */
+async function callWebsiteTool(
+  name: string,
+  args: Record<string, unknown>,
+  caller: ReturnType<typeof createCaller>,
+): Promise<unknown> {
+  const website = caller.operator.websiteWorkspace;
+  // The router's own schemas check every argument.
+  const input = args as never;
+  switch (name) {
+    case "list_websites":
+      return website.sites();
+    case "get_website": {
+      const [pages, changes, versions, domains] = await Promise.all([
+        website.pages(input),
+        website.changes(input),
+        website.versions(input),
+        website.approvedDomains(input),
+      ]);
+      return { ...pages, ...changes, ...versions, ...domains };
+    }
+    case "list_website_files":
+      return website.files(input);
+    case "read_website_file":
+      return website.file(input);
+    case "propose_website_change":
+      return websiteChangeAnswer(await website.proposeFiles(input));
+    case "ask_duna_for_website_change": {
+      const { siteId, changeId, requestId, request } = args as {
+        siteId: string;
+        changeId?: string;
+        requestId?: string;
+        request: string;
+      };
+      return websiteChangeAnswer(
+        changeId
+          ? await website.sendMessage({ changeId, body: request })
+          : await website.createChange({
+              siteId,
+              changeId: requestId ?? crypto.randomUUID(),
+              requestText: request,
+            }),
+      );
+    }
+    case "get_website_change":
+      return websiteChangeAnswer(await website.change(input));
+    case "update_website_change":
+      return websiteChangeAnswer(await website.refresh(input));
+    case "connect_website":
+      return caller.admin.websites.connect(input);
+    default:
+      return undefined;
+  }
+}
+
 async function callTool(input: {
   readonly name: string;
   readonly args: Record<string, unknown>;
@@ -738,6 +965,8 @@ async function callTool(input: {
   readonly request: Request;
 }) {
   const caller = createCaller(input.context);
+  const website = await callWebsiteTool(input.name, input.args, caller);
+  if (website !== undefined) return website;
   const origin = publicOrigin();
   const limit = Math.floor(numberArgument(input.args, "limit", 20));
   switch (input.name) {

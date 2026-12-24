@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   updateSubscription: vi.fn(),
   invoice: vi.fn(),
   stripeClient: vi.fn(),
+  openPages: vi.fn(),
+  closePage: vi.fn(),
 }));
 vi.mock("./payments", () => ({
   getStripeClient: () => {
@@ -30,6 +32,9 @@ vi.mock("./payments", () => ({
         update: state.updateSubscription,
       },
       invoices: { retrieve: state.invoice },
+      checkout: {
+        sessions: { list: state.openPages, expire: state.closePage },
+      },
     };
   },
   createBillingPortalSession: vi.fn(),
@@ -43,10 +48,12 @@ import {
   startWebsiteCheckout,
   cancelWebsiteSubscription,
   reserveWebsiteCredits,
-  settleWebsiteCredits,
-  releaseWebsiteCredits,
+  type WebsiteTransaction,
+  closeWebsiteCredits,
   getWebsiteBilling,
   processWebsiteStripeEvent,
+  setClubWebsiteComp,
+  loadClubWebsitePlan,
 } from "./website-billing";
 const pg = new PGlite();
 const db = drizzle(pg, { schema });
@@ -87,14 +94,21 @@ afterAll(async () => {
 });
 beforeAll(async () => {
   await pg.exec(
+    "CREATE TABLE organizations(id uuid PRIMARY KEY, website_comped_at timestamptz, updated_at timestamptz DEFAULT now())",
+  );
+  await pg.exec(
+    "CREATE TABLE website_sources(site_id uuid PRIMARY KEY,organization_id uuid,repository varchar(200),directory varchar(200),branch varchar(200),hosting_project_id varchar(100),address varchar(253),live_commit varchar(64),connected_by_person_id uuid,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now())",
+  );
+  await pg.exec(
     `CREATE TABLE audit_log(id uuid DEFAULT gen_random_uuid() PRIMARY KEY,organization_id uuid,actor_person_id uuid,actor_type varchar(24) NOT NULL,action varchar(96) NOT NULL,entity_type varchar(48) NOT NULL,entity_id text NOT NULL,reason text NOT NULL,before_hash varchar(128),after_hash varchar(128),trace_id varchar(128),conversation_id varchar(128),ip_address varchar(64),created_at timestamptz DEFAULT now());`,
   );
 });
 beforeEach(async () => {
   vi.clearAllMocks();
   await pg.exec(
-    "TRUNCATE website_credit_reservations, website_credit_grants, website_subscriptions, website_revisions, club_websites, audit_log CASCADE",
+    "TRUNCATE website_credit_reservations, website_credit_grants, website_subscriptions, website_revisions, club_websites, audit_log, organizations CASCADE",
   );
+  await pg.query("INSERT INTO organizations(id) VALUES ($1)", [org]);
   await db
     .insert(schema.websiteSites)
     .values({ id: siteId, organizationId: org, name: "Club" });
@@ -113,65 +127,181 @@ beforeEach(async () => {
     expiresAt: new Date(Date.now() + 86400000),
   });
 });
+const operation = {
+  organizationId: org,
+  siteId,
+  operationId: input.operationId,
+};
+const reserve = (credits: number, change: Partial<typeof operation> = {}) =>
+  db.transaction((tx) =>
+    reserveWebsiteCredits(tx as unknown as WebsiteTransaction, {
+      ...operation,
+      ...change,
+      credits,
+    }),
+  );
+const close = (credits: number) =>
+  db.transaction((tx) =>
+    closeWebsiteCredits(tx as unknown as WebsiteTransaction, {
+      ...operation,
+      credits,
+    }),
+  );
+const available = async () =>
+  (await getWebsiteBilling(actor, siteId)).creditsAvailable;
 describe("website credit accounting on PostgreSQL", () => {
-  it("reserves once across retries, settles actual cost, and refunds the unused estimate", async () => {
-    const first = await reserveWebsiteCredits({ ...input, credits: 100 });
-    expect((await reserveWebsiteCredits({ ...input, credits: 100 })).id).toBe(
-      first.id,
-    );
-    expect((await getWebsiteBilling(actor, siteId)).creditsAvailable).toBe(900);
-    await settleWebsiteCredits({ ...input, credits: 60 });
-    await settleWebsiteCredits({ ...input, credits: 60 });
-    expect((await getWebsiteBilling(actor, siteId)).creditsAvailable).toBe(940);
-    await expect(releaseWebsiteCredits(input)).rejects.toThrow(
-      "already finalized",
-    );
+  it("reserves once across retries, keeps the actual cost and returns the rest", async () => {
+    const first = await reserve(100);
+    expect((await reserve(100)).id).toBe(first.id);
+    expect(await available()).toBe(900);
+    expect(await close(60)).toBe(60);
+    expect(await close(60)).toBe(60);
+    expect(await available()).toBe(940);
+    // Closing finished work again never gives credits back.
+    expect(await close(0)).toBe(60);
+    expect(await available()).toBe(940);
   });
   it("serializes concurrent operations without allowing overspend", async () => {
     const results = await Promise.allSettled([
-      reserveWebsiteCredits({ ...input, credits: 700 }),
-      reserveWebsiteCredits({ ...input, operationId: "edit-2", credits: 700 }),
+      reserve(700),
+      reserve(700, { operationId: "edit-2" }),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect((await getWebsiteBilling(actor, siteId)).creditsAvailable).toBe(300);
+    expect(await available()).toBe(300);
   });
-  it("releases failed work once and refuses charges above the approved estimate", async () => {
-    await reserveWebsiteCredits({ ...input, credits: 100 });
-    await expect(
-      settleWebsiteCredits({ ...input, credits: 101 }),
-    ).rejects.toThrow("approved estimate");
-    await releaseWebsiteCredits(input);
-    await releaseWebsiteCredits(input);
-    expect((await getWebsiteBilling(actor, siteId)).creditsAvailable).toBe(
-      1000,
-    );
+  it("gives failed work's credits back once and refuses charges above the approved estimate", async () => {
+    await reserve(100);
+    await expect(close(101)).rejects.toThrow("approved estimate");
+    await close(0);
+    await close(0);
+    expect(await available()).toBe(1000);
   });
-  it("rejects cross-tenant actors before touching credits", async () => {
+  it("closes work that never reserved credits without a charge", async () => {
+    expect(await close(25)).toBe(0);
+    expect(await available()).toBe(1000);
+  });
+  it("never touches another club's credits", async () => {
     await expect(
-      reserveWebsiteCredits({
-        ...input,
-        actor: {
-          ...actor,
-          organizationId: "10000000-0000-4000-8000-000000000003",
-        },
-        credits: 1,
-      }),
-    ).rejects.toThrow("not found");
-    expect((await getWebsiteBilling(actor, siteId)).creditsAvailable).toBe(
-      1000,
-    );
+      reserve(1, { organizationId: "10000000-0000-4000-8000-000000000003" }),
+    ).rejects.toThrow("active website subscription");
+    expect(await available()).toBe(1000);
   });
   it("does not spend expired grants or inactive subscriptions", async () => {
     await pg.exec(
       "UPDATE website_credit_grants SET expires_at = now() - interval '1 day'",
     );
-    await expect(
-      reserveWebsiteCredits({ ...input, credits: 1 }),
-    ).rejects.toThrow("Not enough");
+    await expect(reserve(1)).rejects.toThrow("Not enough");
     await pg.exec("UPDATE website_subscriptions SET status='past_due'");
+    await expect(reserve(1)).rejects.toThrow("active website subscription");
+  });
+});
+
+describe("a website plan comped by a super admin", () => {
+  const staff: ApiActor = { ...actor, roles: ["super-admin"] };
+  const comp = (comped: boolean, by = staff, now = new Date()) =>
+    setClubWebsiteComp({
+      actor: by,
+      organizationId: org,
+      comped,
+      reason: "Founding partner club",
+      requestId: "request-1",
+      now,
+    });
+  const billing = () => getWebsiteBilling(actor, siteId);
+  // As for a club that never paid.
+  beforeEach(() =>
+    pg.exec(
+      "DELETE FROM website_credit_grants; DELETE FROM website_subscriptions",
+    ),
+  );
+
+  it("works without a subscription, with one month's credits", async () => {
+    expect(await billing()).toMatchObject({ active: false, comped: false });
+    await expect(reserve(25)).rejects.toThrow("active website subscription");
+    await comp(true);
+    expect(await billing()).toMatchObject({
+      active: true,
+      comped: true,
+      paysByCard: false,
+      creditsAvailable: 1000,
+    });
+    await reserve(25);
+    await reserve(25, { operationId: "edit-2" });
+    expect(await available()).toBe(950);
+    expect(await db.select().from(schema.websiteCreditGrants)).toHaveLength(1);
+  });
+  it("stops at once when it ends, and never grants a month twice", async () => {
+    await comp(true);
+    await reserve(600);
+    await comp(false);
+    expect(await billing()).toMatchObject({
+      active: false,
+      creditsAvailable: 0,
+    });
+    await expect(reserve(25, { operationId: "edit-2" })).rejects.toThrow(
+      "active website subscription",
+    );
+    await comp(true);
+    await reserve(25, { operationId: "edit-3" });
+    expect(await available()).toBe(375);
+    await expect(reserve(600, { operationId: "edit-4" })).rejects.toThrow(
+      "Not enough",
+    );
+  });
+  it("gives a new month new credits", async () => {
+    await comp(true);
+    await reserve(600);
+    await pg.exec(
+      "UPDATE website_credit_grants SET source_id='comp:earlier', expires_at = now() - interval '1 minute'",
+    );
+    expect(await available()).toBe(1000);
+    await reserve(700, { operationId: "edit-2" });
+    expect(await available()).toBe(300);
+  });
+  it("is for super admins only, is logged once, and never covers another club", async () => {
+    await expect(comp(true, actor)).rejects.toThrow("super admin");
+    await comp(true);
+    await comp(true);
+    const log = await db.select().from(schema.auditLog);
+    expect(log.map((row) => row.action)).toEqual(["website.plan_comped"]);
+    await pg.exec(
+      "INSERT INTO organizations(id, website_comped_at) VALUES ('10000000-0000-4000-8000-000000000003', now()); UPDATE organizations SET website_comped_at = NULL WHERE id = '" +
+        org +
+        "'",
+    );
     await expect(
-      reserveWebsiteCredits({ ...input, credits: 1 }),
+      reserve(25, { organizationId: "10000000-0000-4000-8000-000000000003" }),
     ).rejects.toThrow("active website subscription");
+  });
+  it("won't comp a club whose card is still charged, and won't sell a comped plan", async () => {
+    await db.insert(schema.websiteSubscriptions).values({
+      siteId,
+      organizationId: org,
+      status: "past_due",
+      stripeSubscriptionId: "sub_site",
+    });
+    await expect(comp(true)).rejects.toThrow("pays for its website by card");
+    expect((await loadClubWebsitePlan(org)).payingSites).toEqual(["Club"]);
+    await pg.exec("UPDATE website_subscriptions SET status='canceled'");
+    expect(await comp(true)).toMatchObject({ payingSites: [] });
+    expect((await billing()).active).toBe(true);
+  });
+  it("closes a payment page left open, and isn't given when that page was just paid", async () => {
+    await db
+      .insert(schema.websiteSubscriptions)
+      .values({ siteId, organizationId: org, stripeCustomerId: "cus_site" });
+    state.openPages.mockResolvedValue({
+      data: [
+        { id: "page_site", metadata: { dunaWebsiteId: siteId } },
+        { id: "page_other", metadata: {} },
+      ],
+    });
+    state.closePage.mockRejectedValueOnce(new Error("already complete"));
+    await expect(comp(true)).rejects.toThrow("already complete");
+    expect((await billing()).comped).toBe(false);
+    await comp(true);
+    expect(state.closePage.mock.calls).toEqual([["page_site"], ["page_site"]]);
+    expect((await billing()).comped).toBe(true);
   });
 });
 
@@ -385,31 +515,25 @@ describe("owner website cancellation", () => {
   });
 });
 
-// Real owner/site authorization and actual connection validator precede all Stripe access.
+// A club never starts to pay for a website nobody can change yet.
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
-it.each(["vercel.com", "neon.tech"])(
-  "blocks checkout before Stripe when %s rejects runtime credentials",
-  async (host) => {
+it.each(["no site is connected", "Duna Hosting has no key"])(
+  "blocks checkout before Stripe when %s",
+  async (missing) => {
     vi.stubEnv("NEXT_PUBLIC_HQ_URL", "https://hq.duna.coach");
-    vi.stubEnv("DUNA_SITES_VERCEL_TOKEN", "test-invalid");
-    vi.stubEnv("DUNA_SITES_VERCEL_TEAM_ID", "team_expected");
-    vi.stubEnv("DUNA_SITES_NEON_API_KEY", "test-invalid");
-    vi.stubEnv("DUNA_SITES_NEON_ORG_ID", "org_expected");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) =>
-        url.includes(host)
-          ? new Response("denied", { status: 401 })
-          : Response.json(
-              url.includes("/teams/")
-                ? { id: "team_expected" }
-                : { projects: [] },
-            ),
-      ),
+    vi.stubEnv("DUNA_SITES_GITHUB_TOKEN", "test");
+    vi.stubEnv("DUNA_SITES_VERCEL_TEAM_ID", "team");
+    vi.stubEnv(
+      "DUNA_SITES_VERCEL_TOKEN",
+      missing === "no site is connected" ? "test" : "",
     );
+    if (missing !== "no site is connected")
+      await pg.query(
+        "INSERT INTO website_sources(site_id,organization_id,repository,directory,branch,hosting_project_id,address,live_commit) SELECT id,organization_id,'a/b','c','main','p','a.example.com','x' FROM club_websites WHERE id=$1",
+        [siteId],
+      );
     state.stripeClient.mockClear();
     await expect(
       startWebsiteCheckout({
@@ -419,7 +543,7 @@ it.each(["vercel.com", "neon.tech"])(
         cancelUrl: "https://hq.duna.coach/website",
         idempotencyKey: "blocked-checkout",
       }),
-    ).rejects.toThrow("Website hosting connection could not be verified");
+    ).rejects.toThrow("Changing this website isn't set up yet");
     expect(state.stripeClient).not.toHaveBeenCalled();
   },
 );

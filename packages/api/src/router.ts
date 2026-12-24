@@ -158,11 +158,10 @@ import {
   conciergeOperatorRouter,
   conciergePlayerRouter,
 } from "./routers/concierge";
-import { websiteWorkspaceOperatorRouter } from "./routers/website-workspace";
 import {
-  websiteTemplatesOperatorRouter,
-  websiteTemplatesPublicRouter,
-} from "./routers/website-templates";
+  websiteWorkspaceAdminRouter,
+  websiteWorkspaceOperatorRouter,
+} from "./routers/website-workspace";
 import {
   facilityOperatorRouter,
   facilityPlayerRouter,
@@ -239,6 +238,7 @@ import {
 import {
   accountDeletionReadinessSchema,
   adminOrganizationDetailSchema,
+  clubWebsitePlanSchema,
   adminQueueSchema,
   superAdminMutationResultSchema,
   superAdminPeopleOverviewSchema,
@@ -477,6 +477,7 @@ import {
   updateOrganizationCommissionOverride,
   updateOrganizationPlanPolicy,
 } from "./organization-billing";
+import { setClubWebsiteComp } from "./website-billing";
 import {
   grantOrganizationAccess,
   OrganizationAccessError,
@@ -3014,7 +3015,6 @@ const publicRouter = router({
   // R3 domain seams: code lives in ./routers/<domain>.ts (see ./routers/README.md).
   flags: flagsPublicRouter,
   trainingDrills: trainingDrillsPublicRouter,
-  websiteTemplates: websiteTemplatesPublicRouter,
   facility: facilityPublicRouter,
   search: searchPublicRouter,
   conditions: conditionsPublicRouter,
@@ -14992,7 +14992,6 @@ const operatorRouter = router({
   trainingSceneAi: trainingSceneAiOperatorRouter,
   concierge: conciergeOperatorRouter,
   websiteWorkspace: websiteWorkspaceOperatorRouter,
-  websiteTemplates: websiteTemplatesOperatorRouter,
   // CONNECT: the club's allowed website origins (./routers/connect.ts).
   connect: connectOperatorRouter,
   facility: facilityOperatorRouter,
@@ -17118,6 +17117,43 @@ const adminRouter = router({
           }),
       }),
     ),
+  setWebsiteComp: superAdminProcedure
+    .use(
+      rateLimitMiddleware({
+        id: "admin-website-comp",
+        capacity: 20,
+        refillPerMinute: 5,
+        scope: "actor",
+      }),
+    )
+    .input(
+      z.object({
+        organizationId: z.string().uuid(),
+        comped: z.boolean(),
+        reason: z.string().trim().min(10).max(500),
+        confirmed: z.literal(true),
+        idempotencyKey: z.string().uuid(),
+      }),
+    )
+    .output(clubWebsitePlanSchema)
+    .mutation(({ input, ctx }) =>
+      runIdempotentMutation({
+        key: input.idempotencyKey,
+        procedure: "admin.setWebsiteComp",
+        request: input,
+        ctx,
+        execute: () =>
+          setClubWebsiteComp({
+            actor: ctx.actor!,
+            organizationId: input.organizationId,
+            comped: input.comped,
+            reason: input.reason,
+            requestId: ctx.requestId,
+            ipAddress: ctx.ipAddress,
+            now: ctx.now,
+          }),
+      }),
+    ),
   grantOrganizationAccess: superAdminProcedure
     .use(
       rateLimitMiddleware({
@@ -17381,6 +17417,7 @@ const adminRouter = router({
   videoService: videoServiceAdminRouter,
   // Duna Rating: Super Admin match result edits (./routers/admin-matches.ts).
   matches: adminMatchesRouter,
+  websites: websiteWorkspaceAdminRouter,
   // CLAIM-ID: request an ID check on a profile claim
   // (./routers/profile-claim-identity.ts).
   profileClaimIdentity: profileClaimIdentityAdminRouter,

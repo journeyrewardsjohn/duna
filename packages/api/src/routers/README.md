@@ -16,7 +16,6 @@ the per-domain seams below; nobody else edits those files.
 | `training-scene-ai` | B6d          | `operator.trainingSceneAi`                                                                                 |
 | `concierge`         | B7           | `operator.concierge`, `player.concierge`                                                                   |
 | `website-workspace` | B8a          | `operator.websiteWorkspace`                                                                                |
-| `website-templates` | B8b          | `operator.websiteTemplates`, `public.websiteTemplates`                                                     |
 | `facility`          | B9           | `operator.facility`, `player.facility`, `public.facility`                                                  |
 | `search`            | B10          | `public.search`, `player.search`                                                                           |
 | `conditions`        | B11          | `operator.conditions`, `public.conditions`                                                                 |
