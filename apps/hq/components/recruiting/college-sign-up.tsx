@@ -383,7 +383,16 @@ function CreateForm({
             >
               Duna HQ Terms
             </a>{" "}
-            (version {termsVersion}) and the{" "}
+            (version {termsVersion}), which include the{" "}
+            <a
+              className="setup-link"
+              href={new URL("/duna-pay", termsUrl).toString()}
+              rel="noreferrer"
+              target="_blank"
+            >
+              Duna Pay Terms
+            </a>
+            , and the{" "}
             <a
               className="setup-link"
               href={privacyUrl}

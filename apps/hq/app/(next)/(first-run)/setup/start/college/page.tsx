@@ -83,8 +83,8 @@ export default async function CollegeSetupPage({
         canCreate={configured}
         email={email}
         initialCollege={college ? await loadCollegeChoice(college) : undefined}
-        privacyUrl={`${publicWebUrl}/legal/privacy`}
-        termsUrl={`${publicWebUrl}/legal/hq-terms`}
+        privacyUrl={`${publicWebUrl}/privacy`}
+        termsUrl={`${publicWebUrl}/hq-terms`}
         termsVersion={HQ_TERMS_VERSION}
       />
     </div>
