@@ -129,7 +129,7 @@ You may not:
 
 ## 13. Law, disputes and changes
 
-13.1 The governing law and dispute sections of the [Terms of Service](/terms) apply to this EULA.
+13.1 The governing law and dispute sections of the [Terms of Service](/terms) apply to this EULA. **They require most disputes with Duna to be decided by individual arbitration, not by a judge, jury or class action,** and they explain how to opt out within 30 days.
 
 13.2 If we change this EULA in a way that matters, we tell you in the App or by email before the change applies, and ask you to agree again when the law requires it. This version replaces the one dated August 4, 2026.
 

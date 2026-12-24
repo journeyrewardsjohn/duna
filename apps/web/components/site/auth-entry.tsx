@@ -172,7 +172,8 @@ function SignUpTerms({ className }: { readonly className: string }) {
       <Link href={legalDocument("terms").path}>Terms of Service</Link> and
       confirm you have read the{" "}
       <Link href={legalDocument("privacy").path}>Privacy Policy</Link>. Under
-      18, a parent or guardian agrees with you.
+      18, a parent or guardian agrees with you. The terms send most disputes to
+      individual arbitration, and you can opt out within 30 days.
     </p>
   );
 }

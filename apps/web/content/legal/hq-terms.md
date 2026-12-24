@@ -18,6 +18,7 @@ lastUpdated: "2026-12-24"
 > - Payments run through Duna Pay and Stripe under the separate Duna Pay Terms, including when payouts are released.
 > - Your customer data is yours to direct; Duna processes it for you under the data processing addendum below. Player accounts are Duna's.
 > - Ask Duna proposes changes; a person on your team approves them.
+> - **Disputes with Duna go to individual arbitration, not to a judge, jury or class action.** You can opt out within 30 days. See section 20.
 
 ## 1. The agreement
 
@@ -221,7 +222,12 @@ You will not use the HQ Service unlawfully, to mislead players, to sell anything
 
 20.1 Before starting a claim, each party gives written notice and both try to resolve it in good faith for 30 days.
 
-20.2 A dispute that is not resolved that way is decided only by the state courts in Mecklenburg County, North Carolina, or the federal court for the Western District of North Carolina, and both parties agree to the jurisdiction of those courts.
+20.2 **Arbitration.** A dispute between the Organization and Duna about these HQ Terms, the Duna Pay Terms or the HQ Service that is not resolved that way is decided by binding individual arbitration. The American Arbitration Association (AAA) runs it under its Commercial Arbitration Rules in effect when the claim is filed, with one arbitrator, by video or in Charlotte, North Carolina. A court can enforce the decision. The Federal Arbitration Act governs this section. **Both parties give up the right to a jury trial and to have a court decide those disputes.**
+
+- **No class actions.** Each party may bring claims only individually, not as a plaintiff or member of a class, collective or representative action. A court decides whether this can be enforced. If it cannot be for a claim, that claim goes to court.
+- **What can still go to court.** Either party may bring a claim in small-claims court, or ask a court to stop infringement, misuse of intellectual property or a breach of confidentiality. A claim that the law does not allow to be sent to arbitration by an agreement like this one is not covered.
+- **Opting out.** The Organization may opt out within 30 days after it first accepts HQ Terms that include this section. An owner emails legal@duna.coach with the Organization's name and says that it opts out of arbitration.
+- **Which courts.** A dispute that is not arbitrated, other than in small-claims court, is decided only by the state courts in Mecklenburg County, North Carolina, or the federal court for the Western District of North Carolina.
 
 20.3 These HQ Terms are governed by the laws of North Carolina, without regard to conflict-of-law rules.
 

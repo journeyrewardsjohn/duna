@@ -17,11 +17,14 @@ lastUpdated: "2026-12-24"
 > - You see the full price, including any Duna service fee, before you pay. Refunds follow the policy shown when you book, and Duna's minimum standards in the Booking and Refund Policy.
 > - You own what you upload. You give Duna the rights it needs to run the service. Do not upload or record people without the right to do so.
 > - Sport carries real risk of injury. Duna does not run sessions or inspect venues.
-> - Duna's liability is limited. Disputes are handled as described in section 20.
+> - Duna's liability is limited.
+> - **Most disputes with Duna go to individual arbitration, not to a judge, jury or class action.** You can opt out within 30 days, and small-claims court is always open to you. See section 20.
 
 ## 1. About these terms
 
 1.1 These Terms of Service ("**Terms**") are an agreement between you and Duna, LLC, a North Carolina limited liability company ("**Duna**", "**we**", "**us**"). Our address is 9830 Windygap Rd, Charlotte, NC 28278.
+
+**Section 20 has an agreement to arbitrate and a waiver of class actions and jury trials. Please read it.**
 
 1.2 These Terms cover the Duna websites at duna.coach, the Duna and Duna Pro apps, Duna Watch features, and related services (together, the "**Service**"). Duna HQ, the software organizations use to run their business, is covered by the [Duna HQ Terms](/hq-terms) and [Duna Pay Terms](/duna-pay). If you use Duna HQ for an organization and also play, these Terms cover you as a player.
 
@@ -205,27 +208,47 @@ If you are an adult, you will defend and compensate Duna for third-party claims 
 
 19.4 Sections 10.2 (for retained copies), 15 to 18, 20 and 22 survive.
 
-## 20. Disputes
+## 20. Disputes and arbitration
 
-20.1 **Talk to us first.** Before starting a claim, email legal@duna.coach with your name, contact details and a description of the problem and what you want. We both try in good faith to resolve it for 60 days.
+**Please read this section carefully. It requires most disputes between you and Duna to be decided by an arbitrator, one person at a time, instead of by a judge or jury. You can opt out within 30 days (section 20.10).**
 
-20.2 **Disputes with Organizations.** Disputes about an Offering are between you and the Organization. We will help where we can, including through the refund process.
+20.1 **Talk to us first.** Before starting arbitration or a court case, the person with the claim sends the other a written notice with their name, contact details, a description of the problem and what they want. Send yours to legal@duna.coach. We send ours to the email on your account. We both try in good faith to resolve it for 60 days. Any deadline for bringing the claim is paused during that time.
 
-20.3 **Courts.** If we cannot resolve it, a dispute about these Terms or the Service is decided by the state courts in Mecklenburg County, North Carolina, or the federal court for the Western District of North Carolina, and you and Duna agree to the jurisdiction of those courts.
+20.2 **Disputes with Organizations.** Disputes about an Offering are between you and the Organization, and this section does not cover them. We will help where we can, including through the refund process.
 
-20.4 **Exceptions.** Either of us may bring an individual claim in small-claims court, including where you live. If you are a consumer and the law of your state gives you the right to bring a claim in your own state, section 20.3 does not take that right away.
+20.3 **Agreement to arbitrate.** If we cannot resolve it, you and Duna agree that any dispute between us that arises from these Terms or your use of the Service is decided by binding individual arbitration, except as sections 20.6 to 20.9 say. **You and Duna each give up the right to a jury trial and to have a court decide those disputes.** The Federal Arbitration Act governs this section.
 
-20.5 **No forced arbitration.** These Terms do not require arbitration, and nothing in them gives up your right to a jury trial.
+20.4 **How it works.** The American Arbitration Association (AAA) runs the arbitration under its Consumer Arbitration Rules in effect when the claim is filed. The rules and forms are at [adr.org](https://www.adr.org). One neutral arbitrator decides. You choose whether it takes place by phone, by video, in writing where the rules allow, or in person in the county where you live. The arbitrator can award you anything a court could award you individually, and gives short written reasons. A court can enforce the decision. If the AAA cannot or will not take the case, we agree on another provider, or a court appoints one.
 
-20.6 **Juniors.** A Guardian's agreement to this section does not limit rights that the law gives to a Junior and does not let a Guardian give up.
+20.5 **Costs.** You pay only the consumer filing fee in the AAA's fee schedule, and never more than it would cost to file the case in your local court. Duna pays the other AAA and arbitrator fees. Each side pays its own lawyers, unless the law lets the winner recover them. Duna does not ask for its lawyers' fees unless the arbitrator finds that a claim was frivolous or brought in bad faith.
+
+20.6 **What can still go to court.** Either of us may:
+
+- bring an individual claim in small-claims court, including where you live;
+- ask a court to stop infringement or misuse of intellectual property;
+- take a problem to a government agency, which this section never prevents.
+
+A claim that the law does not allow to be sent to arbitration by an agreement like this one, such as a claim of sexual assault or sexual harassment if you choose court, is not covered.
+
+20.7 **No class actions.** You and Duna may bring claims against each other only individually, not as a plaintiff or member of a class, collective or representative action. The arbitrator may not combine the claims of more than one person unless everyone involved agrees. This does not stop anyone from settling claims as a group, and it does not take away a right to ask for a public injunction that the law says cannot be given up.
+
+20.8 **If part of this section fails.** A court, not the arbitrator, decides whether this section is valid and whether section 20.7 can be enforced. If section 20.7 cannot be enforced for a claim or a type of relief, that claim or relief goes to court after the rest is arbitrated.
+
+20.9 **Juniors.** A Guardian's agreement to this section binds the Guardian. It does not require a Junior to arbitrate a claim for the Junior's own personal injury, and it does not limit rights that the law gives to a Junior and does not let a Guardian give up.
+
+20.10 **You can opt out.** Email legal@duna.coach within 30 days after you first accept Terms that include this section. Give your name and account email, and say that you opt out of arbitration. You do not need a reason, and opting out changes nothing else about your account. If you opt out, Duna cannot require you to arbitrate either.
+
+20.11 **Disputes that go to court.** A dispute that is not arbitrated, other than in small-claims court, is decided by the state courts in Mecklenburg County, North Carolina, or the federal court for the Western District of North Carolina. If you are a consumer and the law of your state gives you the right to bring a claim in your own state, this does not take that right away.
+
+20.12 **Changes.** If we change this section, the change does not apply to a dispute that either of us had already told the other about. You may reject the change by emailing legal@duna.coach within 30 days after we tell you about it. The version you had before then still applies.
 
 ## 21. Changes to these Terms
 
 21.1 We may update these Terms. For material changes, we tell you at least 30 days before they take effect, by email or in the app. Changes that are required by law or for safety can take effect sooner.
 
-21.2 If you keep using the Service after a change takes effect, the new Terms apply. If you do not agree, you can delete your account. Changes to section 20 (disputes) do not apply to a dispute you had already told us about.
+21.2 If you keep using the Service after a change takes effect, the new Terms apply. If you do not agree, you can delete your account. Section 20.12 covers changes to section 20.
 
-21.3 These Terms replace the version dated August 4, 2026. If you already had an account on January 1, 2027, they apply to you when you accept them, or on the date given in the notice we send you, which will be at least 30 days after that notice. Until then the earlier version applies to you.
+21.3 These Terms replace the version dated August 4, 2026. If you already had an account on January 1, 2027, they apply to you when you accept them, or on the date given in the notice we send you, which will be at least 30 days after that notice. Until then the earlier version applies to you. If you already had an account, section 20 on arbitration applies to you only after you accept these Terms.
 
 ## 22. General
 
