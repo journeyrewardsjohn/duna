@@ -360,6 +360,8 @@ export function templateConfiguration(
       coachAssignmentMode: "all",
       requiredCoachCount: 1,
       customerCoachSelection: true,
+      // A group on set dates registers its players by name.
+      ...(recurring ? { attendeeNames: "required" } : {}),
       service: {
         durationMinutes,
         capacity,

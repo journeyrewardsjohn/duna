@@ -1,5 +1,6 @@
 "use client";
 
+import type { AttendeeNamePolicy } from "@duna/core";
 import { report } from "@duna/observability";
 import {
   Button,
@@ -126,6 +127,75 @@ export function VisibilityForm({
           </a>
         </Notice>
       ) : null}
+      {canWrite ? (
+        <SectionFooter online={online}>{button("Save")}</SectionFooter>
+      ) : null}
+      {dialog}
+    </form>
+  );
+}
+
+/**
+ * Settings › Names at checkout: whether the buyer says who each place is for.
+ * On sessions the names are the players (docs/product/attendees.md).
+ */
+export function AttendeeNamesForm({
+  itemId,
+  title,
+  live,
+  policy,
+  players,
+  canWrite,
+}: {
+  readonly itemId: string;
+  readonly title: string;
+  readonly live: boolean;
+  readonly policy: AttendeeNamePolicy;
+  /** True for a session people play in; false for a pass or a product. */
+  readonly players: boolean;
+  readonly canWrite: boolean;
+}) {
+  const [names, setNames] = useState(policy);
+  const { button, online, dialog } = useSectionSave({
+    what: "Names at checkout",
+    dirty: names !== policy,
+    live,
+    title,
+    perform: (idempotencyKey) =>
+      saveOfferingAction({
+        itemId,
+        configuration: { attendeeNames: names },
+        idempotencyKey,
+      }),
+  });
+  return (
+    <form className="of-form" onSubmit={(event) => event.preventDefault()}>
+      <RadioGroup
+        aria-label="Names at checkout"
+        disabled={!canWrite}
+        onValueChange={(value) => setNames(value as AttendeeNamePolicy)}
+        value={names}
+      >
+        <RadioOption
+          description={
+            players
+              ? "Nobody can pay until every player is named. Parents can pick themselves and their children."
+              : "Nobody can pay until there is a name for each one."
+          }
+          label="Required"
+          value="required"
+        />
+        <RadioOption
+          description="Checkout asks, and people can leave names out."
+          label="Optional"
+          value="optional"
+        />
+        <RadioOption
+          description="Checkout only asks how many."
+          label="Don't ask"
+          value="off"
+        />
+      </RadioGroup>
       {canWrite ? (
         <SectionFooter online={online}>{button("Save")}</SectionFooter>
       ) : null}

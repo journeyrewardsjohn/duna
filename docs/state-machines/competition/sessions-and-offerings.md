@@ -83,6 +83,7 @@ Re-entrancy: the cron re-selects cancelled sessions that still have active booki
 
 1. One active booking per person per occurrence: DB partial unique index `catalog_fulfillment_occurrence_person_active_unique`.
 2. Claimed places + live waitlist holds ≤ capacity: code, `claimOccurrencePlace` under `FOR UPDATE` on the occurrence row. No DB constraint.
+   The same claim refuses a person who already plays in the session, on any place of any booking (`catalog_booking_attendees`). Modelled in `ClinicPlayers`; what counts as a player is in `docs/product/attendees.md`.
 3. `outcome` is written once: the conditional update in step 5 (and the same pattern in `cancelParticipationSession`). Code.
 4. After the decision, numbers never cancel: `evaluate…` only decides when `outcome` is null. Code.
 5. A started session is never auto-cancelled: `decidedLate`. Code.

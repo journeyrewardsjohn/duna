@@ -269,10 +269,14 @@ describe("booking a session for a dependent", () => {
     },
   );
 
-  it("keeps dependent bookings on credits", async () => {
+  it("uses a dependent's wallet only for credits, and only for them", async () => {
     await expect(
-      checkout(guardian, { participantPersonId: child, paymentMethod: "card" }),
-    ).rejects.toThrow("paid with organization credits");
+      checkout(guardian, {
+        participantPersonId: child,
+        creditSource: "participant",
+        paymentMethod: "card",
+      }),
+    ).rejects.toThrow("pays only with organization credits");
     await expect(
       checkout(guardian, { creditSource: "participant" }),
     ).rejects.toThrow("Choose the family member");
