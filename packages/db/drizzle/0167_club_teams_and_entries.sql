@@ -167,6 +167,8 @@ CREATE TABLE "club_roster_imports" (
 DROP INDEX "registration_session_person_unique";--> statement-breakpoint
 DROP INDEX "registration_order_unique";--> statement-breakpoint
 ALTER TABLE "registrations" ADD COLUMN "entered_by_club" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "setup_runs" ADD COLUMN "reading_allowed_by_person_id" uuid;--> statement-breakpoint
+ALTER TABLE "setup_runs" ADD COLUMN "reading_allowed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "club_team_members" ADD CONSTRAINT "club_team_members_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "club_team_members" ADD CONSTRAINT "club_team_members_team_id_club_teams_id_fk" FOREIGN KEY ("team_id") REFERENCES "public"."club_teams"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "club_team_members" ADD CONSTRAINT "club_team_members_person_id_people_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."people"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -221,6 +223,7 @@ CREATE INDEX "club_player_invitation_due_idx" ON "club_player_invitations" USING
 CREATE INDEX "club_player_invitation_entry_idx" ON "club_player_invitations" USING btree ("club_entry_id");--> statement-breakpoint
 CREATE INDEX "club_player_invitation_person_idx" ON "club_player_invitations" USING btree ("person_id");--> statement-breakpoint
 CREATE INDEX "club_roster_import_org_idx" ON "club_roster_imports" USING btree ("organization_id","created_at");--> statement-breakpoint
+ALTER TABLE "setup_runs" ADD CONSTRAINT "setup_runs_reading_allowed_by_person_id_people_id_fk" FOREIGN KEY ("reading_allowed_by_person_id") REFERENCES "public"."people"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "registration_order_idx" ON "registrations" USING btree ("order_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "registration_session_person_unique" ON "registrations" USING btree ("session_id","person_id") WHERE NOT "registrations"."entered_by_club";--> statement-breakpoint
 CREATE UNIQUE INDEX "registration_order_unique" ON "registrations" USING btree ("order_id") WHERE "registrations"."order_id" IS NOT NULL AND NOT "registrations"."entered_by_club";--> statement-breakpoint

@@ -1,5 +1,5 @@
 {
-  "id": "44741aa3-a536-4584-badc-0afb97c18827",
+  "id": "e6dfda88-0ea5-4aef-9120-a1ca836ef385",
   "prevId": "abab3aad-8535-478c-b544-be2147ef7750",
   "version": "7",
   "dialect": "postgresql",
@@ -50525,6 +50525,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "reading_allowed_by_person_id": {
+          "name": "reading_allowed_by_person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reading_allowed_at": {
+          "name": "reading_allowed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "varchar(16)",
@@ -50639,6 +50651,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "setup_runs_reading_allowed_by_person_id_people_id_fk": {
+          "name": "setup_runs_reading_allowed_by_person_id_people_id_fk",
+          "tableFrom": "setup_runs",
+          "tableTo": "people",
+          "columnsFrom": [
+            "reading_allowed_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "setup_runs_started_by_person_id_people_id_fk": {

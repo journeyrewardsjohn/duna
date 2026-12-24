@@ -162,6 +162,15 @@ export const setupRuns = pgTable(
     sourceUrl: text("source_url"),
     /** For `description`: the text or transcript the person gave. */
     sourceText: text("source_text"),
+    /**
+     * Someone from the club asked Duna to read their own website although it
+     * asks automated readers to stay away (robots.txt): who, and when.
+     */
+    readingAllowedByPersonId: uuid("reading_allowed_by_person_id").references(
+      () => people.id,
+      { onDelete: "set null" },
+    ),
+    readingAllowedAt: at("reading_allowed_at"),
     status: varchar("status", { length: 16 }).notNull().default("queued"),
     outcome: varchar("outcome", { length: 24 }),
     /** Machine reason for site-unreachable / failed, e.g. "no-response", "robots-disallowed". */
