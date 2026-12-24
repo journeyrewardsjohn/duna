@@ -63,7 +63,7 @@ visiting pro at a clinic, for example.
 - Change its dates, coaches or places and the calendar follows. A session
   somebody has booked keeps its time and its coaches; move it from Schedule.
 - Model: [`OfferingSessions.tla`](../state-machines/tla/OfferingSessions.tla),
-  findings F38 and F39.
+  findings F41 and F42.
 
 ## Who can change what
 

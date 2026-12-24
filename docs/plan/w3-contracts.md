@@ -95,7 +95,6 @@ without asking the orchestrator; a schema change goes through
 | training-scene-ai (B6d)                | `training_scene_ai_runs`                                                                                                                                                                                      |                                                                                                                                                                                                                                                                                                    |
 | concierge (B7)                         | `person_channel_endpoints`, `person_channel_preferences`, `concierge_send_proposals`, `concierge_send_recipients`, `concierge_deliveries`                                                                     | `messaging_conversations` (threads), `conversation_messages`                                                                                                                                                                                                                                       |
 | website-workspace (B8a)                | `website_pages`, `website_changes`, `website_change_pages`, `website_change_jobs`, `website_change_checks`, `website_change_messages`, `website_publish_events`                                               | `club_websites`, `website_revisions`                                                                                                                                                                                                                                                               |
-| website-templates (B8b)                | `website_templates`, `website_site_starts`                                                                                                                                                                    |                                                                                                                                                                                                                                                                                                    |
 | facility (B9)                          | `facility_listings`, `facility_access_rules`, `facility_access_requests`, `court_play_stops`                                                                                                                  | `venues`, `courts`, `waiver_documents`, `waiver_executions`                                                                                                                                                                                                                                        |
 | search (B10)                           | `search_documents` (geo, time, tags GIN, trigram text index)                                                                                                                                                  |                                                                                                                                                                                                                                                                                                    |
 | conditions (B11)                       | `conditions_hourly`, `conditions_sun_times`                                                                                                                                                                   | `courts.orientation_deg` (new column)                                                                                                                                                                                                                                                              |
@@ -521,59 +520,7 @@ queued → naming (model names spots, no coordinates) → placing (layout engine
 
 ## website-workspace (B8a; UI: H12)
 
-**Tables.** Reused: `club_websites` (a site), `website_revisions` (a built version; base and preview revisions point here). New (0116): `website_pages`, `website_changes`, `website_change_pages`, `website_change_jobs`, `website_change_checks`, `website_change_messages`, `website_publish_events` (append-only, trigger).
-
-**Scopes (decision).** Reads `sessions:read`; create / chat / answer / discard `sessions:write`; schedule / publish / undo / restore `sessions:write` plus a per-organisation rate limit. Dedicated `website:read` / `website:write` (and owner-only publish if the owner wants it) are a follow-up for R3, who owns `context.ts` role scopes.
-
-**Procedures** (contracts/website-workspace.ts; fixtures `@duna/core/demo/website-workspace`), all `operator.websiteWorkspace.*`:
-
-| Path           | Kind     | Input → output                                                                                                                                                   |
-| -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sites`        | query    | → `websiteWorkspaceSitesSchema` (state, address on Duna Hosting, live version, published by/at, "Site 1 of 3")                                                   |
-| `pages`        | query    | `websiteWorkspaceSiteInputSchema` → `websiteWorkspacePagesSchema` (flat tree with `parentPageId`, managedBy club/duna, change tags)                              |
-| `changes`      | query    | `websiteWorkspaceChangesInputSchema` → `websiteWorkspaceChangesSchema`                                                                                           |
-| `change`       | query    | `websiteWorkspaceChangeInputSchema` → `websiteWorkspaceChangeSchema` (jobs, checks, chat, pages, preview, credits, fact proposal, capability plan, `behindLive`) |
-| `createChange` | mutation | `websiteWorkspaceCreateChangeInputSchema` (request text, optional lane override) → change                                                                        |
-| `sendMessage`  | mutation | `websiteWorkspaceSendMessageInputSchema` → `websiteWorkspaceMessageSchema`                                                                                       |
-| `answerJob`    | mutation | `websiteWorkspaceAnswerJobInputSchema` → change                                                                                                                  |
-| `schedule`     | mutation | `websiteWorkspaceScheduleInputSchema` (+ idempotencyKey) → change                                                                                                |
-| `publish`      | mutation | `websiteWorkspacePublishInputSchema` (+ idempotencyKey) → `websiteWorkspacePublishResultSchema`                                                                  |
-| `versions`     | query    | `websiteWorkspaceSiteInputSchema` → `websiteWorkspaceVersionsSchema`                                                                                             |
-| `undo`         | mutation | `websiteWorkspaceUndoInputSchema` → `websiteWorkspacePublishEventSchema`                                                                                         |
-| `restore`      | mutation | `websiteWorkspaceRestoreInputSchema` → `websiteWorkspacePublishEventSchema`                                                                                      |
-| `discard`      | mutation | `websiteWorkspaceChangeInputSchema` → change                                                                                                                     |
-
-**State machines.**
-
-- Change: `draft` → `asking` (Duna needs answers, e.g. design questions, capability plan) → `in-progress` (jobs running) → `ready-for-review` (all jobs done, checks run) → `published` (a person) or `scheduled` → `published`. `ready-for-review`/`scheduled` → `out-of-date` when another change publishes after `base_revision_id` (publish refused with `CONFLICT`; rebuilding returns it to `in-progress`). Any open state → `discarded` (reserved credits returned). `in-progress` → `failed` (credits returned). `published` → `undone` when its publish is undone.
-- Lane: `club-facts` (never copied into the site: proposes a change to the Duna record, with `effectiveFrom`), `content`, `design`, `new-capability` (records a plan with prerequisites and stored-data impact; nothing is built until approved). `lane_overridden_from` keeps Duna's original choice.
-- Job: `queued` → `working` → `done` | `failed`; `working` → `needs-you` (question) → `queued` after `answerJob`; any → `cancelled`.
-- Check: `pending` → `running` → `passed` | `warning` | `failed`. Kinds: build, checkout-test-mode, links, phone-layout, accessibility, speed, pages-changed, duna-areas-untouched. A `failed` check blocks publish; `warning` does not.
-- Publish event (append-only): `publish` (version n+1, change), `undo` (version n+1 re-deploying the revision before the reversed event), `restore` (version n+1 re-deploying an earlier version). Exactly one event is `liveNow`. Undo keeps data received since (form answers, sign-ups).
-
-**Who implements.** B8a: service, helper-job runner (one job at a time at first, plan §5), checks, credit reservation, scheduling cron. H12: screens. Flag `website.workspace` (kill switch).
-
-**Decisions.** Publish requires `ready-for-review` or `scheduled`, no failed check, and a matching base revision. Version numbers are per site and strictly increasing across all three event kinds. The page tree is flat with `parentPageId`, ordered by `position`.
-
-## website-templates (B8b; UI: H12 WT-Templates, WN-_, WO-_)
-
-**Tables.** New (0116): `website_templates` (platform-owned, versioned by `key` + `version`, status `draft` / `available` / `retired`), `website_site_starts` (one per site: `origin` `template` | `existing-site`, template or existing URL, onboarding answers). Reused: `club_websites`.
-
-**Procedures** (contracts/website-templates.ts; fixtures `@duna/core/demo/website-templates`):
-
-| Path                                    | Kind     | Scope          | Input → output                                                                                                                          |
-| --------------------------------------- | -------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `operator.websiteTemplates.templates`   | query    | sessions:read  | `websiteTemplatesListInputSchema` (`includeUnavailable`) → `websiteTemplatesListSchema`                                                 |
-| `operator.websiteTemplates.siteStart`   | query    | sessions:read  | `websiteTemplatesSiteInputSchema` → `websiteTemplatesSiteStartSchema`                                                                   |
-| `operator.websiteTemplates.start`       | mutation | sessions:write | `websiteTemplatesStartInputSchema` (origin template + templateId, or existing-site + URL; siteName) → `websiteTemplatesSiteStartSchema` |
-| `operator.websiteTemplates.saveAnswers` | mutation | sessions:write | `websiteTemplatesSaveAnswersInputSchema` → `websiteTemplatesSiteStartSchema`                                                            |
-| `public.websiteTemplates.templates`     | query    | public         | → `websiteTemplatesListSchema` (available only)                                                                                         |
-
-**State machines.** Template: `draft` → `available` → `retired` (a retired version stays readable for sites that started from it). Site start: created by `start`; `remainingQuestions` shrinks as answers are saved; `completedAt` set when none remain and B8a builds the first Change.
-
-**Who implements.** B8b: the five templates' definitions, the generator that fills them, onboarding of an existing site (reads it with the B1 reader), the question set. B8a turns the finished start into the first Change.
-
-**Decisions.** Template names in fixtures are placeholders (Shoreline, Academy, Tournament, Courts, Coach) pending the owner's choice; exactly five are `available`. Onboarding answers are a keyed record (string, boolean or list) so B8b can change questions without a migration. `start` creates the `club_websites` row too (B8b), counting against the three-site limit.
+Rebuilt in December 2026: every club site is bespoke, so there are no templates (B8b is gone) and no section editor. Contract `packages/api/src/contracts/website-workspace.ts`, router `routers/website-workspace.ts`, fixtures `@duna/core/demo/website-workspace`, service `services/website-workspace`. How it works, what is locked and what it needs: [`operations/duna-websites.md`](../operations/duna-websites.md). States: [`state-machines/identity/website-provisioning.md`](../state-machines/identity/website-provisioning.md).
 
 ## facility (B9) — facility owners, public courts
 

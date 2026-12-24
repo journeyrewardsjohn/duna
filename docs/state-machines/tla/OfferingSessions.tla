@@ -13,7 +13,7 @@
 (* catalog-service.ts (updateCatalogItem, setCatalogItemStatus),           *)
 (* catalog-checkout.ts (the first booking picks the coaches),              *)
 (* services/guest-coaches/index.ts (removeGuestCoach).                     *)
-(* Rules: docs/product/team.md.  Findings F38, F39.                        *)
+(* Rules: docs/product/team.md.  Findings F41, F42.                        *)
 (*                                                                         *)
 (* Kept simple: publishing is one step, and so is a booking's choice of    *)
 (* coaches with its insert.  In code each is a read and a write            *)

@@ -43,6 +43,9 @@ Since PR #467 the as-built configurations of every fixed finding (F1, F2, F3, F4
 | `TeamMoves`          | An organizer moving and swapping players between two teams of a division while the players pay and the places are given out                                                                                                                                                                                         | the organizer under a row lock; payments that read, then write    | 4 players, two teams, two moves                                                                                     |
 | `OfferingSessions`   | An offering on set dates and its sessions: two editors saving dates and coaches, bringing the calendar in line, publishing, taking a guest coach off the team, a player booking                                                                                                                                     | two editors whose plan is read, then applied; a player            | 2 dates, 2 guest coaches, 3 saves                                                                                   |
 
+| `WebsiteComp` | The website plan, paid by card or comped by Duna staff: monthly credits, ending and giving a comp again, a payment page left open | super admin, owner, payment provider | 3 months of 2 changes |
+| `WebsiteChange` | A bespoke club website: changes on their own previews, credits, publish, undo and restore, runs that die half way, staff pushing to the same branch | owner, managers, workers, hosting, Duna staff | 2 changes of 2 rounds each, 4 versions, 1 staff push, 1 crash |
+
 ## Properties
 
 Safety (invariants) and liveness (under the fairness above). "As built" says what TLC found on the unmodified model.
@@ -108,7 +111,7 @@ Safety (invariants) and liveness (under the fairness above). "As built" says wha
 | TeamMoves          | `PaymentIsReal`, `PaidIsShown`: a payment follows its player and nobody else's is shown                                  | both     | hold fixed                                                            |
 | TeamMoves          | `PlaceKept`: a move never costs a team its place                                                                         | safety   | fails as built (F37), holds fixed                                     |
 | OfferingSessions   | `BookedKept`, `BookedOnTeam`: a booked session keeps its date and coaches, and none of them leaves the team              | safety   | hold                                                                  |
-| OfferingSessions   | `CalendarFollows`, `LiveHasSession`: once saves are done the calendar is the offering, and what is on sale can be booked | safety   | fail as built (F38), hold fixed                                       |
+| OfferingSessions   | `CalendarFollows`, `LiveHasSession`: once saves are done the calendar is the offering, and what is on sale can be booked | safety   | fail as built (F41), hold fixed                                       |
 | OfferingSessions   | `Settles`: every save finishes bringing the calendar in line                                                             | liveness | holds                                                                 |
 
 ## Where a model was tightened

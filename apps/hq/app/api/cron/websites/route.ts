@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { processPendingWebsiteRevisions } from "@duna/api/website-service";
+import { runWebsiteWork } from "@duna/api/website-workspace";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -15,5 +15,5 @@ export async function GET(request: Request) {
     !timingSafeEqual(expected, received)
   )
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  return NextResponse.json(await processPendingWebsiteRevisions());
+  return NextResponse.json(await runWebsiteWork());
 }

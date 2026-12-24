@@ -101,7 +101,7 @@ export const featureFlagRegistry = {
   },
   "website.workspace": {
     description:
-      "Replace the one-edit website flow with the Website Changes workspace (requests, preview, checks, publish, undo).",
+      "Clubs change their bespoke website by asking Duna or over MCP (requests, preview, checks, publish, undo).",
     owner: "B8a",
     defaultEnabled: true,
     clientVisible: true,

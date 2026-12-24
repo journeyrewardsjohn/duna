@@ -17,7 +17,6 @@ export const demoIdPrefixes = {
   "training-scene-ai": "d0080000",
   concierge: "d0090000",
   "website-workspace": "d00a0000",
-  "website-templates": "d00b0000",
   facility: "d00c0000",
   search: "d00d0000",
   conditions: "d00e0000",

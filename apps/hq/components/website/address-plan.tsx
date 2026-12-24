@@ -19,12 +19,12 @@ import {
   type DomainResult,
   domainAction,
 } from "@/app/(next)/(hq)/website/actions";
-import { planPrice } from "./website-model";
+import { planPrice } from "./website-words";
 import { messageOf, reportFailure, unwrap } from "./website-result";
-import type { WebsiteView } from "./website-view";
+import type { WebsiteView } from "./website-data";
 
-const dateOf = (iso: string) =>
-  new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(
+const dateOf = (iso: string, timeZone: string) =>
+  new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone }).format(
     new Date(iso),
   );
 
@@ -58,17 +58,16 @@ export function AddressAndPlan({
 }) {
   const router = useRouter();
   const confirm = useConfirm();
-  const { site, plan, setup, permissions, capabilities } = view;
+  const { site, plan, setup, permissions } = view;
   const owner = permissions.publish;
-  const published = Boolean(view.live) && !view.demo;
-  const [domain, setDomain] = useState(site.domain ?? "");
+  const [domain, setDomain] = useState("");
   const [domainProblem, setDomainProblem] = useState<string>();
   const [result, setResult] = useState<DomainResult>();
   const [planProblem, setPlanProblem] = useState<string>();
 
   const connect = useAction(
     async (_context, value: string) =>
-      unwrap(await domainAction({ siteId: site.id, domain: value })),
+      unwrap(await domainAction({ siteId: site.siteId, domain: value })),
     {
       onSuccess: (data) => {
         setResult(data);
@@ -83,7 +82,7 @@ export function AddressAndPlan({
   );
   const checkout = useAction(
     async ({ idempotencyKey }) =>
-      unwrap(await checkoutAction({ siteId: site.id }, idempotencyKey)),
+      unwrap(await checkoutAction({ siteId: site.siteId }, idempotencyKey)),
     {
       onSuccess: ({ url }) => window.location.assign(url),
       onError: (error) =>
@@ -97,7 +96,7 @@ export function AddressAndPlan({
     },
   );
   const billing = useAction(
-    async () => unwrap(await billingAction({ siteId: site.id })),
+    async () => unwrap(await billingAction({ siteId: site.siteId })),
     {
       onSuccess: ({ url }) => window.location.assign(url),
       onError: (error) =>
@@ -110,12 +109,10 @@ export function AddressAndPlan({
 
   const domainNeeds = [
     ...(setup.hosting ? [] : ["Duna Hosting, which Duna sets up for the club"]),
-    ...(published ? [] : ["The site published at least once"]),
     ...(plan.active ? [] : ["An active website plan"]),
     ...(owner ? [] : ["A club owner to connect it"]),
   ];
-  const canConnect =
-    capabilities.domain && domainNeeds.length === 0 && !view.demo;
+  const canConnect = domainNeeds.length === 0 && !view.demo;
   const planNeeds = [
     ...(setup.hosting ? [] : ["Duna Hosting, which Duna sets up for the club"]),
     ...(plan.checkoutConfigured
@@ -131,38 +128,32 @@ export function AddressAndPlan({
         <h3 className="ws-card__title" id="ws-address-title">
           Address
         </h3>
-        {site.liveUrl ? (
+        {site.address ? (
           <p className="ws-card__line">
             Live at{" "}
-            <a
-              className="ws-link"
-              href={site.liveUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {site.domain ?? "your address on Duna Hosting"}
-              <Icon name="chevron-right" size="inline" />
-            </a>
+            {view.demo ? (
+              site.address
+            ) : (
+              <a
+                className="ws-link"
+                href={`https://${site.address}`}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                {site.address}
+                <Icon name="chevron-right" size="inline" />
+              </a>
+            )}
           </p>
         ) : (
           <p className="ws-card__line">
-            <Chip tone="neutral">Not set up</Chip>{" "}
-            {view.demo
-              ? "The demo club isn't on Duna Hosting, so it has no address."
-              : "The site gets its address on Duna Hosting the first time it is published."}
+            <Chip tone="neutral">Not live</Chip> The site gets its address when
+            it goes live.
           </p>
         )}
         <p className="ws-card__line">
-          {site.domain ? (
-            <>
-              <Chip tone="positive">Connected</Chip> {site.domain}
-            </>
-          ) : (
-            <>
-              <Chip tone="neutral">No domain</Chip> Use a domain the club owns,
-              like www.yourclub.com.
-            </>
-          )}
+          Use a domain the club owns, like www.yourclub.com. The site keeps
+          working at its address on Duna Hosting too.
         </p>
         {canConnect ? (
           <form
@@ -178,7 +169,7 @@ export function AddressAndPlan({
               void connect.run(domain.trim());
             }}
           >
-            <Field error={domainProblem} label="Domain">
+            <Field error={domainProblem} label="Your domain">
               <Input
                 autoComplete="off"
                 inputMode="url"
@@ -206,7 +197,13 @@ export function AddressAndPlan({
         )}
         {result ? (
           <div className="ws-dns" role="status">
-            <p>{result.instructions}</p>
+            <p>
+              {result.ready
+                ? `${result.domain} is connected and works.`
+                : result.records.length
+                  ? `Add these records where you bought ${result.domain}, then check again. It can take up to a day to work.`
+                  : `${result.domain} isn't pointing here yet. Check again in a few minutes.`}
+            </p>
             {result.records.length ? (
               <table className="ws-dns__table">
                 <caption className="td-sr">
@@ -251,11 +248,14 @@ export function AddressAndPlan({
             You left the payment page before finishing.
           </Notice>
         ) : null}
-        <p className="ws-card__price">{price}</p>
+        <p className="ws-card__price">
+          {plan.comped ? "Comped by Duna" : price}
+        </p>
         <p className="ws-card__line">
           Hosting on Duna Hosting, a domain you own, and{" "}
           {plan.monthlyCredits.toLocaleString("en-US")} AI credits a month. Each
-          change Duna makes uses {plan.editCredits}; your own edits use none.
+          change Duna makes uses {plan.changeCredits}, once its preview is
+          ready. Changes your own assistant sends use none.
         </p>
         {plan.active ? (
           <>
@@ -265,10 +265,10 @@ export function AddressAndPlan({
               </Chip>{" "}
               {plan.creditsAvailable.toLocaleString("en-US")} credits left
               {plan.ending && plan.periodEndsAt
-                ? ` · ends ${dateOf(plan.periodEndsAt)} and won't renew`
+                ? ` · ends ${dateOf(plan.periodEndsAt, view.timeZone)} and won't renew`
                 : ""}
             </p>
-            {owner && capabilities.plan ? (
+            {owner && (!plan.comped || plan.paysByCard) ? (
               <div className="ws-card__actions">
                 <Button
                   iconEnd={<Icon name="chevron-right" size="inline" />}
@@ -288,9 +288,9 @@ export function AddressAndPlan({
                           title: "End the website plan?",
                           description: `It won't renew. It stays active until ${
                             plan.periodEndsAt
-                              ? dateOf(plan.periodEndsAt)
+                              ? dateOf(plan.periodEndsAt, view.timeZone)
                               : "the end of this billing period"
-                          }; after that, publishing and Duna's changes stop.`,
+                          }; after that, Duna stops making changes to the site.`,
                           affected:
                             "Your club's Duna plan, memberships and bookings aren't affected.",
                           verb: "End the website plan",
@@ -300,7 +300,7 @@ export function AddressAndPlan({
                           perform: async () =>
                             unwrap(
                               await cancelPlanAction({
-                                siteId: site.id,
+                                siteId: site.siteId,
                                 confirmed: true,
                               }),
                             ),
@@ -322,12 +322,12 @@ export function AddressAndPlan({
         ) : (
           <>
             <p className="ws-card__line">
-              <Chip tone="neutral">Not active</Chip> Publishing and Duna&apos;s
-              changes need the plan. Previews and your own edits don&apos;t.
+              <Chip tone="neutral">Not active</Chip> Asking Duna for changes
+              needs the plan.
             </p>
             {view.demo ? (
               <Needs items={["A real club (this is the demo club)"]} />
-            ) : planNeeds.length === 0 && capabilities.plan ? (
+            ) : planNeeds.length === 0 ? (
               <Button
                 loading={checkout.pending}
                 onClick={() => void checkout.run()}

@@ -1175,6 +1175,11 @@ export const organizations = pgTable(
     legalName: text("legal_name"),
     plan: varchar("plan", { length: 24 }).notNull().default("coach"),
     adminPlanOverride: varchar("admin_plan_override", { length: 24 }),
+    /** Since when Duna gives this club the website plan without charge. */
+    websiteCompedAt: timestamp("website_comped_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     volleyballTypes: text("volleyball_types")
       .array()
       .notNull()
@@ -13622,6 +13627,7 @@ export * from "./schema/training-drills";
 export * from "./schema/training-scene-ai";
 export * from "./schema/concierge";
 export * from "./schema/website-workspace";
+export * from "./schema/website-sources";
 export * from "./schema/website-templates";
 export * from "./schema/facility";
 export * from "./schema/search";

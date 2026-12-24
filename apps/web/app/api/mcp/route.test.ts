@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GET, POST } from "./route";
 
 function request(body: unknown, headers?: HeadersInit) {
@@ -137,5 +137,62 @@ describe("Duna MCP transport", () => {
     );
     expect(response.status).toBe(403);
     expect(GET().status).toBe(405);
+  });
+
+  it("gives a club's assistant the website tools, and no way to publish", async () => {
+    vi.stubEnv("NEXT_PUBLIC_DEMO_MODE", "true");
+    vi.stubEnv("NEXT_PUBLIC_HQ_URL", "https://hq.example.com");
+    try {
+      const call = async (name: string, args: unknown = {}) => {
+        const response = await POST(
+          request(
+            {
+              jsonrpc: "2.0",
+              id: name,
+              method: "tools/call",
+              params: { name, arguments: args },
+            },
+            { cookie: "duna-demo-persona=club-owner" },
+          ),
+        );
+        return (await response.json()).result;
+      };
+      const listed = await POST(
+        request(
+          { jsonrpc: "2.0", id: "tools", method: "tools/list" },
+          { cookie: "duna-demo-persona=club-owner" },
+        ),
+      ).then((response) => response.json());
+      const names: string[] = listed.result.tools.map(
+        (tool: { name: string }) => tool.name,
+      );
+      expect(names).toEqual(
+        expect.arrayContaining([
+          "list_websites",
+          "list_website_files",
+          "propose_website_change",
+          "ask_duna_for_website_change",
+        ]),
+      );
+      expect(names.filter((name) => /publish|restore|undo/.test(name))).toEqual(
+        [],
+      );
+
+      const { sites } = (await call("list_websites")).structuredContent;
+      const { changes } = (
+        await call("get_website", { siteId: sites[0].siteId })
+      ).structuredContent;
+      const change = await call("get_website_change", {
+        changeId: changes[0].changeId,
+      });
+      expect(change.structuredContent.reviewUrl).toBe(
+        `https://hq.example.com/website?change=${changes[0].changeId}`,
+      );
+      expect((await call("get_website", { siteId: "nope" })).isError).toBe(
+        true,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

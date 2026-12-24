@@ -70,6 +70,33 @@ accuracy review and holds the match out of ratings. The underlying API rejects
 reports from non-participants. Agents should supply and reuse an
 `idempotencyKey` UUID when retrying the same report.
 
+## Club website tools
+
+Shown to a club's owners and managers. A club's own assistant (Claude,
+ChatGPT, Cursor) can change the club's bespoke website with them, held to the
+same rules as Duna's own editor. None of them publishes: every answer about a
+change carries `reviewUrl`, where an owner looks at the preview and puts it
+live.
+
+| Tool                          | Result                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| `list_websites`               | The club's sites, live version and open changes                         |
+| `get_website`                 | Pages (and which Duna runs), changes, versions, approved websites       |
+| `list_website_files`          | Files with who may edit them, the rules and the guides                  |
+| `read_website_file`           | One file's text                                                         |
+| `propose_website_change`      | Sends files as a change with a private preview. No credits              |
+| `ask_duna_for_website_change` | Duna's editor makes the change from words. Uses the club's credits      |
+| `get_website_change`          | Status, conversation, checks and preview; poll it until it stops moving |
+| `update_website_change`       | Moves an out-of-date change onto the live site                          |
+
+The usual loop: `list_websites`, `list_website_files` (read the rules and
+guides), `read_website_file`, `propose_website_change`, then
+`get_website_change` until it is `ready-for-review`. A refusal says which file
+and rule; nothing was saved, so fix it and send again. Pictures come from an
+approved website (`imageAddress`) or a file a person attached in HQ
+(`attachmentId`). Which websites are approved is decided in HQ only. A request
+is at most 256 KB, so send large changes in parts with `changeId`.
+
 ## Super-admin repair tools
 
 | Tool                             | Safety boundary                                                                      |
@@ -85,6 +112,7 @@ reports from non-participants. Agents should supply and reuse an
 | `preview_match_result_edit`      | Read-only: each participant's Duna Rating now and after a proposed edit or void      |
 | `edit_match_result`              | Super Admin; confirm with the person first. Audited before/after, replay, notices    |
 | `void_match_result`              | Super Admin; confirm with the person first. The match leaves every record; replay    |
+| `connect_website`                | Points a club at its bespoke site's code and hosting; again after a push by hand     |
 
 `edit_match_result` and `void_match_result` are destructive (risk tier
 `confirm-always`): an agent previews the effect, shows it, and calls them only

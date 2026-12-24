@@ -99,7 +99,10 @@ import type {
 import type { ApiActor } from "./context";
 import { directorExtraScopes, scopesForRoles } from "./role-scopes";
 import { requireActiveMembershipOffer } from "./organization-membership-policy";
-import { resolveOrganizationCommissionPolicy } from "./organization-billing";
+import {
+  organizationPlanIsComped,
+  resolveOrganizationCommissionPolicy,
+} from "./organization-billing";
 import {
   normalizeCourtCancellationPolicy,
   venueWallTimeToUtc,
@@ -1999,8 +2002,9 @@ export async function loadOperatorWorkspace(
         (type): type is "beach" | "indoor" =>
           type === "beach" || type === "indoor",
       ),
-      planSubscriptionStatus:
-        resolveOrganizationCommissionPolicy(organization).subscriptionStatus,
+      planSubscriptionStatus: organizationPlanIsComped(organization)
+        ? "comped"
+        : resolveOrganizationCommissionPolicy(organization).subscriptionStatus,
       planBillingInterval:
         organization.planBillingInterval === "month" ||
         organization.planBillingInterval === "year"

@@ -50,6 +50,8 @@ export interface OrganizationPlanPolicy {
   readonly adminPlanOverride?: OrganizationPlanId;
   readonly effectivePlan: OrganizationPlanId;
   readonly source: OrganizationPlanSource;
+  /** A paid plan that Duna gives the club, with no card paying for it. */
+  readonly comped: boolean;
   readonly subscriptionStatus: string;
   readonly hasStripeSubscription: boolean;
   readonly interval?: OrganizationBillingInterval;
@@ -92,6 +94,21 @@ export function effectiveOrganizationPlan(input: {
     : "coach";
 }
 
+/**
+ * Comped: a super admin put the club on a paid plan and nothing pays for it.
+ * A club whose card still pays is on an assigned plan, not a comped one.
+ */
+export function organizationPlanIsComped(input: {
+  readonly adminPlanOverride?: string | null;
+  readonly stripeSubscriptionStatus?: string | null;
+}): boolean {
+  return (
+    Boolean(input.adminPlanOverride) &&
+    organizationPlanId(input.adminPlanOverride!) !== "coach" &&
+    !organizationSubscriptionIsActive(input.stripeSubscriptionStatus)
+  );
+}
+
 export function resolveOrganizationPlanPolicy(
   organization: typeof organizations.$inferSelect,
 ): OrganizationPlanPolicy {
@@ -128,6 +145,7 @@ export function resolveOrganizationPlanPolicy(
       : configuredPlan === "coach"
         ? "free"
         : "stripe-subscription",
+    comped: organizationPlanIsComped(organization),
     subscriptionStatus,
     hasStripeSubscription: Boolean(organization.stripeSubscriptionId),
     interval:
