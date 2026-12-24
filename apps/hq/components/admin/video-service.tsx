@@ -8,6 +8,7 @@ import {
   Field,
   Input,
   Notice,
+  Select,
   Textarea,
   useConfirm,
 } from "@duna/ui/tideline";
@@ -29,15 +30,22 @@ const at = (iso: string | null) => (iso ? when.format(new Date(iso)) : null);
 
 const REASON_MIN = 10;
 
+const modelWords: Record<string, string> = {
+  "bytedance/seedance-2.0/image-to-video": "Seedance 2.0",
+  "bytedance/seedance-2.5/image-to-video": "Seedance 2.5",
+  "kling-video/o3/first-last-frame": "Kling O3",
+};
+const modelName = (model: string) => modelWords[model] ?? model;
+
 type Check = {
   readonly outcome: "accepted" | "rejected" | "unreachable" | "nothing-to-test";
   readonly tested: "pasted" | "saved" | "server-setting" | null;
 };
 
 const testedWords = {
-  pasted: "the values pasted here",
-  saved: "the values saved here",
-  "server-setting": "the server settings",
+  pasted: "the key pasted here",
+  saved: "the key saved here",
+  "server-setting": "the server setting",
 } as const;
 
 const sourceWords = {
@@ -58,7 +66,7 @@ const problemWords: Record<
     "They were sealed with an earlier key that this server doesn't hold (PLATFORM_SECRETS_OLD_KEYS).",
   tampered:
     "They don't open with this server's key: the key changed, or the saved rows were altered.",
-  incomplete: "One of the two required values is missing.",
+  incomplete: "The API key is missing.",
 };
 
 /** "Ending in 1a2b", "Saved", or that nothing is saved here. */
@@ -75,18 +83,18 @@ function savedWords(field: VideoServiceDetailView["apiToken"]) {
 
 /**
  * Video service (VAULT): what the connection is, and the three things a
- * Super Admin can do to it: test it, save or replace the pasted values
+ * Super Admin can do to it: test it, save or replace the pasted API key
  * (asked first, with a reason kept in the audit log), and disconnect.
  *
- * The token and workspace id fields are never pre-filled and are emptied
- * after a save; the server never sends a saved value back.
+ * The key field is never pre-filled and is emptied after a save; the
+ * server never sends a saved value back.
  */
 export function VideoService({
   detail,
 }: {
   readonly detail: VideoServiceDetailView;
 }) {
-  const saved = detail.apiToken.saved || detail.workspaceId.saved;
+  const saved = detail.apiToken.saved;
   return (
     <>
       <PageSection id="video-service-status" title="Connection">
@@ -94,7 +102,7 @@ export function VideoService({
       </PageSection>
       <PageSection
         id="video-service-connect"
-        title={saved ? "Replace the saved values" : "Paste to connect"}
+        title={saved ? "Replace API key" : "Connect API key"}
       >
         <ConnectForm detail={detail} saved={saved} />
       </PageSection>
@@ -159,18 +167,12 @@ function ConnectionStatus({
           <dd>{at(detail.lastVerifiedAt) ?? "Not checked yet"}</dd>
         </div>
         <div>
-          <dt className="td-meta">Token</dt>
+          <dt className="td-meta">API key</dt>
           <dd>{savedWords(detail.apiToken)}</dd>
         </div>
         <div>
-          <dt className="td-meta">Workspace id</dt>
-          <dd>{savedWords(detail.workspaceId)}</dd>
-        </div>
-        <div>
           <dt className="td-meta">Video model</dt>
-          <dd>
-            <code className="adm-streams__host">{detail.model}</code>
-          </dd>
+          <dd>{modelName(detail.model)}</dd>
         </div>
       </dl>
       {detail.source === "server-setting" ? (
@@ -201,7 +203,7 @@ function CheckResult({ check }: { readonly check: Check | null }) {
           <Chip kind="status" tone="attention">
             Nothing to test
           </Chip>
-          <span>Paste the token and the workspace id first.</span>
+          <span>Paste the API key first.</span>
         </p>
       ) : (
         <>
@@ -224,9 +226,9 @@ function CheckResult({ check }: { readonly check: Check | null }) {
             </Chip>
             <span>
               {check.outcome === "accepted"
-                ? "The service answered and did not refuse these credentials. The first real generation is the final proof."
+                ? "The service answered and did not refuse this key. The first real generation is the final proof."
                 : check.outcome === "rejected"
-                  ? "The service refused these credentials. Check the token and the workspace id."
+                  ? "The service refused this key. Copy it again from the Higgsfield console and paste it as-is."
                   : "The service didn't answer. Nothing was changed; try again in a minute."}
             </span>
           </p>
@@ -249,7 +251,6 @@ function ConnectForm({
   const router = useRouter();
   const confirm = useConfirm();
   const [apiToken, setApiToken] = useState("");
-  const [workspaceId, setWorkspaceId] = useState("");
   const [model, setModel] = useState(detail.savedModel ?? "");
   const [reason, setReason] = useState("");
   const [check, setCheck] = useState<Check | null>(null);
@@ -257,34 +258,16 @@ function ConnectForm({
   const [testError, setTestError] = useState<string | null>(null);
 
   const token = apiToken.trim();
-  const workspace = workspaceId.trim();
-  const modelName = model.trim();
-  const modelChanged = modelName !== (detail.savedModel ?? "");
-  const modelError =
-    modelName && !/^[a-z0-9_]{2,48}$/.test(modelName)
-      ? "Lower-case letters, numbers and underscores, like seedance1_5."
-      : undefined;
-  const complete = saved
-    ? Boolean(token || workspace || modelChanged)
-    : Boolean(token && workspace);
+  const modelChanged = model !== (detail.savedModel ?? "");
+  const complete = saved ? Boolean(token || modelChanged) : Boolean(token);
   const ready =
-    detail.saving.available &&
-    complete &&
-    !modelError &&
-    reason.trim().length >= REASON_MIN;
+    detail.saving.available && complete && reason.trim().length >= REASON_MIN;
 
   const test = async () => {
     setTesting(true);
     setTestError(null);
     try {
-      setCheck(
-        unwrap(
-          await testVideoServiceAction({
-            apiToken: token,
-            workspaceId: workspace,
-          }),
-        ),
-      );
+      setCheck(unwrap(await testVideoServiceAction({ apiToken: token })));
       router.refresh();
     } catch (error) {
       setCheck(null);
@@ -302,18 +285,17 @@ function ConnectForm({
   const save = async () => {
     if (!ready) return;
     const fields = [
-      ...(token ? ["token"] : []),
-      ...(workspace ? ["workspace id"] : []),
+      ...(token ? ["API key"] : []),
       ...(modelChanged ? ["video model"] : []),
     ].join(", ");
     const outcome = await confirm.run({
       tier: "confirm",
       title: saved
-        ? "Replace the saved video service values?"
-        : "Connect the video service with these values?",
+        ? "Replace the saved video service settings?"
+        : "Connect the video service with this API key?",
       description: `Changes: ${fields}. ${reason.trim()}`,
       affected:
-        "Card backgrounds, logo improvement and player media use these values from the next request. They are sealed in Duna Database and never shown again.",
+        "Card backgrounds, logo improvement, player media and offer covers use it from the next request. The key is sealed in Duna Database and never shown again.",
       verb: saved ? "Replace" : "Save and connect",
       cancelLabel: "Not yet",
       agentConfirm: `Saves the video service connection (${fields})`,
@@ -321,19 +303,17 @@ function ConnectForm({
         unwrap(
           await saveVideoServiceAction({
             apiToken: token,
-            workspaceId: workspace,
-            model: modelChanged ? modelName : undefined,
+            model: modelChanged ? model : undefined,
             reason,
             idempotencyKey,
           }),
         ),
-      success: saved ? "Saved values replaced" : "Video service connected",
+      success: saved ? "Saved settings replaced" : "API key saved",
       report,
     });
     if (outcome.status === "done") {
       // Never keep a pasted value on the page after it is saved.
       setApiToken("");
-      setWorkspaceId("");
       setReason("");
       setCheck(outcome.result.check);
       router.refresh();
@@ -363,18 +343,18 @@ function ConnectForm({
       <Field
         hint={
           saved
-            ? "The API token of the Higgsfield account Duna uses. Leave it empty to keep the saved one."
-            : "The API token of the Higgsfield account Duna uses."
+            ? "Paste the API key copied from console.higgsfield.ai. Paste it as-is. Leave it empty to keep the saved one."
+            : "Paste the API key copied from console.higgsfield.ai. Paste it as-is."
         }
-        label="Token"
+        label="API key"
       >
         <Input
           autoCapitalize="none"
           autoComplete="off"
           autoCorrect="off"
           data-1p-ignore
-          maxLength={512}
-          name="video-service-token"
+          maxLength={600}
+          name="video-service-api-key"
           onChange={(event) => setApiToken(event.currentTarget.value)}
           spellCheck={false}
           type="password"
@@ -382,39 +362,22 @@ function ConnectForm({
         />
       </Field>
       <Field
-        hint={
-          saved
-            ? "The id of that account's workspace. Leave it empty to keep the saved one."
-            : "The id of that account's workspace."
-        }
-        label="Workspace id"
-      >
-        <Input
-          autoCapitalize="none"
-          autoComplete="off"
-          autoCorrect="off"
-          data-1p-ignore
-          maxLength={128}
-          name="video-service-workspace"
-          onChange={(event) => setWorkspaceId(event.currentTarget.value)}
-          spellCheck={false}
-          type="password"
-          value={workspaceId}
-        />
-      </Field>
-      <Field
-        error={modelError}
-        hint={`The video model for card backgrounds. Leave it empty to use ${detail.savedModel ? "the server's choice" : detail.model}.`}
+        hint="The video model that animates card backgrounds."
         label="Video model"
         optional
       >
-        <Input
-          autoCapitalize="none"
-          autoComplete="off"
-          autoCorrect="off"
-          maxLength={48}
-          onChange={(event) => setModel(event.currentTarget.value)}
-          spellCheck={false}
+        <Select
+          onValueChange={(value) => setModel(value ?? "")}
+          options={[
+            {
+              value: "",
+              label: `Default (${modelName(detail.models[0] ?? detail.model)})`,
+            },
+            ...detail.models.map((value) => ({
+              value,
+              label: modelName(value),
+            })),
+          ]}
           value={model}
         />
       </Field>
@@ -463,8 +426,8 @@ function Disconnect({ detail }: { readonly detail: VideoServiceDetailView }) {
   const confirm = useConfirm();
   const [reason, setReason] = useState("");
   const after = detail.serverSettingPresent
-    ? "The server settings take over, so the service stays connected through them."
-    : "No server settings exist, so card backgrounds, logo improvement and player media stop until it is connected again.";
+    ? "The server setting takes over, so the service stays connected through it."
+    : "No server setting exists, so card backgrounds, logo improvement, player media and offer covers stop until a key is saved again.";
 
   const disconnect = async () => {
     const outcome = await confirm.run({
@@ -472,7 +435,7 @@ function Disconnect({ detail }: { readonly detail: VideoServiceDetailView }) {
       destructive: true,
       title: "Disconnect the video service?",
       description: reason.trim(),
-      affected: `The saved token, workspace id and video model are deleted from Duna Database. ${after}`,
+      affected: `The saved API key and video model are deleted from Duna Database. ${after}`,
       verb: "Disconnect",
       cancelLabel: "Not yet",
       agentConfirm: "Deletes the saved video service connection",

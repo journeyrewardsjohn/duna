@@ -26,33 +26,24 @@ export interface PlatformSecretDefinition {
 export const platformSecretRegistry = {
   "videoService.apiToken": {
     integration: "videoService",
-    label: "token",
+    label: "API key",
     description:
-      "The API token of the video generation service account (card backgrounds, logo improvement, player media).",
+      "The API key copied from the Higgsfield console, pasted as-is (card backgrounds, logo improvement, player media, offer covers).",
     required: true,
     sensitive: true,
-    serverSetting: "HIGGSFIELD_API_TOKEN",
-    // Printable, no spaces: tokens, UUIDs and key-id:secret pairs all fit.
+    serverSetting: "HF_CREDENTIALS",
+    // Printable, no spaces: the console's key-id:secret pair fits as copied.
     pattern: /^[\x21-\x7e]{16,512}$/,
-  },
-  "videoService.workspaceId": {
-    integration: "videoService",
-    label: "workspace id",
-    description:
-      "The workspace the video generation service bills and runs in.",
-    required: true,
-    sensitive: true,
-    serverSetting: "HIGGSFIELD_WORKSPACE_ID",
-    pattern: /^[A-Za-z0-9_-]{6,128}$/,
   },
   "videoService.model": {
     integration: "videoService",
-    label: "model name",
-    description: "The video model's name for card backgrounds (optional).",
+    label: "video model",
+    description:
+      "The video model for card backgrounds (optional): one of the supported endpoints.",
     required: false,
     sensitive: false,
     serverSetting: "HIGGSFIELD_CARD_VIDEO_MODEL",
-    pattern: /^[a-z0-9_]{2,48}$/,
+    pattern: /^[a-z0-9][a-z0-9.-]*(\/[a-z0-9][a-z0-9.-]*){1,3}$/,
   },
 } as const satisfies Readonly<Record<string, PlatformSecretDefinition>>;
 

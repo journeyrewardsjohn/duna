@@ -377,8 +377,7 @@ export async function savePlatformSecrets(
     names.some(
       (name) => platformSecretRegistry[name].required && !have.has(name),
     );
-  const incomplete = () =>
-    invalid("Paste both the token and the workspace id to connect.");
+  const incomplete = () => invalid("Paste the API key to connect.");
   const opens = (name: PlatformSecretName, row: SealedPlatformSecret) => {
     try {
       return openPlatformSecret(name, row, keys);
