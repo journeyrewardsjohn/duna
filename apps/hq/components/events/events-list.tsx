@@ -264,7 +264,7 @@ function EventRowItem({
           <EventRowMenu href={row.href} id={row.id} title={row.title} />
         ) : undefined
       }
-      className={row.live ? "ev-row ev-live" : "ev-row"}
+      className="ev-row"
       href={row.href}
       leading={
         <RowDate
