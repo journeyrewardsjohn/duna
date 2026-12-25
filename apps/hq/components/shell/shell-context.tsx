@@ -20,6 +20,8 @@ export interface ShellApi {
   /** Opens the docked Ask Duna panel, optionally starting with a prompt. */
   readonly openAsk: (prompt?: string) => void;
   readonly closeAsk: () => void;
+  /** Starts the tour of HQ for this person's role; absent without one. */
+  readonly startTour?: () => void;
   readonly askOpen: boolean;
   readonly page: ShellPageInfo;
   readonly setPage: (page: ShellPageInfo) => void;

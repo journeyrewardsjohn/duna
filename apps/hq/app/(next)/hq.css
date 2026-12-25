@@ -308,7 +308,8 @@
       gap: 2px;
       margin-block: var(--td-space-3);
 
-      a {
+      a,
+      .hqs-account__tour {
         display: flex;
         min-height: 40px;
         align-items: center;
@@ -327,6 +328,12 @@
           box-shadow: var(--td-focus-ring);
           outline: none;
         }
+      }
+
+      .hqs-account__tour {
+        justify-content: start;
+        border: 0;
+        box-shadow: none;
       }
     }
 

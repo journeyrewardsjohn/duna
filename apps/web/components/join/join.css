@@ -39,6 +39,146 @@
       }
     }
 
+    /*
+     * A club's invitation: one card, the club on one side (above, on a phone)
+     * and the ask on the other. The button is the widest thing in it.
+     */
+    .jn-invite {
+      max-width: 60rem;
+
+      @media (max-width: 767px) {
+        gap: var(--td-space-4);
+        padding-block: var(--td-space-3) var(--td-space-8);
+      }
+    }
+
+    /* The header's own buttons would compete with the one that matters. */
+    &:has(.jn-invite) :is(.site-header__cta, .site-header__audience) {
+      display: none;
+    }
+
+    .jn-invite__card {
+      display: grid;
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--td-line);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      color: var(--td-text);
+
+      @media (min-width: 768px) {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        min-height: 32rem;
+      }
+    }
+
+    .jn-invite__club {
+      position: relative;
+      display: grid;
+      min-height: 200px;
+      place-items: center;
+      background:
+        radial-gradient(
+          120% 90% at 20% 0%,
+          color-mix(in oklab, var(--td-brand-salt) 26%, transparent),
+          transparent 60%
+        ),
+        radial-gradient(
+          120% 100% at 100% 100%,
+          color-mix(in oklab, var(--td-brand-night-court) 44%, transparent),
+          transparent 65%
+        ),
+        var(--jn-club, var(--td-brand-night-court));
+    }
+
+    /* The panel is already the club's colour: no square inside it. */
+    .jn-invite__club > .td-clubmark:not([data-form="tile"]) {
+      background: transparent;
+    }
+
+    .jn-invite__media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+
+      & .site-photo__image {
+        width: 100%;
+        height: 100%;
+      }
+    }
+
+    .jn-invite__ask {
+      display: grid;
+      min-width: 0;
+      align-content: center;
+      gap: var(--td-space-5);
+      padding: var(--td-space-8);
+
+      @media (max-width: 767px) {
+        padding: var(--td-space-5) var(--td-space-5) var(--td-space-6);
+      }
+
+      & .td-section-headline {
+        margin: 0;
+        font-size: clamp(32px, 4.2vw, 46px);
+        line-height: 1.08;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .jn-invite__words {
+      display: grid;
+      gap: var(--td-space-3);
+    }
+
+    .jn-invite__lead {
+      margin: 0;
+      color: var(--td-text);
+      font: var(--td-type-lead);
+      overflow-wrap: anywhere;
+    }
+
+    .jn-invite__act {
+      display: grid;
+      gap: var(--td-space-3);
+      text-align: center;
+
+      & > .td-btn {
+        width: 100%;
+      }
+
+      & > .td-meta {
+        margin: 0;
+      }
+    }
+
+    .jn-invite__facts {
+      display: grid;
+      gap: var(--td-space-4);
+      margin: 0;
+      padding: var(--td-space-5) 0 0;
+      border-block-start: 1px solid var(--td-line);
+      list-style: none;
+    }
+
+    .jn-invite__fact {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--td-space-3);
+
+      & .td-meta {
+        display: block;
+      }
+    }
+
+    .jn-invite__fact-title {
+      display: block;
+      font: var(--td-type-label);
+      overflow-wrap: anywhere;
+    }
+
     .jn-from {
       margin: 0;
       color: var(--td-on-sf-muted);

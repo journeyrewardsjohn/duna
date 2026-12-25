@@ -22,6 +22,8 @@ export const hq: SurfaceContract = {
   migrated: [
     "apps/hq/app/(next)/(hq)/people/",
     "apps/hq/components/people/",
+    // The short tour after accepting an invitation.
+    "apps/hq/components/tour/",
     "apps/hq/app/(next)/(hq)/team/",
     "apps/hq/components/team/",
     "apps/hq/app/(next)/(hq)/schedule/",

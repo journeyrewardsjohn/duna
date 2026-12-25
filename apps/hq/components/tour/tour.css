@@ -1,0 +1,72 @@
+/*
+ * The HQ tour (`hqt-*`): the welcome dialog, the light around the item a stop
+ * is about, and the card beside it. Tokens only, in the `hq` layer.
+ */
+@layer ui-sdk, tideline, hq;
+
+@layer hq {
+  .td {
+    .hqt-welcome > .td-club-mark {
+      margin-block: var(--td-space-2);
+    }
+
+    .hqt-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--td-space-2);
+      margin-block-start: var(--td-space-4);
+    }
+
+    /* The light: everything around the item is dimmed, nothing is blocked. */
+    .hqt-spot {
+      position: fixed;
+      z-index: var(--td-z-scrim);
+      border-radius: var(--td-radius-md);
+      box-shadow:
+        0 0 0 2px var(--td-focus),
+        0 0 0 200vmax var(--td-scrim);
+      pointer-events: none;
+    }
+
+    .hqt-card {
+      position: fixed;
+      z-index: var(--td-z-dialog);
+      display: grid;
+      width: min(320px, calc(100vw - 24px));
+      gap: var(--td-space-4);
+      padding: var(--td-space-5);
+      border-radius: var(--td-radius-card);
+      background: var(--td-surface);
+      box-shadow: var(--td-shadow-floating);
+      color: var(--td-text);
+      visibility: hidden;
+
+      &[data-placed] {
+        visibility: visible;
+      }
+    }
+
+    .hqt-card__title {
+      margin: 0;
+      font: var(--td-type-heading-18);
+      outline: none;
+    }
+
+    .hqt-card__text {
+      margin: var(--td-space-1) 0 0;
+      color: var(--td-text-2);
+      font: var(--td-type-body);
+    }
+
+    .hqt-card__foot,
+    .hqt-card__buttons {
+      display: flex;
+      align-items: center;
+      gap: var(--td-space-2);
+    }
+
+    .hqt-card__foot {
+      justify-content: space-between;
+    }
+  }
+}

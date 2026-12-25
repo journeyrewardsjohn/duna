@@ -189,3 +189,8 @@ ClubInvitation	clubinvitation-control-unapproved	violates:OnlyApprovedMail	-	Why
 ClubInvitation	clubinvitation-control-late-settle	violates:AcceptedStays	-	Why a finished send only settles its own state: it would undo an acceptance
 ClubInvitation	clubinvitation-control-record-unlocked	violates:OneOwner	-	Why accepting checks the record under a lock
 ClubInvitation	clubinvitation-witness-corrected	violates:WitnessCorrected	-	Witness: accepted on a corrected address after a wrong one was mailed
+StaffInvitation	staffinvitation-safe	pass	-	Accepting, a provider that refuses, a removal and repeat visits: whoever accepted gets into the club, whoever was removed stays out
+StaffInvitation	staffinvitation-before-never-opens	violates:AcceptedGetsIn	F46	Before: accepting never told the identity provider, so HQ offered a new club instead
+StaffInvitation	staffinvitation-control-no-heal	violates:AcceptedGetsIn	-	Why HQ also opens missing clubs on a visit: one refused request would lock the person out
+StaffInvitation	staffinvitation-before-removed-returns	violates:RemovedStaysOut	F47	Before: signing in gave a removed person a role again
+StaffInvitation	staffinvitation-witness-healed	violates:WitnessHealed	-	Witness: the provider refused once and the person still got in

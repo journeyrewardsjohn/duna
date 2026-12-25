@@ -36,6 +36,32 @@ Duna answers "is this coach free?" with one rule everywhere (bookable
 session times, the coverage list, substitute suggestions and the coverage
 grid), so the answer never differs between screens.
 
+## Joining by invitation
+
+- **Invite** from **Team**: name, email or mobile, role, and how they work.
+  Duna emails the invitation from "Your club on Duna", with your logo, colour
+  and cover. If it can't be sent, HQ says so and gives you the link to share.
+- **The page behind the link** is your club's, with one button: **Accept
+  invitation**, on the first screen of a phone, above the details. It shows
+  your published film or photo. Without one, your colour and logo fill the
+  space; Duna never adds a stock photo. Someone without an account makes one
+  on the way and is accepted when they come back; the choice is kept in their
+  browser tab, never in the link. The email has the same button and order.
+- **Accepting puts them in your club**, and Duna HQ opens on it. If the
+  sign-in service is down at that moment, HQ adds the club the next time they
+  open it. A person who already has a club is never offered a new one unless
+  they ask to create it.
+- **A short tour** opens the first time: a welcome that names their role,
+  then five or six stops, only on things they can open. It can be skipped,
+  shows once per person and club, and stays under the account menu as **Take
+  the tour**. People who were invited before the tour existed get it once.
+- **Taking someone off the team** lasts: opening an old link again, or signing
+  in again, gives nothing back.
+- Players and families are invited from **People** in the same way. They join
+  the club's players, not its HQ. A junior's invitation goes to the guardian.
+- Model: [`StaffInvitation.tla`](../state-machines/tla/StaffInvitation.tla),
+  findings F46 and F47.
+
 ## Guest coaches
 
 A guest coach is someone who coaches for you without being on your staff: a

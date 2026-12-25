@@ -63,7 +63,7 @@ Money visibility (`packages/api/src/money-visibility.ts`) is a server-side redac
 | [Arrival and ETA](identity/arrival-and-eta.md)                                                    | mixed    | `Arrival`                           |
 | [Tickets](identity/tickets.md)                                                                    | explicit | no                                  |
 | [Person and account](identity/person-and-account.md)                                              | mixed    | no                                  |
-| [Organisation membership and staff invitations](identity/org-membership-and-staff-invitations.md) | mixed    | no                                  |
+| [Organisation membership and staff invitations](identity/org-membership-and-staff-invitations.md) | mixed    | `StaffInvitation`                   |
 | [Guardian links and junior consent](identity/guardian-links-and-junior-consent.md)                | mixed    | no                                  |
 | [Waivers and agreements](identity/waivers-and-agreements.md)                                      | implicit | no                                  |
 | [Messaging threads and delivery](identity/messaging-threads-and-delivery.md)                      | explicit | no                                  |

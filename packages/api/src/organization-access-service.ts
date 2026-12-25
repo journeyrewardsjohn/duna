@@ -7,7 +7,6 @@ import {
   organizations,
   people,
 } from "@duna/db";
-import { WorkOS } from "@workos-inc/node";
 import { and, eq, ilike, inArray } from "drizzle-orm";
 import type { ApiActor } from "./context";
 import {
@@ -15,85 +14,15 @@ import {
   membershipRoleForOrganizationStaffRole,
   scopesForOrganizationStaffRole,
 } from "./operator-service";
-import { resolveWorkOSCredentials } from "./workos-environment";
+import {
+  OrganizationAccessError,
+  synchronizeWorkOSMembership,
+} from "./services/staff-access/identity-provider";
+
+export { OrganizationAccessError };
 
 export type OrganizationAccessRole =
   "director" | "manager" | "coach" | "front-desk" | "accountant";
-
-export class OrganizationAccessError extends Error {
-  constructor(
-    readonly code: "NOT_FOUND" | "CONFIGURATION" | "WORKOS",
-    message: string,
-  ) {
-    super(message);
-    this.name = "OrganizationAccessError";
-  }
-}
-
-/**
- * Duna staff roles are local authorization policy. They must not be inferred
- * as WorkOS role slugs: a WorkOS environment only accepts roles configured in
- * that environment. Omit the provider role by default so WorkOS applies its
- * configured default membership role; callers may opt into an explicit,
- * provider-configured slug when one is available.
- */
-export function resolveWorkOSMembershipRoleSlug(
-  workosRoleSlug?: string,
-): string | undefined {
-  return workosRoleSlug?.trim() || undefined;
-}
-
-async function synchronizeWorkOSMembership(input: {
-  readonly workosOrganizationId?: string | null;
-  readonly workosUserId?: string | null;
-  /** An optional, explicitly configured provider role. */
-  readonly workosRoleSlug?: string;
-}): Promise<"synced" | "not-linked"> {
-  if (!input.workosOrganizationId || !input.workosUserId) return "not-linked";
-  const credentials = resolveWorkOSCredentials();
-  if (!credentials) {
-    throw new OrganizationAccessError(
-      "CONFIGURATION",
-      "WorkOS is not configured. Configure WORKOS_API_KEY and WORKOS_CLIENT_ID before assigning a linked organization user.",
-    );
-  }
-  try {
-    const workos = new WorkOS(credentials.apiKey, {
-      appInfo: { name: "duna", version: "0.1.0" },
-    });
-    const memberships = await workos.userManagement.listOrganizationMemberships(
-      {
-        organizationId: input.workosOrganizationId,
-        userId: input.workosUserId,
-        statuses: ["active", "inactive"],
-        limit: 10,
-      },
-    );
-    const membership = memberships.data.find(
-      (candidate) => candidate.userId === input.workosUserId,
-    );
-    const roleSlug = resolveWorkOSMembershipRoleSlug(input.workosRoleSlug);
-    if (membership && roleSlug) {
-      await workos.userManagement.updateOrganizationMembership(membership.id, {
-        roleSlug,
-      });
-    } else if (!membership) {
-      await workos.userManagement.createOrganizationMembership({
-        organizationId: input.workosOrganizationId,
-        userId: input.workosUserId,
-        ...(roleSlug ? { roleSlug } : {}),
-      });
-    }
-    return "synced";
-  } catch (error) {
-    throw new OrganizationAccessError(
-      "WORKOS",
-      error instanceof Error
-        ? `WorkOS membership could not be synchronized: ${error.message}`
-        : "WorkOS membership could not be synchronized.",
-    );
-  }
-}
 
 export async function grantOrganizationAccess(input: {
   readonly actor: ApiActor;

@@ -1,67 +1,101 @@
 "use client";
 
 /**
- * A club invited someone to its staff (`/join/team/[inviteToken]`): the
- * role, the classification the club set, and one action to accept.
+ * A club invited someone to its staff (`/join/team/[inviteToken]`), in the
+ * club's own look: who is asking, what they would do, one action. Accepting
+ * goes straight on to Duna HQ, open on that club.
  */
+import type { StaffInvitation } from "@duna/api";
 import { report } from "@duna/observability";
-import { Button, Notice, Rise, useAction } from "@duna/ui/tideline";
-import { useState } from "react";
+import { Button, Notice, useAction } from "@duna/ui/tideline";
 import { claimTeamInvitationAction } from "@/app/(next)/(site)/join/team/[inviteToken]/actions";
 import { unwrap } from "@/components/player/action-result";
-import { JoinFrame } from "./join-frame";
+import { DUNA_HQ_URL } from "@/lib/site-urls";
+import { useAcceptAfterSignIn } from "./accept-after-sign-in";
+import { AccountChoice, SignedInAs } from "./account-choice";
+import { ClubInvite } from "./club-invite";
 import { errorWords, JoinClosed, JoinRefused } from "./join-states";
 
-interface TeamInvitationData {
-  readonly organizationName: string;
-  readonly invitedName: string;
-  readonly role: "coach" | "director" | "manager" | "front-desk" | "accountant";
-  readonly workerClassification: "1099-contractor" | "w2-employee";
-  readonly status: "pending" | "claimed" | "expired" | "cancelled";
-}
+const roles: Readonly<
+  Record<
+    StaffInvitation["role"],
+    { readonly as: string; readonly does: string }
+  >
+> = {
+  director: {
+    as: "a director",
+    does: "Lead the club with its owner: people, events, team and money.",
+  },
+  manager: {
+    as: "a manager",
+    does: "Run the club day to day: people, the schedule and the team.",
+  },
+  coach: {
+    as: "a coach",
+    does: "Run sessions, plan practices and score matches.",
+  },
+  "front-desk": {
+    as: "front desk",
+    does: "Check people in, book courts and take payments.",
+  },
+  accountant: {
+    as: "an accountant",
+    does: "See the club's money and reports.",
+  },
+};
 
 export function TeamInvitation({
   invitation,
   inviteToken,
-  signedIn,
+  viewer,
 }: {
-  readonly invitation: TeamInvitationData;
+  readonly invitation: StaffInvitation;
   readonly inviteToken: string;
-  readonly signedIn: boolean;
+  readonly viewer: { readonly signedIn: boolean; readonly name?: string };
 }) {
-  const [complete, setComplete] = useState(invitation.status === "claimed");
-  const [justClaimed, setJustClaimed] = useState(false);
-  const signInHref = `/sign-in?returnTo=${encodeURIComponent(`/join/team/${encodeURIComponent(inviteToken)}`)}`;
+  const { club, inviterName } = invitation;
+  const role = roles[invitation.role];
+  const here = `/join/team/${encodeURIComponent(inviteToken)}`;
+  const hq = `${DUNA_HQ_URL}/welcome/open?organization=${encodeURIComponent(invitation.organizationId)}`;
   const claim = useAction(
     async ({ idempotencyKey }) =>
       unwrap(await claimTeamInvitationAction({ inviteToken, idempotencyKey })),
     {
-      onSuccess: () => {
-        setComplete(true);
-        setJustClaimed(true);
-      },
+      onSuccess: () => window.location.assign(hq),
       report: (error) => report(error, { event: "web.join.team_claim_failed" }),
     },
   );
-  const open = !complete && invitation.status === "pending";
+  const joined = claim.status === "success";
+  const open = !joined && invitation.status === "pending";
+  const yours = joined || invitation.claimedByYou;
+  useAcceptAfterSignIn(inviteToken, open && viewer.signedIn, claim.run);
 
   return (
-    <JoinFrame
-      facts={[
-        {
-          icon: "policy",
-          title:
-            invitation.workerClassification === "w2-employee"
-              ? "W-2 employee"
-              : "1099 contractor",
-          text: "This classification is controlled by the organization. You provide and maintain your own personal details after accepting.",
-        },
-      ]}
-      from={invitation.organizationName}
-      lead={`Accept to connect your Duna identity as ${invitation.role.replaceAll("-", " ")}. The organization can assign sessions and measure your performance without taking ownership of your login.`}
-      title={
-        complete ? "Welcome to the team." : `Join as ${invitation.invitedName}.`
+    <ClubInvite
+      after={
+        yours
+          ? []
+          : [
+              { icon: "users", title: "What you'd do", text: role.does },
+              {
+                icon: "policy",
+                title:
+                  invitation.workerClassification === "w2-employee"
+                    ? "W-2 employee"
+                    : "1099 contractor",
+                text: "The club sets this. Your personal details stay yours to add and change.",
+              },
+            ]
       }
+      club={club}
+      lead={
+        yours
+          ? joined
+            ? "Opening Duna HQ, where the club runs."
+            : "Duna HQ is where the club runs. It opens on your club."
+          : `Hi ${invitation.invitedName.split(" ")[0]}. ${inviterName ?? "The club"} invited you to be ${role.as}.`
+      }
+      title={yours ? "You're on the team" : `Join ${club.name}`}
     >
       {claim.status === "error" ? (
         <JoinRefused
@@ -70,53 +104,71 @@ export function TeamInvitation({
             "This team invitation could not be accepted.",
           )}
           reference={claim.reference}
-          signInHref={signInHref}
+          signInHref={`/sign-in?returnTo=${encodeURIComponent(here)}`}
         />
       ) : null}
-      {open ? (
-        <div className="jn-actions">
-          {signedIn ? (
-            <Button
-              {...claim.buttonProps}
-              data-agent-confirm={`Accepts the staff invitation from ${invitation.organizationName}`}
-              size="lg"
-              variant="primary"
-            >
-              Accept team invitation
-            </Button>
-          ) : (
-            <Button href={signInHref} size="lg" variant="primary">
-              Sign in to accept
-            </Button>
-          )}
+      {yours ? (
+        <div className="jn-invite__act" role="status">
+          <Button href={hq} size="lg" variant="primary">
+            Open Duna HQ
+          </Button>
         </div>
       ) : null}
+      {open && viewer.signedIn ? (
+        <div className="jn-invite__act">
+          <Button
+            {...claim.buttonProps}
+            data-agent-confirm={`Accepts the staff invitation from ${club.name}`}
+            size="lg"
+            variant="primary"
+          >
+            Accept invitation
+          </Button>
+          <SignedInAs here={here} name={viewer.name} />
+        </div>
+      ) : null}
+      {open && !viewer.signedIn ? (
+        <AccountChoice here={here} inviteToken={inviteToken} />
+      ) : null}
       <JoinClosed
-        expired="This invitation expired. Ask the organization to send a new one."
+        expired={`Ask ${club.name} to send a new one.`}
         status={invitation.status}
       />
-      {complete ? (
-        <Rise>
-          <Notice
-            role="status"
-            title={
-              justClaimed
-                ? "You’re connected."
-                : "This invitation was already accepted"
-            }
-            tone="positive"
-          >
-            {justClaimed
-              ? "Complete your own address, availability, and goals in Team settings."
-              : "If that was you, the club is in your account. If it wasn’t, ask the organization to send a new one."}
-            <div className="jn-actions">
-              <Button href="/app" size="sm" variant="primary">
-                Open Duna
-              </Button>
-            </div>
-          </Notice>
-        </Rise>
+      {invitation.status === "claimed" && !yours ? (
+        <JoinUsed club={club.name} here={here} signedIn={viewer.signedIn} />
       ) : null}
-    </JoinFrame>
+    </ClubInvite>
+  );
+}
+
+/** Accepted already, by an account that isn't the one looking. */
+export function JoinUsed({
+  club,
+  here,
+  signedIn,
+}: {
+  readonly club: string;
+  readonly here: string;
+  readonly signedIn: boolean;
+}) {
+  return (
+    <Notice
+      action={
+        <Button
+          href={`/sign-in?returnTo=${encodeURIComponent(here)}`}
+          size="sm"
+          variant="secondary"
+        >
+          {signedIn ? "Use a different account" : "Sign in"}
+        </Button>
+      }
+      role="status"
+      title="This invitation was already accepted"
+      tone="info"
+    >
+      {signedIn
+        ? `Another account accepted it. If that was yours, sign in with it. If not, ask ${club} for a new one.`
+        : `If that was you, sign in to carry on. If not, ask ${club} for a new one.`}
+    </Notice>
   );
 }

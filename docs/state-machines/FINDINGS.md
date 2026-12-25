@@ -262,6 +262,13 @@ Found while clubs became able to enter several teams, by the `ClubEntry` model, 
 | --- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------- | ------------------------------- |
 | F44 | **Fixed before release.** Two rosters handed in at the same moment could both list one player in one division | `services/club-entries/roster.ts` `submitRosterIn` checked other teams without a shared lock | wrong result | one roster at a time per event (advisory lock) | `clubentry-asbuilt-roster-race` |
 
+Found while staff invitations were traced end to end (24 December), by reading production and the `StaffInvitation` model.
+
+| Id  | Finding                                                                                                                                                                 | Code                                                                          | Severity              | Smallest fix                                                                   | TLC                                      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
+| F46 | **Fixed.** Accepting a staff invitation added the person to Duna's roster but not to the identity provider, so HQ did not list the club and offered to create a new one | `operator-service.ts` `claimStaffInvitation`                                  | stuck / wrong result  | open the club with the provider after accepting, and again when HQ lists clubs | `staffinvitation-before-never-opens`     |
+| F47 | **Fixed.** Someone taken off a team, still known to the identity provider, was given a role again the next time they signed in to HQ                                    | `context.ts` `resolveWorkOSActor` added a role whenever no active one existed | wrong result (access) | add a first role only when the person never had one there                      | `staffinvitation-before-removed-returns` |
+
 ## Part 2. Possible, not confirmed
 
 The missing guard is confirmed in code. The trigger needs timing, or an outside system delivering late or out of order, that was not demonstrated.

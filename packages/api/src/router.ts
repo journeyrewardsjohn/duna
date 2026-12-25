@@ -142,6 +142,7 @@ import { teamPayOperatorRouter } from "./routers/team-pay";
 import { peopleOperatorRouter } from "./routers/people";
 import { teamBoardRouter } from "./routers/team-board";
 import { guestCoachesRouter } from "./routers/guest-coaches";
+import { hqTourRouter } from "./routers/hq-tour";
 import { reportsOperatorRouter } from "./routers/reports";
 import { marketingOperatorRouter } from "./routers/marketing";
 import { teamPayoutsOperatorRouter } from "./routers/team-payouts";
@@ -325,6 +326,7 @@ import {
   personSummarySchema,
   playerInvitationClaimResultSchema,
   playerInvitationSchema,
+  staffInvitationSchema,
   playerCoachingNoteSchema,
   playerAdmissionPassesSchema,
   playerVirtualSessionRecordsSchema,
@@ -2397,7 +2399,11 @@ const publicRouter = router({
     .output(playerInvitationSchema)
     .query(async ({ input, ctx }) => {
       try {
-        return await loadPlayerInvitation(input.inviteToken, ctx.now);
+        return await loadPlayerInvitation(
+          input.inviteToken,
+          ctx.now,
+          ctx.actor?.personId,
+        );
       } catch (error) {
         return throwDomainError(error);
       }
@@ -2445,26 +2451,14 @@ const publicRouter = router({
     }),
   staffInvitation: publicProcedure
     .input(z.object({ inviteToken: z.string().min(32).max(128) }))
-    .output(
-      z.object({
-        id: z.string().uuid(),
-        organizationName: z.string(),
-        invitedName: z.string(),
-        role: z.enum([
-          "coach",
-          "director",
-          "manager",
-          "front-desk",
-          "accountant",
-        ]),
-        workerClassification: z.enum(["1099-contractor", "w2-employee"]),
-        status: z.enum(["pending", "claimed", "expired", "cancelled"]),
-        expiresAt: z.iso.datetime(),
-      }),
-    )
+    .output(staffInvitationSchema)
     .query(async ({ input, ctx }) => {
       try {
-        return await loadStaffInvitation(input.inviteToken, ctx.now);
+        return await loadStaffInvitation(
+          input.inviteToken,
+          ctx.now,
+          ctx.actor?.personId,
+        );
       } catch (error) {
         return throwDomainError(error);
       }
@@ -15033,6 +15027,7 @@ const operatorRouter = router({
   teamBoard: teamBoardRouter,
   // A coach with only a name (./routers/guest-coaches.ts).
   guestCoaches: guestCoachesRouter,
+  hqTour: hqTourRouter,
   // H-REPORTS: the club's reports for a period (./routers/reports.ts).
   reports: reportsOperatorRouter,
   // H-MARKETING: audiences and campaigns (./routers/marketing.ts).

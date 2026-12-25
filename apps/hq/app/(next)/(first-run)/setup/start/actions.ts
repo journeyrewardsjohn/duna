@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  DUNA_ORGANIZATION_CONTEXT_COOKIE,
   HQ_PLAN_OPTIONS,
   type HqPlan,
   provisionWorkOSOrganization,
@@ -11,7 +12,7 @@ import {
   switchToOrganization,
   withAuth,
 } from "@workos-inc/authkit-nextjs";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { normaliseWebsiteInput } from "@/components/setup/setup-model";
 
@@ -100,5 +101,6 @@ export async function chooseClubAction(formData: FormData) {
     (membership) => membership.organizationId === organizationId,
   );
   if (!allowed) redirect("/setup/start?error=workspace");
+  (await cookies()).delete(DUNA_ORGANIZATION_CONTEXT_COOKIE);
   await switchToOrganization(organizationId, { returnTo: "/" });
 }

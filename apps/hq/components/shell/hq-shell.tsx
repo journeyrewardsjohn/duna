@@ -11,6 +11,7 @@ import { pendingClubTerms } from "../terms/pending-terms";
 import { ClubTermsGate } from "../terms/terms-gate";
 import { DemoBanner, DemoBuilding, OpenDemoClubButton } from "./demo-club";
 import { ShellFrame } from "./shell-frame";
+import { loadTour } from "../tour/tour-data";
 import type { ShellSession } from "./session-types";
 
 const playerAppUrl = (
@@ -99,7 +100,10 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
     cookies(),
     inboxUnreadCount(),
   ]);
-  const terms = await pendingClubTerms(session);
+  const [terms, tour] = await Promise.all([
+    pendingClubTerms(session),
+    loadTour(session),
+  ]);
   const sidebar = parseSidebarMode(jar.get(SIDEBAR_STORAGE_KEY)?.value);
   // People's import and merge appear in the palette only when their
   // procedures exist and this person may change people.
@@ -124,6 +128,8 @@ export async function HqShell({ children }: { readonly children: ReactNode }) {
       }}
       session={session}
       sidebar={sidebar}
+      // One thing at a time: the club's terms come before the tour.
+      tour={terms ? { ...tour, due: false } : tour}
     >
       {demoClub && demoClub.state !== "ready" ? (
         <DemoBuilding failed={demoClub.state === "failed"} />

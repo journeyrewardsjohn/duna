@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveWorkOSMembershipRoleSlug } from "./organization-access-service";
+import { resolveWorkOSMembershipRoleSlug } from "./services/staff-access/identity-provider";
 import { membershipRoleForOrganizationStaffRole } from "./operator-service";
 
 describe("organization access WorkOS role selection", () => {

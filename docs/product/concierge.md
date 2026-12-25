@@ -93,12 +93,12 @@ operational channel if set, else the preferred one; not held by quiet hours).
 
 ## Channels: live vs "not configured"
 
-| Channel              | Today                                                                                                                                                                                            |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Duna (in-app + push) | Live: the thread, Expo push through the existing workflow.                                                                                                                                       |
-| Email                | Code complete (Resend). Sends when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are both set; production lacks `RESEND_FROM_EMAIL`, so it reports "not configured". Replies need the inbound domain. |
-| iMessage             | Code complete (the Sendblue API shape of the existing pilot). "Not configured" until the owner provisions a Duna line.                                                                           |
-| WhatsApp             | Code complete (Sent.dm, the provider already used for SMS templates, `whatsapp` channel, approved templates). "Not configured" until the owner approves a sender and templates.                  |
+| Channel              | Today                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duna (in-app + push) | Live: the thread, Expo push through the existing workflow.                                                                                                                                            |
+| Email                | Code complete (Resend). Sends when `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are both set; production has both since 24 December 2026, not yet proven by a real send. Replies need the inbound domain. |
+| iMessage             | Code complete (the Sendblue API shape of the existing pilot). "Not configured" until the owner provisions a Duna line.                                                                                |
+| WhatsApp             | Code complete (Sent.dm, the provider already used for SMS templates, `whatsapp` channel, approved templates). "Not configured" until the owner approves a sender and templates.                       |
 
 Every outside adapter sits behind one interface and answers the typed
 `not-configured` result, with no HTTP call, while its values are absent.

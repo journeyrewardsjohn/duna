@@ -6,6 +6,7 @@ import {
   Avatar,
   Button,
   Popover,
+  PopoverClose,
   PopoverContent,
   PopoverTrigger,
   Segmented,
@@ -15,6 +16,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LeaveDemoClubButton, OpenDemoClubButton } from "./demo-club";
 import type { ShellSession } from "./session-types";
+import { useShell } from "./shell-context";
 import {
   applyThemePreference,
   parseThemePreference,
@@ -94,6 +96,7 @@ export function AccountMenu({
   readonly session: ShellSession;
   readonly collapsed: boolean;
 }) {
+  const { startTour } = useShell();
   const name = session.person?.displayName ?? "Not signed in";
   const staff =
     session.roles.includes("super-admin") || session.roles.includes("admin");
@@ -139,6 +142,16 @@ export function AccountMenu({
             <Icon name="key" size="inline" />
             Club settings
           </Link>
+          {startTour ? (
+            <PopoverClose
+              block
+              className="hqs-account__tour"
+              onClick={startTour}
+            >
+              <Icon name="find" size="inline" />
+              Take the tour
+            </PopoverClose>
+          ) : null}
           {staff ? (
             <Link href={hqHref("admin")}>
               <Icon name="verified" size="inline" />

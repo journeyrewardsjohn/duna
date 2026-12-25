@@ -45,6 +45,8 @@ import { Sidebar, type NavCounts } from "./sidebar";
 import { applyThemePreference } from "./theme";
 import { askHandoff, askRequestFromLocation } from "./ask-link";
 import { useSearchShortcut } from "./search-shortcut";
+import { HqTour } from "../tour/hq-tour";
+import { tourFor } from "../tour/tour-model";
 import {
   DemoPreviewProvider,
   PhonePreviewDock,
@@ -88,6 +90,8 @@ interface ShellFrameProps {
   /** The remembered choice, or undefined for the width's default. */
   readonly sidebar?: SidebarMode;
   readonly counts?: NavCounts;
+  /** The tour of HQ: `due` opens it now; it can be taken again any time. */
+  readonly tour?: { readonly due: boolean; readonly director: boolean };
   readonly children: ReactNode;
 }
 
@@ -97,6 +101,7 @@ function ShellFrameInner({
   counts,
   peopleCommands,
   phonePreview,
+  tour,
   children,
 }: ShellFrameProps) {
   const previewOpen = usePhonePreviewOpen();
@@ -193,10 +198,33 @@ function ShellFrameInner({
   // Close the phone menu when the page changes.
   useEffect(() => setMoreOpen(false), [pathname]);
 
+  const tourPlan = useMemo(
+    () =>
+      session.access === "operator"
+        ? tourFor(session, tour?.director)
+        : undefined,
+    [session, tour?.director],
+  );
+  const [touring, setTouring] = useState(Boolean(tour?.due));
+  const endTour = useCallback(() => setTouring(false), []);
+  const startTour = useCallback(() => {
+    setMoreOpen(false);
+    setAskOpen(false);
+    setTouring(true);
+  }, []);
+
   const setPage = useCallback((next: ShellPageInfo) => setPageState(next), []);
   const api = useMemo<ShellApi>(
-    () => ({ session, openAsk, closeAsk, askOpen, page, setPage }),
-    [session, openAsk, closeAsk, askOpen, page, setPage],
+    () => ({
+      session,
+      openAsk,
+      closeAsk,
+      askOpen,
+      page,
+      setPage,
+      ...(tourPlan ? { startTour } : {}),
+    }),
+    [session, openAsk, closeAsk, askOpen, page, setPage, tourPlan, startTour],
   );
 
   const areaLabel = moduleLabel(active);
@@ -294,6 +322,7 @@ function ShellFrameInner({
                 aria-expanded={askOpen}
                 aria-keyshortcuts="Meta+J Control+J"
                 className="hqs-askbtn"
+                data-tour="ask"
                 onClick={() => (askOpen ? closeAsk() : openAsk())}
                 onFocus={preloadAskDuna}
                 onPointerEnter={preloadAskDuna}
@@ -345,6 +374,7 @@ function ShellFrameInner({
               <Link
                 aria-current={active === slug ? "page" : undefined}
                 className="hqs-phonebar__item"
+                data-tour={slug}
                 href={item.href}
                 key={slug}
               >
@@ -357,6 +387,7 @@ function ShellFrameInner({
             aria-expanded={moreOpen}
             className="hqs-phonebar__item"
             data-active={(!isPhoneBarModule(active) && active) || undefined}
+            data-tour="more"
             onClick={() => setMoreOpen(true)}
             type="button"
           >
@@ -388,6 +419,9 @@ function ShellFrameInner({
           </SheetContent>
         </Sheet>
       </div>
+      {touring && tourPlan ? (
+        <HqTour onEnd={endTour} session={session} tour={tourPlan} />
+      ) : null}
       <Toaster />
     </ShellContext.Provider>
   );

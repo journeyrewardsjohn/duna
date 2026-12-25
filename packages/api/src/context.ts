@@ -395,6 +395,16 @@ async function resolveWorkOSActor(input: {
           eq(organizationMemberships.active, true),
         ),
       );
+  const hasAnyMembership = async (organizationId: string) =>
+    Boolean(
+      await database.query.organizationMemberships.findFirst({
+        where: and(
+          eq(organizationMemberships.organizationId, organizationId),
+          eq(organizationMemberships.personId, person.id),
+        ),
+        columns: { id: true },
+      }),
+    );
   // Every signed-in request passes through here, and each statement is a
   // round trip to the primary. Nothing below depends on anything but the
   // person, so the five reads and writes travel together instead of one
@@ -527,7 +537,12 @@ async function resolveWorkOSActor(input: {
         ? activeMemberships(organization.id)
         : Promise.resolve(undefined),
     ]);
-    if (workosRows.length === 0) {
+    // Only for someone the club has no row for at all: a person whose access
+    // the club switched off must not get a new role from the provider's.
+    if (
+      workosRows.length === 0 &&
+      !(await hasAnyMembership(workosOrganization.id))
+    ) {
       await database
         .insert(organizationMemberships)
         .values({

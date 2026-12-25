@@ -2,9 +2,15 @@ import { HQ_PLAN_OPTIONS, HQ_TERMS_VERSION, type HqPlan } from "@duna/api";
 import { isWorkOSAuthKitConfigured } from "@duna/api/workos-environment";
 import { formatMoney, ORGANIZATION_PLANS } from "@duna/core";
 import { hqHref } from "@duna/core/hq-routes";
-import { Button, NotConfigured, PhoneCountryProvider } from "@duna/ui/tideline";
-import { getWorkOS, withAuth } from "@workos-inc/authkit-nextjs";
+import {
+  Button,
+  NotConfigured,
+  Notice,
+  PhoneCountryProvider,
+} from "@duna/ui/tideline";
+import { withAuth } from "@workos-inc/authkit-nextjs";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { CreateClubForm } from "@/components/setup/create-club-form";
 import {
   FirstRunFlow,
@@ -19,7 +25,9 @@ import {
 import { normaliseWebsiteInput } from "@/components/setup/setup-model";
 import { SETUP_SCOPE } from "@/components/setup/setup-screen";
 import { getHqSession, hasScope } from "@/components/shell/hq-session";
+import { createOrganizationHref } from "@/components/shell/org-switcher";
 import { AccessDeniedState } from "@/lib/access-state";
+import { loadWorkspaceOptions } from "@/lib/workspace-options";
 import { chooseClubAction, createClubAction } from "./actions";
 
 export const metadata: Metadata = { title: "Set up your club" };
@@ -54,19 +62,54 @@ async function CreateClub({
   readonly query: Record<string, string | undefined>;
 }) {
   const createOnly = query.mode === "create";
-  const auth = await withAuth();
-  const memberships = auth.user
-    ? await getWorkOS().userManagement.listOrganizationMemberships({
-        userId: auth.user.id,
-      })
-    : undefined;
-  const clubs = memberships
-    ? await Promise.all(
-        memberships.data.map((membership) =>
-          getWorkOS().organizations.getOrganization(membership.organizationId),
-        ),
-      )
-    : [];
+  const [{ user }, { organizations: clubs }] = await Promise.all([
+    withAuth(),
+    loadWorkspaceOptions(),
+  ]);
+  if (!createOnly && clubs.length > 0) {
+    // Someone who already has a club came for that club: a second one is
+    // made only on purpose.
+    if (clubs.length === 1 && !query.error) {
+      redirect(
+        `/welcome/open?organization=${encodeURIComponent(clubs[0]!.id)}`,
+      );
+    }
+    return (
+      <div className="setup-first">
+        <header className="setup-first__head">
+          <h1 className="td-display setup-first__title">Open your club</h1>
+          {user ? (
+            <p className="setup-first__lead">Signed in as {user.email}.</p>
+          ) : null}
+        </header>
+        {query.error === "workspace" ? (
+          <Notice role="alert" title="That club didn't open" tone="warning">
+            This account may not be on its team. If you were invited with
+            another email, sign out and open the invitation again.
+          </Notice>
+        ) : null}
+        <section aria-label="Your clubs" className="setup-clubs">
+          <ul>
+            {clubs.map((club) => (
+              <li key={club.id}>
+                <form action={chooseClubAction}>
+                  <input name="organizationId" type="hidden" value={club.id} />
+                  <Button size="lg" type="submit" variant="secondary">
+                    Open {club.name}
+                  </Button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <p>
+          <Button href={createOrganizationHref} variant="ghost">
+            Create a new club
+          </Button>
+        </p>
+      </div>
+    );
+  }
   const plans = HQ_PLAN_OPTIONS.map((option) => {
     const definition = ORGANIZATION_PLANS[option.id];
     return {
@@ -102,25 +145,6 @@ async function CreateClub({
           Set up a college account
         </a>
       </p>
-      {!createOnly && clubs.length > 0 ? (
-        <section aria-labelledby="your-clubs" className="setup-clubs">
-          <h2 className="setup-clubs__title" id="your-clubs">
-            Your clubs
-          </h2>
-          <ul>
-            {clubs.map((club) => (
-              <li key={club.id}>
-                <form action={chooseClubAction}>
-                  <input name="organizationId" type="hidden" value={club.id} />
-                  <Button type="submit" variant="secondary">
-                    Open {club.name}
-                  </Button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
       <CreateClubForm
         action={createClubAction}
         error={query.error ? errors[query.error] : undefined}

@@ -10,6 +10,15 @@ function fromAddress(): string | undefined {
   return process.env.RESEND_FROM_EMAIL?.trim() || undefined;
 }
 
+/** Duna's sending address under another name: `"Club on Duna" <hello@…>`. */
+export function fromAddressNamed(from: string, name?: string): string {
+  // eslint-disable-next-line no-control-regex
+  const safe = name?.replace(/[\u0000-\u001F\u007F"\\<>]+/g, " ").trim();
+  if (!safe) return from;
+  const address = /<([^<>]+)>\s*$/.exec(from)?.[1] ?? from;
+  return `"${safe.slice(0, 80)}" <${address.trim()}>`;
+}
+
 export function isResendConfigured(): boolean {
   return Boolean(apiKey() && fromAddress());
 }
@@ -25,6 +34,8 @@ export interface TransactionalEmailResult {
 
 export async function sendTransactionalEmail(input: {
   readonly to: string;
+  /** Who it reads as from; the address stays Duna's. */
+  readonly fromName?: string;
   readonly subject: string;
   readonly text: string;
   /** Shown instead of the text by mail apps that can. Says the same. */
@@ -72,7 +83,7 @@ export async function sendTransactionalEmail(input: {
       "Idempotency-Key": input.idempotencyKey,
     },
     body: JSON.stringify({
-      from,
+      from: fromAddressNamed(from, input.fromName),
       to: [input.to],
       subject: input.subject,
       text: input.text,

@@ -5990,6 +5990,17 @@ export const operatorThemeSchema = z.object({
   publishedAt: z.iso.datetime().optional(),
 });
 
+/** The club as an invitation shows it, before anyone has signed in. */
+export const invitationClubSchema = z.object({
+  name: z.string(),
+  slug: z.string(),
+  logoUrl: z.string().optional(),
+  primaryColor: z.string().optional(),
+  /** Only a look the club has published. */
+  theme: operatorThemeSchema.optional(),
+});
+export type InvitationClub = z.infer<typeof invitationClubSchema>;
+
 export const operatorBrandKnowledgeSourceSchema = z.object({
   id: z.string().uuid(),
   scope: z.enum(["brand", "organization", "venue", "service", "product"]),
@@ -6668,13 +6679,34 @@ export const operatorMutationResultSchema = z.object({
     "match",
   ]),
   status: z.string(),
-  /** A short-lived, authenticated-only handoff returned for staff invites. */
+  /** The invitation's own link, for the person who made it to share. */
   privateClaimLink: z.url().optional(),
 });
+
+/** A staff invitation as its link shows it (`/join/team/[inviteToken]`). */
+export const staffInvitationSchema = z.object({
+  id: z.string().uuid(),
+  organizationId: z.string().uuid(),
+  organizationName: z.string(),
+  club: invitationClubSchema,
+  invitedName: z.string(),
+  inviterName: z.string().optional(),
+  role: z.enum(["coach", "director", "manager", "front-desk", "accountant"]),
+  workerClassification: z.enum(["1099-contractor", "w2-employee"]),
+  status: z.enum(["pending", "claimed", "expired", "cancelled"]),
+  /** The signed-in viewer is the person who accepted it. */
+  claimedByYou: z.boolean(),
+  expiresAt: z.iso.datetime(),
+});
+export type StaffInvitation = z.infer<typeof staffInvitationSchema>;
 
 export const playerInvitationSchema = z.object({
   id: z.string().uuid(),
   organizationName: z.string(),
+  club: invitationClubSchema,
+  inviterName: z.string().optional(),
+  /** The signed-in viewer is the person who accepted it. */
+  claimedByYou: z.boolean(),
   invitedName: z.string(),
   isMinor: z.boolean(),
   guardianName: z.string().optional(),

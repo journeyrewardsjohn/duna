@@ -48,7 +48,7 @@ import {
   venues,
 } from "@duna/db";
 import { demoOrganization } from "@duna/core/demo";
-import { report } from "@duna/observability";
+import { log, report } from "@duna/observability";
 import {
   ticketSalesWindowProblem,
   type AttendeeNamePolicy,
@@ -93,6 +93,7 @@ import type {
   OperatorWorkspace,
   PlayerInvitation,
   PlayerInvitationClaimResult,
+  StaffInvitation,
   StripeAccountReadinessResult,
   StripeOnboardingResult,
 } from "./contracts";
@@ -118,6 +119,18 @@ import { isResendConfigured, sendTransactionalEmail } from "./resend";
 import { isSentConfigured, sendTemplateSms } from "./sent";
 import { loadWeatherForecast, resolveWeatherCoordinates } from "./weather";
 import { ownRegistration } from "./services/club-entries/entered-by-club";
+import type { ClubEmailLook } from "./services/invitations/club-email";
+import { emailLook, loadInvitationClub } from "./services/invitations/club";
+import {
+  playerInvitationEmail,
+  staffInvitationEmail,
+} from "./services/invitations/emails";
+import {
+  demoPlayerInvitation,
+  demoStaffInvitation,
+} from "./services/invitations/demo";
+import { usesDemoData } from "./services/data-source";
+import { openStaffClubsForPerson } from "./services/staff-access";
 
 type CurrencyCode = OperatorWorkspace["organization"]["currency"];
 type EventKind = OperatorWorkspace["sessions"][number]["kind"];
@@ -3061,11 +3074,9 @@ export async function createPlayerInvitation(input: {
   const expiresAt = new Date(input.now.getTime() + 14 * 24 * 60 * 60_000);
   const targetPhone = input.isMinor ? guardianPhoneE164 : invitedPhoneE164;
   const targetEmail = input.isMinor ? guardianEmail : invitedEmail;
-  const deliveryChannel = targetPhone
-    ? "sms"
-    : targetEmail
-      ? "email"
-      : undefined;
+  // A text where the club gave a number and Duna can send one, else an email.
+  const deliveryChannel =
+    targetPhone && (isSentConfigured() || !targetEmail) ? "sms" : "email";
   const values = {
     invitedName,
     invitedEmail,
@@ -3107,51 +3118,92 @@ export async function createPlayerInvitation(input: {
     }),
   ]);
 
-  if (targetPhone) {
-    const delivery = await sendTemplateSms({
-      organizationId,
-      to: targetPhone,
-      templateName:
-        process.env.SENT_DM_PLAYER_INVITE_TEMPLATE_NAME ??
-        "duna_player_invitation",
-      parameters: {
-        organization_name: organization.name,
-        player_name: invitedName,
-        inviter_name: input.actor.displayName,
-        invite_url: playerInvitationUrl(inviteToken),
-      },
-      idempotencyKey: `player-invite:${id}`,
-    }).catch((error: unknown) => ({
-      configured: true,
-      sent: false,
-      messageId: undefined,
-      reason:
-        error instanceof Error
-          ? error.message
-          : "SMS delivery did not complete.",
-    }));
-    await database
-      .update(organizationInvitations)
-      .set({
-        deliveryStatus: delivery.configured
-          ? delivery.sent
-            ? "sent"
-            : "failed"
-          : "not-configured",
-        deliveryMessageId: delivery.messageId,
-        updatedAt: input.now,
-      })
-      .where(eq(organizationInvitations.id, id));
-  }
+  const inviteUrl = playerInvitationUrl(inviteToken);
+  const delivery = await (
+    deliveryChannel === "sms" && targetPhone
+      ? sendTemplateSms({
+          organizationId,
+          to: targetPhone,
+          templateName:
+            process.env.SENT_DM_PLAYER_INVITE_TEMPLATE_NAME ??
+            "duna_player_invitation",
+          parameters: {
+            organization_name: organization.name,
+            player_name: invitedName,
+            inviter_name: input.actor.displayName,
+            invite_url: inviteUrl,
+          },
+          idempotencyKey: `player-invite:${id}`,
+        })
+      : sendInvitationEmail({
+          organizationId,
+          to: targetEmail!,
+          idempotencyKey: `player-invite:${id}`,
+          compose: (club) =>
+            playerInvitationEmail({
+              club,
+              invitedName,
+              ...(input.isMinor ? { guardian: { name: guardianName } } : {}),
+              inviterName: input.actor.displayName,
+              link: inviteUrl,
+            }),
+        })
+  ).catch(deliveryFailed);
+  await database
+    .update(organizationInvitations)
+    .set({
+      deliveryStatus: invitationDeliveryStatus(delivery),
+      deliveryMessageId: delivery.messageId,
+      updatedAt: input.now,
+    })
+    .where(eq(organizationInvitations.id, id));
 
   return {
     id,
     entity: "player-invitation",
-    status:
-      deliveryChannel === "sms" && isSentConfigured()
-        ? "sent"
-        : "invite-created",
+    status: delivery.sent ? "sent" : "invite-created",
+    privateClaimLink: inviteUrl,
   };
+}
+
+interface InvitationDelivery {
+  readonly configured: boolean;
+  readonly sent: boolean;
+  readonly messageId?: string;
+}
+
+const invitationDeliveryStatus = (delivery: InvitationDelivery) =>
+  delivery.configured ? (delivery.sent ? "sent" : "failed") : "not-configured";
+
+/** The invitation exists either way: its link still works, and HQ shows it. */
+function deliveryFailed(error: unknown): InvitationDelivery {
+  log.error("invitation.delivery_failed", { error });
+  return { configured: true, sent: false };
+}
+
+/** An invitation in the club's own look, sent in the club's name. */
+async function sendInvitationEmail(input: {
+  readonly organizationId: string;
+  readonly to: string;
+  readonly idempotencyKey: string;
+  readonly compose: (club: ClubEmailLook) => {
+    readonly subject: string;
+    readonly html: string;
+    readonly text: string;
+  };
+}): Promise<InvitationDelivery> {
+  const look = emailLook(await loadInvitationClub(input.organizationId));
+  const delivery = await sendTransactionalEmail({
+    organizationId: input.organizationId,
+    to: input.to,
+    fromName: `${look.name} on Duna`,
+    idempotencyKey: input.idempotencyKey,
+    ...input.compose(look),
+  });
+  if (delivery.configured && !delivery.sent && !delivery.skipped) {
+    log.error("invitation.email_refused", { reason: delivery.reason });
+  }
+  return delivery;
 }
 
 export async function createStaffInvitation(input: {
@@ -3277,76 +3329,45 @@ export async function createStaffInvitation(input: {
   ]);
 
   const inviteUrl = staffInvitationUrl(inviteToken);
-  const delivery =
-    deliveryMode === "link-only"
-      ? {
-          configured: false,
-          sent: false,
-          messageId: undefined,
-          reason: "A private claim link was created without sending it.",
-        }
-      : deliveryChannel === "email" && invitedEmail
-        ? await sendTransactionalEmail({
+  const delivery: InvitationDelivery = await (
+    deliveryChannel === "email" && invitedEmail
+      ? sendInvitationEmail({
+          organizationId,
+          to: invitedEmail,
+          idempotencyKey: `staff-invite:${id}`,
+          compose: (club) =>
+            staffInvitationEmail({
+              club,
+              invitedName,
+              inviterName: input.actor.displayName,
+              role: input.role,
+              workerClassification: input.workerClassification,
+              link: inviteUrl,
+            }),
+        })
+      : deliveryChannel === "sms" && invitedPhoneE164
+        ? sendTemplateSms({
             organizationId,
-            to: invitedEmail,
-            subject: `Join ${organization.name} on Duna`,
-            text: [
-              `${input.actor.displayName} invited you to join ${organization.name} as ${input.role.replaceAll("-", " ")}.`,
-              "",
-              `Your worker classification is set by the organization as ${input.workerClassification === "w2-employee" ? "W-2 employee" : "1099 contractor"}. You can complete your own contact, address, availability, and goals after accepting.`,
-              "",
-              `Accept your invitation: ${inviteUrl}`,
-              "",
-              "This invitation expires in 7 days.",
-            ].join("\n"),
+            to: invitedPhoneE164,
+            templateName:
+              process.env.SENT_DM_STAFF_INVITE_TEMPLATE_NAME ??
+              "duna_staff_invitation",
+            parameters: {
+              organization_name: organization.name,
+              invited_name: invitedName,
+              inviter_name: input.actor.displayName,
+              role: input.role.replaceAll("-", " "),
+              invite_url: inviteUrl,
+            },
             idempotencyKey: `staff-invite:${id}`,
-          }).catch((error: unknown) => ({
-            configured: true,
-            sent: false,
-            messageId: undefined,
-            reason:
-              error instanceof Error
-                ? error.message
-                : "Email delivery did not complete.",
-          }))
-        : invitedPhoneE164
-          ? await sendTemplateSms({
-              organizationId,
-              to: invitedPhoneE164,
-              templateName:
-                process.env.SENT_DM_STAFF_INVITE_TEMPLATE_NAME ??
-                "duna_staff_invitation",
-              parameters: {
-                organization_name: organization.name,
-                invited_name: invitedName,
-                inviter_name: input.actor.displayName,
-                role: input.role.replaceAll("-", " "),
-                invite_url: inviteUrl,
-              },
-              idempotencyKey: `staff-invite:${id}`,
-            }).catch((error: unknown) => ({
-              configured: true,
-              sent: false,
-              messageId: undefined,
-              reason:
-                error instanceof Error
-                  ? error.message
-                  : "SMS delivery did not complete.",
-            }))
-          : {
-              configured: false,
-              sent: false,
-              messageId: undefined,
-              reason: "No delivery destination was available.",
-            };
+          })
+        : // A private link the club shares itself.
+          Promise.resolve({ configured: false, sent: false })
+  ).catch(deliveryFailed);
   await database
     .update(organizationStaffInvitations)
     .set({
-      deliveryStatus: delivery.configured
-        ? delivery.sent
-          ? "sent"
-          : "failed"
-        : "not-configured",
+      deliveryStatus: invitationDeliveryStatus(delivery),
       deliveryMessageId: delivery.messageId,
       updatedAt: input.now,
     })
@@ -3363,15 +3384,12 @@ export async function createStaffInvitation(input: {
 export async function loadStaffInvitation(
   inviteToken: string,
   now = new Date(),
-): Promise<{
-  readonly id: string;
-  readonly organizationName: string;
-  readonly invitedName: string;
-  readonly role: "coach" | "director" | "manager" | "front-desk" | "accountant";
-  readonly workerClassification: "1099-contractor" | "w2-employee";
-  readonly status: "pending" | "claimed" | "expired" | "cancelled";
-  readonly expiresAt: string;
-}> {
+  viewerPersonId?: string,
+): Promise<StaffInvitation> {
+  const sample = usesDemoData()
+    ? demoStaffInvitation(inviteToken, now)
+    : undefined;
+  if (sample) return sample;
   requireDatabase();
   const row = await getDatabase()
     .select({
@@ -3381,12 +3399,19 @@ export async function loadStaffInvitation(
       workerClassification: organizationStaffInvitations.workerClassification,
       status: organizationStaffInvitations.status,
       expiresAt: organizationStaffInvitations.expiresAt,
+      claimedByPersonId: organizationStaffInvitations.claimedByPersonId,
+      organizationId: organizations.id,
       organizationName: organizations.name,
+      inviterName: people.displayName,
     })
     .from(organizationStaffInvitations)
     .innerJoin(
       organizations,
       eq(organizationStaffInvitations.organizationId, organizations.id),
+    )
+    .leftJoin(
+      people,
+      eq(organizationStaffInvitations.invitedByPersonId, people.id),
     )
     .where(eq(organizationStaffInvitations.inviteToken, inviteToken))
     .limit(1)
@@ -3414,8 +3439,15 @@ export async function loadStaffInvitation(
       : "coach";
   return {
     id: row.id,
+    organizationId: row.organizationId,
     organizationName: row.organizationName,
+    club: await loadInvitationClub(row.organizationId),
     invitedName: row.invitedName,
+    inviterName: row.inviterName ?? undefined,
+    claimedByYou:
+      status === "claimed" &&
+      viewerPersonId !== undefined &&
+      row.claimedByPersonId === viewerPersonId,
     role,
     workerClassification:
       row.workerClassification === "w2-employee"
@@ -3467,6 +3499,14 @@ export async function claimStaffInvitation(input: {
           "INVITATION_NOT_FOUND",
           "This team invitation could not be found.",
         );
+      }
+      // The same person pressing twice, or coming back: nothing to change.
+      if (
+        existing.status === "claimed" &&
+        existing.claimedByPersonId === input.actor.personId
+      ) {
+        invitationId = existing.id;
+        return;
       }
       throw new OperatorServiceError(
         existing.status === "claimed"
@@ -3552,6 +3592,9 @@ export async function claimStaffInvitation(input: {
       createdAt: input.now,
     });
   });
+  // On the roster is not enough for HQ, which opens clubs through the
+  // identity provider. If this fails now, HQ tries again when it opens.
+  await openStaffClubsForPerson(input.actor.personId);
   return {
     id: invitationId,
     entity: "staff-invitation",
@@ -4206,7 +4249,12 @@ export async function transferOrganizationOwnership(input: {
 export async function loadPlayerInvitation(
   inviteToken: string,
   now = new Date(),
+  viewerPersonId?: string,
 ): Promise<PlayerInvitation> {
+  const sample = usesDemoData()
+    ? demoPlayerInvitation(inviteToken, now)
+    : undefined;
+  if (sample) return sample;
   requireDatabase();
   const row = await getDatabase()
     .select({
@@ -4217,7 +4265,10 @@ export async function loadPlayerInvitation(
       relationship: organizationInvitations.relationship,
       status: organizationInvitations.status,
       expiresAt: organizationInvitations.expiresAt,
+      claimedByPersonId: organizationInvitations.claimedByPersonId,
+      organizationId: organizations.id,
       organizationName: organizations.name,
+      inviterName: people.displayName,
       eventTitle: sessions.title,
       eventStartsAt: sessions.startsAt,
       eventTimezone: sessions.timezone,
@@ -4230,6 +4281,7 @@ export async function loadPlayerInvitation(
       organizations,
       eq(organizationInvitations.organizationId, organizations.id),
     )
+    .leftJoin(people, eq(organizationInvitations.invitedByPersonId, people.id))
     .leftJoin(sessions, eq(organizationInvitations.eventSessionId, sessions.id))
     .leftJoin(
       divisions,
@@ -4259,6 +4311,12 @@ export async function loadPlayerInvitation(
   return {
     id: row.id,
     organizationName: row.organizationName,
+    club: await loadInvitationClub(row.organizationId),
+    inviterName: row.inviterName ?? undefined,
+    claimedByYou:
+      status === "claimed" &&
+      viewerPersonId !== undefined &&
+      row.claimedByPersonId === viewerPersonId,
     invitedName: row.invitedName,
     isMinor: row.isMinor,
     guardianName: row.guardianName ?? undefined,

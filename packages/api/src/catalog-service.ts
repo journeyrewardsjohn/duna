@@ -148,6 +148,7 @@ import {
   sessionSeatsOf,
   syncSessionsToSchedule,
 } from "./catalog-session-fit";
+import { DEFAULT_THEME, organizationThemeView } from "./organization-theme";
 import { resolveCatalogTaxCode } from "./tax-policy";
 import { notHiddenOffer } from "./services/hidden-offers";
 import { ownRegistration } from "./services/club-entries/entered-by-club";
@@ -157,27 +158,6 @@ type CatalogItemSubtype = string;
 type CurrencyCode = OperatorWorkspace["organization"]["currency"];
 type CatalogPaymentKind =
   OperatorWorkspace["catalog"][number]["variants"][number]["prices"][number]["paymentKind"];
-
-const DEFAULT_THEME: OperatorWorkspace["theme"] = {
-  palette: {
-    primary: "#517986",
-    accent: "#BDD2D9",
-    sand: "#E5F1F5",
-    ink: "#2D4D57",
-    canvas: "#F6F5F1",
-    success: "#2F6B3A",
-    clubHue: 220.25,
-    clubChroma: 0.0489,
-  },
-  typography: {
-    heading: "Satoshi",
-    body: "Satoshi",
-  },
-  fontLicenseConfirmed: false,
-  safeFallbackFont: "Arial, Helvetica, sans-serif",
-  cardStyle: "soft",
-  profileLayout: "editorial",
-};
 
 function playerMembershipCurrency(value: string): CurrencyCode {
   const normalized = value.toUpperCase();
@@ -238,15 +218,6 @@ function calendarParticipantStatus(
   return supported.includes(value as (typeof supported)[number])
     ? (value as (typeof supported)[number])
     : "invited";
-}
-
-function normalizeThemePalette(
-  palette: (typeof organizationThemes.$inferSelect)["palette"],
-): OperatorWorkspace["theme"]["palette"] {
-  return {
-    ...DEFAULT_THEME.palette,
-    ...palette,
-  };
 }
 
 function buildBrandKnowledge(
@@ -1799,35 +1770,7 @@ export async function loadOperatorCommerceWorkspace(
       : "not-started";
 
   const theme: OperatorWorkspace["theme"] = themeRow
-    ? {
-        brandDisplayName: themeRow.brandDisplayName ?? undefined,
-        membershipProgramName: themeRow.membershipProgramName ?? undefined,
-        logoUrl: themeRow.logoUrl ?? undefined,
-        markUrl: themeRow.markUrl ?? undefined,
-        logoLightUrl: themeRow.logoLightUrl ?? undefined,
-        logoDarkUrl: themeRow.logoDarkUrl ?? undefined,
-        logos: themeRow.logoSet ?? undefined,
-        heroMediaType:
-          themeRow.heroMediaType === "image" ||
-          themeRow.heroMediaType === "video"
-            ? themeRow.heroMediaType
-            : undefined,
-        heroMediaUrl: themeRow.heroMediaUrl ?? undefined,
-        heroPosterUrl: themeRow.heroPosterUrl ?? undefined,
-        tagline: themeRow.tagline ?? undefined,
-        profileSummary: themeRow.profileSummary ?? undefined,
-        brandVoice: themeRow.brandVoice ?? undefined,
-        palette: normalizeThemePalette(themeRow.palette),
-        typography: themeRow.typography,
-        fontLicenseConfirmed: themeRow.fontLicenseConfirmed,
-        safeFallbackFont: themeRow.safeFallbackFont,
-        cardStyle:
-          themeRow.cardStyle === "crisp" || themeRow.cardStyle === "borderless"
-            ? themeRow.cardStyle
-            : "soft",
-        profileLayout: themeRow.profileLayout,
-        publishedAt: themeRow.publishedAt?.toISOString(),
-      }
+    ? organizationThemeView(themeRow)
     : DEFAULT_THEME;
   const brandKnowledge = buildBrandKnowledge(brandKnowledgeRows);
 
@@ -2226,38 +2169,15 @@ export async function loadPublicOrganizationStorefront(
     );
   }
 
-  const theme: OperatorWorkspace["theme"] = themeRow
+  const savedTheme = themeRow && organizationThemeView(themeRow);
+  const theme: OperatorWorkspace["theme"] = savedTheme
     ? {
-        brandDisplayName: themeRow.brandDisplayName ?? undefined,
-        membershipProgramName: themeRow.membershipProgramName ?? undefined,
-        logoUrl: themeRow.logoUrl ?? undefined,
-        markUrl: themeRow.markUrl ?? undefined,
-        logoLightUrl: themeRow.logoLightUrl ?? undefined,
-        logoDarkUrl: themeRow.logoDarkUrl ?? undefined,
-        logos: themeRow.logoSet ?? undefined,
-        heroMediaType:
-          themeRow.heroMediaType === "image" ||
-          themeRow.heroMediaType === "video"
-            ? themeRow.heroMediaType
-            : undefined,
-        heroMediaUrl: themeRow.heroMediaUrl ?? undefined,
-        heroPosterUrl: themeRow.heroPosterUrl ?? undefined,
+        ...savedTheme,
         // The club's identity in HQ holds its words; a theme saved before
         // that screen existed still speaks for a club that has none there.
-        tagline: profileRow?.tagline || themeRow.tagline || undefined,
+        tagline: profileRow?.tagline || savedTheme.tagline || undefined,
         profileSummary:
-          profileRow?.about || themeRow.profileSummary || undefined,
-        brandVoice: themeRow.brandVoice ?? undefined,
-        palette: normalizeThemePalette(themeRow.palette),
-        typography: themeRow.typography,
-        fontLicenseConfirmed: themeRow.fontLicenseConfirmed,
-        safeFallbackFont: themeRow.safeFallbackFont,
-        cardStyle:
-          themeRow.cardStyle === "crisp" || themeRow.cardStyle === "borderless"
-            ? themeRow.cardStyle
-            : "soft",
-        profileLayout: themeRow.profileLayout,
-        publishedAt: themeRow.publishedAt?.toISOString(),
+          profileRow?.about || savedTheme.profileSummary || undefined,
       }
     : DEFAULT_THEME;
 

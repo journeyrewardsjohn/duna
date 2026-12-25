@@ -99,6 +99,8 @@ async function routeProxy(request: NextRequest): Promise<NextResponse> {
     result.session.user &&
     !result.session.organizationId &&
     !routeMatches(pathname, "/setup/start") &&
+    // It chooses the club itself, for someone who has just joined one.
+    pathname !== "/welcome/open" &&
     !isPublicHqRoute(pathname)
   ) {
     return handleAuthkitProxy(request, result.headers, {
